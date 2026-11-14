@@ -115,7 +115,7 @@ function GuideInlineView({ node }: GuideInlineViewProps) {
       // A skill name (`skill:` link): the Skills page and the app's skill peek
       if (node.kind === 'skill') {
         return (
-          <SkillNameLink id={node.href} className={LINK_CLASS}>
+          <SkillNameLink id={node.href} className={LINK_CLASS} focusable>
             <GuideInlines nodes={node.children} />
           </SkillNameLink>
         );

@@ -32,11 +32,14 @@ function SkillName({
   detail,
   name,
   level,
+  hardPoints,
 }: {
   readonly detail: SkillDetail | undefined;
   readonly name: string;
   /** The skill's level with every bonus (the Skills page and the peek open at it); omitted: no level shown */
   readonly level?: number;
+  /** The character's hard points in it (the peek's values use them, as the sheet does; 0 for an item-granted skill) */
+  readonly hardPoints: number;
 }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -45,7 +48,7 @@ function SkillName({
         <span className="min-w-0">{name}</span>
       ) : (
         <span className="min-w-0">
-          <SkillNameLink id={detail.id} level={level} className={LINK_CLASS}>
+          <SkillNameLink id={detail.id} level={level} hardPoints={hardPoints} className={LINK_CLASS} focusable>
             {name}
           </SkillNameLink>
         </span>
@@ -111,7 +114,7 @@ function HardPointsTable({ rows, levelOf }: { readonly rows: readonly PointsRow[
             return (
               <tr key={row.id} className="border-t">
                 <td className="py-1 pr-3">
-                  <SkillName detail={row.detail} name={row.name} level={level?.level ?? row.points} />
+                  <SkillName detail={row.detail} name={row.name} level={level?.level ?? row.points} hardPoints={row.points} />
                   {parts !== '' && <span className="block pl-8 text-xs text-muted-foreground">{parts}</span>}
                 </td>
                 <td className="py-1 pr-3 align-top text-muted-foreground">{row.tab}</td>
@@ -156,7 +159,12 @@ function GrantedSkills({
           const id = skillIds.at(skill.skillId);
           return (
             <li key={skill.skillId} className="flex items-center justify-between gap-3">
-              <SkillName detail={id === undefined || id === '' ? undefined : view.byId.get(id)} name={skill.name} level={skill.level} />
+              <SkillName
+                detail={id === undefined || id === '' ? undefined : view.byId.get(id)}
+                name={skill.name}
+                level={skill.level}
+                hardPoints={0}
+              />
               <span className="inline-flex items-center gap-1 font-medium tabular-nums">
                 Level {NUMBER_FORMAT.format(skill.level)}
                 <StatusMark status={skill.status ?? 'verified'} />
@@ -174,12 +182,15 @@ function BindingList({
   view,
   empty,
   levelOf,
+  hardPoints,
 }: {
   readonly rows: readonly SkillBindingRow[];
   readonly view: SkillsView;
   readonly empty: string;
   /** The skill's level from the computed sheet; null while it loads (no level then) */
   readonly levelOf: LevelOf | null;
+  /** Hard points by skill id */
+  readonly hardPoints: Readonly<Record<string, number>>;
 }) {
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
@@ -191,6 +202,7 @@ function BindingList({
             detail={row.skillId === null ? undefined : view.byId.get(row.skillId)}
             name={row.name}
             level={row.skillId === null ? undefined : levelOf?.(row.skillId)?.level}
+            hardPoints={row.skillId === null ? 0 : (hardPoints[row.skillId] ?? 0)}
           />
         </li>
       ))}
@@ -301,11 +313,23 @@ export function SkillsTab({ character }: SkillsTabProps) {
             </h3>
             <div className="space-y-1">
               <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Mouse buttons</h4>
-              <BindingList rows={handSkillRows(character, names, skillIds)} view={view} empty="None set." levelOf={levelOf} />
+              <BindingList
+                rows={handSkillRows(character, names, skillIds)}
+                view={view}
+                empty="None set."
+                levelOf={levelOf}
+                hardPoints={hard.byId}
+              />
             </div>
             <div className="space-y-1">
               <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Hotkeys</h4>
-              <BindingList rows={hotkeyRows(character, names, skillIds)} view={view} empty="No hotkeys set." levelOf={levelOf} />
+              <BindingList
+                rows={hotkeyRows(character, names, skillIds)}
+                view={view}
+                empty="No hotkeys set."
+                levelOf={levelOf}
+                hardPoints={hard.byId}
+              />
             </div>
           </section>
         </div>

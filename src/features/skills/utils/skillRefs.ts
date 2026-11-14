@@ -426,13 +426,35 @@ export function skillRefUrl(skill: Pick<SkillDetail, 'id'>, level: number | null
 
 /**
  * The reference of a skill named by id outside an item line (a mercenary's skill, a character's skill, a buff): at the
- * level shown (`level`: one level or the [min, max] of several, e.g. a mercenary's bands), or a mention without one
+ * level shown (`level`: one level or the [min, max] of several, e.g. a mercenary's bands) with the hard points the page
+ * counts (`hardPoints`; omitted: the skill's default, the level up to its cap), or a mention without a level
  */
-export function namedSkillRef(id: string, level?: number | readonly [number, number]): SkillRef {
+export function namedSkillRef(id: string, level?: number | readonly [number, number], hardPoints?: number): SkillRef {
   if (level === undefined) return { id, kind: 'mention', level: [1, 1] };
   const [min, max] = typeof level === 'number' ? [level, level] : level;
   if (!(max >= 1)) return { id, kind: 'mention', level: [1, 1] };
-  return { id, kind: 'level', level: [clampLevel(Math.max(1, min)), clampLevel(max)] };
+  const hard = hardPoints === undefined ? {} : { hardPoints: Math.max(0, Math.trunc(hardPoints)) };
+  return { id, kind: 'level', level: [clampLevel(Math.max(1, min)), clampLevel(max)], ...hard };
+}
+
+/**
+ * The hard points the peek evaluates a reference with: item grants (aura, charges, chance to cast) give levels, never
+ * hard points (0); a named skill's level uses the hard points it carries (a character's own points; omitted: the
+ * default); a +levels line or a mention shows a maxed skill (undefined: the calculator's default, the level up to the
+ * skill's hard-point cap)
+ */
+export function skillRefHardPoints(ref: SkillRef): number | undefined {
+  switch (ref.kind) {
+    case 'plus':
+    case 'mention':
+      return undefined;
+    case 'level':
+      return ref.hardPoints;
+    case 'aura':
+    case 'charges':
+    case 'chance':
+      return 0;
+  }
 }
 
 /**

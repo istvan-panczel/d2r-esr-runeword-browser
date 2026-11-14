@@ -26,6 +26,11 @@ export interface SkillRef {
   readonly charges?: number;
   /** chance: the event as the line words it, lower case ("on striking", "when struck") */
   readonly event?: string;
+  /**
+   * level: the hard points the values use (a character's points in the skill, 0 for an item-granted skill or aura);
+   * omitted: the skill's default (the level, up to its hard-point cap), as for a mercenary's skill
+   */
+  readonly hardPoints?: number;
 }
 
 /** The anchor attribute (`data-skill-ref`) that carries a reference */
@@ -57,11 +62,13 @@ export function decodeSkillRef(value: string | undefined): SkillRef | null {
     return null;
   }
   if (typeof parsed !== 'object' || parsed === null) return null;
-  const { id, kind, level, chance, charges, event } = parsed as Record<string, unknown>;
+  const { id, kind, level, chance, charges, event, hardPoints } = parsed as Record<string, unknown>;
   if (typeof id !== 'string' || typeof kind !== 'string' || !KINDS.has(kind) || !isLevel(level)) return null;
   const chanceValue = optionalInteger(chance);
   const chargesValue = optionalInteger(charges);
-  if (chanceValue === null || chargesValue === null || (event !== undefined && typeof event !== 'string')) return null;
+  const hardValue = optionalInteger(hardPoints);
+  if (chanceValue === null || chargesValue === null || hardValue === null || (event !== undefined && typeof event !== 'string'))
+    return null;
   return {
     id,
     kind: kind as SkillRefKind,
@@ -69,5 +76,6 @@ export function decodeSkillRef(value: string | undefined): SkillRef | null {
     ...(chanceValue === undefined ? {} : { chance: chanceValue }),
     ...(chargesValue === undefined ? {} : { charges: chargesValue }),
     ...(event === undefined ? {} : { event }),
+    ...(hardValue === undefined ? {} : { hardPoints: hardValue }),
   };
 }

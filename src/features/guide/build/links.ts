@@ -146,7 +146,10 @@ export function resolveLink(url: string, ctx: GuideContext): ResolvedLink | Buil
     case 'skill': {
       if (ctx.skillTarget === null) return { error: `skill: link "${target}": skilldetails.json is not loaded` };
       const result = ctx.skillTarget(target);
-      return 'error' in result ? { error: result.error } : { kind: 'skill', href: result.id };
+      if ('error' in result) return { error: result.error };
+      return result.warning === undefined
+        ? { kind: 'skill', href: result.id }
+        : { kind: 'skill', href: result.id, warning: result.warning };
     }
     default:
       return { error: `unknown link scheme "${scheme}:" in "${url}"` };

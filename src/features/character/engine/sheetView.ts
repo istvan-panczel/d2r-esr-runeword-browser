@@ -516,7 +516,13 @@ export interface SourceLine {
    * A skill's source (passive, item aura, buff): its id and level and the skill name the label starts with (the rest,
    * " (Head)", " (cast on weapon set II)", follows it); null for the others
    */
-  readonly skill: { readonly id: string; readonly level: number | undefined; readonly name: string } | null;
+  readonly skill: {
+    readonly id: string;
+    readonly level: number | undefined;
+    /** The hard points the source was evaluated with (the peek uses them too) */
+    readonly hardPoints: number | undefined;
+    readonly name: string;
+  } | null;
 }
 
 /** The skill name a skill source's label starts with: the label up to its " (owner)" part, or all of it */
@@ -554,7 +560,7 @@ export function sourceLines(
       skill:
         source.skillId === undefined || useName
           ? null
-          : { id: source.skillId, level: source.skillLevel, name: skillLabelName(source.label) },
+          : { id: source.skillId, level: source.skillLevel, hardPoints: source.skillHard, name: skillLabelName(source.label) },
     };
   });
 }

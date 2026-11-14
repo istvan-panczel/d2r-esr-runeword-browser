@@ -34,8 +34,17 @@ export function SkillPeekHost({ peek, peekRef, newTab }: SkillPeekHostProps) {
     peekRef.type === 'skill'
       ? (skills?.byId.get(peekRef.ref.id)?.name ?? peekRef.ref.id)
       : (modifiers?.byKey.get(peekRef.ref.key)?.title ?? peekRef.ref.key);
+  // A press on the peek's own name (or (i) button) is not "outside": the peek stays open instead of closing and
+  // reopening with the click (a flicker)
+  const contentProps = {
+    ...peek.contentProps,
+    onInteractOutside: (event: Event) => {
+      const anchor = peek.anchorRef.current;
+      if (anchor !== null && event.target instanceof Node && anchor.contains(event.target)) event.preventDefault();
+    },
+  };
   return (
-    <PeekPopover peek={peek} anchorRef={peek.anchorRef} label={label} hideWhenDetached>
+    <PeekPopover peek={{ ...peek, contentProps }} anchorRef={peek.anchorRef} label={label} hideWhenDetached>
       {/* Marks the peek for popovers that stay open while it is used (useSkillRefPeek isInSkillPeek) */}
       <div {...{ [PEEK_CARD_ATTRIBUTE]: '' }}>
         <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>

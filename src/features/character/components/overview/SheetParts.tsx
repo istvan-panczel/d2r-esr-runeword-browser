@@ -111,7 +111,7 @@ function SourcesBody({ title, text, value, unbuffedText, itemName, extra }: Omit
                 ) : line.skill !== null ? (
                   // A skill's source: the name links to the Skills page at the level counted, with its peek
                   <span className="text-foreground">
-                    <SkillNameLink id={line.skill.id} level={line.skill.level}>
+                    <SkillNameLink id={line.skill.id} level={line.skill.level} hardPoints={line.skill.hardPoints}>
                       {line.skill.name}
                     </SkillNameLink>
                     {line.label.slice(line.skill.name.length)}

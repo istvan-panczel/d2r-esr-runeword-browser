@@ -984,6 +984,24 @@ export type SkillGrantHow =
   | 'cast-skill'
   | 'takedmg-skill';
 
+/**
+ * The SkillGrantHow values that are item properties (properties.txt codes whose param names the skill): what a rendered
+ * line's property can be, so what a SkillHint carries
+ */
+export type SkillPropertyHow =
+  | 'skill'
+  | 'oskill'
+  | 'aura'
+  | 'charged'
+  | 'hit-skill'
+  | 'att-skill'
+  | 'gethit-skill'
+  | 'kill-skill'
+  | 'death-skill'
+  | 'levelup-skill'
+  | 'cast-skill'
+  | 'takedmg-skill';
+
 /** What page an item lives on: uniques (Uniques or Mythicals page), set items (Sets), runewords, gemwords */
 export type SkillGrantItemKind = 'unique' | 'set' | 'runeword' | 'gemword';
 
@@ -1013,7 +1031,7 @@ export interface SkillGrant {
  */
 export interface SkillHint {
   id: string;
-  how: SkillGrantHow;
+  how: SkillPropertyHow;
 }
 
 export interface SkillSynergy {

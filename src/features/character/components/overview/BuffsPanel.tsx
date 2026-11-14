@@ -34,21 +34,26 @@ interface BuffRowProps {
   /** The character has a shape-shift among its buffs */
   readonly shifter: boolean;
   readonly itemName: ItemNamer;
-  /** skills.txt row → `skill` id (the (i) button's skill peek); undefined for a skill the data does not have */
-  readonly skillIdOf: SkillIdOf;
+  /** skills.txt row → `skill` id and hard points (the (i) button's skill peek) */
+  readonly peekSkill: PeekSkill;
   readonly onChange: (selections: readonly BuffSelection[]) => void;
 }
 
-/** skills.txt row → `skill` id; undefined when unknown */
-type SkillIdOf = (row: number) => string | undefined;
+/**
+ * skills.txt row → its `skill` id and the character's hard points in it (the (i) peek's values use them, as the sheet's
+ * buff does); undefined when the data does not have the skill
+ */
+type PeekSkill = (row: number) => { readonly id: string; readonly hardPoints: number } | undefined;
 
 /**
  * The (i) next to a buff's switch label: the skill peek at the buff's level (outside the label, so a click on it does
  * not toggle the switch)
  */
-function BuffInfo({ buff, level, skillIdOf }: { readonly buff: AvailableBuff; readonly level: number; readonly skillIdOf: SkillIdOf }) {
-  const id = skillIdOf(buff.skillId);
-  return id === undefined ? null : <SkillInfoButton id={id} name={buff.name} level={level} className="mt-px" />;
+function BuffInfo({ buff, level, peekSkill }: { readonly buff: AvailableBuff; readonly level: number; readonly peekSkill: PeekSkill }) {
+  const skill = peekSkill(buff.skillId);
+  return skill === undefined ? null : (
+    <SkillInfoButton id={skill.id} name={buff.name} level={level} hardPoints={skill.hardPoints} className="mt-px" />
+  );
 }
 
 /** "from Thunder Star, Crusader Gauntlets": the items that cast the skill (a proc), or that also cast it (an own skill) */
@@ -130,7 +135,7 @@ const castSetOf = (buff: AvailableBuff, applied: AppliedBuff | undefined) => (ap
 
 const BLOCKED_CLASS = 'basis-full text-xs text-amber-700 dark:text-amber-400';
 
-function BuffSwitch({ buff, selections, applied, blocked, shifter, itemName, skillIdOf, onChange }: BuffRowProps) {
+function BuffSwitch({ buff, selections, applied, blocked, shifter, itemName, peekSkill, onChange }: BuffRowProps) {
   const id = useId();
   const on = isBuffOn(selections, buff.skillId);
   const level = levelOf(buff, selections, applied);
@@ -148,7 +153,7 @@ function BuffSwitch({ buff, selections, applied, blocked, shifter, itemName, ski
           />
           <BuffText buff={buff} level={level} castSet={castSetOf(buff, applied)} shifter={shifter} itemName={itemName} />
         </Label>
-        <BuffInfo buff={buff} level={level} skillIdOf={skillIdOf} />
+        <BuffInfo buff={buff} level={level} peekSkill={peekSkill} />
       </span>
       {on && <LevelControls buff={buff} selections={selections} level={level} onChange={onChange} />}
       {on && blocked !== null && <span className={BLOCKED_CLASS}>{blocked}</span>}
@@ -161,7 +166,7 @@ interface BuffChoiceGroupProps {
   readonly selections: readonly BuffSelection[];
   readonly applied: readonly AppliedBuff[];
   readonly itemName: ItemNamer;
-  readonly skillIdOf: SkillIdOf;
+  readonly peekSkill: PeekSkill;
   readonly onChange: (selections: readonly BuffSelection[]) => void;
 }
 
@@ -169,7 +174,7 @@ interface BuffChoiceGroupProps {
  * A single-choice group (own auras, shape-shifts): native radio buttons with a "None" option, so it can never show two
  * as on and the arrow keys move between them, as in any radio group
  */
-function BuffChoiceGroup({ choice, selections, applied, itemName, skillIdOf, onChange }: BuffChoiceGroupProps) {
+function BuffChoiceGroup({ choice, selections, applied, itemName, peekSkill, onChange }: BuffChoiceGroupProps) {
   const name = useId();
   const chosen = chosenInGroup(selections, choice);
   const radio = 'mt-0.5 size-4 shrink-0 accent-primary';
@@ -210,7 +215,7 @@ function BuffChoiceGroup({ choice, selections, applied, itemName, skillIdOf, onC
                   />
                   <BuffText buff={buff} level={level} castSet={castSetOf(buff, counted)} shifter itemName={itemName} />
                 </label>
-                <BuffInfo buff={buff} level={level} skillIdOf={skillIdOf} />
+                <BuffInfo buff={buff} level={level} peekSkill={peekSkill} />
               </span>
               {on && <LevelControls buff={buff} selections={selections} level={level} onChange={onChange} />}
             </li>
@@ -228,8 +233,8 @@ interface BuffsPanelProps {
   /** Why a switched-on buff does not count in the character's form ("Not counted: …"), else null */
   readonly blocked: (skillId: number) => string | null;
   readonly itemName: ItemNamer;
-  /** skills.txt row → `skill` id (each buff's (i) skill peek) */
-  readonly skillIdOf: SkillIdOf;
+  /** skills.txt row → `skill` id and hard points (each buff's (i) skill peek) */
+  readonly peekSkill: PeekSkill;
   readonly onChange: (selections: readonly BuffSelection[]) => void;
 }
 
@@ -238,7 +243,7 @@ interface BuffsPanelProps {
  * number. Off by default (the sheet is the unbuffed character); a switched-on buff recomputes every tab. Own auras and
  * shape-shifts are single choice (the engine counts one of each).
  */
-export function BuffsPanel({ available, selections, applied, blocked, itemName, skillIdOf, onChange }: BuffsPanelProps) {
+export function BuffsPanel({ available, selections, applied, blocked, itemName, peekSkill, onChange }: BuffsPanelProps) {
   const groups = buffGroups(available);
   const swapNote = swapCastNote(available);
   const shifter = canShapeShift(available);
@@ -292,7 +297,7 @@ export function BuffsPanel({ available, selections, applied, blocked, itemName, 
                           blocked={blocked(buff.skillId)}
                           shifter={shifter}
                           itemName={itemName}
-                          skillIdOf={skillIdOf}
+                          peekSkill={peekSkill}
                           onChange={onChange}
                         />
                       ))}
@@ -305,7 +310,7 @@ export function BuffsPanel({ available, selections, applied, blocked, itemName, 
                       selections={selections}
                       applied={applied}
                       itemName={itemName}
-                      skillIdOf={skillIdOf}
+                      peekSkill={peekSkill}
                       onChange={onChange}
                     />
                   ))}

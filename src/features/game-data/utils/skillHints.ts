@@ -4,10 +4,10 @@
  * named Lower Resist) links the skill its property's param names. Affix params are skills.txt `skill` ids; cube params
  * (enhance outcomes and recipes) are skills.txt rows, mapped by enhance.json `skills`.
  */
-import type { AffixMod, EnhanceBundle, EnhanceMod, SkillGrantHow, SkillHint } from '../engine/schema';
+import type { AffixMod, EnhanceBundle, EnhanceMod, SkillHint, SkillPropertyHow } from '../engine/schema';
 
 /** The properties that grant or cast a skill (bundleSkillDetails GRANT_PROPERTIES; the type keeps the two in step) */
-const SKILL_PROPERTIES: Readonly<Record<SkillGrantHow, true>> = {
+const SKILL_PROPERTIES: Readonly<Record<SkillPropertyHow, true>> = {
   skill: true,
   oskill: true,
   aura: true,
@@ -22,7 +22,7 @@ const SKILL_PROPERTIES: Readonly<Record<SkillGrantHow, true>> = {
   'takedmg-skill': true,
 };
 
-function isSkillProperty(code: string): code is SkillGrantHow {
+function isSkillProperty(code: string): code is SkillPropertyHow {
   return Object.hasOwn(SKILL_PROPERTIES, code);
 }
 
@@ -43,5 +43,8 @@ export function affixSkillHints(mods: readonly AffixMod[]): SkillHint[] {
 /** An enhance outcome's or recipe's skill properties (param = a skills.txt row, enhance.json `skills` maps it) */
 export function enhanceSkillHints(mods: readonly EnhanceMod[], skills: EnhanceBundle['skills']): SkillHint[] {
   if (skills === undefined) return [];
-  return hintsOf(mods.map((mod) => ({ code: mod.code, id: mod.param === null ? null : skills[mod.param] })));
+  // An own key only: a param is any cell text ("constructor" must not reach the prototype)
+  return hintsOf(
+    mods.map((mod) => ({ code: mod.code, id: mod.param !== null && Object.hasOwn(skills, mod.param) ? skills[mod.param] : null }))
+  );
 }

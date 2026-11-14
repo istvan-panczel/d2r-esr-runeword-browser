@@ -4,13 +4,13 @@
  * Aura, Lower Resist / Lower Resist Aura); the property's param names the one skill. Bundles carry these ids next to
  * their lines where the renderer has no other way to tell same-name skills apart.
  */
-import type { SkillHint, SkillGrantHow } from '../engine/schema.ts';
+import type { SkillHint, SkillPropertyHow } from '../engine/schema.ts';
 import { GRANT_PROPERTIES } from './bundleSkillDetails.ts';
 
 const SKILL_PROPERTIES: ReadonlySet<string> = new Set(GRANT_PROPERTIES);
 
 /** A property that grants or casts a skill (its param names the skill) */
-export function isSkillProperty(code: string): code is SkillGrantHow {
+export function isSkillProperty(code: string): code is SkillPropertyHow {
   return SKILL_PROPERTIES.has(code);
 }
 

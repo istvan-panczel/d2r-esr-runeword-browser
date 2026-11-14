@@ -33,7 +33,9 @@ export function MasteryEffectText({
     <div className="space-y-0.5">
       <p className="font-medium">
         {single ? (
-          <SkillNameLink id={effect.skills[0]}>{effect.heading}</SkillNameLink>
+          <SkillNameLink id={effect.skills[0]} focusable>
+            {effect.heading}
+          </SkillNameLink>
         ) : (
           <>
             {effect.heading}
@@ -43,7 +45,9 @@ export function MasteryEffectText({
                 {effect.skills.map((id, i) => (
                   <span key={id}>
                     {i > 0 && ', '}
-                    <SkillNameLink id={id}>{skillNames[id] ?? id}</SkillNameLink>
+                    <SkillNameLink id={id} focusable>
+                      {skillNames[id] ?? id}
+                    </SkillNameLink>
                   </span>
                 ))}
                 {')'}
