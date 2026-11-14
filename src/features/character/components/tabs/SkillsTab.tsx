@@ -1,11 +1,11 @@
-import { Link } from 'react-router-dom';
 import { GameDataError } from '@/features/game-data/components/GameDataError';
 import { GameDataLoading } from '@/features/game-data/components/GameDataLoading';
 import type { SkillDetail } from '@/features/game-data/engine/schema';
 import { useGameData } from '@/features/game-data/hooks/useGameData';
 import { classTree, classView, skillPointTotals } from '@/features/builds/utils/skillTree';
 import { SkillIcon } from '@/features/skills/components/SkillIcon';
-import { buildSkillsView, skillPageUrl, type SkillsView } from '@/features/skills/utils/skills';
+import { SkillNameLink } from '@/features/skills/components/SkillLink';
+import { buildSkillsView, type SkillsView } from '@/features/skills/utils/skills';
 import { cn } from '@/lib/utils';
 import { handSkillRows, hardSkillPoints, hotkeyRows, skillNames, type SkillBindingRow } from '../../engine/characterSheet';
 import type { CharacterSheet } from '../../engine/sheet/types';
@@ -27,16 +27,31 @@ interface SkillsTabProps {
 
 const LINK_CLASS = 'font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary';
 
-function SkillName({ detail, name }: { readonly detail: SkillDetail | undefined; readonly name: string }) {
+/** A skill's icon and name, linked to the Skills page at the character's level of it (`level`) with the skill peek */
+function SkillName({
+  detail,
+  name,
+  level,
+  hardPoints,
+}: {
+  readonly detail: SkillDetail | undefined;
+  readonly name: string;
+  /** The skill's level with every bonus (the Skills page and the peek open at it); omitted: no level shown */
+  readonly level?: number;
+  /** The character's hard points in it (the peek's values use them, as the sheet does; 0 for an item-granted skill) */
+  readonly hardPoints: number;
+}) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <SkillIcon icon={detail?.icon} size={24} />
       {detail === undefined ? (
         <span className="min-w-0">{name}</span>
       ) : (
-        <Link to={skillPageUrl(detail)} className={cn(LINK_CLASS, 'min-w-0')}>
-          {name}
-        </Link>
+        <span className="min-w-0">
+          <SkillNameLink id={detail.id} level={level} hardPoints={hardPoints} className={LINK_CLASS} focusable>
+            {name}
+          </SkillNameLink>
+        </span>
       )}
     </span>
   );
@@ -99,7 +114,7 @@ function HardPointsTable({ rows, levelOf }: { readonly rows: readonly PointsRow[
             return (
               <tr key={row.id} className="border-t">
                 <td className="py-1 pr-3">
-                  <SkillName detail={row.detail} name={row.name} />
+                  <SkillName detail={row.detail} name={row.name} level={level?.level ?? row.points} hardPoints={row.points} />
                   {parts !== '' && <span className="block pl-8 text-xs text-muted-foreground">{parts}</span>}
                 </td>
                 <td className="py-1 pr-3 align-top text-muted-foreground">{row.tab}</td>
@@ -144,7 +159,12 @@ function GrantedSkills({
           const id = skillIds.at(skill.skillId);
           return (
             <li key={skill.skillId} className="flex items-center justify-between gap-3">
-              <SkillName detail={id === undefined || id === '' ? undefined : view.byId.get(id)} name={skill.name} />
+              <SkillName
+                detail={id === undefined || id === '' ? undefined : view.byId.get(id)}
+                name={skill.name}
+                level={skill.level}
+                hardPoints={0}
+              />
               <span className="inline-flex items-center gap-1 font-medium tabular-nums">
                 Level {NUMBER_FORMAT.format(skill.level)}
                 <StatusMark status={skill.status ?? 'verified'} />
@@ -161,10 +181,16 @@ function BindingList({
   rows,
   view,
   empty,
+  levelOf,
+  hardPoints,
 }: {
   readonly rows: readonly SkillBindingRow[];
   readonly view: SkillsView;
   readonly empty: string;
+  /** The skill's level from the computed sheet; null while it loads (no level then) */
+  readonly levelOf: LevelOf | null;
+  /** Hard points by skill id */
+  readonly hardPoints: Readonly<Record<string, number>>;
 }) {
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
@@ -172,7 +198,12 @@ function BindingList({
       {rows.map((row) => (
         <li key={row.key} className="flex items-center gap-3">
           <span className="w-20 shrink-0 text-xs text-muted-foreground">{row.label}</span>
-          <SkillName detail={row.skillId === null ? undefined : view.byId.get(row.skillId)} name={row.name} />
+          <SkillName
+            detail={row.skillId === null ? undefined : view.byId.get(row.skillId)}
+            name={row.name}
+            level={row.skillId === null ? undefined : levelOf?.(row.skillId)?.level}
+            hardPoints={row.skillId === null ? 0 : (hardPoints[row.skillId] ?? 0)}
+          />
         </li>
       ))}
     </ul>
@@ -199,6 +230,7 @@ export function SkillsTab({ character }: SkillsTabProps) {
   const totals = skillPointTotals(hard.byId, tree);
   const sheet = sheetState.status === 'ready' ? sheetState.sheet : null;
   const levels = sheet === null ? new Map<string, SkillBonus>() : skillBonusById(sheet, skillIds);
+  const levelOf: LevelOf | null = sheet === null ? null : (id) => levels.get(id);
   const bonusRows =
     sheet === null
       ? []
@@ -254,10 +286,7 @@ export function SkillsTab({ character }: SkillsTabProps) {
           <h3 id="character-hard-points" className="font-semibold">
             Skill levels
           </h3>
-          <HardPointsTable
-            rows={pointsRows(view, character.className, hard.byId)}
-            levelOf={sheet === null ? null : (id) => levels.get(id)}
-          />
+          <HardPointsTable rows={pointsRows(view, character.className, hard.byId)} levelOf={levelOf} />
           {hard.unmapped.length > 0 && (
             <p className="text-xs text-muted-foreground">
               Not in the current data: {hard.unmapped.map(({ row, points }) => `${names(row)} (${String(points)})`).join(', ')}.
@@ -284,11 +313,23 @@ export function SkillsTab({ character }: SkillsTabProps) {
             </h3>
             <div className="space-y-1">
               <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Mouse buttons</h4>
-              <BindingList rows={handSkillRows(character, names, skillIds)} view={view} empty="None set." />
+              <BindingList
+                rows={handSkillRows(character, names, skillIds)}
+                view={view}
+                empty="None set."
+                levelOf={levelOf}
+                hardPoints={hard.byId}
+              />
             </div>
             <div className="space-y-1">
               <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Hotkeys</h4>
-              <BindingList rows={hotkeyRows(character, names, skillIds)} view={view} empty="No hotkeys set." />
+              <BindingList
+                rows={hotkeyRows(character, names, skillIds)}
+                view={view}
+                empty="No hotkeys set."
+                levelOf={levelOf}
+                hardPoints={hard.byId}
+              />
             </div>
           </section>
         </div>

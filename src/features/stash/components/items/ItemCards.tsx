@@ -1,6 +1,7 @@
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
 import { TierBadge } from '@/features/game-data/components/TierBadge';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
+import type { SkillRefItem } from '@/features/skills/utils/skillRefs';
 import { cn } from '@/lib/utils';
 import { kindLabel, type ItemRow } from '../../engine/items/allItems';
 import { formatLocation } from '../../engine/locations';
@@ -27,14 +28,32 @@ export function ItemCards({ rows }: ItemCardsProps) {
   );
 }
 
-function Lines({ lines, className }: { readonly lines: readonly string[]; readonly className?: string }) {
+/** The item the stat lines belong to, for same-name skill lines: its unique, set item or runeword / gemword */
+function skillItemOf(row: ItemRow): SkillRefItem | undefined {
+  const { unique, setItem, runeword } = row.info;
+  if (unique !== null) return { kind: 'unique', name: unique.name };
+  if (setItem !== null) return { kind: 'set', name: setItem.name };
+  if (runeword !== null) return { kind: runeword.gemword === true ? 'gemword' : 'runeword', name: runeword.name };
+  return undefined;
+}
+
+function Lines({
+  lines,
+  className,
+  item,
+}: {
+  readonly lines: readonly string[];
+  readonly className?: string;
+  /** The lines' item (skill names of same-name skills); omit for socketed items */
+  readonly item?: SkillRefItem;
+}) {
   if (lines.length === 0) return null;
   return (
     <ul className={cn('space-y-0.5', className)}>
       {lines.map((line, index) => (
         // Lines can repeat (two "+1 to All Skills" sources), so the index is part of the key
         <li key={`${String(index)}:${line}`}>
-          <SkillRefText line={line} />
+          <SkillRefText line={line} item={item} />
         </li>
       ))}
     </ul>
@@ -44,6 +63,7 @@ function Lines({ lines, className }: { readonly lines: readonly string[]; readon
 /** One item's tooltip-style card: the "Show all item information" cards, the item table's hover peek, the character page (`where` replaces the stash place) */
 export function ItemCard({ row, className, where }: { readonly row: ItemRow; readonly className?: string; readonly where?: string }) {
   const { text } = row;
+  const item = skillItemOf(row);
   const facts = [kindLabel(row), row.item.level === null ? null : `Item level ${String(row.item.level)}`].filter((fact) => fact !== null);
   return (
     <article className={cn('flex h-full flex-col gap-2 rounded-xl border bg-card p-3 text-center text-sm shadow-sm', className)}>
@@ -54,8 +74,8 @@ export function ItemCard({ row, className, where }: { readonly row: ItemRow; rea
         {row.info.set !== null && <span className={cn('text-xs', SET_LINE_CLASS)}>{row.info.set.name}</span>}
       </header>
       <Lines lines={text.base} />
-      <Lines lines={text.stats} className={STAT_LINE_CLASS} />
-      {text.runeword.length > 0 && <Lines lines={text.runeword} className={STAT_LINE_CLASS} />}
+      <Lines lines={text.stats} className={STAT_LINE_CLASS} item={item} />
+      {text.runeword.length > 0 && <Lines lines={text.runeword} className={STAT_LINE_CLASS} item={item} />}
       {row.socketed.length > 0 && (
         <div className="space-y-1 border-t pt-2">
           <p className="text-xs text-muted-foreground">Socketed with</p>
@@ -74,7 +94,7 @@ export function ItemCard({ row, className, where }: { readonly row: ItemRow; rea
           {text.setBonuses.map((bonus, index) => (
             <div key={`${String(index)}:${String(bonus.pieces)}`}>
               {bonus.pieces !== null && <p className="text-xs text-muted-foreground">({bonus.pieces} items)</p>}
-              <Lines lines={bonus.lines} className={SET_LINE_CLASS} />
+              <Lines lines={bonus.lines} className={SET_LINE_CLASS} item={item} />
             </div>
           ))}
         </div>

@@ -11,9 +11,10 @@ const SkillPeekHost = lazy(async () => {
 });
 
 /**
- * The skill and modifier peek of every page (app shell): wraps the page, finds skill names and modifier lines in item
- * lines (`SkillRefText`) by event delegation and shows one shared popover for them (useSkillRefPeek). Renders no popover
- * until a name is used, and none after the page changed (a peek belongs to the page its name is on).
+ * The skill and modifier peek of every page (app shell): wraps the whole shell (page, header, terror zone widget), finds
+ * skill names (`SkillRefText`, `SkillNameLink`, `SkillInfoButton`) and modifier lines by event delegation and shows one
+ * shared popover for them (useSkillRefPeek). Renders no popover until a name is used, and none after the page changed
+ * (a peek belongs to the page its name is on).
  */
 export function SkillPeekLayer({ children }: { readonly children: ReactNode }) {
   const { pathname, search } = useLocation();

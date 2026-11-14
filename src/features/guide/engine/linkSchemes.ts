@@ -18,6 +18,7 @@ export const LINK_SCHEMES = [
   'page',
   'docs',
   'dropfinder',
+  'skill',
 ] as const;
 export type LinkScheme = (typeof LINK_SCHEMES)[number];
 

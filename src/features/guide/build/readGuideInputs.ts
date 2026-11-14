@@ -7,6 +7,7 @@ import type {
   CraftingBundle,
   GameDataManifest,
   ModifiersBundle,
+  SkillDetailsBundle,
   SourcesBundle,
   TxtRunewordsBundle,
   TypesBundle,
@@ -62,6 +63,7 @@ export function readGameDataInputs(gameDataDir: string, sourcesFile: string): Ga
     modifiers: readJson(join(gameDataDir, 'modifiers.json'), hint) as ModifiersBundle,
     crafting: readJson(join(gameDataDir, 'crafting.json'), hint) as CraftingBundle,
     mapBosses: (readJson(join(gameDataDir, 'areas.json'), hint) as AreasBundle).mapBosses,
+    skills: (readJson(join(gameDataDir, 'skilldetails.json'), hint) as SkillDetailsBundle).skills.map(({ id, name }) => ({ id, name })),
   };
 }
 

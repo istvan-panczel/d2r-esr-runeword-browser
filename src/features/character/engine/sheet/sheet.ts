@@ -356,6 +356,9 @@ function compute(
         kind: 'passive',
         label: data.skillName(state.id),
         skill: state.id,
+        skillId: skill.row.id,
+        skillLevel: state.level,
+        skillHard: state.hard,
         stats: passiveStats(data, skill, state.level, state.hard, ctx),
       });
     }
@@ -423,8 +426,9 @@ function compute(
       }
       // A buff cast on the other set: its columns read that set's stats and levels at the time of the cast
       const castCtx = castSet === undefined || swap === undefined ? ctx : { ...swap.ctx, unsupported };
-      const stats = buffStats(data, skill, level, state?.hard ?? 0, castCtx);
-      buffContributions.push({ kind: 'buff', label, skill: skill.n, stats });
+      const hard = state?.hard ?? 0;
+      const stats = buffStats(data, skill, level, hard, castCtx);
+      buffContributions.push({ kind: 'buff', label, skill: skill.n, skillId: skill.row.id, skillLevel: level, skillHard: hard, stats });
       const record: Record<string, number> = {};
       const dropped: string[] = [];
       for (const [id, inner] of stats) {
@@ -446,7 +450,17 @@ function compute(
       const stats = auraStats(data, skill, level, 0, ctx);
       mergeInto(stats, passiveStats(data, skill, level, 0, hardCtx));
       const kind = owner.kind === 'what-if' || owner.kind === 'ascendancy' ? owner.kind : 'item-aura';
-      next.push({ kind, label: `${data.skillName(skill.n)} (${owner.label})`, item: owner.item, skill: skill.n, stats });
+      next.push({
+        kind,
+        label: `${data.skillName(skill.n)} (${owner.label})`,
+        item: owner.item,
+        skill: skill.n,
+        skillId: skill.row.id,
+        skillLevel: level,
+        // An aura from an item or a what-if entry: evaluated without hard points (auraStats … 0)
+        skillHard: 0,
+        stats,
+      });
     }
     next.push(...buffContributions);
     const nextDerived = derive(character, data, base, [...fixed, ...next]);
@@ -576,6 +590,9 @@ function sourcesOf(c: Computed, ids: readonly number[], scale = 1): SheetSource[
     const source: SheetSource = { kind: contribution.kind, label: contribution.label, value: amount / scale };
     if (contribution.item !== undefined) source.item = contribution.item;
     if (contribution.skill !== undefined) source.skill = contribution.skill;
+    if (contribution.skillId !== undefined) source.skillId = contribution.skillId;
+    if (contribution.skillLevel !== undefined) source.skillLevel = contribution.skillLevel;
+    if (contribution.skillHard !== undefined) source.skillHard = contribution.skillHard;
     sources.push(source);
   }
   const perLevel = ids.reduce((sum, id) => sum + sumStat(c.derived.perLevel, id), 0);

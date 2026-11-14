@@ -85,6 +85,15 @@ describe('parseModifierContent', () => {
 });
 
 describe('tokenizeInline', () => {
+  it('reads skill: links (a skill id or name, spaces allowed)', () => {
+    expect(tokenizeInline('Kills by [Holy Fire](skill:Holy Fire) count [ESR config]')).toEqual([
+      { type: 'text', text: 'Kills by ' },
+      { type: 'link', text: 'Holy Fire', href: 'skill:Holy Fire' },
+      { type: 'text', text: ' count ' },
+      { type: 'tag', tag: { kind: 'esr-config' } },
+    ]);
+  });
+
   it('splits code, bold, links and source tags', () => {
     expect(
       tokenizeInline('Cap `75` **hard** [Vanilla, D2MOO x.cpp:1]. See [maxroll](https://maxroll.gg/a) [Community 3.9] [ESR files]')

@@ -28,6 +28,7 @@ import {
   type VesselTier,
   type VesselTransform,
 } from '../engine/schema.ts';
+import { skillRowIds, type SkillIdOf } from './skillHints.ts';
 import type { ModsRenderer } from './bundleRunewords.ts';
 import type { Perk } from './cube/perks.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
@@ -48,6 +49,8 @@ export interface EnhanceContext {
   renderMods: ModsRenderer;
   /** The specialisation perk of an itemstatcost id (cube/perks.ts), null for other stats; omitted: no perks */
   perkOf?: (statId: number) => Perk | null;
+  /** skills.txt row / name → `skill` id (the bundle's `skills` map for the skill peek); omitted: no map */
+  skillIdOf?: SkillIdOf;
 }
 
 export interface EnhanceBuildResult {
@@ -875,6 +878,20 @@ export function buildEnhanceBundle(tables: EnhanceTables, ctx: EnhanceContext): 
       vesselTransforms: vessel.transforms,
       standardOfHeroes: standard.standardOfHeroes,
       standardOfHeroesOutcomes: standard.outcomes,
+      ...(ctx.skillIdOf === undefined
+        ? {}
+        : {
+            skills: skillRowIds(
+              [
+                ...corruption.outcomes.flatMap((outcome) => [outcome, ...(outcome.variants ?? [])]),
+                ...anointment.outcomes,
+                ...(sanctification?.outcomes ?? []),
+                ...vessel.recipes,
+                ...standard.outcomes,
+              ].flatMap((bonus) => bonus.mods),
+              ctx.skillIdOf
+            ),
+          }),
     },
     warnings: [...warnings],
   };

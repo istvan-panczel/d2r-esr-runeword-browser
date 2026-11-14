@@ -2,7 +2,14 @@ import { Link } from 'react-router-dom';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
 import { MasteryRecipe } from '@/features/game-data/components/MasteryParts';
 import { useMasteries } from '@/features/game-data/hooks/useMasteries';
-import { anyWeaponPerkText, MASTERY_GUIDE_PATH, masteryBasesUrl, WEAPON_MASTERIES_PATH } from '@/features/game-data/utils/masteries';
+import { SkillMentionText } from './SkillLink';
+import {
+  anyWeaponPerkText,
+  effectSkills,
+  MASTERY_GUIDE_PATH,
+  masteryBasesUrl,
+  WEAPON_MASTERIES_PATH,
+} from '@/features/game-data/utils/masteries';
 
 const LINK = 'font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary';
 
@@ -15,7 +22,7 @@ export function SkillMasteries({ skillId, skillName }: { readonly skillId: strin
   const index = useMasteries();
   const entries = index?.bySkill.get(skillId) ?? [];
   if (index === null || entries.length === 0) return null;
-  const { names } = index.bundle;
+  const { names, skillNames } = index.bundle;
 
   return (
     <section aria-label="Weapon mastery" className="space-y-1.5">
@@ -38,7 +45,10 @@ export function SkillMasteries({ skillId, skillName }: { readonly skillId: strin
                     <p className="text-xs text-muted-foreground">{effect.heading}</p>
                   )}
                   {effect.text.map((sentence) => (
-                    <p key={sentence}>{sentence}</p>
+                    <p key={sentence}>
+                      {/* The effect's other skills link (this card's own skill does not) */}
+                      <SkillMentionText text={sentence} skills={effectSkills(effect, skillNames).filter((skill) => skill.id !== skillId)} />
+                    </p>
                   ))}
                 </div>
               ))}

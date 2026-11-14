@@ -566,8 +566,17 @@ touch, screen readers' link lists and their link navigation), marked `aria-haspo
 (Radix `role="dialog"`) is named by the skill (`aria-label`). Keyboard users reach a skill through the Skills page or
 its search instead of the peek.
 
+The rule is about item lines (orchestrator decision 2026-11-14, within the owner's rule): low-count surfaces whose
+names were tab stops before or have no other way to the skill keep normal focusability (`focusable` on
+`SkillNameLink` / `SkillRefAnchor`; focus opens the peek, Enter follows the link): My Character's Skills tab, the
+Mercenaries card and table, the weapon mastery headings and skill lists, guide and content/modifiers `skill:` links, and
+the buffs' (i) buttons (`SkillInfoButton`, always a tab stop: it has no link to fall back on). Item lines, mastery
+effect sentences (the heading links the same skills), the cube / guide recipe outputs and My Character's "Where it
+comes from" rows stay out of the Tab order.
+
 **Templates** (whole line, case-insensitive, trailing footnote `*` marks allowed; nothing else is matched, so skill names
-in prose such as "Your Teleport now automatically casts …" stay plain text):
+in prose such as "Your Teleport now automatically casts …" stay plain text; an enhance line's own "(25% chance)", the
+chance the cube adds the property with, is matched without it and stays in the text):
 
 | Kind      | Template                                                          | Level shown                                                           |
 | --------- | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -582,18 +591,33 @@ when Taking Damage, when you Level Up (`hit-skill`, `att-skill`, `gethit-skill`,
 (descfunc 15 / 16 / 24 / 27 / 28). ESR's HTM pages print `+N to X (All Classes)` as the item's oskill and skill levels
 summed (Reason: oskill 3 + skill 17 = "+20 to Soul Shiver"), so a plus line's level is never matched against the grants.
 
+**Curated stat lines** (`STAT_MENTIONS`, owner decision 2026-11-14): a short list of skill-specific stat strings that
+name one skill link it as a `mention` (no level: the peek shows level 20 for reference): "Increase Twister Count by
++N%", "Increase the bonuses granted by Blade Nova by N%", "+N Hatchet Flurry Axes", "Melee Attacks and Base Smite
+Damage +N", "Increase the Raise Skeletal Mage's Spell Level by N", "Increase Cataclysm's total damage and cooldown by
+N%", Strafe's two target / magic conversion lines and "Bonuses are based on your current Bone Armor / Shout of the
+Ancients level". Whole lines only, each with its exact skill id (the test checks every id and that one skill carries
+its name); a skill link wins over the modifier peek those lines would otherwise get. No automatic prose matching.
+
 **Names and ambiguity**: the name must equal a skilldetails.json skill name exactly (case-insensitive; a `Map` by
 lower-case name). Non-skill targets ("All Skills", "Fire Skills", "Trap Limit", "Random Class Skill", procs without a
 skilldesc row such as Annihilation) stay plain text. When several skills share the name (Amplify Damage / Amplify
 Damage Aura, Conduit / Conduit Proc, Holy Bolt / Holy Bolt Weapon Damage, Empowered Enchant × 6, …):
 
 1. a `(<Class> Only)` hint keeps that class's skill; a hint naming another class (or a non-class word) gives no link;
-2. the line's item (the renderer passes `{ kind, name }`, matched by kind + normalised name against the bundle's
+2. the exact skills the line's properties name (`hints`, `SkillHint` = skills.txt id + property, owner decision
+   2026-11-14): the one candidate a hint names with the line's property; several → no link. Sources: an affix's mods
+   (`param` = the skill id; `game-data/utils/skillHints.ts` `affixSkillHints`), an enhance outcome's or recipe's mods
+   (cubemain params are skills.txt rows; enhance.json `skills` maps row → id, `enhanceSkillHints`; also the builds'
+   crafting lines), a set's set-wide bonuses (sets.json `skills`, property groups such as Darien's Glory's
+   `darien-full-set` read) and a cube row's skill lines (cube.json `outputSkills`). A hint never changes a line that
+   already links (the integration test checks every bundle line);
+3. the line's item (the renderer passes `{ kind, name }`, matched by kind + normalised name against the bundle's
    `items`): the one candidate that item grants the same way (`aura`, `charged`, the event property, `skill` / `oskill`);
    several → no link;
-3. without the item (or when it grants none of them, e.g. ESR's random auras): the one candidate any item grants the same
+4. without the item (or when it grants none of them, e.g. ESR's random auras): the one candidate any item grants the same
    way at that level (and chance; plus lines: any level);
-4. otherwise no link. A wrong link is worse than none.
+5. otherwise no link. A wrong link is worse than none.
 
 **Data**: the first `SkillRefText` that renders starts loading skilldetails.json on idle (`requestIdleCallback`,
 3 s timeout; 1 s timer without it), cached for the page's lifetime (`hooks/useSkillRefIndex.ts`); lines render as plain
@@ -604,7 +628,35 @@ first peek opens without a "Loading…" step; skillcalc.json loads with the firs
 calculator); it copies their route, params and default / max level, and the test checks the copies. Matching costs ~1 µs
 per line (32k fixture lines in ~22 ms).
 
-**One popover, shared with the modifier peek**: `SkillPeekLayer` (mounted once in `AppLayout` around the routed page)
+**Skills named by id** (`components/SkillLink.tsx`): outside item lines the page knows the exact skill, so it links it
+directly. `SkillNameLink { id, level?, hardPoints?, className?, focusable? }` (one shared anchor, `SkillRefAnchor`, with
+SkillRefText) opens the Skills page at the level shown and the peek there: reference kind `level` (`namedSkillRef`: one
+level or the [min, max] of several; the peek says "Level N" and shows values "At level N", a range at its highest,
+"(the highest shown)"); no level → `mention` (level 20 for reference). **Hard points** (`SkillRef.hardPoints`,
+`skillRefHardPoints`): item grants (aura, charges, chance to cast) evaluate with 0; a `level` reference with the hard
+points it carries, so the peek matches the page: My Character passes the character's own points (the Skills tab's
+points, the sheet's `state.hard` for passives and buffs, as `sheet.ts` `passiveStats` / `buffStats` use; 0 for item
+auras and item-granted skills), Mercenaries the band level (the game assigns hireling.txt's skill level as the skill's
+base level: D2MOO D2Skills.cpp `SKILLS_AssignSkill` sets `nSkillLevel`, what `blvl` reads; merc Battle Orders at 10 →
+duration 320 s, not 230 s). Without hard points (`+N` lines, mentions) the calculator's default applies (the level up to
+the skill's hard-point cap). The Skills page's URL has no hard-point parameter, so "Open in Skills" shows the level with
+the default hard points: a character with fewer hard points than the cap (levels from items) sees other values there
+(`skillPeekValues.test.ts` pins Critical Strike 25 with 20 hard points +64% / with 0 +40%, merc Battle Orders). Plain text once the skill names are loaded when the id is not a
+skilldetails.json skill (Attack, Kick, procs without a skilldesc row). `SkillInfoButton` is the same anchor as a small
+(i) button, for a name inside a switch's `<label>` (a link there would toggle the switch): hover, click or tap opens the
+peek (a button anchor has no link to follow). `SkillMentionText { text, skills }` links only the given skills' names in
+a sentence (`findSkillMentions`: whole words, case-sensitive, longest first); `OutputDetailsText` links the skill lines
+of a recipe output's parenthesised details ("The same item (Level 10 Blessed Aim Aura When Equipped)",
+`splitOutputDetails`); `SkillTargetLink` resolves a hand-written `skill:` target. The hand-written `skill:` link scheme
+(`[Teleport](skill:Teleport)`, `utils/skillTargets.ts`: a skilldetails.json id, or a name only one skill carries; an id
+that is also a name several skills share, such as the curse "Lower Resist" next to Lower Resist Aura, resolves with a
+warning unless written `skill:id:Lower Resist`) is
+used by the guide notes (resolved at build time, docs/features/GUIDE.md) and content/modifiers/*.md
+([MODIFIERS.md](./MODIFIERS.md) "Content"); `npm run game-data:generate` lists unresolved targets as manifest warnings
+and `scripts/lib/skillLinkContent.test.ts` pins the reviewed links.
+
+**One popover, shared with the modifier peek**: `SkillPeekLayer` (mounted once in `AppLayout` around the whole shell:
+the routed page, the header, the terror zone widget and the drawers; it was the routed page only until 2026-11-14)
 delegates pointer / focus / click events from anchors marked `data-skill-ref` (the reference as JSON,
 `utils/skillRefData.ts`) or `data-mod-ref` (a modifier line, `features/modifiers/utils/modifierRefData.ts`; a `PeekRef`
 union `{ type: 'skill' | 'modifier', ref }`) and renders one shared `PeekPopover` (`hooks/useSkillRefPeek.ts`, the
@@ -612,33 +664,56 @@ stash table's useItemPeek pattern) through the lazy `SkillPeekHost`, which lazy-
 `ModifierPeekCard`. `SkillRefText` renders both: a line whose skill name resolves links the name; otherwise a whole line
 that is a modifier template links the line (fainter underline). Everything below applies to both; see
 [MODIFIERS.md](./MODIFIERS.md) "Modifier peek".
-Anchors inside another popover (the stash table's item peek) keep only their link. Inside a `<form>` (the build editor)
+Anchors inside another popover (the stash table's item peek) keep only their link, unless that popover's content is
+marked `data-skill-peeks` (`NESTED_PEEKS_ATTRIBUTE`): My Character's click-opened "Where it comes from" popover, which
+stays open while its peek is used (`onInteractOutside` ignores `isInSkillPeek` targets; the peek's content is marked
+`data-skill-peek-card`). Modal dialogs (the loot filter browsers, the global search) are not handled: the peek would
+open outside the dialog's focus trap, so no anchor is placed there. Inside a `<form>` (the build editor)
 a click, tap or Enter opens the peek instead of navigating, so edits are not lost, and the peek's "Open in Skills"
 link opens a new tab (`target="_blank"`). Ctrl / Cmd / Shift / Alt clicks and other mouse buttons are never
 intercepted (open in a new tab or window). A peek belongs to the page (path + query) its name was picked on: after a
 navigation (Enter on a name, a tap on the peek's link) it is not rendered, and Radix `hideWhenDetached` hides it while
 its name is scrolled out or removed from the page.
 
-**Surfaces** (item context passed where known):
+**Surfaces** (item context or exact skills passed where known):
 
-| Surface                                                                                   | Item context                  |
-| ----------------------------------------------------------------------------------------- | ----------------------------- |
-| Runewords / gemwords (`RecipeAffixes`: bonuses, gemword random pools; also builds, guide) | runeword / gemword name       |
-| Socketable bonuses on runeword / gemword cards, Socketables page                          | none                          |
-| Uniques (`HtmUniqueItemCard`: Uniques page, builds, guide, stash coupons), Mythicals      | unique name                   |
-| Sets page: item lines and item partial bonuses (`BonusLines`); set-wide boxes             | set item name; set-wide: none |
-| Builds: saved snapshots (`ItemRefDisplay`), set item cards, set bonus summaries           | snapshot / set item name      |
-| Stash item cards (`ItemCards` Lines, also the item table's peek)                          | none (exact rolled levels)    |
-| Ascendancy tier bonuses                                                                   | none                          |
-| Affixes (`AffixCard`), Enhance / Cube outputs (`BonusLines`)                              | none                          |
+| Surface                                                                                                    | Item context / exact skills                       |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Runewords / gemwords (`RecipeAffixes`: bonuses, gemword random pools; also builds, guide)                  | runeword / gemword name                           |
+| Socketable bonuses on runeword / gemword cards, Socketables page                                           | none                                              |
+| Uniques (`HtmUniqueItemCard`: Uniques page, builds, guide, stash coupons), Mythicals                       | unique name                                       |
+| Sets page: item lines and item partial bonuses (`BonusLines`); set-wide boxes                              | set item name; set-wide: sets.json `skills`       |
+| Builds: saved snapshots (`ItemRefDisplay`), set item cards, set bonus summaries                            | snapshot / set item name; set-wide: `skills`      |
+| Builds: crafting annotations (`CraftsDisplay`, one line each)                                              | the outcome's mods (enhance.json `skills`)        |
+| Stash and My Character item cards (`ItemCards` Lines, also the item table's peek)                          | the item's unique / set item / runeword / gemword |
+| Ascendancy tier bonuses (Ascendancies page, My Character `AscendancySummary`)                              | none                                              |
+| Affixes (`AffixCard`)                                                                                      | the affix's mods                                  |
+| Enhance outcomes and Vessel recipes (`BonusLines`)                                                         | the outcome's mods                                |
+| Cube outputs: raw recipes' bonus lines; merged rows' skill lines (`outputSkillLines`, split at build time) | none; `outputSkills`                              |
+| Best Base "Game-file stats" (`BestBaseScreen` `GameFileStats`)                                             | the runeword                                      |
+| Mercenaries skills (card and table, `MercenarySkillName`)                                                  | exact id, the bands' levels                       |
+| My Character Skills tab (skill levels, granted by items, mouse buttons and hotkeys)                        | exact id, the skill's level                       |
+| My Character "Where it comes from" (passives, item auras, buffs: `SheetParts`)                             | exact id, the level counted                       |
+| My Character buffs (`BuffsPanel`: an (i) button next to each switch label)                                 | exact id, the buff's level                        |
+| Weapon mastery names and effect sentences (Weapon Masteries page, Bases, the Skills page's About tab)      | exact ids (the effect's skills)                   |
+| Guide notes (`skill:` links) and recipe block outputs (`OutputDetailsText`); content/modifiers (`skill:`)  | exact id; none                                    |
 
-Not covered: base automods (`BaseCard` joins the lines with " · "), the loot filter browsers, the cube's "Magic item of
-the same type (…)" and "The same item (Level 10 Blessed Aim Aura When Equipped)" outputs (the skill line is
-parenthesised inside another text, not a whole-line template) and guide prose. Fixture numbers (ESR 3.3 HTM pages): runewords
-924 linked lines, uniques 1606, gemwords 936, mythicals 83, ascendancies 15; every line whose template names a known
-skill is linked except Lich King's Essence "+(5 to 15) To Empowered Enchant" (it grants all six variants). Checked
-against skilldetails.json grants: every linked chance-to-cast / charges line and all but ESR's random auras (Ars
-Tor'Baalos) match a grant of that item with the same property, level and chance.
+Not covered: base automods (`BaseCard` joins the lines with " · "; 179 lines, none names a skill: "+1 to Bow and
+Crossbow Skills" is a tab), the loot filter browsers and pickers and the global search (modal dialogs, see above), the
+Skills page's synergy / prerequisite / combo buttons (they select the skill in the card; owner decision 2026-11-14: no
+peek), the skill trees' tiles, builds' "Other skills" and free-text notes, patch notes and their item-change reports,
+campaign map monster abilities (monster copies) and other prose (no automatic prose matching). Still plain on purpose:
+lines whose skill has no skilldetails.json entry (Venom Veil, Fury of Creation, Cold Enhanced Fury, Arcane Poison Nova,
+the cube's "+(10 to 20) to Raise Kor'nac") and Lich King's Essence "+(5 to 15) To Empowered Enchant" (all six
+variants).
+
+**Linked lines** (ESR 3.3.04; `utils/skillRefs.integration.test.ts` pins them, an ESR update that moves them is reviewed
+and re-pinned): HTM pages: uniques 1,613, mythicals 83, runewords 1,664 (all affix rows), gemwords 1,508, ascendancies
+15; of these 75 are curated stat lines. Bundles (without / with exact skills): affixes 689 / 718, anointments 3,415 /
+3,506, Vessel recipes 285 / 305, corruptions 1 / 1, set-wide bonuses 80 / 88, cube skill lines 40 / 41; set items 202,
+Best Base game-file stats 911, My Character ascendancy lines 15, the guide's recipe outputs 12, mastery sentences 10
+mentions, mercenary skills 70. Checked against skilldetails.json grants: every linked chance-to-cast / charges line and
+all but ESR's random auras (Ars Tor'Baalos) match a grant of that item with the same property, level and chance.
 
 ## Code
 
@@ -669,6 +744,8 @@ src/features/skills/
   hooks/useSkillRefPeek.ts         the delegated peek of skill names and modifier lines in item lines (PeekRef)
   components/SkillRefText.tsx      an item line with its skill name (data-skill-ref) or the whole modifier line
                                    (data-mod-ref) linked
+  components/SkillLink.tsx         the shared skill anchor (SkillRefAnchor), SkillNameLink (exact id + level),
+                                   SkillInfoButton, SkillSegments, SkillMentionText, OutputDetailsText, SkillTargetLink
   components/SkillPeekLayer.tsx    app-shell wrapper: delegation, lazy-loads the popover host with the first peek
   components/SkillPeekHost.tsx     the one shared PeekPopover (lazy chunk: Radix Popover; lazy skill / modifier card)
   components/SkillPeekCard.tsx     the peek's content (with the calculator)
@@ -677,6 +754,10 @@ src/features/skills/
                                    synergy texts, grant headline values, builds level (points + gear)
   utils/skillRefs.ts               item line templates → skill references, ambiguity rules, peek texts / level / URL
   utils/skillRefData.ts            the reference type and its data-skill-ref attribute form (no imports)
+  utils/skillTargets.ts            the `skill:` link scheme: resolve a target, read and check a markdown file's links
+src/features/game-data/utils/skillHints.ts   exact skills of affix / enhance mods (SkillRefText hints)
+src/features/game-data/build/skillHints.ts   build side: skillHintsOf (property groups), skillRowIds (enhance.json skills)
+scripts/lib/skillLinkContent.ts              the content files' skill: links → manifest warnings
 ```
 
 The builds feature imports the components, hooks and utils by deep path (`@/features/skills/components/SkillTile`);

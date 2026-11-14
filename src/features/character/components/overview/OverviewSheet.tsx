@@ -358,6 +358,11 @@ export function OverviewSheet({ character, state, itemName, onTab, onShowItem }:
           applied={sheet.buffs}
           blocked={(skillId) => blockedBuffText(sheet, skillId)}
           itemName={itemName}
+          peekSkill={(row) => {
+            const id = state.data.skill(row)?.row.id;
+            // The hard points the buff is evaluated with (sheet.ts: the skill's own points, 0 without any)
+            return id === undefined ? undefined : { id, hardPoints: sheet.skills.levels.find((entry) => entry.skillId === row)?.hard ?? 0 };
+          }}
           onChange={state.setBuffs}
         />
 

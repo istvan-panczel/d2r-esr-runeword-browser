@@ -173,6 +173,7 @@ function MergedRow({ row, icons }: { readonly row: CubeMergedRow; readonly icons
           {row.output}
         </Cell>
         <div className={cn(output !== null && UNDER_ICON)}>
+          {row.outputSkillLines !== undefined && <BonusLines lines={row.outputSkillLines} className="text-xs" hints={row.outputSkills} />}
           {row.outputLevel !== undefined && <p className="text-xs text-muted-foreground">{row.outputLevel}</p>}
           {row.dstoneCaps !== undefined && (
             <p className="text-xs text-muted-foreground" title="What this D-stoning adds in total before its cap condition stops it">

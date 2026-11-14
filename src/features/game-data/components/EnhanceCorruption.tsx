@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import type { EnhanceBundle } from '../engine/schema';
 import { brickSummary, filterCorruptionOutcomes, formatRate, missingQualities, qualityList } from '../utils/enhance';
 import { BonusLines, ComputedRate, NoMatches, Pills } from './EnhanceParts';
+import { enhanceSkillHints } from '../utils/skillHints';
 import { LIST_CARD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
 import { IngredientIcons } from './CellIcon';
 
@@ -91,7 +92,7 @@ export function EnhanceCorruption({ bundle, slot: slotId, search, onSlot }: Enha
                 #{outcome.roll}
               </span>
               <div className="min-w-0 space-y-1">
-                <BonusLines lines={outcome.lines} />
+                <BonusLines lines={outcome.lines} hints={enhanceSkillHints(outcome.mods, bundle.skills)} />
                 {outcome.variants?.map((variant) => (
                   <div key={variant.qualities.join(',')} className="text-xs text-muted-foreground">
                     <span>{qualityList(variant.qualities)}: </span>

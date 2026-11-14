@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { FILTER_URL_PARAM_KEYS } from '@/core/utils/filterUrlParams';
+import { SkillRefText } from '@/features/skills/components/SkillRefText';
 import { ToneBadge } from '@/features/stash/components/shared/ToneBadge';
 import { tiersText, type SheetAscendancy } from '../engine/sheet/ascendancy';
 
@@ -28,7 +29,7 @@ function TierBonuses({ ascendancy }: { readonly ascendancy: SheetAscendancy }) {
             </span>
             {lines.map((line) => (
               <span key={line} className="block pl-3">
-                {line}
+                <SkillRefText line={line} />
               </span>
             ))}
           </li>

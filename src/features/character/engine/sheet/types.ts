@@ -58,6 +58,13 @@ export interface SheetSource {
   item?: number;
   /** skills.txt row for passive, item-aura and buff sources */
   skill?: number;
+  /**
+   * skills.txt `skill` id (the skill peek's link), the level counted and the hard points it was evaluated with (the
+   * peek's values match the source's), for those sources
+   */
+  skillId?: string;
+  skillLevel?: number;
+  skillHard?: number;
 }
 
 export interface SheetValue {

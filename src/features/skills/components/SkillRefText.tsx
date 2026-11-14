@@ -3,14 +3,16 @@ import { useModifierRefIndex } from '@/features/modifiers/hooks/useModifierRefIn
 import { encodeModifierRef, MODIFIER_REF_ATTRIBUTE } from '@/features/modifiers/utils/modifierRefData';
 import { findModifierRef, modifierRefUrl } from '@/features/modifiers/utils/modifierRefs';
 import { useSkillRefIndex } from '../hooks/useSkillRefIndex';
-import { findSkillRefs, skillRefLevel, skillRefUrl, type SkillRefItem } from '../utils/skillRefs';
-import { encodeSkillRef, SKILL_REF_ATTRIBUTE } from '../utils/skillRefData';
+import { findSkillRefs, type SkillRefHints, type SkillRefItem } from '../utils/skillRefs';
+import { SkillSegments } from './SkillLink';
 
 interface SkillRefTextProps {
   /** One item property line */
   readonly line: string;
   /** The line's item (picks between same-name skills by what the item grants); omit when unknown */
   readonly item?: SkillRefItem;
+  /** The exact skills the line's properties name (affix / enhance mods, set-wide bonuses); omit when unknown */
+  readonly hints?: SkillRefHints;
 }
 
 /**
@@ -21,10 +23,10 @@ interface SkillRefTextProps {
  * modifier templates are loaded, and for every other line. The links are not tab stops (`tabIndex -1`): keyboard users
  * keep the item flow; see docs/features/SKILLS.md and MODIFIERS.md.
  */
-export function SkillRefText({ line, item }: SkillRefTextProps) {
+export function SkillRefText({ line, item, hints }: SkillRefTextProps) {
   const index = useSkillRefIndex();
   const modifiers = useModifierRefIndex();
-  const segments = index === null ? null : findSkillRefs(line, index, item);
+  const segments = index === null ? null : findSkillRefs(line, index, item, hints);
   if (index === null || segments === null) {
     const modifier = modifiers === null ? null : findModifierRef(line, modifiers);
     if (modifier === null) return line;
@@ -42,23 +44,5 @@ export function SkillRefText({ line, item }: SkillRefTextProps) {
       </Link>
     );
   }
-  return segments.map((segment, i) => {
-    const key = `${String(i)}:${segment.text}`;
-    const skill = segment.ref === undefined ? undefined : index.byId.get(segment.ref.id);
-    if (segment.ref === undefined || skill === undefined) return <span key={key}>{segment.text}</span>;
-    const { urlLevel } = skillRefLevel(segment.ref, skill);
-    return (
-      <Link
-        key={key}
-        to={skillRefUrl(skill, urlLevel)}
-        {...{ [SKILL_REF_ATTRIBUTE]: encodeSkillRef(segment.ref) }}
-        // Not a tab stop (a uniques page has ~1,500 of these); still a link for pointers and screen readers' link lists
-        tabIndex={-1}
-        aria-haspopup="dialog"
-        className="underline decoration-current/50 decoration-dotted underline-offset-2 hover:decoration-solid"
-      >
-        {segment.text}
-      </Link>
-    );
-  });
+  return <SkillSegments segments={segments} index={index} />;
 }

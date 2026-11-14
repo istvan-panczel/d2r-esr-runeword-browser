@@ -6,6 +6,7 @@ import { VESSEL_COMPLETION, filterVesselRecipes, filterVesselTransforms, materia
 import { CELL_ICON_SIZE, IconList } from './CellIcon';
 import { ItemIcon } from './ItemIcon';
 import { BonusLines, NoMatches, Pills } from './EnhanceParts';
+import { enhanceSkillHints } from '../utils/skillHints';
 import { LIST_CARD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
 
 interface EnhanceVesselProps {
@@ -97,7 +98,7 @@ function VesselTierList({ bundle, tier, search }: { readonly bundle: EnhanceBund
                     pool.
                   </p>
                 ) : (
-                  <BonusLines lines={recipe.lines} />
+                  <BonusLines lines={recipe.lines} hints={enhanceSkillHints(recipe.mods, bundle.skills)} />
                 )}
               </div>
             </li>

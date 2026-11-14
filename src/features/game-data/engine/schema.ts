@@ -643,6 +643,11 @@ export interface EnhanceBundle {
     once: boolean;
   };
   standardOfHeroesOutcomes: StandardOfHeroesOutcome[];
+  /**
+   * skills.txt row → `skill` id of every skill property param the outcomes and recipes use (cubemain names skills by
+   * row): the skill peek links a same-name line ("Lower Resist") to the exact skill. Omitted by builds without it
+   */
+  skills?: Record<string, string>;
 }
 
 // --- cube.json ----------------------------------------------------------------------------------------------------
@@ -707,6 +712,13 @@ export interface CubeMergedRow {
   group: number;
   inputs: string[];
   output: string;
+  /**
+   * The output's skill lines taken out of its parentheses ("Level 10 Blessed Aim Aura When Equipped"), shown as item
+   * lines (the skill peek links them); omitted when the output has none
+   */
+  outputSkillLines?: string[];
+  /** The exact skills the `outputSkillLines` lines name (cubemain mod params), for the skill peek; omitted when none */
+  outputSkills?: SkillHint[];
   variants: number;
   /**
    * The created item's level from the `lvl` / `plvl` / `ilvl` columns ("Item level 99", "Item level 60% of character
@@ -903,6 +915,8 @@ export interface SetInfo {
   partial: SetBonusGroup[];
   /** Full-set bonuses (FCode1..8) */
   full: string[];
+  /** The skills the set-wide bonuses (partial and full) name exactly, for the skill peek; omitted when none */
+  skills?: SkillHint[];
 }
 
 /** sets.json: every set (sets.txt) with its items (setitems.txt) and rendered bonuses; `_old` and itemless sets left out */
@@ -970,6 +984,24 @@ export type SkillGrantHow =
   | 'cast-skill'
   | 'takedmg-skill';
 
+/**
+ * The SkillGrantHow values that are item properties (properties.txt codes whose param names the skill): what a rendered
+ * line's property can be, so what a SkillHint carries
+ */
+export type SkillPropertyHow =
+  | 'skill'
+  | 'oskill'
+  | 'aura'
+  | 'charged'
+  | 'hit-skill'
+  | 'att-skill'
+  | 'gethit-skill'
+  | 'kill-skill'
+  | 'death-skill'
+  | 'levelup-skill'
+  | 'cast-skill'
+  | 'takedmg-skill';
+
 /** What page an item lives on: uniques (Uniques or Mythicals page), set items (Sets), runewords, gemwords */
 export type SkillGrantItemKind = 'unique' | 'set' | 'runeword' | 'gemword';
 
@@ -991,6 +1023,15 @@ export interface SkillGrant {
   charges?: number;
   /** Set items: a partial bonus (aprop*) that needs more pieces of the set worn */
   partial?: true;
+}
+
+/**
+ * A skill an item property names exactly (its skills.txt `skill` id and the property), carried next to rendered lines
+ * whose skill name alone may be ambiguous (sets.json set-wide bonuses); the skill peek then links that skill
+ */
+export interface SkillHint {
+  id: string;
+  how: SkillPropertyHow;
 }
 
 export interface SkillSynergy {

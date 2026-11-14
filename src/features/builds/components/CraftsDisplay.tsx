@@ -1,3 +1,4 @@
+import { SkillRefText } from '@/features/skills/components/SkillRefText';
 import { cn } from '@/lib/utils';
 import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
@@ -31,7 +32,16 @@ export function CraftsDisplay({ slot, item, crafts, craftData }: CraftsDisplayPr
               {rendered.stale && craftData.status === 'ready' && (
                 <span className="block text-xs text-muted-foreground italic">Not in the current game data</span>
               )}
-              {rendered.lines.length > 0 && <span className="block text-xs text-muted-foreground">{rendered.lines.join(', ')}</span>}
+              {rendered.lines.length > 0 && (
+                // One item line each, so a skill name links and peeks (the exact skill from the outcome's mods)
+                <span className="block text-xs text-muted-foreground">
+                  {rendered.lines.map((line, lineIndex) => (
+                    <span key={`${String(lineIndex)}:${line}`} className="block">
+                      <SkillRefText line={line} hints={rendered.hints} />
+                    </span>
+                  ))}
+                </span>
+              )}
               {rendered.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{rendered.note}</span>}
             </li>
           );
