@@ -15,6 +15,8 @@ import type { StringsFile } from './strings.ts';
 /** Paths inside an Eastern_Sun_Resurrected clone. `excel/base/` is a byte-identical duplicate and is ignored. */
 export const ESR_EXCEL_DIR = 'Eastern_Sun_Resurrected.mpq/data/global/excel';
 export const ESR_STRINGS_DIR = 'Eastern_Sun_Resurrected.mpq/data/local/lng/strings';
+/** The legacy-graphics string tables: skillcalc.json's fallback for a skill text missing from ESR_STRINGS_DIR */
+export const ESR_LEGACY_STRINGS_DIR = 'Eastern_Sun_Resurrected.mpq/data/local/lng/strings-legacy';
 export const ESR_METADATA_FILE = 'd2rloader/metadata.json';
 /** D2RLoader plugin config naming uniques dropped by boss sets (Hellfire Torch, …); optional */
 export const ESR_BOSS_SET_UNIQUE_DROP_FILE = 'd2rloader/config/celestialrayone.boss-set-unique-drop.toml';
@@ -120,6 +122,8 @@ export interface EsrSources {
   esrVersion: string;
   tables: Record<EsrTableName, string>;
   strings: StringsFile[];
+  /** strings-legacy/*.json (empty when the folder is missing) */
+  legacyStrings: StringsFile[];
   /** Launcher plugin configs (raw text; null when the file is missing) */
   plugins: { bossSetUniqueDrop: string | null; superiorAffixes: string | null; alchemy: string | null; ascendancies: string | null };
   /** Plugin configs and memory patches of modifiers.json by name (raw text; null when the file is missing) */
@@ -151,9 +155,9 @@ export function readModVersion(esrDir: string): string {
   return version;
 }
 
-/** The clone's string table files (`*.json` under ESR_STRINGS_DIR), sorted by name. */
-export function readStringFiles(esrDir: string): StringsFile[] {
-  const stringsDir = join(esrDir, ESR_STRINGS_DIR);
+/** The clone's string table files (`*.json` under ESR_STRINGS_DIR, or another folder), sorted by name. */
+export function readStringFiles(esrDir: string, dir: string = ESR_STRINGS_DIR): StringsFile[] {
+  const stringsDir = join(esrDir, dir);
   return readdirSync(stringsDir)
     .filter((name) => name.endsWith('.json'))
     .sort()
@@ -166,6 +170,7 @@ export function readEsrSources(esrDir: string): EsrSources {
   for (const name of TABLES) tables[name] = readFileSync(join(excelDir, `${name}.txt`), 'utf8');
 
   const strings = readStringFiles(esrDir);
+  const legacyStrings = existsSync(join(esrDir, ESR_LEGACY_STRINGS_DIR)) ? readStringFiles(esrDir, ESR_LEGACY_STRINGS_DIR) : [];
 
   const pluginFile = join(esrDir, ESR_BOSS_SET_UNIQUE_DROP_FILE);
   const bossSetUniqueDrop = existsSync(pluginFile) ? readFileSync(pluginFile, 'utf8') : null;
@@ -197,6 +202,7 @@ export function readEsrSources(esrDir: string): EsrSources {
     esrVersion: readModVersion(esrDir),
     tables,
     strings,
+    legacyStrings,
     plugins: {
       bossSetUniqueDrop,
       superiorAffixes: optional(ESR_SUPERIOR_AFFIXES_FILE),

@@ -5,14 +5,17 @@
  * Every line (skilldesc descline1..6, dsc2line1..5, dsc3line1..7) is evaluated at skill levels 1..110 with no synergies,
  * with every listed synergy at its cap and with every class-tree skill it reads at its cap (not ascendancy / item
  * passives, `*Control` rows or item skills). A line is left out (and counted) when
- * - its function needs the engine (13 summon life, 31, 34 summon damage, 56 quantity) or is unknown;
- * - a text does not resolve, or the text has more placeholders than the function fills;
+ * - its function needs the engine (31, 34 summon damage, 56 quantity; 13 summon life without a `noRatio` monstats.txt
+ *   row for the skill's `summon`) or is unknown;
+ * - a text does not resolve (strings-legacy is the fallback), or the text has more placeholders than the function fills;
  * - a formula it reaches does not parse or uses an unknown / ambiguous code, function, skill or missile;
  * - it rolls a random number (`rand(a, b)` with a < b);
  * - its value depends on the character's stats: it changes when the never-zero character stats (CHARACTER_STATS) are
  *   set to the probe values. Stats used as 0/1 toggles or gear counters stay 0 (no items, no ascendancy);
  * - every number in it is 0 at every level in every state (ESR's ascendancy / item gates: a 0-second cooldown).
- * Kept lines get `ulvl` / `blvl` when their value changes with the character level / the own hard points. Same-class
+ * Kept lines get `ulvl` / `blvl` when their value changes with the character level / the own hard points, and `check`
+ * (a short reason) when their semantics need an in-game check: summon life, a text from strings-legacy, a formula that
+ * reads an unknown skill or stat name (the game reads row / stat 0). Same-class
  * skills the kept lines read without the tooltip listing them become the record's `unlistedSynergies` when their points
  * alone (at the cap, the others at 0) change a kept line at a sample level.
  *
@@ -27,11 +30,14 @@ import {
   CalcRun,
   createSource,
   defaultContext,
+  emptyReads,
   ENGINE_LINE_TYPES,
   evaluateLine,
   LINE_TYPES,
   maxSynergyPoints,
   MAX_LEVEL,
+  UNKNOWN_SKILL_ROW,
+  UNKNOWN_STAT,
   type CalcReads,
   type SkillCalcContext,
   type SkillCalcSource,
@@ -151,7 +157,13 @@ const SLOTS = [
   { key: 'dsc3-', line: 'dsc3line', text: 'dsc3', count: 7 },
 ] as const;
 /** Arguments each formatted line function fills (a text with more placeholders would print blanks) */
-const FILLED_ARGS: Readonly<Partial<Record<number, number>>> = { 74: 1, 75: 2, 76: 2, 77: 3, 79: 2, 36: 1, 40: 1, 78: 1, 18: 0 };
+const FILLED_ARGS: Readonly<Partial<Record<number, number>>> = { 74: 1, 75: 2, 76: 2, 77: 3, 79: 2, 36: 1, 40: 1, 78: 1, 18: 0, 13: 1 };
+/** monstats.txt life columns of Normal / Nightmare / Hell */
+const HP_COLUMNS = [
+  ['minHP', 'maxHP'],
+  ['MinHP(N)', 'MaxHP(N)'],
+  ['MinHP(H)', 'MaxHP(H)'],
+] as const;
 
 export type HiddenReason = 'engine' | 'type' | 'string' | 'format' | 'parse' | 'unsupported' | 'random' | 'stat' | 'gated';
 
@@ -162,13 +174,19 @@ export interface SkillCalcInput {
   strings: ReadonlyMap<string, string>;
   /** The skills to cover, their class and synergies */
   details: SkillDetailsBundle;
-  /** itemstatcost.txt `Stat` names: a `stat('x'.accr)` naming another stat gets a warning */
+  /** itemstatcost.txt `Stat` names: a `stat('x'.accr)` naming another stat gets a warning and reads stat 0 (strength) */
   statNames?: ReadonlySet<string>;
+  /** monstats.txt: the life of the skills' summons (line function 13); without it those lines are hidden */
+  monstats?: TsvTable;
+  /** strings-legacy: the fallback for a line text missing from `strings` (the line gets a `check`) */
+  legacyStrings?: ReadonlyMap<string, string>;
 }
 
 export interface SkillCalcBuildResult {
   bundle: SkillCalcBundle;
   hidden: Record<HiddenReason, number>;
+  /** Kept lines whose text came from strings-legacy */
+  legacyStrings: number;
   /** Every line left out, with the reason (not stored; for reviews and tests) */
   hiddenLines: { skill: string; key: string; reason: HiddenReason }[];
   warnings: string[];
@@ -214,12 +232,15 @@ interface Classified {
   problems: string[];
   /** Class skills (with a hard-point cap) the line read, kept lines only */
   readSkills?: string[];
+  /** Unknown link names the line read (`skill:X`, `stat:x`), kept lines only */
+  unknown?: string[];
 }
 
 function union(into: CalcReads, from: CalcReads): void {
   for (const stat of from.stats) into.stats.add(stat);
   for (const skill of from.skills) into.skills.add(skill);
   for (const what of from.unsupported) into.unsupported.add(what);
+  for (const name of from.unknown) into.unknown.add(name);
   into.charLevel ||= from.charLevel;
   into.ownHardPoints ||= from.ownHardPoints;
   into.random ||= from.random;
@@ -241,14 +262,7 @@ function classify(
   cap: (id: string) => number | null
 ): Classified {
   const evaluate = (ctx: SkillCalcContext) => evaluateLine(line, new CalcRun(source, skill.id, ctx));
-  const reads: CalcReads = {
-    stats: new Set(),
-    skills: new Set(),
-    unsupported: new Set(),
-    charLevel: false,
-    ownHardPoints: false,
-    random: false,
-  };
+  const reads: CalcReads = emptyReads();
   /** Some state shows a number / a non-zero number */
   const seen = { numbers: false, nonZero: false };
   const baseline = new Map<number, string>();
@@ -283,7 +297,8 @@ function classify(
   const differs = (level: number, ctx: SkillCalcContext) => JSON.stringify(evaluate(ctx).raw) !== baseline.get(level);
   const contextAt = (level: number) => defaultContext(skill, { level });
   for (const probe of PROBES)
-    if (SAMPLE_LEVELS.some((level) => differs(level, { ...contextAt(level), stats: probe }))) return { line, hidden: 'stat', problems: [] };
+    if (SAMPLE_LEVELS.some((level) => differs(level, { ...contextAt(level), stats: { ...contextAt(level).stats, ...probe } })))
+      return { line, hidden: 'stat', problems: [] };
   if (seen.numbers && !seen.nonZero) return { line, hidden: 'gated', problems: [] };
   const out: SkillCalcLine = { ...line };
   const readSkills = [...reads.skills].filter((id) => cap(id) !== null);
@@ -295,7 +310,39 @@ function classify(
     SAMPLE_LEVELS.some((level) => level > 1 && differs(level, { ...contextAt(level), hardPoints: 1 }))
   )
     out.blvl = true;
-  return { line: out, hidden: null, problems: [], readSkills };
+  return { line: out, hidden: null, problems: [], readSkills, unknown: [...reads.unknown].sort() };
+}
+
+/** The `check` reason of a line that reads unknown link names */
+function unknownNameCheck(names: readonly string[]): string {
+  return names
+    .map((name) =>
+      name.startsWith('skill:')
+        ? `reads skill '${name.slice(6)}', which skills.txt does not have: the game reads row 0 (${UNKNOWN_SKILL_ROW}) instead`
+        : `reads stat '${name.slice(5)}', which itemstatcost.txt does not have: the game reads stat 0 (${UNKNOWN_STAT}) instead`
+    )
+    .join('; ');
+}
+
+interface SummonLife {
+  hp: [number, number, number];
+  check: string;
+}
+
+/**
+ * A summon's life for line function 13: monstats.txt minHP per difficulty, only for a `noRatio` row (its life is used
+ * as written, without a monster level); null when the row is missing, has a level ratio or no life
+ */
+function summonLifeOf(row: TsvRow | undefined): SummonLife | null {
+  if (row?.str('noRatio') !== '1') return null;
+  const value = (column: string) => (row.has(column) ? row.num(column) : 0);
+  const [normal = 0, nightmare = 0, hell = 0] = HP_COLUMNS.map(([min]) => value(min));
+  if (Math.min(normal, nightmare, hell) <= 0) return null;
+  const parts = ["life from monstats.txt with the skill's bonus as a life % (Data Guide, line function 13)"];
+  if (normal !== hell || nightmare !== hell)
+    parts.push(`Hell value: the base life is ${String(normal)} / ${String(nightmare)} / ${String(hell)} in Normal / Nightmare / Hell`);
+  if (HP_COLUMNS.some(([min, max]) => value(max) > value(min))) parts.push('monstats.txt gives a life range: shown with its minimum');
+  return { hp: [normal, nightmare, hell], check: parts.join('; ') };
 }
 
 /** Some shown line reads differently at a sample level with these synergy points than with none */
@@ -344,7 +391,14 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     }
     return id;
   };
-  const full = createSource(fullSkills, fullMissiles, texts);
+  const { statNames } = input;
+  const full: SkillCalcSource = {
+    ...createSource(fullSkills, fullMissiles, texts),
+    unknownStat: (name) => statNames !== undefined && !statNames.has(name),
+  };
+  const monsters = new Map<string, TsvRow>();
+  for (const row of input.monstats?.rows ?? []) if (row.str('Id') !== '' && !monsters.has(row.str('Id'))) monsters.set(row.str('Id'), row);
+  let legacyStrings = 0;
 
   const hidden: Record<HiddenReason, number> = {
     engine: 0,
@@ -413,7 +467,8 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
           else otherLines++;
           if (warning !== undefined) warnings.push(`skillcalc: ${warning} (${where})`);
         };
-        if (ENGINE_LINE_TYPES.has(type)) {
+        const life = type === 13 ? summonLifeOf(monsters.get(tsv.row.has('summon') ? tsv.row.str('summon') : '')) : null;
+        if (ENGINE_LINE_TYPES.has(type) || (type === 13 && life === null)) {
           hide('engine');
           continue;
         }
@@ -422,16 +477,26 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
           continue;
         }
         const line: SkillCalcLine = { key, type };
+        if (life !== null) line.summonLife = life.hp;
         let missing: string | null = null;
+        let legacy = false;
+        const checks: string[] = life === null ? [] : [life.check];
         for (const [part, column] of [
           ['a', `${slot.text}texta${n}`],
           ['b', `${slot.text}textb${n}`],
         ] as const) {
           const textKey = desc.str(column);
           if (textKey === '') continue;
-          const text = strings.get(textKey);
+          const text = strings.get(textKey) ?? input.legacyStrings?.get(textKey);
           if (text === undefined) missing = textKey;
-          else line[part] = textId(text);
+          else {
+            line[part] = textId(text);
+            if (!strings.has(textKey)) {
+              legacy = true;
+              checks.push(`text "${textKey}" is only in strings-legacy: the game may show the key instead`);
+              warnings.push(`skillcalc: string "${textKey}" only in strings-legacy (${where})`);
+            }
+          }
         }
         if (missing !== null) {
           hide('string', `string "${missing}" not in the strings`);
@@ -453,7 +518,9 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
           for (const problem of result.problems) problemLines.set(problem, [...(problemLines.get(problem) ?? []), where]);
           continue;
         }
-        record.lines.push(result.line);
+        if (result.unknown !== undefined && result.unknown.length > 0) checks.push(unknownNameCheck(result.unknown));
+        if (legacy) legacyStrings++;
+        record.lines.push(checks.length === 0 ? result.line : { ...result.line, check: capitalize(checks.join('; ')) });
         for (const id of result.readSkills ?? []) if (classOf.get(id) === detail.cls && !synergies.includes(id)) unlisted.add(id);
       }
     }
@@ -529,9 +596,11 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     missiles: cut(fullMissiles, refs.missiles),
     texts: kept,
   };
+  const unknownStats = statNames === undefined ? [] : bundleStats(bundle).filter((name) => !statNames.has(name));
+  if (unknownStats.length > 0) bundle.unknownStats = unknownStats;
 
   // Self-check: the cut rows and renumbered texts give the same lines as the full ones
-  const compact = createSource(bundle.rows, bundle.missiles, bundle.texts);
+  const compact = createSource(bundle.rows, bundle.missiles, bundle.texts, bundle.unknownStats);
   for (const [i, record] of records.entries()) {
     const synergyPoints = maxSynergyPoints(record, full);
     const compactRecord = skills[i] ?? record;
@@ -550,7 +619,35 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     }
   }
   warnings.push(...formulaWarnings(bundle, input.statNames));
-  return { bundle, hidden, hiddenLines, warnings: [...new Set(warnings)] };
+  return { bundle, hidden, legacyStrings, hiddenLines, warnings: [...new Set(warnings)] };
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Every formula cell of the bundle with where it is */
+function formulaCells(bundle: SkillCalcBundle): [string, string][] {
+  const cells: [string, string][] = [];
+  for (const row of bundle.rows)
+    for (const column of SKILL_FORMULA_COLUMNS) {
+      const text = row[column];
+      if (typeof text === 'string') cells.push([`${row.id}.${column}`, text]);
+    }
+  for (const row of bundle.missiles)
+    for (const column of MISSILE_FORMULA_COLUMNS) {
+      const text = row[column];
+      if (typeof text === 'string') cells.push([`missile ${row.id}.${column}`, text]);
+    }
+  for (const skill of bundle.skills)
+    for (const line of skill.lines)
+      for (const text of [line.ca, line.cb]) if (text !== undefined) cells.push([`${skill.id} ${line.key}`, text]);
+  return cells;
+}
+
+/** The `stat('x')` names the bundle's formulas read, sorted */
+function bundleStats(bundle: SkillCalcBundle): string[] {
+  const stats = new Set<string>();
+  for (const [, text] of formulaCells(bundle)) statLinks(compileCalc(text).node, stats);
+  return [...stats].sort();
 }
 
 /** The stat names a formula reads (`stat('x'.accr)`) */
@@ -580,25 +677,11 @@ function statLinks(node: CalcNode, out: Set<string>): void {
 /**
  * Warnings on the formula cells the bundle holds: where the game's compiler ignores part of a formula (a character it
  * does not know, an unclosed parenthesis, left-over values) and `stat('x')` names that are not in itemstatcost.txt
- * (the game resolves an unknown link name to index 0; the calculator reads such a stat as 0)
+ * (the game resolves an unknown link name to index 0; the calculator reads such a stat as stat 0, strength)
  */
 function formulaWarnings(bundle: SkillCalcBundle, statNames: ReadonlySet<string> | undefined): string[] {
-  const cells: [string, string][] = [];
-  for (const row of bundle.rows)
-    for (const column of SKILL_FORMULA_COLUMNS) {
-      const text = row[column];
-      if (typeof text === 'string') cells.push([`${row.id}.${column}`, text]);
-    }
-  for (const row of bundle.missiles)
-    for (const column of MISSILE_FORMULA_COLUMNS) {
-      const text = row[column];
-      if (typeof text === 'string') cells.push([`missile ${row.id}.${column}`, text]);
-    }
-  for (const skill of bundle.skills)
-    for (const line of skill.lines)
-      for (const text of [line.ca, line.cb]) if (text !== undefined) cells.push([`${skill.id} ${line.key}`, text]);
   const warnings: string[] = [];
-  for (const [where, text] of cells) {
+  for (const [where, text] of formulaCells(bundle)) {
     const { node, notes } = compileCalc(text);
     for (const note of notes) warnings.push(`skillcalc: ${note} in "${text}" (${where})`);
     if (statNames === undefined) continue;

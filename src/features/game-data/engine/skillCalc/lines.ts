@@ -15,14 +15,17 @@
  * | 25   | a + b                                                                              |
  * | 3    | a + calca + b;  4: a + "+" calca;  5: a + calca;  6: "+" calca + a (no b)          |
  * | 63   | "a: +calca% b";  67: "a: +calca b" (old synergy lines)                             |
+ * | 13   | printf(a, life): summon life = monstats hp × (100 + calca) / 100 + calcb           |
  *
  * Types 3-6 and 63 follow the Phrozen Keep SkillDesc.txt File Guide (`3 '%s%d%s',desctexta,desccalca,desctextb`,
  * `4 '%s+%d',desctexta,desccalca`, `5 '%s%d',desctexta,desccalca`, `6 '+%d%s',desccalca,desctexta`); types 4 and 6 print
  * no textb (ESR Vigor of the Ancients: textb " percent" is not shown). The guide's 67 (`'%s+%d%s'`) would glue
  * "Lycanthropy+1Second per Level" together, so 67 keeps the 63 layout without "%".
  *
- * 13 (summon life from monstats), 31 (difficulty divisor), 34 (summon damage) and 56 (item quantity) need the engine and
- * are never shown. Multi-line strings are read bottom-up (`bottomUp`), as in skilldetails.json.
+ * 13 reads the summon's monstats.txt life from the line (`summonLife`, per difficulty: the context's, Hell by default)
+ * and is unavailable without it (the Data Guide: calca is a life %, calcb a life add). 31 (difficulty divisor), 34
+ * (summon damage) and 56 (item quantity) need the engine and are never shown. Multi-line strings are read bottom-up
+ * (`bottomUp`), as in skilldetails.json.
  *
  * Tooltip order (`tooltipOrder`): the game adds the desc and dsc2 lines from bottom to top (descline1 is the lowest
  * line of its block: usually Mana Cost) and the dsc3 lines from top to bottom (Phrozen Keep SkillDesc.txt File Guide:
@@ -30,15 +33,17 @@
  * blocks are drawn dsc2 (pinned lines), desc (the level block), dsc3 (synergies).
  */
 import type { SkillCalcLine, SkillCalcSkill } from '../schema.ts';
-import { CalcRun, type CalcReads, type SkillCalcContext, type SkillCalcSource } from './evaluate.ts';
+import { CalcRun, type CalcReads, type Difficulty, type SkillCalcContext, type SkillCalcSource } from './evaluate.ts';
 import { bottomUp, markNumber, printfMarked, splitMarked } from './text.ts';
 
 export type SkillLineBlock = 'level' | 'fixed' | 'synergy';
 
 /** The line functions the calculator formats */
-export const LINE_TYPES: ReadonlySet<number> = new Set([74, 75, 76, 77, 79, 36, 40, 18, 78, 25, 3, 4, 5, 6, 63, 67]);
+export const LINE_TYPES: ReadonlySet<number> = new Set([74, 75, 76, 77, 79, 36, 40, 18, 78, 25, 3, 4, 5, 6, 63, 67, 13]);
 /** Line functions computed by the engine from other tables: never shown */
-export const ENGINE_LINE_TYPES: ReadonlySet<number> = new Set([13, 31, 34, 56]);
+export const ENGINE_LINE_TYPES: ReadonlySet<number> = new Set([31, 34, 56]);
+/** The difficulty of summon life values unless the caller picks one (the endgame) */
+export const DEFAULT_DIFFICULTY: Difficulty = 2;
 /** Line functions that only print texts (no number) */
 export const TEXT_LINE_TYPES: ReadonlySet<number> = new Set([40, 18, 78, 25]);
 
@@ -65,6 +70,8 @@ export interface SkillLineResult {
   color?: number;
   /** This input reaches a formula the calculator cannot evaluate: show no value */
   unavailable?: true;
+  /** Not checked in game yet: why (SkillCalcLine.check) */
+  check?: string;
   /** The line scales with the character level / with the skill's own hard points (bundle flags) */
   readsCharLevel: boolean;
   readsHardPoints: boolean;
@@ -87,8 +94,19 @@ function plusNumber(value: number): string {
   return value < 0 ? `+${markNumber(value, false)}` : markNumber(value, true);
 }
 
+/** Summon life (line function 13): the monstats life with calca as a life % and calcb as a life add */
+export function summonLife(hp: number, percent: number, add: number): number {
+  return Math.trunc((hp * (100 + percent)) / 100) + add;
+}
+
 /** The marked (unordered) text of a line; null for a type the calculator does not format */
-function formatLine(line: SkillCalcLine, source: SkillCalcSource, va: number | undefined, vb: number | undefined): string | null {
+function formatLine(
+  line: SkillCalcLine,
+  source: SkillCalcSource,
+  va: number | undefined,
+  vb: number | undefined,
+  difficulty: Difficulty
+): string | null {
   const a = line.a === undefined ? '' : (source.text(line.a) ?? '');
   const b = line.b === undefined ? '' : (source.text(line.b) ?? '');
   const x = va ?? 0;
@@ -127,6 +145,10 @@ function formatLine(line: SkillCalcLine, source: SkillCalcSource, va: number | u
       return `${a}: ${markNumber(x, true)}% ${b}`;
     case 67:
       return `${a}: ${markNumber(x, true)} ${b}`;
+    case 13: {
+      const hp = line.summonLife?.[difficulty];
+      return hp === undefined ? null : printfMarked(a, [summonLife(hp, x, y)]);
+    }
     default:
       return null;
   }
@@ -150,6 +172,7 @@ export function evaluateLine(line: SkillCalcLine, run: CalcRun): EvaluatedLine {
     stats: new Set(run.reads.stats),
     skills: new Set(run.reads.skills),
     unsupported: new Set(run.reads.unsupported),
+    unknown: new Set(run.reads.unknown),
   };
   const base = {
     key: line.key,
@@ -157,8 +180,10 @@ export function evaluateLine(line: SkillCalcLine, run: CalcRun): EvaluatedLine {
     type: line.type,
     readsCharLevel: line.ulvl === true,
     readsHardPoints: line.blvl === true,
+    ...(line.check === undefined ? {} : { check: line.check }),
   };
-  const marked = reads.unsupported.size > 0 || reads.random ? null : formatLine(line, run.source, va, vb);
+  const difficulty = run.context.difficulty ?? DEFAULT_DIFFICULTY;
+  const marked = reads.unsupported.size > 0 || reads.random ? null : formatLine(line, run.source, va, vb, difficulty);
   if (marked === null) {
     return {
       result: { ...base, text: '', values: [], before: '', span: '', after: '', unavailable: true },

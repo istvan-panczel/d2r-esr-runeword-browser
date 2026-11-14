@@ -9,7 +9,15 @@ import { REMOVED_LEVELS } from './build/bundleAreas.ts';
 import { generateBundles } from './build/generateBundles.ts';
 import { COLORMAP_FILES, TINT_COLORS, untintedFile } from './build/itemTint.ts';
 import { serializeBundle } from './build/writeBundle.ts';
-import { defaultContext, evaluateSkill, indexSkillCalc, maxSynergyPoints, skillTable, synergyInputs } from './engine/skillCalc/index.ts';
+import {
+  defaultContext,
+  evaluateSkill,
+  indexSkillCalc,
+  maxSynergyPoints,
+  skillTable,
+  synergyInputs,
+  type SkillCalcOptions,
+} from './engine/skillCalc/index.ts';
 import { formulaSkillKey } from '../loot-filter/engine/formula.ts';
 import { decodeSkillLevelLayer, decodeTabLayer, MAX_STAT_PARAM, statLayerKind } from './engine/statLayers.ts';
 import { readSuperiorAffixes, superiorRollsFor, superiorRollsForBase } from './engine/superiorAffixes.ts';
@@ -1792,7 +1800,9 @@ describe('committed skillcalc bundle', () => {
     // ESR 3.3: Shuriken Trap's unlisted "Shuriken" synergy became a listed one (patch: added synergy for damage bonus).
     // The old synergy layouts (dsc3 line functions 63 / 67 / 25) and Dance of Death's written-out Spearstorm line are
     // listed synergies since they are read as such (Maul's Lycanthropy, Dance of Death's Spearstorm, …)
-    expect(counts).toEqual({ skills: 65, inputs: 224 });
+    // The summon life lines (shown since the calculator computes line function 13) add Blood Oath (the Warlock summons),
+    // Bone Mastery (Bone Prison) and Call of the Wild (Spirit of Nature); Legendary Arrow's Weapon Damage line (clc0) Pierce
+    expect(counts).toEqual({ skills: 69, inputs: 231 });
     // Blizzard's tooltip lists Orb of Winter twice: one input
     const blizzard = index.record('Blizzard');
     expect(blizzard === undefined ? [] : synergyInputs(blizzard, index).map((input) => input.id)).toEqual([
@@ -1816,9 +1826,97 @@ describe('committed skillcalc bundle', () => {
     expect(compared).toBeGreaterThan(10);
   });
 
+  /** A line's text at one level (synergy points by id, or none) */
+  const textAt = (id: string, key: string, level: number, options: Omit<SkillCalcOptions, 'level'> = {}) => {
+    const skill = index.record(id);
+    if (skill === undefined) throw new Error(`no skillcalc record for ${id}`);
+    const line = evaluateSkill(skill, index, defaultContext(skill, { ...options, level })).find((entry) => entry.key === key);
+    return line === undefined || line.unavailable === true ? null : line.text;
+  };
+
+  it('reads the D2R code table: clc0, ps10-14, the Param13-20 pairs, m1nm, missile rad, mael (ESR 3.3.04)', () => {
+    // clc0 = calc10 (Weapon Damage lines `clc0*100/128`)
+    expect(textAt('Frenzy', 'dsc2-1', 1)).toBe('125% Weapon Damage');
+    expect(textAt('Frenzy', 'dsc2-1', 20, { synergyPoints: { Warpath: 20 } })).toBe('150% Weapon Damage');
+    expect(textAt('Tornado Shot', 'dsc2-1', 1)).toBe('20% Weapon Damage');
+    expect(textAt('Legendary Arrow', 'dsc2-1', 1)).toBe('40% Weapon Damage');
+    expect(textAt('Legendary Arrow', 'dsc2-1', 20, { synergyPoints: { Pierce: 20 } })).toBe('45% Weapon Damage');
+    expect(textAt('Mirrored Blades', 'dsc2-1', 1)).toBe('100% Weapon Damage');
+    expect(textAt('Mirrored Blades', 'dsc2-1', 20, { synergyPoints: { 'Eldritch Mastery': 20 } })).toBe('150% Weapon Damage');
+    // ln43 = Param13 + (lvl-1) × Param14 through passivecalc9-11 (ps10, ps11)
+    expect(spans('Bind Demon', 'desc5', false, [1, 2, 10, 20, 30])).toEqual(['11-15', '14-19', '54-72', '140-187', '266-355']);
+    expect(spans('Bind Demon', 'desc6', false, [1, 10, 20, 30])).toEqual(['+3', '+14', '+37', '+71']);
+    // m1nm / m1xm (descmissile1 with the caster's mastery, 0 here) and the missile Radius formula
+    expect(spans('Miasma Chains', 'desc2', false, [1, 10, 20, 30])).toEqual(['0-1', '3-5', '11-14', '26-30']);
+    expect(textAt('Miasma Chains', 'dsc2-3', 1)).toBe('Miasma Radius: 2 Yards');
+    expect(textAt('Miasma Chains', 'dsc2-3', 1, { synergyPoints: { 'Enhanced Entropy': 20 } })).toBe('Miasma Radius: 7 Yards');
+    expect(spans('Abyss', 'desc5', false, [1, 10, 20])).toEqual(['50-75', '300-350', '625-750']);
+    // mael: the caster's elemental mastery, 0 for a bare character
+    expect(spans('Meteor Sentry', 'desc3', false, [1, 10, 20])).toEqual(['4-9', '56-103', '168-262']);
+  });
+
+  it('shows an ambiguous descmissile code only when both candidate missiles agree (Overseer Volley)', () => {
+    // m2eo: descmissile1 (D2MOO) or 2 (Data Guide), firebolt and coldbolt have the same damage
+    expect(textAt('Overseer Volley', 'desc3', 10)).toBe('Average Cold Damage: 225-375');
+    expect(spans('Overseer Volley', 'desc3', false, [1, 10, 20, 30])).toEqual(['18-37', '225-375', '600-825', '1275-1575']);
+    // me3o: coldbolt (D2MOO) or lightbolt (Data Guide) differ: hidden until checked in game
+    expect(index.record('Overseer Volley')?.lines.some((line) => line.key === 'desc2')).toBe(false);
+    expect(manifest.counts.skillCalcHiddenUnsupported).toBe(2);
+  });
+
+  it('reads unknown names like the game and marks the lines that need an in-game check', () => {
+    // skill('Lumberjack Passive'.lvl) names no skills.txt row: the game reads Attack (level 1), a permanent +2 axes
+    expect([1, 10, 20, 30].map((level) => textAt('Hatchet Flurry', 'desc2', level))).toEqual(['4 Axes', '5 Axes', '6 Axes', '7 Axes']);
+    expect(index.record('Hatchet Flurry')?.lines.find((line) => line.key === 'desc2')?.check).toContain("'Lumberjack Passive'");
+    // StrSkillManaCostPerSecond is only in strings-legacy
+    expect(textAt('Bind Demon', 'desc1', 1)).toBe('Mana Cost: 9 per second');
+    expect(index.record('Bind Demon')?.lines.find((line) => line.key === 'desc1')?.check).toContain('strings-legacy');
+    expect(manifest.counts.skillCalcLegacyStrings).toBe(1);
+    const checked = skillCalc.skills.flatMap((skill) => skill.lines.filter((line) => line.check !== undefined));
+    expect(manifest.counts.skillCalcChecks).toBe(checked.length);
+    // every summon life line is checked
+    for (const skill of skillCalc.skills)
+      for (const line of skill.lines)
+        if (line.type === 13) expect(line.check, `${skill.id} ${line.key}`).toMatch(/^Life from monstats\.txt/);
+  });
+
+  it('computes summon life from monstats.txt: hp × (100 + calca) / 100, per difficulty (Hell by default)', () => {
+    expect(manifest.counts.skillCalcHiddenEngine).toBe(0);
+    expect(manifest.counts.skillCalcSummonLifeLines).toBe(22);
+    expect(spans('Raise Skeleton', 'desc2', false, [1, 10, 20])).toEqual(['240', '600', '1000']);
+    expect(spans('Summon Skeleton King', 'desc2', false, [1, 10, 20])).toEqual(['793', '2340', '4550']);
+    expect(spans('Blood Golem', 'desc2', false, [1, 10, 20])).toEqual(['372', '1260', '2700']);
+    // Bone Wall / Prison and Shadow Warrior / Master differ by difficulty
+    expect(([0, 1, 2] as const).map((difficulty) => textAt('Bone Wall', 'desc1', 10, { difficulty }))).toEqual([
+      'Life: 83',
+      'Life: 684',
+      'Life: 2685',
+    ]);
+    expect(([0, 1, 2] as const).map((difficulty) => textAt('Shadow Warrior', 'desc2', 1, { difficulty }))).toEqual([
+      'Life: 249',
+      'Life: 374',
+      'Life: 499',
+    ]);
+    expect(textAt('Bone Wall', 'desc1', 10)).toBe('Life: 2685');
+    expect(index.record('Bone Wall')?.lines.find((line) => line.key === 'desc1')?.check).toContain('Hell value');
+    // Valkyrie: monstats gives 400-480, shown with the minimum
+    expect(textAt('Valkyrie', 'desc2', 1)).toBe('Life: 480');
+    expect(index.record('Valkyrie')?.lines.find((line) => line.key === 'desc2')?.check).toContain('range');
+  });
+
+  it("evaluates with the bare character's base speed stats and prints printf flags", () => {
+    // Attack calc5 reads attackrate - 100: 0 for the base 100, so Maelstrom Cascade keeps 1 javelin per second
+    expect([1, 40, 110].map((level) => textAt('Maelstrom Cascade', 'desc3', level))).toEqual([
+      '1 Javelins per Second',
+      '1 Javelins per Second',
+      '1 Javelins per Second',
+    ]);
+    // Conviction's synergy strings use %-d
+    expect(textAt('Conviction', 'dsc3-2', 1)).toBe('Holy Fire: -1% Fire resist per level');
+  });
+
   it('hides engine-computed, character-stat and always-zero lines', () => {
-    // Raise Skeleton's Life is type 13 (monstats); Hellfire Lance's cooldown is 0 without its item effect
-    expect(index.record('Raise Skeleton')?.lines.some((line) => line.type === 13)).toBe(false);
+    // Hellfire Lance's cooldown is 0 without its item effect
     expect(index.record('Hellfire Lance')?.lines.some((line) => line.key === 'dsc2-1')).toBe(false);
     // Righteous Fire's damage scales with maximum life
     expect(index.record('Righteous Fire')?.hiddenStatLines).toBeGreaterThan(0);

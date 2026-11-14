@@ -393,6 +393,8 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     strings,
     details: skillDetails.bundle,
     statNames: new Set(rowTable('itemstatcost').rows.map((row) => row.str('Stat'))),
+    monstats: table('monstats'),
+    legacyStrings: buildStringTable(sources.legacyStrings).strings,
   });
   const skillCalcLines = skillCalc.bundle.skills.flatMap((skill) => skill.lines);
   const skillCalcCounts = {
@@ -412,6 +414,9 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     skillCalcHiddenType: skillCalc.hidden.type,
     skillCalcHiddenString: skillCalc.hidden.string,
     skillCalcHiddenFormat: skillCalc.hidden.format,
+    skillCalcChecks: skillCalcLines.filter((line) => line.check !== undefined).length,
+    skillCalcSummonLifeLines: skillCalcLines.filter((line) => line.summonLife !== undefined).length,
+    skillCalcLegacyStrings: skillCalc.legacyStrings,
     skillCalcCharLevelSkills: skillCalc.bundle.skills.filter((skill) => skill.scalesWithCharLevel === true).length,
     skillCalcHardPointSkills: skillCalc.bundle.skills.filter((skill) => skill.scalesWithHardPointsOnly === true).length,
     skillCalcSynergyInputs: skillCalc.bundle.skills.reduce((sum, skill) => sum + (skill.synergies?.length ?? 0), 0),
