@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { LevelStepper } from '@/features/skills/components/LevelInput';
+import { SkillInfoButton } from '@/features/skills/components/SkillLink';
 import type { AppliedBuff, AvailableBuff, BuffSelection } from '../../engine/sheet/types';
 import {
   buffFormText,
@@ -32,7 +33,21 @@ interface BuffRowProps {
   /** The character has a shape-shift among its buffs */
   readonly shifter: boolean;
   readonly itemName: ItemNamer;
+  /** skills.txt row → `skill` id (the (i) button's skill peek); undefined for a skill the data does not have */
+  readonly skillIdOf: SkillIdOf;
   readonly onChange: (selections: readonly BuffSelection[]) => void;
+}
+
+/** skills.txt row → `skill` id; undefined when unknown */
+type SkillIdOf = (row: number) => string | undefined;
+
+/**
+ * The (i) next to a buff's switch label: the skill peek at the buff's level (outside the label, so a click on it does
+ * not toggle the switch)
+ */
+function BuffInfo({ buff, level, skillIdOf }: { readonly buff: AvailableBuff; readonly level: number; readonly skillIdOf: SkillIdOf }) {
+  const id = skillIdOf(buff.skillId);
+  return id === undefined ? null : <SkillInfoButton id={id} name={buff.name} level={level} className="mt-px" />;
 }
 
 /** "from Thunder Star, Crusader Gauntlets": the items that cast the skill (a proc), or that also cast it (an own skill) */
@@ -114,23 +129,26 @@ const castSetOf = (buff: AvailableBuff, applied: AppliedBuff | undefined) => (ap
 
 const BLOCKED_CLASS = 'basis-full text-xs text-amber-700 dark:text-amber-400';
 
-function BuffSwitch({ buff, selections, applied, blocked, shifter, itemName, onChange }: BuffRowProps) {
+function BuffSwitch({ buff, selections, applied, blocked, shifter, itemName, skillIdOf, onChange }: BuffRowProps) {
   const id = useId();
   const on = isBuffOn(selections, buff.skillId);
   const level = levelOf(buff, selections, applied);
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
-      <Label htmlFor={id} className="min-w-0 cursor-pointer items-start font-normal">
-        <Checkbox
-          id={id}
-          className="mt-0.5"
-          checked={on}
-          onCheckedChange={(checked) => {
-            onChange(toggleBuff(selections, buff, checked === true));
-          }}
-        />
-        <BuffText buff={buff} level={level} castSet={castSetOf(buff, applied)} shifter={shifter} itemName={itemName} />
-      </Label>
+      <span className="flex min-w-0 items-start gap-1">
+        <Label htmlFor={id} className="min-w-0 cursor-pointer items-start font-normal">
+          <Checkbox
+            id={id}
+            className="mt-0.5"
+            checked={on}
+            onCheckedChange={(checked) => {
+              onChange(toggleBuff(selections, buff, checked === true));
+            }}
+          />
+          <BuffText buff={buff} level={level} castSet={castSetOf(buff, applied)} shifter={shifter} itemName={itemName} />
+        </Label>
+        <BuffInfo buff={buff} level={level} skillIdOf={skillIdOf} />
+      </span>
       {on && <LevelControls buff={buff} selections={selections} level={level} onChange={onChange} />}
       {on && blocked !== null && <span className={BLOCKED_CLASS}>{blocked}</span>}
     </li>
@@ -142,6 +160,7 @@ interface BuffChoiceGroupProps {
   readonly selections: readonly BuffSelection[];
   readonly applied: readonly AppliedBuff[];
   readonly itemName: ItemNamer;
+  readonly skillIdOf: SkillIdOf;
   readonly onChange: (selections: readonly BuffSelection[]) => void;
 }
 
@@ -149,7 +168,7 @@ interface BuffChoiceGroupProps {
  * A single-choice group (own auras, shape-shifts): native radio buttons with a "None" option, so it can never show two
  * as on and the arrow keys move between them, as in any radio group
  */
-function BuffChoiceGroup({ choice, selections, applied, itemName, onChange }: BuffChoiceGroupProps) {
+function BuffChoiceGroup({ choice, selections, applied, itemName, skillIdOf, onChange }: BuffChoiceGroupProps) {
   const name = useId();
   const chosen = chosenInGroup(selections, choice);
   const radio = 'mt-0.5 size-4 shrink-0 accent-primary';
@@ -177,18 +196,21 @@ function BuffChoiceGroup({ choice, selections, applied, itemName, onChange }: Bu
           const level = levelOf(buff, selections, counted);
           return (
             <li key={buff.skillId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
-              <label className="flex min-w-0 cursor-pointer items-start gap-2 text-sm">
-                <input
-                  type="radio"
-                  name={name}
-                  className={radio}
-                  checked={on}
-                  onChange={() => {
-                    onChange(chooseInGroup(selections, choice, buff));
-                  }}
-                />
-                <BuffText buff={buff} level={level} castSet={castSetOf(buff, counted)} shifter itemName={itemName} />
-              </label>
+              <span className="flex min-w-0 items-start gap-1">
+                <label className="flex min-w-0 cursor-pointer items-start gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name={name}
+                    className={radio}
+                    checked={on}
+                    onChange={() => {
+                      onChange(chooseInGroup(selections, choice, buff));
+                    }}
+                  />
+                  <BuffText buff={buff} level={level} castSet={castSetOf(buff, counted)} shifter itemName={itemName} />
+                </label>
+                <BuffInfo buff={buff} level={level} skillIdOf={skillIdOf} />
+              </span>
               {on && <LevelControls buff={buff} selections={selections} level={level} onChange={onChange} />}
             </li>
           );
@@ -205,6 +227,8 @@ interface BuffsPanelProps {
   /** Why a switched-on buff does not count in the character's form ("Not counted: …"), else null */
   readonly blocked: (skillId: number) => string | null;
   readonly itemName: ItemNamer;
+  /** skills.txt row → `skill` id (each buff's (i) skill peek) */
+  readonly skillIdOf: SkillIdOf;
   readonly onChange: (selections: readonly BuffSelection[]) => void;
 }
 
@@ -213,7 +237,7 @@ interface BuffsPanelProps {
  * number. Off by default (the sheet is the unbuffed character); a switched-on buff recomputes every tab. Own auras and
  * shape-shifts are single choice (the engine counts one of each).
  */
-export function BuffsPanel({ available, selections, applied, blocked, itemName, onChange }: BuffsPanelProps) {
+export function BuffsPanel({ available, selections, applied, blocked, itemName, skillIdOf, onChange }: BuffsPanelProps) {
   const groups = buffGroups(available);
   const swapNote = swapCastNote(available);
   const shifter = canShapeShift(available);
@@ -267,6 +291,7 @@ export function BuffsPanel({ available, selections, applied, blocked, itemName, 
                           blocked={blocked(buff.skillId)}
                           shifter={shifter}
                           itemName={itemName}
+                          skillIdOf={skillIdOf}
                           onChange={onChange}
                         />
                       ))}
@@ -279,6 +304,7 @@ export function BuffsPanel({ available, selections, applied, blocked, itemName, 
                       selections={selections}
                       applied={applied}
                       itemName={itemName}
+                      skillIdOf={skillIdOf}
                       onChange={onChange}
                     />
                   ))}

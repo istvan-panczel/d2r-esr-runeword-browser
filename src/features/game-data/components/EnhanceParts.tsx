@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { SearchHelpButton } from '@/components/SearchHelpButton';
 import { cn } from '@/lib/utils';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
-import type { SkillRefItem } from '@/features/skills/utils/skillRefs';
+import type { SkillRefHints, SkillRefItem } from '@/features/skills/utils/skillRefs';
 
 export interface PillOption {
   readonly value: string;
@@ -119,16 +119,18 @@ interface BonusLinesProps {
   readonly className?: string;
   /** The item the lines belong to (its skill lines link to the skill it grants); omit when unknown */
   readonly skillItem?: SkillRefItem;
+  /** The exact skills the lines' properties name (an enhance outcome's mods, `enhanceSkillHints`); omit when unknown */
+  readonly hints?: SkillRefHints;
 }
 
 /** Item bonus lines; skill names in them peek at the skill (SkillRefText) */
-export function BonusLines({ lines, className, skillItem }: BonusLinesProps) {
+export function BonusLines({ lines, className, skillItem, hints }: BonusLinesProps) {
   return (
     <ul className={cn('space-y-0.5 text-blue-700 dark:text-blue-400', className)}>
       {lines.map((line, index) => (
         // Lines can repeat; the index keeps keys unique
         <li key={`${String(index)}-${line}`}>
-          <SkillRefText line={line} item={skillItem} />
+          <SkillRefText line={line} item={skillItem} hints={hints} />
         </li>
       ))}
     </ul>

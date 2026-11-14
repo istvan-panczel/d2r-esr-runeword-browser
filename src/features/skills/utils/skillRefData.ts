@@ -4,14 +4,21 @@
  * calculator.
  */
 
-/** Which item property template the line matched; `mention`: a skill named in other text (a weapon mastery effect) */
-export type SkillRefKind = 'plus' | 'aura' | 'charges' | 'chance' | 'mention';
+/**
+ * Which item property template the line matched; `mention`: a skill named in other text (a weapon mastery effect, a
+ * curated stat line, a guide note); `level`: a skill shown at a level that is not an item grant (a mercenary's band
+ * levels, a character's skill level)
+ */
+export type SkillRefKind = 'plus' | 'aura' | 'charges' | 'chance' | 'mention' | 'level';
 
 export interface SkillRef {
   /** skills.txt id (skilldetails.json id) */
   readonly id: string;
   readonly kind: SkillRefKind;
-  /** The skill level the item gives (aura, charges, chance to cast) or the +levels (plus), as [min, max]; unused by mention */
+  /**
+   * The skill level the item gives (aura, charges, chance to cast), the +levels (plus) or the level shown (level), as
+   * [min, max]; unused by mention
+   */
   readonly level: readonly [number, number];
   /** chance: % chance to cast */
   readonly chance?: number;
@@ -25,7 +32,7 @@ export interface SkillRef {
 export const SKILL_REF_ATTRIBUTE = 'data-skill-ref';
 export const SKILL_REF_SELECTOR = `[${SKILL_REF_ATTRIBUTE}]`;
 
-const KINDS: ReadonlySet<string> = new Set<SkillRefKind>(['plus', 'aura', 'charges', 'chance', 'mention']);
+const KINDS: ReadonlySet<string> = new Set<SkillRefKind>(['plus', 'aura', 'charges', 'chance', 'mention', 'level']);
 
 export function encodeSkillRef(ref: SkillRef): string {
   return JSON.stringify(ref);

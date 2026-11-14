@@ -75,7 +75,16 @@ function SetItemRow({
 }
 
 /** A set-wide bonus box ("2 items", "Full set") */
-function SetBonusBox({ label, lines }: { readonly label: string; readonly lines: readonly string[] }) {
+function SetBonusBox({
+  label,
+  lines,
+  hints,
+}: {
+  readonly label: string;
+  readonly lines: readonly string[];
+  /** The skills the set-wide bonuses name (sets.json `skills`) */
+  readonly hints: SetInfo['skills'];
+}) {
   return (
     <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
       <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">{label}</p>
@@ -83,7 +92,7 @@ function SetBonusBox({ label, lines }: { readonly label: string; readonly lines:
         {lines.map((line, index) => (
           // Lines can repeat; the index keeps keys unique
           <li key={`${String(index)}-${line}`}>
-            <SkillRefText line={line} />
+            <SkillRefText line={line} hints={hints} />
           </li>
         ))}
       </ul>
@@ -139,9 +148,9 @@ export function SetCard({ set, highlighted, sources, tiers }: SetCardProps) {
         </ul>
         <div className="space-y-2 border-t p-3 lg:border-t-0 lg:border-l">
           {set.partial.map((group) => (
-            <SetBonusBox key={group.pieces} label={`${String(group.pieces)} items`} lines={group.lines} />
+            <SetBonusBox key={group.pieces} label={`${String(group.pieces)} items`} lines={group.lines} hints={set.skills} />
           ))}
-          <SetBonusBox label="Full set" lines={set.full} />
+          <SetBonusBox label="Full set" lines={set.full} hints={set.skills} />
         </div>
       </div>
     </Card>

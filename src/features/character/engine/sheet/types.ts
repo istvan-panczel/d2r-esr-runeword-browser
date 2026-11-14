@@ -58,6 +58,9 @@ export interface SheetSource {
   item?: number;
   /** skills.txt row for passive, item-aura and buff sources */
   skill?: number;
+  /** skills.txt `skill` id (the skill peek's link) and the level counted, for those sources */
+  skillId?: string;
+  skillLevel?: number;
 }
 
 export interface SheetValue {

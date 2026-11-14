@@ -5,6 +5,7 @@ import type { EnhanceBundle } from '../engine/schema';
 import { specializationHref } from '../engine/specializationLinks';
 import { filterSanctificationOutcomes, formatRate } from '../utils/enhance';
 import { BonusLines, ComputedRate, NoMatches } from './EnhanceParts';
+import { enhanceSkillHints } from '../utils/skillHints';
 import { LIST_CARD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
 import { IngredientIcons } from './CellIcon';
 
@@ -90,7 +91,7 @@ export function EnhanceSanctification({ bundle, search }: EnhanceSanctificationP
               <span className="w-8 shrink-0 text-right font-mono text-xs text-muted-foreground" title="Roll">
                 #{outcome.roll}
               </span>
-              <BonusLines lines={outcome.lines} className="min-w-0" />
+              <BonusLines lines={outcome.lines} className="min-w-0" hints={enhanceSkillHints(outcome.mods, bundle.skills)} />
             </li>
           ))}
         </ol>

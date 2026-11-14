@@ -1,6 +1,8 @@
 import { use, type ReactNode } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { SkillNameLink } from '@/features/skills/components/SkillLink';
+import { isInSkillPeek, NESTED_PEEKS_ATTRIBUTE } from '@/features/skills/hooks/useSkillRefPeek';
 import type { SheetStatus, SheetValue } from '../../engine/sheet/types';
 import { STATUS_TEXT, sourceLines, type StatRow } from '../../engine/sheetView';
 import { ShowItemContext } from './showItemContext';
@@ -106,6 +108,14 @@ function SourcesBody({ title, text, value, unbuffedText, itemName, extra }: Omit
                   >
                     {line.label}
                   </button>
+                ) : line.skill !== null ? (
+                  // A skill's source: the name links to the Skills page at the level counted, with its peek
+                  <span className="text-foreground">
+                    <SkillNameLink id={line.skill.id} level={line.skill.level}>
+                      {line.skill.name}
+                    </SkillNameLink>
+                    {line.label.slice(line.skill.name.length)}
+                  </span>
                 ) : (
                   <span className="text-foreground">{line.label}</span>
                 )}
@@ -168,7 +178,16 @@ export function SourcesPopover({ children, className, spoken, ...body }: Sources
           {children}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] p-3 text-sm" aria-label={`${body.title}: where it comes from`}>
+      <PopoverContent
+        align="end"
+        className="w-80 max-w-[calc(100vw-2rem)] p-3 text-sm"
+        aria-label={`${body.title}: where it comes from`}
+        // Skill names in the sources peek; using that peek (a click on its link) keeps this popover open
+        {...{ [NESTED_PEEKS_ATTRIBUTE]: '' }}
+        onInteractOutside={(event) => {
+          if (isInSkillPeek(event.target)) event.preventDefault();
+        }}
+      >
         <SourcesBody {...body} />
       </PopoverContent>
     </Popover>

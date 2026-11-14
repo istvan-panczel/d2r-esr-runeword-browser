@@ -70,6 +70,43 @@ export interface CubeContext {
   uniqueNames?: ReadonlySet<string>;
   /** itemstatcost ids a property sets, for the D-stoning cap stats; omitted: a cap mod raises its row's condition stat */
   statIdsOf?: (property: string) => readonly number[];
+  /**
+   * Lower-case skill display names (skilldesc names), to move an output's skill lines out of its parentheses into
+   * `outputBonus` (splitSkillBonus); omitted: outputs stay one text
+   */
+  skillNames?: ReadonlySet<string>;
+}
+
+/** Bonus line shapes that name a skill (the skill peek's templates, docs/features/SKILLS.md); group 1 = the name */
+const SKILL_LINES: readonly RegExp[] = [
+  /^\d+% chance to cast level \d+ (.+?) (?:on|when) .+$/i,
+  /^level (?:\d+|\(\d+ to \d+\)) (.+?) aura when equipped$/i,
+  /^level \d+ (.+?) \(\d+\/\d+ charges\)$/i,
+  /^\+(?:\d+|\(\d+ to \d+\)) to (.+?)(?: \((?:all classes|[a-z]+ only)\))?$/i,
+];
+
+/**
+ * A merged row's output whose parenthesised details hold skill lines ("The same item (Level 10 Blessed Aim Aura When
+ * Equipped)", "Magic item of the same type (2 sockets, 20% Chance to Cast Level 6 Fade when Struck)"): the skill
+ * lines on their own (`bonus`, rendered as item lines so the skill name links) and the output without them; null for
+ * any other output (alternatives joined with " / " stay one text).
+ */
+export function splitSkillBonus(output: string, skillNames: ReadonlySet<string>): { output: string; bonus: string[] } | null {
+  if (output.includes(' / ')) return null;
+  const match = /^(.+?) \((.+)\)$/.exec(output);
+  const head = match?.[1];
+  const details = match?.[2];
+  if (head === undefined || details === undefined) return null;
+  const parts = details.split(', ');
+  const isSkill = (part: string) =>
+    SKILL_LINES.some((pattern) => {
+      const name = pattern.exec(part)?.[1];
+      return name !== undefined && skillNames.has(name.toLowerCase());
+    });
+  const bonus = parts.filter(isSkill);
+  if (bonus.length === 0) return null;
+  const rest = parts.filter((part) => !isSkill(part));
+  return { output: rest.length === 0 ? head : `${head} (${rest.join(', ')})`, bonus };
 }
 
 /** The family whose merged rows get their D-stoning cap */
@@ -647,11 +684,13 @@ export function buildCubeBundle(ctx: CubeContext): CubeBuildResult {
         );
         const returned = distinct(merged.flatMap((entry) => returnedOutputs(entry).map((output) => formatInput(output.spec, ctx.tables))));
         const odds = rollOdds(merged, ctx);
+        const split = ctx.skillNames === undefined ? null : splitSkillBonus(variant.output, ctx.skillNames);
         rows.push({
           family: family.id,
           group: id,
           inputs: variant.inputs,
-          output: variant.output,
+          output: split?.output ?? variant.output,
+          ...(split === null ? {} : { outputBonus: split.bonus }),
           variants: count,
           ...(levels.length === 0 ? {} : { outputLevel: levels.join(' / ') }),
           ...(caps.length === 0 ? {} : { dstoneCaps: caps }),

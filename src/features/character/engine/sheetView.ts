@@ -510,6 +510,17 @@ export interface SourceLine {
   /** Signed: "+50", "−150", "+12.5" (pools add up in fractions of a point) */
   readonly text: string;
   readonly item: number | null;
+  /**
+   * A skill's source (passive, item aura, buff): its id and level and the skill name the label starts with (the rest,
+   * " (Head)", " (cast on weapon set II)", follows it); null for the others
+   */
+  readonly skill: { readonly id: string; readonly level: number | undefined; readonly name: string } | null;
+}
+
+/** The skill name a skill source's label starts with: the label up to its " (owner)" part, or all of it */
+function skillLabelName(label: string): string {
+  const at = label.indexOf(' (');
+  return at === -1 ? label : label.slice(0, at);
 }
 
 function signed(value: number, format: Intl.NumberFormat): string {
@@ -538,6 +549,10 @@ export function sourceLines(
       kind: KIND_LABELS[source.kind],
       text: signed(source.value, format),
       item: source.item ?? null,
+      skill:
+        source.skillId === undefined || useName
+          ? null
+          : { id: source.skillId, level: source.skillLevel, name: skillLabelName(source.label) },
     };
   });
 }

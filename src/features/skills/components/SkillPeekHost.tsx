@@ -3,7 +3,7 @@ import { PeekPopover } from '@/components/PeekPopover';
 import type { HoverPopover } from '@/components/useHoverPopover';
 import { useModifierRefIndex } from '@/features/modifiers/hooks/useModifierRefIndex';
 import { useSkillRefIndex } from '../hooks/useSkillRefIndex';
-import type { PeekRef } from '../hooks/useSkillRefPeek';
+import { PEEK_CARD_ATTRIBUTE, type PeekRef } from '../hooks/useSkillRefPeek';
 import { loadModifierPeekCard, loadSkillPeekCard } from './peekChunks';
 
 // Each card is its own chunk (prefetched on idle once item lines have their data, peekChunks.ts)
@@ -36,13 +36,16 @@ export function SkillPeekHost({ peek, peekRef, newTab }: SkillPeekHostProps) {
       : (modifiers?.byKey.get(peekRef.ref.key)?.title ?? peekRef.ref.key);
   return (
     <PeekPopover peek={peek} anchorRef={peek.anchorRef} label={label} hideWhenDetached>
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-        {peekRef.type === 'skill' ? (
-          <SkillPeekCard skillRef={peekRef.ref} newTab={newTab} />
-        ) : (
-          <ModifierPeekCard modifierRef={peekRef.ref} newTab={newTab} />
-        )}
-      </Suspense>
+      {/* Marks the peek for popovers that stay open while it is used (useSkillRefPeek isInSkillPeek) */}
+      <div {...{ [PEEK_CARD_ATTRIBUTE]: '' }}>
+        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+          {peekRef.type === 'skill' ? (
+            <SkillPeekCard skillRef={peekRef.ref} newTab={newTab} />
+          ) : (
+            <ModifierPeekCard modifierRef={peekRef.ref} newTab={newTab} />
+          )}
+        </Suspense>
+      </div>
     </PeekPopover>
   );
 }

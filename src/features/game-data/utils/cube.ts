@@ -142,9 +142,9 @@ export function mergedRowTexts(row: CubeMergedRow): string[] {
   return [...row.inputs, ...mergedOutputTexts(row), ...(row.conditions ?? []), ...(row.returned === undefined ? [] : [row.returned])];
 }
 
-/** What the result search reads on a merged row: its output and the odds of a random pool */
+/** What the result search reads on a merged row: its output (with its skill lines) and the odds of a random pool */
 function mergedOutputTexts(row: CubeMergedRow): string[] {
-  return [row.output, ...(row.odds ?? [])];
+  return [row.output, ...(row.outputBonus ?? []), ...(row.odds ?? [])];
 }
 
 /**

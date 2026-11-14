@@ -61,5 +61,8 @@ export interface Contribution {
   label: string;
   item?: number;
   skill?: number;
+  /** skills.txt `skill` id and the level counted, for passive, item-aura and buff contributions */
+  skillId?: string;
+  skillLevel?: number;
   stats: StatMap;
 }

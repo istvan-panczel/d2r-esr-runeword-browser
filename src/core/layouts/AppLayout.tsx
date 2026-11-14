@@ -62,20 +62,20 @@ export function AppLayout() {
 
   return (
     <div className="min-h-svh flex flex-col overflow-x-clip">
-      <Header />
-      {/* The frame width follows the Page width setting (the pages inside set their own width, see PageShell). */}
-      <main className={cn('flex-1 p-4', APP_FRAME_CLASS[pageWidth])}>
-        {/* Skill names in item lines (any page) peek at the skill: one shared popover */}
-        <SkillPeekLayer>
+      {/* Skill names and modifier lines anywhere in the shell (pages, header, terror zone widget) peek: one shared popover */}
+      <SkillPeekLayer>
+        <Header />
+        {/* The frame width follows the Page width setting (the pages inside set their own width, see PageShell). */}
+        <main className={cn('flex-1 p-4', APP_FRAME_CLASS[pageWidth])}>
           <Outlet />
-        </SkillPeekLayer>
-      </main>
-      <SettingsDrawer />
-      <Suspense fallback={null}>
-        <TerrorZoneWidget />
-      </Suspense>
-      <ScrollToTopButton />
-      {isSupabaseEnabled && <AuthOverlays />}
+        </main>
+        <SettingsDrawer />
+        <Suspense fallback={null}>
+          <TerrorZoneWidget />
+        </Suspense>
+        <ScrollToTopButton />
+        {isSupabaseEnabled && <AuthOverlays />}
+      </SkillPeekLayer>
     </div>
   );
 }

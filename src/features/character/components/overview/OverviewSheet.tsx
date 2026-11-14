@@ -358,6 +358,7 @@ export function OverviewSheet({ character, state, itemName, onTab, onShowItem }:
           applied={sheet.buffs}
           blocked={(skillId) => blockedBuffText(sheet, skillId)}
           itemName={itemName}
+          skillIdOf={(row) => state.data.skill(row)?.row.id}
           onChange={state.setBuffs}
         />
 
