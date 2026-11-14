@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-14T20:44:50.084Z",
+  "generatedAt": "2026-11-14T20:54:47.425Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -51,8 +51,8 @@
       "bytes": 32008
     },
     "skilldetails": {
-      "hash": "f3e720d2505f055d08b8226930b23675e58c2b870e86c53702bdd0845e4f6b13",
-      "bytes": 547919
+      "hash": "7165de00df90a5b5de5eb23796513e52d06b62b89279d37202b58ed12b087263",
+      "bytes": 559042
     },
     "skillcalc": {
       "hash": "3df10de20145162f9756dc9c81046aea2e2f914daec11898eb7cb153b86bc70e",
@@ -204,7 +204,7 @@
     "skillDetailsItemSkills": 212,
     "skillDetailsMercenary": 2,
     "skillDetailsBasic": 3,
-    "skillDetailsWithItemText": 22,
+    "skillDetailsWithItemText": 28,
     "skillDetailsModifiedBy": 138,
     "skillDetailsWithGrants": 485,
     "skillDetailsWithSynergies": 235,
@@ -218,10 +218,10 @@
     "skillInfoMercenarySkills": 44,
     "skillInfoMercenaryLinks": 70,
     "skillInfoUnmatched": 0,
-    "skillGrantItems": 1358,
-    "skillGrants": 4424,
-    "skillGrantsSetBonus": 87,
-    "skillGrantsAffix": 400,
+    "skillGrantItems": 1430,
+    "skillGrants": 4454,
+    "skillGrantsSetBonus": 91,
+    "skillGrantsAffix": 426,
     "skillGrantsCube": 552,
     "skillGrantsAscendancy": 27,
     "skillGrantsMercenary": 138,
@@ -231,7 +231,7 @@
     "skillDetailsInternalNames": 6,
     "skillGrantsHidden": 5,
     "skillItemPowers": 402,
-    "skillItemPowersUnexplained": 8,
+    "skillItemPowersUnexplained": 6,
     "skillCalcSkills": 497,
     "skillCalcSkillsWithLevelLines": 384,
     "skillCalcLines": 2809,
@@ -396,7 +396,7 @@
     "lootfilter skills: propertygroup nature-rule-full-set: \"att-skill\" 1541: skill id 1541 above 1023 does not fit a stat param (skill << 6 | level)",
     "skilldetails: unknown skill in gethit-skill-hidden \"Lanceguard Buff\" (unique Lance Guard)",
     "skilldetails: unknown skill in oskill \"Axe Swarm\" (unique Ember of Creation)",
-    "skilldetails: hidden item powers without an official text (no mythicaldesc, no panel text): Corruption Debuff, Dark Knight Dread Passive, Fire Whirlwind Fire Trails, Fire Whirlwind Splash, Opalvein Aura Enhanced Damage, Opalvein Aura Spell Damage, Stormseeker Lightning, Wolfhowl Aura",
+    "skilldetails: hidden item powers without an official text (no mythicaldesc, no panel text): Corruption Debuff, Dark Knight Dread Passive, Fire Whirlwind Fire Trails, Fire Whirlwind Splash, Stormseeker Lightning, Wolfhowl Aura",
     "skilldetails: ascendancy tier row \"Stance Dancer Ascendancy Tier 4\" is not granted by any ascendancy tier",
     "skillcalc: string \"shurikennumber\" not in the strings (Flurry of Shurikens desc4)",
     "skillcalc: string \"StrSkillManaCostPerSecond\" only in strings-legacy (Bind Demon desc1)",
