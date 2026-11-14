@@ -14,6 +14,9 @@ import {
   ITEM_SKILLS,
   itemPageUrl,
   keyed,
+  paragraphsAbout,
+  randomGrantsOf,
+  randomGrantText,
   prerequisiteChain,
   readSkillsState,
   searchSkills,
@@ -76,7 +79,15 @@ const details: SkillDetailsBundle = {
     detail('Teleport', 'sor', 2),
     detail('Rift Shot', null, null),
     detail('Fire Surge', null, null),
+    detail('Kick', null, null, { origin: 'basic' }),
+    detail('Conduit Hireling', null, null, { name: 'Conduit', origin: 'mercenary', variantOf: 'Conduit' }),
   ],
+  randomGrants: [
+    { item: 0, how: 'skill', level: 5, cls: 'sor' },
+    { item: 1, how: 'skill', level: 20, cls: 'any' },
+    { item: 1, how: 'skill', level: 3, cls: 'war' },
+  ],
+  powers: [{ id: 'Fire Bolt Enhancement', sources: [{ item: 0, text: [['Fire Bolt splits']] }] }],
 };
 
 const view = buildSkillsView(trees, details);
@@ -89,6 +100,21 @@ describe('buildSkillsView', () => {
       ['Meteor', 4, 3],
     ]);
     expect(view.itemSkills.map((skill) => skill.id)).toEqual(['Fire Surge', 'Rift Shot']);
+    expect(view.basicSkills.map((skill) => skill.id)).toEqual(['Kick']);
+    expect(view.mercenarySkills.map((skill) => skill.id)).toEqual(['Conduit Hireling']);
+    expect(view.powers.get('Fire Bolt Enhancement')?.sources[0]?.item).toBe(0);
+  });
+
+  it('applies the random skill properties of the class (and of any class) to class skills only', () => {
+    const fireBolt = view.byId.get('Fire Bolt');
+    expect(fireBolt && randomGrantsOf(view, fireBolt).map((grant) => grant.level)).toEqual([5, 20]);
+    expect(randomGrantsOf(view, detail('Rift Shot', null, null))).toEqual([]);
+    expect(randomGrantText(view, { item: 0, how: 'skill', level: 5, cls: 'sor' })).toBe('+5 to a random Sorceress skill (class only)');
+    expect(randomGrantText(view, { item: 0, how: 'oskill', level: [1, 3], cls: 'any' })).toBe('+1-3 to a random class skill');
+  });
+
+  it('finds every class-less skill by name search', () => {
+    expect(searchSkills(view, 'kick').map((skill) => skill.id)).toEqual(['Kick']);
   });
 });
 
@@ -166,6 +192,8 @@ describe('search and tree relations', () => {
   it('names the class and tab', () => {
     expect(skillContext(view, detail('Teleport', 'sor', 2))).toBe('Sorceress · Lightning tab');
     expect(skillContext(view, detail('Rift Shot', null, null))).toBe('Item skill');
+    expect(skillContext(view, detail('Kick', null, null, { origin: 'basic' }))).toBe('Every character');
+    expect(skillContext(view, detail('Conduit Hireling', null, null, { origin: 'mercenary' }))).toBe('Mercenary skill');
   });
 });
 
@@ -180,6 +208,42 @@ describe('texts and links', () => {
     expect(grantText({ item: 0, how: 'charged', level: 1, charges: 7 })).toBe('Level 1, 7 charges');
     expect(grantText({ item: 0, how: 'hit-skill', level: 60, chance: 5 })).toBe('5% chance to cast level 60 on striking');
     expect(grantText({ item: 0, how: 'gethit-skill', level: 1, chance: 25 })).toBe('25% chance to cast level 1 when struck');
+  });
+
+  it('says what the other grant kinds need', () => {
+    expect(grantText({ item: 0, how: 'oskill', level: 3, pieces: 2 })).toBe('+3 levels (any class) (2 set pieces)');
+    expect(grantText({ item: 0, how: 'att-skill', level: 40, chance: 25, full: true })).toBe(
+      '25% chance to cast level 40 on attack (full set)'
+    );
+    expect(grantText({ item: 0, how: 'gethit-skill', level: 60, chance: 10, tier: 5 })).toBe(
+      '10% chance to cast level 60 when struck (tier 5)'
+    );
+    expect(grantText({ item: 0, how: 'aura', level: 1, pool: 25 })).toBe('Level 1 aura when equipped (25% of the random pool rolls)');
+    expect(grantText({ item: 0, how: 'mercenary', level: [5, 25], merc: { type: 'Lightning', difficulty: 'hell' } })).toBe(
+      'Level 5-25 · Lightning, Hell'
+    );
+    expect(grantText({ item: 0, how: 'basic', level: 1 })).toBe('Every character has this skill');
+    expect(grantText({ item: 0, how: 'scroll', level: 1 })).toBe('Using the item casts level 1');
+  });
+
+  it('links the other grant sources to their pages, or to nothing', () => {
+    const none = new Set<string>();
+    expect(itemPageUrl({ kind: 'setBonus', name: "Cow King's Steels" }, none)).toBe('/sets?name=Cow+King%27s+Steels');
+    expect(itemPageUrl({ kind: 'affix', name: 'of Skill Master' }, none)).toBe('/affixes?search=%22of+Skill+Master%22');
+    expect(itemPageUrl({ kind: 'cube', name: 'Anointment', href: '/enhance?tab=anointment' }, none)).toBe('/enhance?tab=anointment');
+    expect(itemPageUrl({ kind: 'ascendancy', name: 'Awakened' }, none)).toBe('/ascendancies?search=Awakened');
+    expect(itemPageUrl({ kind: 'mercenary', name: 'Eastern Sorcerer' }, none)).toBe('/mercenaries?hireling=eastern-sorcerer');
+    expect(itemPageUrl({ kind: 'perk', name: 'Mass Dig', detail: 'Archaeologist' }, none)).toBe(
+      '/specializations?tree=archaeologist&perk=mass-dig'
+    );
+    expect(itemPageUrl({ kind: 'scroll', name: 'Alien Artefact' }, none)).toBeNull();
+    expect(itemPageUrl({ kind: 'basic', name: 'Every character' }, none)).toBeNull();
+  });
+
+  it('picks the item power paragraphs that name the skill', () => {
+    const text = [['Your holy auras gain damage'], ['The Curses you inflict', 'and Amplify Damage are stronger']];
+    expect(paragraphsAbout(text, 'Amplify Damage')).toEqual([text[1]]);
+    expect(paragraphsAbout(text, 'Weaken')).toEqual(text);
   });
 
   it('links items to their pages with ?name=, mythicals to the Mythicals page', () => {

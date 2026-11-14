@@ -7,10 +7,13 @@ import type {
   SkillDetailsBundle,
   SkillGrant,
   SkillGrantItem,
+  SkillItemPower,
   SkillMercenary,
+  SkillRandomGrant,
   SkillsBundle,
 } from '@/features/game-data/engine/schema';
 import { mercenaryHref } from '@/features/game-data/engine/mercenaryLinks';
+import { specializationHref } from '@/features/game-data/engine/specializationLinks';
 import { FILTER_URL_PARAM_KEYS } from '@/core/utils/filterUrlParams';
 import { normaliseItemName } from '@/core/utils/itemName';
 import { parseSearchTerms } from '@/core/utils/searchTerms';
@@ -74,8 +77,16 @@ export interface SkillClassView {
 
 export interface SkillsView {
   readonly classes: readonly SkillClassView[];
-  /** Described class-less skills an item grants, by name */
+  /** Class-less skills items (and the other grant sources) give, by name */
   readonly itemSkills: readonly SkillDetail[];
+  /** Skills every character has (Kick, Throw, Unsummon), by name */
+  readonly basicSkills: readonly SkillDetail[];
+  /** The hirelings' own copies of class skills, by name */
+  readonly mercenarySkills: readonly SkillDetail[];
+  /** Random skill properties (one skill of a class tree) */
+  readonly randomGrants: readonly SkillRandomGrant[];
+  /** Hidden item powers by id (SkillDetail.modifiedBy) */
+  readonly powers: ReadonlyMap<string, SkillItemPower>;
   readonly byId: ReadonlyMap<string, SkillDetail>;
   readonly items: readonly SkillGrantItem[];
   /** Class code → display name */
@@ -100,10 +111,32 @@ export function buildSkillsView(trees: SkillsBundle, details: SkillDetailsBundle
       }),
     })),
   }));
-  const itemSkills = details.skills
-    .filter((skill) => skill.cls === null)
-    .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id, 'en'));
-  return { classes, itemSkills, byId, items: details.items, classNames: new Map(trees.classes.map((cls) => [cls.code, cls.name])) };
+  const classLess = (origin: SkillDetail['origin']) =>
+    details.skills
+      .filter((skill) => skill.cls === null && skill.origin === origin)
+      .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id, 'en'));
+  return {
+    classes,
+    itemSkills: classLess(undefined),
+    basicSkills: classLess('basic'),
+    mercenarySkills: classLess('mercenary'),
+    randomGrants: details.randomGrants ?? [],
+    powers: new Map((details.powers ?? []).map((power) => [power.id, power])),
+    byId,
+    items: details.items,
+    classNames: new Map(trees.classes.map((cls) => [cls.code, cls.name])),
+  };
+}
+
+/** Every class-less skill of the view (item, basic and mercenary skills) */
+export function classLessSkills(view: SkillsView): SkillDetail[] {
+  return [...view.itemSkills, ...view.basicSkills, ...view.mercenarySkills];
+}
+
+/** The random skill properties that can roll this skill: a class skill's class, or any class */
+export function randomGrantsOf(view: SkillsView, detail: Pick<SkillDetail, 'cls'>): SkillRandomGrant[] {
+  if (detail.cls === null) return [];
+  return view.randomGrants.filter((grant) => grant.cls === 'any' || grant.cls === detail.cls);
 }
 
 export function readSkillsState(params: URLSearchParams, view: SkillsView): SkillsState {
@@ -156,7 +189,7 @@ export function skillPageUrl(detail: Pick<SkillDetail, 'id' | 'cls' | 'page'>): 
 export function searchSkills(view: SkillsView, search: string): SkillDetail[] {
   const words = parseSearchTerms(search).map(normaliseItemName);
   if (words.length === 0) return [];
-  const all = [...view.classes.flatMap((cls) => cls.tabs.flatMap((tab) => tab.cells.map((cell) => cell.detail))), ...view.itemSkills];
+  const all = [...view.classes.flatMap((cls) => cls.tabs.flatMap((tab) => tab.cells.map((cell) => cell.detail))), ...classLessSkills(view)];
   return all.filter((skill) => {
     const name = normaliseItemName(skill.name);
     return words.every((word) => name.includes(word));
@@ -226,23 +259,57 @@ const EVENT_TEXT: Readonly<Partial<Record<SkillGrant['how'], string>>> = {
   'takedmg-skill': 'when you take damage',
 };
 
-/** How the item grants the skill, in the words of the item tooltips */
+const DIFFICULTY_LABELS: Readonly<Record<NonNullable<SkillGrant['merc']>['difficulty'], string>> = {
+  normal: 'Normal',
+  nightmare: 'Nightmare',
+  hell: 'Hell',
+};
+
+/** What a grant needs besides the item: set pieces, the full set, an ascendancy tier, a random pool roll */
+function grantCondition(grant: SkillGrant): string {
+  const parts: string[] = [];
+  if (grant.partial === true) parts.push('partial set bonus');
+  if (grant.pieces !== undefined) parts.push(`${String(grant.pieces)} set pieces`);
+  if (grant.full === true) parts.push('full set');
+  if (grant.tier !== undefined) parts.push(`tier ${String(grant.tier)}`);
+  if (grant.pool !== undefined) parts.push(`${String(grant.pool)}% of the random pool rolls`);
+  return parts.length === 0 ? '' : ` (${parts.join(', ')})`;
+}
+
+/** How the source grants the skill, in the words of the item tooltips */
 export function grantText(grant: SkillGrant): string {
   const level = levelText(grant.level);
   const levels = grant.level === 1 ? 'level' : 'levels';
-  const partial = grant.partial === true ? ' (partial set bonus)' : '';
+  const condition = grantCondition(grant);
   switch (grant.how) {
     case 'oskill':
-      return `+${level} ${levels} (any class)${partial}`;
+      return `+${level} ${levels} (any class)${condition}`;
     case 'skill':
-      return `+${level} ${levels} (class only)${partial}`;
+      return `+${level} ${levels} (class only)${condition}`;
     case 'aura':
-      return `Level ${level} aura when equipped${partial}`;
+      return `Level ${level} aura when equipped${condition}`;
     case 'charged':
-      return `Level ${level}, ${String(grant.charges ?? 0)} charges${partial}`;
+      return `Level ${level}, ${String(grant.charges ?? 0)} charges${condition}`;
+    case 'mercenary': {
+      if (grant.merc === undefined) return `Level ${level}`;
+      const { type, difficulty, perLevel } = grant.merc;
+      // hireling.txt LvlPerLvl is in 32nds of a level per hireling level
+      const growth = perLevel === undefined ? '' : ` · +${String(Math.round((perLevel / 32) * 100) / 100)} per merc level`;
+      return `Level ${level} · ${type}, ${DIFFICULTY_LABELS[difficulty]}${growth}`;
+    }
+    case 'basic':
+      return 'Every character has this skill';
+    case 'scroll':
+      return `Using the item casts level ${level}`;
     default:
-      return `${String(grant.chance ?? 0)}% chance to cast level ${level} ${EVENT_TEXT[grant.how] ?? ''}${partial}`.replace(/\s+$/, '');
+      return `${String(grant.chance ?? 0)}% chance to cast level ${level} ${EVENT_TEXT[grant.how] ?? ''}`.replace(/\s+$/, '') + condition;
   }
+}
+
+/** A random skill property ("+5 to a random Amazon skill (class only)") */
+export function randomGrantText(view: SkillsView, grant: SkillRandomGrant): string {
+  const cls = grant.cls === 'any' ? 'class' : (view.classNames.get(grant.cls) ?? grant.cls);
+  return `+${levelText(grant.level)} to a random ${cls} skill${grant.how === 'skill' ? ' (class only)' : ''}`;
 }
 
 /** Groups of the "Granted by" list, in display order */
@@ -256,6 +323,9 @@ export const GRANT_GROUPS = [
     label: 'Chance to cast',
     hows: ['hit-skill', 'att-skill', 'gethit-skill', 'kill-skill', 'death-skill', 'levelup-skill', 'cast-skill', 'takedmg-skill'],
   },
+  { key: 'scroll', label: 'Skill scrolls', hows: ['scroll'] },
+  { key: 'mercenary', label: 'Mercenaries', hows: ['mercenary'] },
+  { key: 'basic', label: 'Every character', hows: ['basic'] },
 ] as const satisfies readonly { key: string; label: string; hows: readonly SkillGrant['how'][] }[];
 
 export const ITEM_KIND_LABELS: Readonly<Record<SkillGrantItem['kind'], string>> = {
@@ -263,29 +333,54 @@ export const ITEM_KIND_LABELS: Readonly<Record<SkillGrantItem['kind'], string>> 
   set: 'Set item',
   runeword: 'Runeword',
   gemword: 'Gemword',
+  setBonus: 'Set bonus',
+  affix: 'Affix',
+  cube: 'Cube recipe',
+  ascendancy: 'Ascendancy',
+  mercenary: 'Mercenary',
+  perk: 'Specialization perk',
+  scroll: 'Skill scroll',
+  basic: 'Basic skill',
 };
 
 /**
- * The page of an item, focused on its name (`?name=`). Uniques the HTM mythicals list knows open the Mythicals page
- * (`mythicals` holds normalised names; empty while the HTM data loads, then the Uniques page is used).
+ * The page of a grant source, focused on its name (`?name=`), or null when no page shows it (basic skills, scrolls).
+ * Uniques the HTM mythicals list knows open the Mythicals page (`mythicals` holds normalised names; empty while the
+ * HTM data loads, then the Uniques page is used). Cube families link their cube page family or enhance tab.
  */
-export function itemPageUrl(item: SkillGrantItem, mythicals: ReadonlySet<string>): string {
+export function itemPageUrl(item: SkillGrantItem, mythicals: ReadonlySet<string>): string | null {
   const query = new URLSearchParams({ [FILTER_URL_PARAM_KEYS.NAME]: item.name }).toString();
+  const search = (path: string, text: string) => `${path}?${new URLSearchParams({ [FILTER_URL_PARAM_KEYS.SEARCH]: text }).toString()}`;
   switch (item.kind) {
     case 'unique':
       return `${mythicals.has(normaliseItemName(item.name)) ? '/mythicals' : '/uniques'}?${query}`;
     case 'set':
+    case 'setBonus':
       return `/sets?${query}`;
     case 'runeword':
       return `/runewords?${query}`;
     case 'gemword':
       return `/gemwords?${query}`;
+    case 'affix':
+      return search('/affixes', `"${item.name}"`);
+    case 'cube':
+      return item.href ?? null;
+    case 'ascendancy':
+      return search('/ascendancies', item.name);
+    case 'mercenary':
+      return mercenaryHref(item.name);
+    case 'perk':
+      return item.detail === undefined ? null : specializationHref(item.detail, item.name);
+    case 'scroll':
+    case 'basic':
+      return null;
   }
 }
 
-/** Tab name with the class ("Fire (Sorceress)") or "Item skill" */
+/** Tab name with the class ("Fire (Sorceress)"), or what a class-less skill is ("Item skill", "Mercenary skill") */
 export function skillContext(view: SkillsView, detail: SkillDetail): string {
-  if (detail.cls === null) return 'Item skill';
+  if (detail.cls === null)
+    return detail.origin === 'mercenary' ? 'Mercenary skill' : detail.origin === 'basic' ? 'Every character' : 'Item skill';
   const cls = view.classes.find((entry) => entry.code === detail.cls);
   const tab = cls?.tabs.find((entry) => entry.page === detail.page);
   return [cls?.name, tab === undefined ? undefined : `${tab.name} tab`].filter((part) => part !== undefined).join(' · ');
@@ -314,6 +409,16 @@ export function descriptionParagraphs(lines: readonly string[]): string[] {
     else paragraphs.push(line);
   }
   return paragraphs;
+}
+
+/**
+ * The paragraphs of an item power's text that name the skill (case-insensitive), else all of them: an item with two
+ * powers (Faith) explains each in its own paragraph.
+ */
+export function paragraphsAbout(paragraphs: readonly (readonly string[])[], skillName: string): (readonly string[])[] {
+  const name = skillName.toLowerCase();
+  const named = paragraphs.filter((paragraph) => paragraph.some((line) => line.toLowerCase().includes(name)));
+  return named.length > 0 ? named : [...paragraphs];
 }
 
 /** Abbreviations whose full stop does not end a sentence */
