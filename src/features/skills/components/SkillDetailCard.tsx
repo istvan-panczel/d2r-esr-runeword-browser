@@ -5,7 +5,17 @@ import { ExternalLink } from '@/components/ExternalLink';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ESR_SKILL_INFO_URL } from '@/core/navigation/navConfig';
-import type { SkillCalcSkill, SkillDetail, SkillGrant, SkillInfoText, SkillMercenary } from '@/features/game-data/engine/schema';
+import type {
+  SkillCalcSkill,
+  SkillDetail,
+  SkillGrant,
+  SkillGrantItem,
+  SkillInfoText,
+  SkillItemText,
+  SkillMercenary,
+  SkillRandomGrant,
+} from '@/features/game-data/engine/schema';
+import { officialDocsUrl } from '@/features/guide/engine/linkSchemes';
 import {
   defaultContext,
   evaluateSkill,
@@ -45,6 +55,9 @@ import {
   itemPageUrl,
   keyed,
   mercenaryGroups,
+  paragraphsAbout,
+  randomGrantsOf,
+  randomGrantText,
   skillContext,
   type SkillsView,
 } from '../utils/skills';
@@ -58,12 +71,16 @@ import { SkillLevelBar, SkillLevelValues, type SkillLevelsConfig } from './Skill
 const GRANTS_SHOWN = 8;
 
 const LINK = 'font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary';
-const KIND_CLASS: Record<string, string> = {
+const KIND_CLASS: Partial<Record<string, string>> = {
   unique: 'text-amber-700 dark:text-amber-400',
   set: 'text-green-700 dark:text-green-400',
+  setBonus: 'text-green-700 dark:text-green-400',
   runeword: 'text-yellow-700 dark:text-yellow-300',
   gemword: 'text-sky-700 dark:text-sky-300',
+  affix: 'text-blue-700 dark:text-blue-300',
 };
+/** The small muted badge of a hidden grant */
+const HIDDEN_BADGE = 'rounded border px-1 text-[10px] leading-4 font-normal text-muted-foreground';
 
 interface SkillDetailCardProps {
   readonly view: SkillsView;
@@ -171,6 +188,7 @@ export function SkillDetailCard({
   const calcPending = levels !== undefined && calc.status !== 'ready';
   const hasValues = active !== null || calcPending || skill.lines !== undefined || skill.synergies !== undefined;
   const grants = skill.grantedBy ?? [];
+  const randomGrants = randomGrantsOf(view, skill);
 
   const [tab, setTab] = useState<CardTab>('values');
   const shownTab: CardTab = tab === 'values' && !hasValues ? 'items' : tab;
@@ -312,7 +330,17 @@ export function SkillDetailCard({
       <header className="flex items-start gap-3">
         <SkillIcon icon={skill.icon} size={48} />
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg leading-tight font-semibold">{skill.name}</h2>
+          <h2 className="text-lg leading-tight font-semibold">
+            {skill.name}
+            {skill.internalName === true && (
+              <span
+                className="ml-1.5 align-middle text-xs font-normal text-muted-foreground"
+                title="The game files give this skill no name: this is its skills.txt id"
+              >
+                (internal name)
+              </span>
+            )}
+          </h2>
           <p className="text-xs text-muted-foreground">{skillContext(view, skill)}</p>
           <p className="text-xs text-muted-foreground">{facts.join(' · ')}</p>
         </div>
@@ -336,6 +364,12 @@ export function SkillDetailCard({
         </div>
       )}
       {skill.infoPage !== undefined && skill.description.length === 0 && <InfoPageText info={skill.infoPage} name={skill.name} main />}
+      {skill.itemText !== undefined && skill.description.length === 0 && (
+        <ItemTexts view={view} texts={skill.itemText} mythicals={mythicals} />
+      )}
+      {skill.description.length === 0 && skill.infoPage === undefined && skill.itemText === undefined && (
+        <p className="text-xs text-muted-foreground">No description in the game files.</p>
+      )}
       {skill.comboBonuses !== undefined && (
         <SkillComboBonuses
           combos={skill.comboBonuses}
@@ -357,7 +391,7 @@ export function SkillDetailCard({
           <TabsList className="w-full">
             {hasValues && <TabsTrigger value="values">Values</TabsTrigger>}
             <TabsTrigger value="items">
-              Items <span className="text-xs font-normal text-muted-foreground tabular-nums">{grants.length}</span>
+              Items <span className="text-xs font-normal text-muted-foreground tabular-nums">{grants.length + randomGrants.length}</span>
             </TabsTrigger>
             <TabsTrigger value="about">About</TabsTrigger>
           </TabsList>
@@ -415,11 +449,14 @@ export function SkillDetailCard({
           <GrantedBy
             view={view}
             grants={grants}
+            randomGrants={randomGrants}
             mythicals={mythicals}
             headline={active?.headline}
             onPickLevel={pickLevel}
             minPickLevel={active?.config.minPickLevel}
           />
+          {randomGrants.length > 0 && <RandomGrants view={view} grants={randomGrants} mythicals={mythicals} />}
+          {skill.modifiedBy !== undefined && <ModifiedBy view={view} skill={skill} mythicals={mythicals} />}
         </TabsContent>
 
         <TabsContent value="about" className="space-y-3">
@@ -439,6 +476,11 @@ export function SkillDetailCard({
             {unlocks.length > 0 && (
               <AboutFact label="Unlocks">
                 <SkillLinks view={view} ids={unlocks.map((entry) => entry.id)} onSelect={onSelect} />
+              </AboutFact>
+            )}
+            {skill.variantOf !== undefined && (
+              <AboutFact label={skill.origin === 'mercenary' ? 'Hireling copy of' : 'Tooltip of'}>
+                <SkillLinks view={view} ids={[skill.variantOf]} onSelect={onSelect} />
               </AboutFact>
             )}
             {skill.id !== skill.name && <AboutFact label="skills.txt">{skill.id}</AboutFact>}
@@ -614,6 +656,7 @@ interface GrantValuesProps {
 function GrantedBy({
   view,
   grants,
+  randomGrants,
   mythicals,
   headline,
   onPickLevel,
@@ -621,10 +664,11 @@ function GrantedBy({
 }: {
   readonly view: SkillsView;
   readonly grants: readonly SkillGrant[];
+  readonly randomGrants: readonly SkillRandomGrant[];
   readonly mythicals: ReadonlySet<string>;
 } & GrantValuesProps) {
   if (grants.length === 0) {
-    return <p className="text-xs text-muted-foreground">No unique, set item or runeword grants this skill.</p>;
+    return randomGrants.length > 0 ? null : <p className="text-xs text-muted-foreground">Nothing in the game files grants this skill.</p>;
   }
   return (
     <section aria-label="Granted by" className="space-y-3">
@@ -682,13 +726,12 @@ function GrantGroup({
           if (item === undefined) return null;
           return (
             <li key={key} className="leading-snug">
-              <Link
-                to={itemPageUrl(item, mythicals)}
-                className={cn('font-medium underline-offset-2 hover:underline', KIND_CLASS[item.kind])}
-              >
-                {item.name}
-              </Link>
-              <span className="text-xs text-muted-foreground"> · {ITEM_KIND_LABELS[item.kind]}</span>
+              <GrantItem item={item} mythicals={mythicals} />
+              {grant.hidden === true && (
+                <span className={cn(HIDDEN_BADGE, 'ml-1.5')} title="A hidden property: the item tooltip does not show it">
+                  hidden
+                </span>
+              )}
               <div className="text-xs">{grantText(grant)}</div>
               <GrantValues
                 grant={grant}
@@ -717,6 +760,170 @@ function GrantGroup({
           {expanded ? 'Show fewer' : `Show all ${String(grants.length)}`}
         </button>
       )}
+    </div>
+  );
+}
+
+/** A grant source: its name (a link to its page when there is one), kind and detail */
+function GrantItem({ item, mythicals }: { readonly item: SkillGrantItem; readonly mythicals: ReadonlySet<string> }) {
+  const href = itemPageUrl(item, mythicals);
+  const nameClass = cn('font-medium', KIND_CLASS[item.kind]);
+  return (
+    <>
+      {href === null ? (
+        <span className={nameClass}>{item.name}</span>
+      ) : (
+        <Link to={href} className={cn(nameClass, 'underline-offset-2 hover:underline')}>
+          {item.name}
+        </Link>
+      )}
+      <span className="text-xs text-muted-foreground">
+        {' '}
+        · {ITEM_KIND_LABELS[item.kind]}
+        {item.detail === undefined ? '' : ` · ${item.detail}`}
+      </span>
+    </>
+  );
+}
+
+/** Random skill properties that can roll this skill (any skill of the class tree) */
+function RandomGrants({
+  view,
+  grants,
+  mythicals,
+}: {
+  readonly view: SkillsView;
+  readonly grants: readonly SkillRandomGrant[];
+  readonly mythicals: ReadonlySet<string>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? grants : grants.slice(0, GRANTS_SHOWN);
+  return (
+    <section aria-label="Random skill" className="space-y-1">
+      <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Random skill ({String(grants.length)})</h4>
+      <p className="text-xs text-muted-foreground">The item rolls one skill of the class tree: this one is one of them.</p>
+      <ul className="space-y-1">
+        {keyed(shown, (grant) => JSON.stringify(grant)).map(({ key, value: grant }) => {
+          const item = view.items.at(grant.item);
+          if (item === undefined) return null;
+          return (
+            <li key={key} className="leading-snug">
+              <GrantItem item={item} mythicals={mythicals} />
+              <div className="text-xs">{randomGrantText(view, grant)}</div>
+            </li>
+          );
+        })}
+      </ul>
+      {grants.length > GRANTS_SHOWN && (
+        <button
+          type="button"
+          className={cn(LINK, 'text-xs')}
+          onClick={() => {
+            setExpanded((value) => !value);
+          }}
+        >
+          {expanded ? 'Show fewer' : `Show all ${String(grants.length)}`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Hidden item powers that the skill's formulas read, with the granting items' own text */
+function ModifiedBy({
+  view,
+  skill,
+  mythicals,
+}: {
+  readonly view: SkillsView;
+  readonly skill: SkillDetail;
+  readonly mythicals: ReadonlySet<string>;
+}) {
+  const powers = (skill.modifiedBy ?? []).flatMap((id) => view.powers.get(id) ?? []);
+  if (powers.length === 0) return null;
+  return (
+    <section aria-label="Modified by" className="space-y-1.5">
+      <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Modified by ({String(powers.length)})</h4>
+      <p className="text-xs text-muted-foreground">
+        Hidden item powers this skill&apos;s formulas read. The texts are the items&apos; own descriptions.
+      </p>
+      <ul className="space-y-2">
+        {powers.map((power) => (
+          <li key={power.id} className="space-y-1 leading-snug">
+            {power.sources.map((source) => {
+              const item = view.items.at(source.item);
+              const paragraphs = paragraphsAbout(source.text, skill.name);
+              return (
+                <div key={`${power.id}:${String(source.item)}`}>
+                  {item !== undefined && <GrantItem item={item} mythicals={mythicals} />}
+                  <span className={cn(HIDDEN_BADGE, 'ml-1.5')} title={`skills.txt ${power.id}: granted by a hidden property`}>
+                    {power.id}
+                  </span>
+                  {paragraphs.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No text in the game files explains it.</p>
+                  ) : (
+                    keyed(paragraphs, (paragraph) => paragraph.join('\n')).map(({ key, value }) => (
+                      <p key={key} className="text-xs">
+                        {descriptionParagraphs(value).join(' ')}
+                      </p>
+                    ))
+                  )}
+                </div>
+              );
+            })}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const ITEM_NOTES_SOURCE = 'ESR item page';
+
+/** The granting items' official text about a skill without a description of its own */
+function ItemTexts({
+  view,
+  texts,
+  mythicals,
+}: {
+  readonly view: SkillsView;
+  readonly texts: readonly SkillItemText[];
+  readonly mythicals: ReadonlySet<string>;
+}) {
+  return (
+    <div className="space-y-2">
+      {keyed(texts, (text) => `${text.name}:${text.source}`).map(({ key, value: text }) => {
+        const item = text.item === undefined ? undefined : view.items.at(text.item);
+        const href = item === undefined ? null : itemPageUrl(item, mythicals);
+        const name =
+          href === null ? (
+            <span className="font-medium">{text.name}</span>
+          ) : (
+            <Link to={href} className={LINK}>
+              {text.name}
+            </Link>
+          );
+        return (
+          <div key={key} className="space-y-0.5">
+            <p className="text-xs text-muted-foreground">
+              {text.source === 'docs' ? (
+                <>
+                  From the note on {name} (
+                  <ExternalLink href={officialDocsUrl(text.page ?? '')} className={INFO_LINK} iconClassName="size-3">
+                    {ITEM_NOTES_SOURCE}
+                  </ExternalLink>
+                  ):
+                </>
+              ) : (
+                <>From {name}&apos;s description:</>
+              )}
+            </p>
+            {keyed(descriptionParagraphs(text.text), String).map(({ key: line, value }) => (
+              <p key={line}>{value}</p>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }

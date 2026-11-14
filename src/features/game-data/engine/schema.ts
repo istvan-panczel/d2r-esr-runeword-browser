@@ -1184,10 +1184,10 @@ export interface SkillDetailsBundle {
   items: SkillGrantItem[];
   /** Class skills (class order, tab, row, column), then the class-less skills by name */
   skills: SkillDetail[];
-  /** Random skill properties (`skill-rand`), applied by the page to every skill of the class */
-  randomGrants: SkillRandomGrant[];
-  /** Hidden item powers other skills' formulas read (SkillDetail.modifiedBy), by id */
-  powers: SkillItemPower[];
+  /** Random skill properties (`skill-rand`), applied by the page to every skill of the class (the generator always writes it) */
+  randomGrants?: SkillRandomGrant[];
+  /** Hidden item powers other skills' formulas read (SkillDetail.modifiedBy), by id (the generator always writes it) */
+  powers?: SkillItemPower[];
 }
 
 // --- mercenaries.json ---------------------------------------------------------------------------------------------

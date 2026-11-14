@@ -147,8 +147,8 @@ export function skillGrantCounts(bundle: SkillDetailsBundle): Record<string, num
     skillGrantsAscendancy: ofKind('ascendancy'),
     skillGrantsMercenary: ofKind('mercenary'),
     skillGrantsPool: grants.filter((grant) => grant.pool !== undefined).length,
-    skillGrantsRandom: bundle.randomGrants.length,
-    skillItemPowersRead: bundle.powers.length,
+    skillGrantsRandom: bundle.randomGrants?.length ?? 0,
+    skillItemPowersRead: bundle.powers?.length ?? 0,
   };
 }
 
