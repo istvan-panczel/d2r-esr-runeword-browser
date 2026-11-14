@@ -251,8 +251,11 @@ the D2R Data Guide's SkillCalc / MissCalc code lists:
   Functions: `skill('X'.code)` (X's code at X's level), `sklvl('X'.a.b)` (X's b at this skill's a), `sksrc('X'.lvl)`,
   `stat('x'.accr|base)`, `miss('m'.code)` (missile code at this skill's level), `min`, `max`, `rand`.
 - **Unknown link names compile to index 0** (Fog `DATATBLS_ResolveConstantLink`: not found → constant 0):
-  `skill('Unknown'.x)` reads skills.txt row 0, Attack (level 1 on every character), `stat('unknown'.accr)` stat 0,
-  strength (`unknownStats`). Both are recorded (`reads.unknown`) and the line gets a `check`. ESR 3.3.04: Hatchet
+  `skill('Unknown'.x)` reads skills.txt row 0, Attack (assumed level 1 on every character, as the base skills: an
+  in-game check), `stat('unknown'.accr)` stat 0, strength (`unknownStats`). Both are recorded (`reads.unknown`) and the
+  line gets a `check`. For `skill()` / `sklvl()` the game first tries the name's first 4 characters as a skillcalc code
+  (D2MOO `sub_6FD49990` falls through to the code linker) and reads row 0 only when that fails; a name starting with a
+  code ("lvl…", "mana…") would read that code. Not modelled: ESR's one unknown name, "Lumb…", is no code. ESR 3.3.04: Hatchet
   Flurry's `skill('Lumberjack Passive'.lvl)` (no such row) is always 1, so the axes get a permanent +2 (4 at level 1).
 - Damage: per-level damage for levels 2-8, 9-16, 17-22, 23-28 and 29+ (`L1..L5`, linear from 29 on); skill elemental
   damage `(EMin + bonus) << HitShift`, then `EDmgSymPerCalc` % (for the minimum only when above 256 or `EMinLev1` ≠ 0);
@@ -269,8 +272,10 @@ manashift` in 256ths (minmana applies when casting, not in the tooltip). Skill-o
 - `charLevel` (`ulvl`) default 110.
 - Other skills: hard points from the synergy inputs (default 0); their level (`.lvl`, which in game includes +skills,
   D2MOO `SKILLS_GetSkillLevel(…, TRUE)`) = their hard points + `skillBonus` for those with ≥ 1 hard point, or the
-  caller's `skillLevels`. Builds pass the "+Skills from gear" as `skillBonus`, My Character the sheet's levels with
-  every bonus (while the synergies are the character's own points). The Skills page passes neither: `.lvl` = hard
+  caller's `skillLevels`. Builds pass the "+Skills from gear" as `skillBonus` and My Character the sheet's levels with
+  every bonus, both only while the synergies are the build's / character's own points (with "Max all" or edited
+  points, `.lvl` = those points). Builds apply the one gear number to every learned skill, whether the gear gives +all,
+  +class, +tab or +single skills (an approximation). The Skills page passes neither: `.lvl` = hard
   points, a simplification (26 class skills are read with `.lvl`: Curse Enhancement, Scosglen Empowerment, Trap
   Augmentation, Command Mastery, Demonic Mastery …). The base
   skills Attack, Kick, Throw, Unsummon, Left Hand Throw / Swing are at least 1. `skill('X'.clc3)` of a skill the
@@ -282,7 +287,9 @@ manashift` in 256ths (minmana applies when casting, not in the tooltip). Skill-o
   uses many stats as 0/1 toggles or gear counters (`weaponmastery`, `item_corrupted`, `item_skill_cooldown`,
   `randomgenerator`, `skillcontrol*`); at 0 the value is the bare character's tooltip.
 - `difficulty` (summon life only) default Hell (`DEFAULT_DIFFICULTY` 2, the endgame): only Bone Wall / Bone Prison and
-  Shadow Warrior / Master differ by difficulty; their `check` says so.
+  Shadow Warrior / Master differ by difficulty. Their results and table rows carry `difficulty`, and the UI labels the
+  value "(Hell)" (`difficultySuffix`: "Life (Hell)", "Life: 2685 (Hell)" in the headlines); their `check` gives the
+  Normal / Nightmare base life.
 
 ### Which lines are shown
 
@@ -325,7 +332,7 @@ no textb), 40 header `printf(a, b)` with `calca` = colour, 18 text, 78 `printf(a
 (`a + value + b`), 4 (`a + "+" value`), 5 (`a + value`), 6 (`"+" value + a`), 63 (`a: +value% b`) and 67
 (`a: +value b`), and 13 summon life (`printf(a, life)`, life = `summonLife[difficulty] × (100 + calca) / 100 +
 calcb`, integer math; the Data Guide: "multiplies this value with [desccalca] as a Life Percent bonus or adds …
-[desccalcb] as a Life Add"; all 21 ESR summons are `noRatio` rows, so monstats `minHP` is used without a monster level
+[desccalcb] as a Life Add"; the 22 summon life lines (22 skills, 20 monstats rows) all read `noRatio` rows, so monstats `minHP` is used without a monster level
 and no pet level is needed). printf knows the `+` and `-` flags (`%-d`: Conviction's "Holy Fire: -1% Fire resist per
 level"). 3-6 and 63 follow the Phrozen Keep SkillDesc.txt File Guide (`4 '%s+%d',desctexta,desccalca`,
 `6 '+%d%s',desccalca,desctexta`): types 4 and 6 print no textb, so Vigor of the Ancients shows "+76 to Vitality" (its
@@ -501,8 +508,9 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     values under it (the selected one bold; a header row "Lvl 1 … Lvl 110\*" over the first such line); the other lines
     are the tooltip text (blue). A trailing text every value shares moves into the label ("Radius (yards)", "Average
     Fire Damage (per second)"), "%" stays in the values (`tableRow`). A line with a `check` gets a muted "Not checked
-    in game yet" under its label or after its text (`NotCheckedMark`, the reason as the tooltip and for screen readers;
-    also in the All levels column headers and the skill peek). Then muted notes "N lines depend on character
+    in game yet" under its label or after its text (`NotCheckedMark`: a button that opens the reason in a popover, so
+    mouse, keyboard and touch reach it and a screen reader reads it once; in the All levels column headers only the short
+    button name is part of the header; also in the "Granted by" headline values and the skill peek). Then muted notes "N lines depend on character
     stats and are not shown" (`hiddenStatLines`) and "N other lines are not shown: the game engine computes them … or
     the calculator does not support their formulas yet" (`hiddenOtherLines`).
   - **All levels** (a button): a wide dialog (`sm:max-w-5xl`, computed only while open) with rows = levels 1..20, then
@@ -643,7 +651,7 @@ src/features/skills/
   components/SkillComboBonuses.tsx the amber combo bonus box (card only, not the peek: owner 2026-11-07; a build's active / not active line)
   utils/comboBonuses.ts            comboSegments (condition around the skill names), comboStatus (a build's hard points)
   components/SkillLevelValues.tsx  the Values tab: level bar, character level, synergies slot, values list, All levels dialog
-  components/NotCheckedMark.tsx    the muted "Not checked in game yet" of a line with a `check` (reason as the tooltip)
+  components/NotCheckedMark.tsx    the muted "Not checked in game yet" button of a line with a `check` (reason in a popover)
   components/LevelInput.tsx        compact integer input and the − / + LevelStepper (levels, synergy points, +skills from gear)
   components/SkillIcon.tsx         icon <img> with a reserved square
   hooks/useDetailScroll.ts         scrolls the card into view after a tap below lg; scrollToTop for the card; saveScroll / restoreScroll (Back to items)
@@ -688,7 +696,12 @@ peek texts / levels / URLs, the attribute round trip, the class names against sk
 
 - Skill calculator: on the Skills page other skills' `.lvl` are their hard points (no +skills input; builds and My
   Character pass theirs); mastery codes (`enma`, `m1nm`, `mael`) use 0 mastery, also with a character; summon life is
-  the Hell value in the UI (no difficulty control); the 24 `check` lines are unverified (see "In-game checks").
+  the Hell value in the UI (labelled "(Hell)", no difficulty control); the 24 `check` lines are unverified (see
+  "In-game checks").
+- My Character's own aura / passive formulas read the speed stats as 100 + modifiers too (CHARACTER-SAVE.md, "Rules"),
+  as D2MOO does; ESR's Shadowdancer / Nomad texts ("per 10% base run/walk speed bonus") suggest the author assumed
+  `velocitypercent` starts at 0, so Shadowdancer's 10% dodge / avoid / evade and Cranebeak's +2000 lightning damage from
+  the base may not match the game (an in-game check and a mod-author question).
 - skilldetails.json synergy texts still show `?` for formula bonuses; the page replaces them with the calculator's
   values once skillcalc.json is loaded (a synergy line the calculator hides keeps the `?`).
 - Hidden grants, random-skill properties, propertygroups pools and set-wide bonuses are not listed.
