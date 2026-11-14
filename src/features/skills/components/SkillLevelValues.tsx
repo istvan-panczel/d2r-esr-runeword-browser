@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { SKILL_LEVEL_CAP_TEXT } from '@/features/game-data/constants/levelCap';
 import type { SkillCalcSkill } from '@/features/game-data/engine/schema';
 import {
   skillTable,
@@ -42,8 +43,8 @@ export interface SkillLevelsConfig {
   readonly minPickLevel?: number;
 }
 
-const FOOTNOTE = '*';
-const THEORETICAL_MAX = `${String(MAX_LEVEL)} is the theoretical max skill level (player community)`;
+/** The tooltip of the cap's quick level and column */
+const capTitle = (level: number) => (level === MAX_LEVEL ? SKILL_LEVEL_CAP_TEXT : undefined);
 
 /** The pinned level bar of the Values tab: skill level − / + and the quick levels, or the page's own control (builds) */
 export function SkillLevelBar({
@@ -86,13 +87,13 @@ export function SkillLevelBar({
               size="sm"
               variant={state.level === level ? 'default' : 'outline'}
               aria-pressed={state.level === level}
-              title={level === MAX_LEVEL ? THEORETICAL_MAX : undefined}
+              title={capTitle(level)}
               className="h-7 px-1.5 text-xs tabular-nums"
               onClick={() => {
                 onChange({ level });
               }}
             >
-              {level === MAX_LEVEL ? `${String(level)}${FOOTNOTE}` : level}
+              {level}
             </Button>
           ))}
         </div>
@@ -205,8 +206,8 @@ export function SkillLevelValues({
             About these values
           </summary>
           <p className="mt-1 text-left">
-            Values for a character without items or ascendancy bonuses; levels above 20 need +skills. {FOOTNOTE}
-            {THEORETICAL_MAX}. Formulas from the game files, not all verified in game.
+            Values for a character without items or ascendancy bonuses; levels above 20 need +skills. {SKILL_LEVEL_CAP_TEXT}. Formulas from
+            the game files, not all verified in game.
           </p>
         </details>
       </div>
@@ -347,11 +348,10 @@ function ValueList({
                     key={level}
                     id={`${ids}-l${String(level)}`}
                     scope="col"
-                    title={level === MAX_LEVEL ? THEORETICAL_MAX : undefined}
+                    title={capTitle(level)}
                     className={cn('px-0.5 pt-1 text-right font-normal last:pr-1', level === selected && 'font-semibold text-foreground')}
                   >
                     Lvl {level}
-                    {level === MAX_LEVEL && FOOTNOTE}
                   </th>
                 ))}
               </tr>
@@ -415,7 +415,7 @@ function ValueList({
   );
 }
 
-/** Every level 1..20, then every 5th to 110 (plus the selected one); a level's button shows it in the card */
+/** Every level 1..20, then every 5th to the cap, 110 (plus the selected one); a level's button shows it in the card */
 function FullTable({
   record,
   index,
@@ -477,20 +477,19 @@ function FullTable({
                 {minPickLevel !== undefined && level < minPickLevel ? (
                   <span className="px-1" title={`Below this build's ${String(minPickLevel)} points`}>
                     {level}
-                    {level === MAX_LEVEL && FOOTNOTE}
                   </span>
                 ) : (
                   <button
                     type="button"
                     aria-pressed={level === selected}
                     aria-label={`Show level ${String(level)} in the card`}
+                    title={capTitle(level)}
                     className="rounded px-1 tabular-nums hover:bg-accent hover:text-foreground"
                     onClick={() => {
                       onPick(level);
                     }}
                   >
                     {level}
-                    {level === MAX_LEVEL && FOOTNOTE}
                   </button>
                 )}
               </th>

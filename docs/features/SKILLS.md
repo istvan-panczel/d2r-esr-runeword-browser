@@ -171,10 +171,18 @@ orphaned file and on a key whose cel is outside its sheet. No vanilla art is nee
 
 ## Skill levels
 
-The calculator evaluates a skill's tooltip lines at any skill level (1–110, 110 being the owner's "theoretical max")
-from the game's own formulas, shipped in `skillcalc.json`. It is pure TypeScript (`src/features/game-data/engine/
+The calculator evaluates a skill's tooltip lines at any skill level (1–110) from the game's own formulas, shipped in `skillcalc.json`. It is pure TypeScript (`src/features/game-data/engine/
 skillCalc/`), shared by the bundle builder (Node) and the browser, which loads the bundle lazily where the calculator
 is shown.
+
+110 is the game's skill level cap, not a community estimate: the engine clamps a skill's effective level (hard points
+
+- every +skills bonus) to experience.txt `MaxLvl` (D2MOO `SKILLS_GetSkillLevel` → `DATATBLS_GetMaxLevel`), the
+  character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count as 110. The value lives in one constant
+  (`game-data/constants/levelCap.ts` `GAME_LEVEL_CAP`, behind the calculator's `MAX_LEVEL`, the item-line peek's
+  `LEVEL_CAP`, builds' `LEVEL_MAX`, Best Base's character level and My Character's buff and what-if levels);
+  `runtimeConstants.test.ts` checks it against skills.json `maxLevel` and charsheet.json's experience table, so a new
+  `MaxLvl` fails the update. Only charge and chance-to-cast levels are lower (1–63: a 6-bit param field).
 
 ### skillcalc.json
 
@@ -441,7 +449,8 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   `lines` and the synergy texts. With the calculator, the fixed lines come from its `fixed` block instead (no
   duplicates). In order:
   - the pinned **level bar** (`SkillLevelBar`): "Lvl" − [20] + (1..110, default 20) and the quick buttons 1 / 20 / 30 /
-    50 / 110\* (110 is "the theoretical max skill level (player community)", as a tooltip). Hidden for a skill without
+    50 / 110 (110 has the tooltip "110 is the game's skill level cap (the same as the character level cap); higher
+    totals count as 110", `SKILL_LEVEL_CAP_TEXT`). Hidden for a skill without
     varying lines (also the builds pages' gear control); a line "varies" when its quick-level values differ
     (`quickRows`: the selected level's extra column does not count, so the list, the bar and the Granted by headline
     lines do not change with the level). The number inputs commit after a 250 ms pause, on Enter or on blur, so the URL is not rewritten on
@@ -457,7 +466,7 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   - **At level N**: one list in tooltip order (`level` and `fixed` blocks, synergy block left out, from
     `skillTable` at `valueTableLevels(level)`: the quick levels plus the selected level when it is not one of them). A
     line that changes between those levels shows its label with the current value (bold, blue) and the five quick-level
-    values under it (the selected one bold; a header row "Lvl 1 … Lvl 110\*" over the first such line); the other lines
+    values under it (the selected one bold; a header row "Lvl 1 … Lvl 110" over the first such line, the cap's column with the cap tooltip); the other lines
     are the tooltip text (blue). A trailing text every value shares moves into the label ("Radius (yards)", "Average
     Fire Damage (per second)"), "%" stays in the values (`tableRow`). Then muted notes "N lines depend on character
     stats and are not shown" (`hiddenStatLines`) and "N other lines are not shown: the game engine computes them … or
@@ -467,7 +476,7 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     row highlighted and kept in view. A level number is a button that shows that level in the card (the dialog stays
     open; builds: levels below the allocated points are plain text). Focus returns to the button on close.
   - **About these values** (`<details>`): a character without items or ascendancy bonuses, levels above 20 need
-    +skills, \*110 is the theoretical max (player community), formulas from the game files, not all verified in game.
+    +skills, the cap text above, formulas from the game files, not all verified in game.
 
   Every value (the list, the dialog, synergy texts, the Granted by values) uses the current synergy points and
   character level. Below `lg` the card is full width under the trees; the list fits 375 px.
@@ -481,7 +490,7 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
 - **Builds**: a build's Skills tab and the create / edit form reuse the card through `BuildSkillTrees`, which passes a
   `levels` config (`SkillLevelsConfig`: state, hard points, onChange, plus slots for its own level control, a note and
   a synergy action, and `minPickLevel`). Level = the build's allocated points + a "+Skills from gear" − / + stepper in the pinned
-  level bar (default 0, up to 110 − points, local, not saved);
+  level bar (default 0, up to 110 − points, local, not saved; "(the cap)" after the level at 110);
   hard points = the allocated points; synergy points default to the build's own points in each synergy skill (editable,
   "Reset to build"; reset on another skill unless Max all is on). A skill with 0 points shows the normal level
   bar, and the Values tab starts with "Not learned in this build: the level is not tied to the build." The character level input is

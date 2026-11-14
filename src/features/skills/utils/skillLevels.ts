@@ -11,7 +11,7 @@ export { DEFAULT_CHAR_LEVEL, MAX_LEVEL };
 
 /** The calculator's skill level until the user picks one (a maxed skill without +skills) */
 export const DEFAULT_SKILL_LEVEL = 20;
-/** Quick level buttons and the compact table's columns (110 = the community's theoretical max) */
+/** Quick level buttons and the compact table's columns (the last, MAX_LEVEL, is the game's skill level cap) */
 export const QUICK_LEVELS: readonly number[] = DEFAULT_TABLE_LEVELS;
 /** Every level up to this one gets a row in the full table, then every FULL_TABLE_STEP-th */
 const FULL_TABLE_DENSE = 20;
