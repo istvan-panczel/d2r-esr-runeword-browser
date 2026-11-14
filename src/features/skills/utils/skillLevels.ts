@@ -209,12 +209,25 @@ export function headlineKeys(rows: readonly SkillTableRow[], count = 2): string[
     .map(({ row }) => row.key);
 }
 
-/** Those lines' texts (multi-line strings joined with " ") in the results of one level */
-export function headlineTexts(results: readonly SkillLineResult[], keys: readonly string[]): string[] {
+/** A headline line: its text (multi-line strings joined with " ") and why it is not checked in game yet */
+export interface HeadlineEntry {
+  readonly text: string;
+  readonly check?: string;
+}
+
+/** Those lines in the results of one level */
+export function headlineEntries(results: readonly SkillLineResult[], keys: readonly string[]): HeadlineEntry[] {
   return keys.flatMap((key) => {
     const result = results.find((entry) => entry.key === key);
-    return result === undefined || result.unavailable === true || result.text === '' ? [] : [result.text.replace(/\s*\n\s*/g, ' ')];
+    if (result === undefined || result.unavailable === true || result.text === '') return [];
+    const text = result.text.replace(/\s*\n\s*/g, ' ');
+    return [result.check === undefined ? { text } : { text, check: result.check }];
   });
+}
+
+/** Those lines' texts (multi-line strings joined with " ") in the results of one level */
+export function headlineTexts(results: readonly SkillLineResult[], keys: readonly string[]): string[] {
+  return headlineEntries(results, keys).map((entry) => entry.text);
 }
 
 /**

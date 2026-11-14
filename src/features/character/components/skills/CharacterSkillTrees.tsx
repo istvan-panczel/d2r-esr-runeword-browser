@@ -44,6 +44,7 @@ export function CharacterSkillTrees({ view, cls, hardPoints, levels, tabCounts, 
   const markOf = selectionMarks(view, current?.id ?? null);
   const hardOf = (id: string) => hardPoints[id] ?? 0;
   const levelOf = (id: string) => levels.get(id)?.level ?? hardOf(id);
+  const otherLevels = Object.fromEntries([...levels].map(([id, bonus]) => [id, bonus.level]));
 
   const select = (id: string) => {
     const target = view.byId.get(id);
@@ -66,6 +67,9 @@ export function CharacterSkillTrees({ view, cls, hardPoints, levels, tabCounts, 
     return {
       state: { level, charLevel, synergy: synergy ?? hardPoints },
       hardPoints: hard > 0 ? hard : undefined,
+      // The other skills the formulas read at the character's levels (with every bonus), while the synergies are the
+      // character's own points
+      skillLevels: synergy === null ? otherLevels : undefined,
       onChange: (patch) => {
         if (patch.level !== undefined) setPicked(patch.level);
         if (patch.charLevel !== undefined) setCharLevel(patch.charLevel);

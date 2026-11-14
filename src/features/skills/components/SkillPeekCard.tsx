@@ -3,17 +3,18 @@ import { defaultContext, evaluateSkill, skillTable, type SkillCalcIndex } from '
 import type { SkillCalcSkill } from '@/features/game-data/engine/schema';
 import { useSkillCalc } from '../hooks/useSkillCalc';
 import { useSkillRefIndex } from '../hooks/useSkillRefIndex';
-import { headlineKeys, headlineTexts, QUICK_LEVELS } from '../utils/skillLevels';
+import { headlineEntries, headlineKeys, QUICK_LEVELS, type HeadlineEntry } from '../utils/skillLevels';
 import { disambiguation, firstSentence } from '../utils/skills';
 import { CLASS_NAMES, skillRefLevel, skillRefText, skillRefUrl, type SkillRef } from '../utils/skillRefs';
+import { NotCheckedMark } from './NotCheckedMark';
 import { SkillIcon } from './SkillIcon';
 
 /** The first one or two per-level lines that vary (mana left out) at a level, as the Skills page's "Granted by" shows them */
-function headlineValues(record: SkillCalcSkill, index: SkillCalcIndex, level: number, hardPoints: number | undefined): string[] {
+function headlineValues(record: SkillCalcSkill, index: SkillCalcIndex, level: number, hardPoints: number | undefined): HeadlineEntry[] {
   const options = hardPoints === undefined ? {} : { hardPoints };
   const keys = headlineKeys(skillTable(record, index, QUICK_LEVELS, options));
   if (keys.length === 0) return [];
-  return headlineTexts(evaluateSkill(record, index, defaultContext(record, { ...options, level })), keys);
+  return headlineEntries(evaluateSkill(record, index, defaultContext(record, { ...options, level })), keys);
 }
 
 /**
@@ -57,7 +58,10 @@ export function SkillPeekCard({ skillRef, newTab = false }: { readonly skillRef:
           <p className="text-muted-foreground">{at.label}:</p>
           <ul className="text-blue-700 dark:text-blue-400">
             {values.map((value, i) => (
-              <li key={`${String(i)}:${value}`}>{value}</li>
+              <li key={`${String(i)}:${value.text}`}>
+                {value.text}
+                {value.check !== undefined && <NotCheckedMark reason={value.check} className="ml-1.5" />}
+              </li>
             ))}
           </ul>
         </div>

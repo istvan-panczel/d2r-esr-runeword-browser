@@ -120,7 +120,13 @@ function evaluateCalc(record: SkillCalcSkill, index: SkillCalcIndex, config: Ski
   const { level, charLevel, synergy } = config.state;
   const inputs = synergyInputs(record, index);
   const synergyPoints = resolveSynergyPoints(inputs, synergy);
-  const tableOptions = { charLevel, synergyPoints, hardPoints: config.hardPoints };
+  const tableOptions = {
+    charLevel,
+    synergyPoints,
+    hardPoints: config.hardPoints,
+    skillBonus: config.skillBonus,
+    skillLevels: config.skillLevels,
+  };
   const results = evaluateSkill(record, index, defaultContext(record, { ...tableOptions, level }));
   const rows = skillTable(record, index, valueTableLevels(level), tableOptions);
   const keys = headlineKeys(quickRows(rows));
