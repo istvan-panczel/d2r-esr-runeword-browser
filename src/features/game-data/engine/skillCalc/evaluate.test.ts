@@ -39,7 +39,16 @@ const ROWS: SkillCalcRow[] = [
     // A cycle that reads each column twice: without the in-progress check ~2^40 evaluations
     calc5: 'clc6+clc6',
     calc6: 'clc5+clc5',
+    calc10: '42',
+    passivecalc1: '5',
+    passivecalc10: '11',
+    passivecalc14: '14',
+    Param13: 15,
+    Param14: 2,
+    Param19: 100,
+    Param20: 200,
   },
+  { id: 'Tal Rasha Passive' },
   {
     id: 'Fire Ball',
     HitShift: 8,
@@ -70,6 +79,9 @@ const ROWS: SkillCalcRow[] = [
   { id: 'Kick', Kick: 1 },
   { id: 'Summoner', Param1: 5, Param2: 1 },
   { id: 'Missiles', descmissile1: 'fireball', descmissile2: 'bolt' },
+  // m2eo reads descmissile1 (D2MOO) or 2 (Data Guide): equal here; me3o reads 2 or 3: different
+  { id: 'Twins', descmissile1: 'bolt', descmissile2: 'bolt2', descmissile3: 'fireball' },
+  { id: 'Cloudy', descmissile1: 'cloud' },
   // No cycle and within the depth guard, but each row reads the next one twice: 2^18 column reads without the step budget
   ...Array.from({ length: 18 }, (_, i) => ({
     id: `Chain${String(i)}`,
@@ -80,8 +92,10 @@ const ROWS: SkillCalcRow[] = [
 const MISSILES: SkillCalcRow[] = [
   { id: 'fireball', EMin: 4, MinELev1: 2, EMax: 8, MaxELev1: 2, HitShift: 6, EDmgSymPerCalc: '100', Range: '90+25*lvl', Param1: 7 },
   { id: 'bolt', EMin: 1, EMax: 2, HitShift: 8 },
+  { id: 'bolt2', EMin: 1, EMax: 2, HitShift: 8 },
+  { id: 'cloud', EMin: 3, MinELev1: 1, EMax: 5, MaxELev1: 1, HitShift: 8, Radius: "2+skill('Fire Bolt'.blvl)/4" },
 ];
-const source = createSource(ROWS, MISSILES);
+const source = createSource(ROWS, MISSILES, [], ['item_bogus ']);
 
 function run(text: string, patch: Partial<SkillCalcContext> = {}, own = 'Test') {
   const calc = new CalcRun(source, own, ctx(patch));
@@ -209,10 +223,51 @@ describe('skill codes', () => {
     const calc = new CalcRun(source, 'Test', ctx());
     calc.formula("skill('Chain0'.clc1)");
     expect(calc.formula('par1')).toBe(10);
-    expect([...run('clc0+ln43+par34').reads.unsupported].sort()).toEqual(['code:clc0', 'code:ln43', 'code:par34']);
-    expect([...run("skill('Nope'.blvl)+foo").reads.unsupported].sort()).toEqual(['code:foo', 'skill:Nope']);
-    expect([...run("skill('Nope'.blvl)+foo(1)").reads.unsupported]).toEqual(['code:foo']);
-    expect(run('math+mael').reads.unsupported).toEqual(new Set(['mastery:math', 'mastery:mael']));
+    expect([...run("skill('Fire Bolt'.blvl)+foo").reads.unsupported]).toEqual(['code:foo']);
+    expect([...run('foo+xyz9').reads.unsupported].sort()).toEqual(['code:foo', 'code:xyz9']);
+    expect([...run("miss('nope'.rang)").reads.unsupported]).toEqual(['missile:nope']);
+    expect(run('math+madm+macr+mapi+manc').reads.unsupported).toEqual(
+      new Set(['mastery:math', 'mastery:madm', 'mastery:macr', 'mastery:mapi', 'mastery:manc'])
+    );
+  });
+
+  it('reads the D2R code table: clc0 = calc10, ps10..14, the Param13-20 pairs, mael', () => {
+    expect(value('clc0')).toBe(42);
+    expect(value('ps10+ps14')).toBe(25);
+    // ln43 = Param13 + (lvl - 1) × Param14; 0 at level 0
+    expect(value('ln43', { level: 10 })).toBe(33);
+    expect(value('ln43', { level: 0 })).toBe(0);
+    expect(value('dm43', { level: 1 })).toBe(diminishing(1, 15, 2));
+    expect(value('ln92', { level: 2 })).toBe(300);
+    expect(value('dm92', { level: 60 })).toBe(200);
+    // the caster's elemental mastery: 0 for a bare character
+    expect(run('mael+10')).toMatchObject({ value: 10, reads: { unsupported: new Set() } });
+  });
+
+  it('matches codes on their first 4 characters, like the game', () => {
+    // no clc10 / pst10: they read calc1 / passivecalc1
+    expect(value('clc10', { level: 20 })).toBe(value('clc1', { level: 20 }));
+    expect(value('pst10')).toBe(5);
+    expect(value('par34')).toBe(20);
+    expect(value('ln123', { level: 5 })).toBe(value('ln12', { level: 5 }));
+  });
+
+  it('reads an unknown skill name as skills.txt row 0 (Attack) and an unknown stat as stat 0 (strength), like the game', () => {
+    // Hatchet Flurry: (skill('Lumberjack Passive'.lvl)>0)*2 is always 2 (Attack is level 1)
+    expect(run("(skill('Lumberjack Passive'.lvl)>0)*2")).toMatchObject({
+      value: 2,
+      reads: { unknown: new Set(['skill:Lumberjack Passive']), unsupported: new Set() },
+    });
+    expect(run("skill('Nope'.clc3)", { stats: { item_damage_total: 9 } })).toMatchObject({
+      value: 9,
+      reads: { unknown: new Set(['skill:Nope']) },
+    });
+    expect(run("stat('item_bogus '.accr)", { stats: { strength: 30 } })).toMatchObject({
+      value: 30,
+      reads: { stats: new Set(['strength']), unknown: new Set(['stat:item_bogus ']) },
+    });
+    // a source without a stat list knows every name
+    expect(new CalcRun(createSource(ROWS, MISSILES), 'Test', ctx()).formula("stat('item_bogus '.accr)")).toBe(0);
   });
 
   it('reads other skills: hard points for blvl, total level for lvl, their columns at their level', () => {
@@ -285,9 +340,25 @@ describe('damage, length and mana', () => {
     expect(value('m1eo', { level: 2 }, 'Missiles')).toBe(768);
     expect(value("miss('fireball'.rang)+miss('fireball'.par1)", { level: 2 })).toBe(140 + 7);
     expect(value('m1en', { level: 0 }, 'Missiles')).toBe(0);
-    expect(run('m2eo', { level: 2 }, 'Missiles').reads.unsupported.has('ambiguous:m2eo')).toBe(true);
-    expect(run("miss('fireball'.rad)").reads.unsupported.has('missile code:rad')).toBe(true);
     expect(run('m2en', { level: 2 }, 'Missiles').value).toBe(1);
+    // m1nm / m1xm: m1en / m1ex with the caster's elemental mastery (0 for a bare character)
+    expect([value('m1nm', { level: 2 }, 'Missiles'), value('m1xm', { level: 2 }, 'Missiles')]).toEqual([
+      value('m1en', { level: 2 }, 'Missiles'),
+      value('m1ex', { level: 2 }, 'Missiles'),
+    ]);
+  });
+
+  it('evaluates both missiles of the ambiguous m2eo / me3o codes and refuses them only when they differ', () => {
+    expect(run('m2eo', { level: 2 }, 'Missiles').reads.unsupported).toEqual(new Set(['ambiguous:m2eo']));
+    expect(run('m2eo+m2ey', { level: 2 }, 'Twins')).toMatchObject({ value: 256 + 512, reads: { unsupported: new Set() } });
+    expect(run('me3o', { level: 2 }, 'Twins').reads.unsupported).toEqual(new Set(['ambiguous:me3o']));
+    expect(run('me3y', { level: 2 }, 'Missiles').reads.unsupported).toEqual(new Set(['descmissile:me3y']));
+  });
+
+  it("reads the missile Radius (misscalc rad) as a formula at the skill's level", () => {
+    expect(value("miss('cloud'.rad)")).toBe(2);
+    expect(value("miss('cloud'.rad)", { skillHardPoints: { 'Fire Bolt': 20 } })).toBe(7);
+    expect(value("miss('bolt'.rad)")).toBe(0);
   });
 });
 
@@ -307,5 +378,19 @@ describe('collectFormulaRefs', () => {
     expect([...(refs.missiles.get('fireball') ?? [])].sort()).toEqual(
       ['EDmgSymPerCalc', 'EMin', 'HitShift', 'MinELev1', 'MinELev2', 'MinELev3', 'MinELev4', 'MinELev5'].sort()
     );
+  });
+
+  it('follows both missiles of an ambiguous code, the Radius formula and an unknown name to Attack', () => {
+    const refs: FormulaRefs = { skills: new Map(), missiles: new Map() };
+    const twins = source.skill('Twins');
+    const cloudy = source.skill('Cloudy');
+    if (twins === undefined || cloudy === undefined) throw new Error('rows');
+    collectFormulaRefs(source, twins, "me3o+skill('Nope'.clc3)", refs);
+    collectFormulaRefs(source, cloudy, "miss('cloud'.rad)", refs);
+    expect([...(refs.skills.get('Twins') ?? [])].sort()).toEqual(['descmissile2', 'descmissile3']);
+    expect([...refs.missiles.keys()].sort()).toEqual(['bolt2', 'cloud', 'fireball']);
+    expect([...(refs.missiles.get('cloud') ?? [])]).toEqual(['Radius']);
+    expect([...(refs.skills.get('Attack') ?? [])]).toEqual(['calc3']);
+    expect(refs.skills.has('Fire Bolt')).toBe(true);
   });
 });

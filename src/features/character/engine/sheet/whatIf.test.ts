@@ -198,7 +198,7 @@ describe('what-if skills', () => {
       ])
     ).toEqual([
       { skillId: 1, level: 9 },
-      { skillId: 3, level: 99 },
+      { skillId: 3, level: 110 },
     ]);
     const paladin = (level: number) =>
       hero({ classId: PALADIN, items: [item('cap', equipped('head'), [['item_aura', SALVATION, level]], { defense: 10 })] });

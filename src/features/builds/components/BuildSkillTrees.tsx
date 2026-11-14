@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Label } from '@/components/ui/label';
+import { SKILL_LEVEL_CAP_TEXT } from '@/features/game-data/constants/levelCap';
 import type { SkillDetail } from '@/features/game-data/engine/schema';
 import { LevelStepper } from '@/features/skills/components/LevelInput';
 import { SkillClassTrees } from '@/features/skills/components/SkillClassTrees';
@@ -86,6 +87,9 @@ export function BuildSkillTrees({ view, cls, skillPoints, tabCounts, onChange, d
     return {
       state: { level, charLevel, synergy: setting },
       hardPoints: learned ? points : undefined,
+      // the gear's +skills raise the other skills the formulas read too (their hard points + gear), while the synergies
+      // are the build's own points (as My Character)
+      skillBonus: learned && synergy === null ? shownGear : undefined,
       // gear cannot lower the level below the allocated points
       minPickLevel: learned ? points : undefined,
       onChange: (patch) => {
@@ -105,6 +109,7 @@ export function BuildSkillTrees({ view, cls, skillPoints, tabCounts, onChange, d
           <span className="text-xs text-muted-foreground">
             Level <span className="font-semibold text-foreground tabular-nums">{level}</span> = {points} hard point{points === 1 ? '' : 's'}{' '}
             + {shownGear}
+            {level === MAX_LEVEL && <span title={SKILL_LEVEL_CAP_TEXT}> (the cap)</span>}
           </span>
         </div>
       ) : undefined,

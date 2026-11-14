@@ -1082,7 +1082,9 @@ needs on top of `itemtext.json`. Only the character page loads it.
   match, else the build throws). `weaponSpeed` (every weapons.txt code, 0 included), `quivers` (the weapons.txt
   codes whose itemtypes.txt Equiv tree has no `weap`: ESR's magic arrows / bolts; the build throws unless they descend
   from `misl`), `armor` (armor.txt `speed` / `block`, non-zero only).
-- `skills`: `{ n, cls?, tab?, shapeshift?, row }`, `row` cut to the columns the sheet reads; `shapeshift` when the
+- `skills`: `{ n, cls?, tab?, elem?, shapeshift?, row }`, `row` cut to the columns the sheet reads; `elem` = skills.txt
+  `EType` as the engine's element id (1 fire, 2 ltng, 3 mag, 4 cold, 5 pois: the `item_elemskill` param of "+N to Fire
+  Skills", properties.txt fireskill … val; `stun` and others none); `shapeshift` when the
   skill's `aurastate` is a states.txt morph state (`transform` 1 and `gfxtype` 1; `transform` alone also marks Holy
   Armor's glow and the Shadow Warrior disguise). Kept: every class skill (`cls`, `tab` =
   skilldesc SkillPage), Attack / Kick / Throw …, and the skills an item property names (`itemSkillUses`: skill-layer

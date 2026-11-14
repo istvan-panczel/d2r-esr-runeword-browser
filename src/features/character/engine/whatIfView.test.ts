@@ -132,7 +132,7 @@ describe('editing the entries', () => {
     entries = removeWhatIfStat(entries, 1);
     entries = addWhatIfSkill(entries, BATTLE_ORDERS);
     entries = setWhatIfSkill(entries, 0, { skillId: BATTLE_ORDERS, level: 250 });
-    expect(entries).toEqual({ stats: [{ stat: 'strength', value: -5 }], skills: [{ skillId: BATTLE_ORDERS, level: 99 }] });
+    expect(entries).toEqual({ stats: [{ stat: 'strength', value: -5 }], skills: [{ skillId: BATTLE_ORDERS, level: 110 }] });
     expect(whatIfCount(entries)).toBe(2);
     expect(whatIfCount(removeWhatIfSkill(entries, 0))).toBe(1);
   });
@@ -168,7 +168,7 @@ describe('what-if memory', () => {
               { skillId: 543, level: 6 },
               { skillId: 1, level: 0 },
               { skillId: 'a', level: 3 },
-              { skillId: 2, level: 100 },
+              { skillId: 2, level: 111 },
             ],
           },
         },

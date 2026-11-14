@@ -9,6 +9,7 @@
  *   const skill = index.record('Fire Ball');                   // SkillCalcSkill | undefined
  *   const ctx = defaultContext(skill, { level: 30 });          // hard points min(30, 20), char level 110, no synergies
  *   const ctx2 = defaultContext(skill, { level: 30, synergyPoints: maxSynergyPoints(skill, index) });
+ *   const ctx3 = defaultContext(skill, { level: 30, synergyPoints, skillBonus: 5, difficulty: 0 });  // +5 skills, Normal
  *   evaluateSkill(skill, index, ctx);                          // SkillLineResult[] for that state
  *   skillTable(skill, index, [1, 20, 30, 50, 110], { synergyPoints, charLevel });  // SkillTableRow[], a column per level
  *   synergyInputs(skill, index);                               // [{ id, max, listed }] for the per-synergy point inputs
@@ -17,18 +18,24 @@
  * A line (`SkillLineResult`) carries its `key` (stable across levels: `desc2`, `dsc2-1`, `dsc3-3`), `block` ('level' =
  * the per-level tooltip block, 'fixed' = the pinned dsc2 lines, 'synergy' = the dsc3 "Receives Bonuses From" block),
  * the formatted `text`, its `values` and the text split into `before` / `span` / `after` around the numbers.
- * `unavailable` marks a value that reached a formula the calculator refuses for this input (never show a number then).
+ * `unavailable` marks a value that reached a formula the calculator refuses for this input (never show a number then);
+ * `check` gives the reason a shown line is not checked in game yet (the UI marks it "Not checked in game yet").
  */
 import type { SkillCalcBundle, SkillCalcSkill } from '../schema.ts';
-import { createSource, type SkillCalcContext, type SkillCalcSource } from './evaluate.ts';
-import { evaluateSkill, tooltipOrder, type SkillLineBlock, type SkillLineResult } from './lines.ts';
+import { GAME_LEVEL_CAP } from '../../constants/levelCap.ts';
+import { BARE_CHARACTER_STATS, createSource, type Difficulty, type SkillCalcContext, type SkillCalcSource } from './evaluate.ts';
+import { DEFAULT_DIFFICULTY, evaluateSkill, tooltipOrder, variesByDifficulty, type SkillLineBlock, type SkillLineResult } from './lines.ts';
 
 export {
   evaluateSkill,
   evaluateLine,
   lineBlock,
   oneDecimal,
+  summonLife,
   tooltipOrder,
+  variesByDifficulty,
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY_NAMES,
   ENGINE_LINE_TYPES,
   LINE_TYPES,
   TEXT_LINE_TYPES,
@@ -36,6 +43,7 @@ export {
 export type { EvaluatedLine, SkillLineBlock, SkillLineResult } from './lines.ts';
 export {
   applyPercent,
+  BARE_CHARACTER_STATS,
   BASE_SKILLS,
   CalcRun,
   createSource,
@@ -44,17 +52,19 @@ export {
   levelDamageBonus,
   levelLengthBonus,
   manaCost,
+  UNKNOWN_SKILL_ROW,
+  UNKNOWN_STAT,
 } from './evaluate.ts';
-export type { CalcReads, SkillCalcContext, SkillCalcSource } from './evaluate.ts';
+export type { CalcReads, Difficulty, SkillCalcContext, SkillCalcSource } from './evaluate.ts';
 export { compileCalc, formatCalc, parseCalc } from './parse.ts';
 export type { CalcNode, CompiledCalc } from './parse.ts';
 
-/** The highest skill and character level the calculator offers (the owner's "theoretical max") */
-export const MAX_LEVEL = 110;
-/** Character level used for lines that scale with it, unless the user sets one */
-export const DEFAULT_CHAR_LEVEL = 110;
-/** The compact table's columns */
-export const DEFAULT_TABLE_LEVELS: readonly number[] = [1, 20, 30, 50, 110];
+/** The highest skill and character level the calculator offers: the game's level cap (experience.txt MaxLvl) */
+export const MAX_LEVEL = GAME_LEVEL_CAP;
+/** Character level used for lines that scale with it, unless the user sets one (the cap) */
+export const DEFAULT_CHAR_LEVEL = GAME_LEVEL_CAP;
+/** The compact table's columns (the last is the cap) */
+export const DEFAULT_TABLE_LEVELS: readonly number[] = [1, 20, 30, 50, GAME_LEVEL_CAP];
 /** Hard points a synergy gets in the "max synergies" state when its row has no maxlvl */
 const DEFAULT_SYNERGY_POINTS = 20;
 
@@ -70,7 +80,7 @@ const indexes = new WeakMap<SkillCalcBundle, SkillCalcIndex>();
 export function indexSkillCalc(bundle: SkillCalcBundle): SkillCalcIndex {
   let index = indexes.get(bundle);
   if (index === undefined) {
-    const source = createSource(bundle.rows, bundle.missiles, bundle.texts);
+    const source = createSource(bundle.rows, bundle.missiles, bundle.texts, bundle.unknownStats);
     const records = new Map(bundle.skills.map((skill) => [skill.id, skill]));
     index = { ...source, bundle, record: (id) => records.get(id) };
     indexes.set(bundle, index);
@@ -87,19 +97,36 @@ export interface SkillCalcOptions {
   charLevel?: number;
   /** Hard points per synergy skill id; missing = 0 */
   synergyPoints?: Readonly<Record<string, number>>;
+  /**
+   * +skills that apply to every other skill with hard points (builds: "+skills from gear"): their level (`.lvl`) = hard
+   * points + this. Default 0
+   */
+  skillBonus?: number;
+  /** Other skills' levels with every bonus by skill id (My Character's sheet); wins over hard points + skillBonus */
+  skillLevels?: Readonly<Record<string, number>>;
+  /** Difficulty of the summon life lines; default DEFAULT_DIFFICULTY (Hell) */
+  difficulty?: Difficulty;
 }
 
-/** The evaluation context of a bare character (no items, no ascendancy: every stat 0) with the given points */
+/**
+ * The evaluation context of a bare character (no items, no ascendancy: every stat 0 but the base 100 of the speed
+ * stats, BARE_CHARACTER_STATS) with the given points
+ */
 export function defaultContext(skill: SkillCalcSkill, options: SkillCalcOptions): SkillCalcContext {
   const level = Math.max(0, Math.trunc(options.level));
   const cap = Math.min(level, skill.maxHardPoints);
+  const synergyPoints = options.synergyPoints ?? {};
+  const bonus = Math.max(0, Math.trunc(options.skillBonus ?? 0));
+  const skillLevels: Record<string, number> = {};
+  if (bonus > 0) for (const [id, points] of Object.entries(synergyPoints)) if (points > 0) skillLevels[id] = points + bonus;
   return {
     level,
     hardPoints: Math.max(0, Math.min(cap, Math.trunc(options.hardPoints ?? cap))),
     charLevel: Math.trunc(options.charLevel ?? DEFAULT_CHAR_LEVEL),
-    skillHardPoints: options.synergyPoints ?? {},
-    skillLevels: {},
-    stats: {},
+    skillHardPoints: synergyPoints,
+    skillLevels: { ...skillLevels, ...options.skillLevels },
+    stats: BARE_CHARACTER_STATS,
+    difficulty: options.difficulty ?? DEFAULT_DIFFICULTY,
   };
 }
 
@@ -145,6 +172,10 @@ export interface SkillTableRow {
   varies: boolean;
   readsCharLevel: boolean;
   readsHardPoints: boolean;
+  /** Not checked in game yet: why */
+  check?: string;
+  /** The values differ by difficulty: the one the cells are for (`options.difficulty`, default Hell) */
+  difficulty?: Difficulty;
 }
 
 /**
@@ -173,6 +204,8 @@ export function skillTable(
         varies: new Set(cells.map((cell) => cell.text)).size > 1,
         readsCharLevel: line.ulvl === true,
         readsHardPoints: line.blvl === true,
+        ...(line.check === undefined ? {} : { check: line.check }),
+        ...(variesByDifficulty(line) ? { difficulty: options.difficulty ?? DEFAULT_DIFFICULTY } : {}),
       },
     ];
   });

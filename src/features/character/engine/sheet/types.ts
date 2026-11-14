@@ -110,8 +110,10 @@ export interface SkillLevel {
   cls?: number;
   hard: number;
   level: number;
-  /** The bonus parts (only the non-zero ones) */
-  bonus: { all?: number; cls?: number; tab?: number; single?: number; oskill?: number; buff?: number };
+  /** The bonus parts (only the non-zero ones); `oskill` after the own-class +3 cap */
+  bonus: { all?: number; cls?: number; tab?: number; elem?: number; single?: number; oskill?: number; buff?: number };
+  /** What a game cap cut: the oskills before the own-class +3, the level before the 110 skill level cap */
+  uncapped?: { oskill?: number; level?: number };
   /** `unverified` when selected buffs change the level (Battle Command) or the skill shows only with them */
   status?: SheetStatus;
 }

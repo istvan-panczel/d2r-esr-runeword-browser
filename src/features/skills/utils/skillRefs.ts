@@ -14,6 +14,7 @@ import type {
   SkillHint,
 } from '@/features/game-data/engine/schema';
 import { normaliseItemName } from '@/core/utils/itemName';
+import { GAME_LEVEL_CAP } from '@/features/game-data/constants/levelCap';
 import type { SkillRef, SkillRefKind } from './skillRefData';
 
 export type { SkillRef, SkillRefKind } from './skillRefData';
@@ -25,9 +26,9 @@ export const ROUTE = 'skills';
 /** skills.ts SKILLS_URL_PARAMS.SKILL / .LEVEL */
 export const SKILL_PARAM = 'skill';
 export const LEVEL_PARAM = 'lvl';
-/** skillLevels.ts DEFAULT_SKILL_LEVEL / MAX_LEVEL */
+/** skillLevels.ts DEFAULT_SKILL_LEVEL / MAX_LEVEL (the game's level cap, a constants module of its own) */
 export const PAGE_DEFAULT_LEVEL = 20;
-export const LEVEL_CAP = 110;
+export const LEVEL_CAP = GAME_LEVEL_CAP;
 
 function clampLevel(level: number): number {
   return Math.min(LEVEL_CAP, Math.max(1, Math.trunc(level)));

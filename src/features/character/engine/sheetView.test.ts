@@ -256,6 +256,8 @@ describe('buffs', () => {
       { skillId: 9, level: 7 },
     ]);
     expect(toggleBuff(selections, buff(2, 'cast'), false)).toEqual([{ skillId: 9, level: 7 }]);
+    // Up to the game's skill level cap (110), not 99
+    expect(setBuffLevel(selections, buff(2, 'cast'), 150)[0]).toEqual({ skillId: 2, level: 110 });
   });
 
   it('keys a selection independent of its order', () => {
@@ -308,6 +310,9 @@ describe('skillBonusById', () => {
     expect(skillBonusById(sheet, ids).get('frenzy')).toEqual({ level: 5, hard: 3, bonus: 2, parts: { all: 2 }, status: 'verified' });
     expect(bonusPartsText({ all: 10, cls: 2, oskill: 0 })).toBe('all skills +10, class skills +2');
     expect(bonusPartsText({})).toBe('');
+    expect(bonusPartsText({ elem: 2, oskill: 3 }, { oskill: 5, level: 115 })).toBe(
+      'element skills +2, granted by items +3 (+5, at most +3 on your own class), level capped at 110 (115 in all)'
+    );
   });
 });
 

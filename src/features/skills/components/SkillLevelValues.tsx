@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { SKILL_LEVEL_CAP_TEXT } from '@/features/game-data/constants/levelCap';
 import type { SkillCalcSkill } from '@/features/game-data/engine/schema';
 import {
   skillTable,
@@ -14,6 +15,7 @@ import {
 } from '@/features/game-data/engine/skillCalc';
 import { cn } from '@/lib/utils';
 import {
+  difficultySuffix,
   fullTableLevels,
   quickRows,
   MAX_LEVEL,
@@ -25,12 +27,17 @@ import {
   type SkillLevelState,
 } from '../utils/skillLevels';
 import { LevelStepper } from './LevelInput';
+import { NotCheckedMark } from './NotCheckedMark';
 
 /** How a page drives the detail card's per-level values */
 export interface SkillLevelsConfig {
   readonly state: SkillLevelState;
   /** The skill's own hard points (builds: the allocated points); default min(level, max level) */
   readonly hardPoints?: number;
+  /** +skills on the other skills the formulas read (builds: "+skills from gear"), added to their hard points */
+  readonly skillBonus?: number;
+  /** The other skills' levels with every bonus by skill id (My Character); wins over `skillBonus` */
+  readonly skillLevels?: Readonly<Record<string, number>>;
   readonly onChange: (patch: SkillLevelPatch) => void;
   /** Replaces the skill level stepper and quick buttons in the pinned level bar (builds: hard points + gear) */
   readonly levelControl?: ReactNode;
@@ -42,8 +49,8 @@ export interface SkillLevelsConfig {
   readonly minPickLevel?: number;
 }
 
-const FOOTNOTE = '*';
-const THEORETICAL_MAX = `${String(MAX_LEVEL)} is the theoretical max skill level (player community)`;
+/** The tooltip of the cap's quick level and column */
+const capTitle = (level: number) => (level === MAX_LEVEL ? SKILL_LEVEL_CAP_TEXT : undefined);
 
 /** The pinned level bar of the Values tab: skill level − / + and the quick levels, or the page's own control (builds) */
 export function SkillLevelBar({
@@ -86,13 +93,13 @@ export function SkillLevelBar({
               size="sm"
               variant={state.level === level ? 'default' : 'outline'}
               aria-pressed={state.level === level}
-              title={level === MAX_LEVEL ? THEORETICAL_MAX : undefined}
+              title={capTitle(level)}
               className="h-7 px-1.5 text-xs tabular-nums"
               onClick={() => {
                 onChange({ level });
               }}
             >
-              {level === MAX_LEVEL ? `${String(level)}${FOOTNOTE}` : level}
+              {level}
             </Button>
           ))}
         </div>
@@ -205,8 +212,8 @@ export function SkillLevelValues({
             About these values
           </summary>
           <p className="mt-1 text-left">
-            Values for a character without items or ascendancy bonuses; levels above 20 need +skills. {FOOTNOTE}
-            {THEORETICAL_MAX}. Formulas from the game files, not all verified in game.
+            Values for a character without items or ascendancy bonuses; levels above 20 need +skills. {SKILL_LEVEL_CAP_TEXT}. Formulas from
+            the game files, not all verified in game.
           </p>
         </details>
       </div>
@@ -276,8 +283,8 @@ function HiddenLinesNote({ record }: { readonly record: SkillCalcSkill }) {
       )}
       {other > 0 && (
         <li>
-          {plural(other, 'other line is', 'other lines are')} not shown: the game engine computes {other === 1 ? 'it' : 'them'} (summon life
-          and damage, …) or the calculator does not support {other === 1 ? 'its formula' : 'their formulas'} yet.
+          {plural(other, 'other line is', 'other lines are')} not shown: the game engine computes {other === 1 ? 'it' : 'them'} (summon
+          damage, …) or the calculator does not support {other === 1 ? 'its formula' : 'their formulas'} yet.
         </li>
       )}
     </ul>
@@ -287,7 +294,7 @@ function HiddenLinesNote({ record }: { readonly record: SkillCalcSkill }) {
 /** A line of the values list: one that changes with the level (a table row), or tooltip text */
 type ValueEntry =
   | { readonly kind: 'row'; readonly key: string; readonly row: SkillTableRow }
-  | { readonly kind: 'text'; readonly key: string; readonly text: string };
+  | { readonly kind: 'text'; readonly key: string; readonly text: string; readonly check?: string };
 
 const TEXT_LINE = 'whitespace-pre-line text-blue-700 dark:text-blue-300';
 
@@ -316,7 +323,7 @@ function ValueList({
     if (changing.has(row.key)) return [{ kind: 'row', key: row.key, row }];
     const result = current.get(row.key);
     if (result === undefined || result.unavailable === true || result.text === '') return [];
-    return [{ kind: 'text', key: row.key, text: result.text }];
+    return [{ kind: 'text', key: row.key, text: `${result.text}${difficultySuffix(result.difficulty)}`, check: result.check }];
   });
   if (entries.length === 0) return <p className="text-xs text-muted-foreground">No values at this level.</p>;
   const firstRow = entries.findIndex((entry) => entry.kind === 'row');
@@ -329,6 +336,7 @@ function ValueList({
           {leading.map((entry) => (
             <li key={entry.key} className={TEXT_LINE}>
               {entry.kind === 'text' ? entry.text : null}
+              {entry.kind === 'text' && entry.check !== undefined && <NotCheckedMark reason={entry.check} className="ml-1.5" />}
             </li>
           ))}
         </ul>
@@ -347,11 +355,10 @@ function ValueList({
                     key={level}
                     id={`${ids}-l${String(level)}`}
                     scope="col"
-                    title={level === MAX_LEVEL ? THEORETICAL_MAX : undefined}
+                    title={capTitle(level)}
                     className={cn('px-0.5 pt-1 text-right font-normal last:pr-1', level === selected && 'font-semibold text-foreground')}
                   >
                     Lvl {level}
-                    {level === MAX_LEVEL && FOOTNOTE}
                   </th>
                 ))}
               </tr>
@@ -363,6 +370,7 @@ function ValueList({
                     <tr>
                       <th scope="rowgroup" colSpan={QUICK_LEVELS.length} className={cn('px-1 py-0.5 text-left font-normal', TEXT_LINE)}>
                         {entry.text}
+                        {entry.check !== undefined && <NotCheckedMark reason={entry.check} className="ml-1.5" />}
                       </th>
                     </tr>
                   </tbody>
@@ -381,6 +389,7 @@ function ValueList({
                       className="px-1 pt-1.5 text-left align-baseline font-normal"
                     >
                       {label}
+                      {entry.row.check !== undefined && <NotCheckedMark reason={entry.row.check} className="block text-left" />}
                     </th>
                     <td
                       colSpan={2}
@@ -415,7 +424,7 @@ function ValueList({
   );
 }
 
-/** Every level 1..20, then every 5th to 110 (plus the selected one); a level's button shows it in the card */
+/** Every level 1..20, then every 5th to the cap, 110 (plus the selected one); a level's button shows it in the card */
 function FullTable({
   record,
   index,
@@ -433,7 +442,11 @@ function FullTable({
   readonly onPick: (level: number) => void;
 }) {
   const levels = fullTableLevels(selected);
-  const columns = varyingRows(skillTable(record, index, levels, options)).map((row) => ({ key: row.key, ...tableRow(row) }));
+  const columns = varyingRows(skillTable(record, index, levels, options)).map((row) => ({
+    key: row.key,
+    check: row.check,
+    ...tableRow(row),
+  }));
   const boxRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLTableSectionElement>(null);
   const selectedRef = useRef<HTMLTableRowElement>(null);
@@ -462,6 +475,7 @@ function FullTable({
             {columns.map((column) => (
               <th key={column.key} scope="col" className="min-w-20 px-2 py-1 text-right align-bottom font-normal">
                 {column.label}
+                {column.check !== undefined && <NotCheckedMark reason={column.check} className="ml-auto block text-right" />}
               </th>
             ))}
           </tr>
@@ -477,20 +491,19 @@ function FullTable({
                 {minPickLevel !== undefined && level < minPickLevel ? (
                   <span className="px-1" title={`Below this build's ${String(minPickLevel)} points`}>
                     {level}
-                    {level === MAX_LEVEL && FOOTNOTE}
                   </span>
                 ) : (
                   <button
                     type="button"
                     aria-pressed={level === selected}
                     aria-label={`Show level ${String(level)} in the card`}
+                    title={capTitle(level)}
                     className="rounded px-1 tabular-nums hover:bg-accent hover:text-foreground"
                     onClick={() => {
                       onPick(level);
                     }}
                   >
                     {level}
-                    {level === MAX_LEVEL && FOOTNOTE}
                   </button>
                 )}
               </th>

@@ -1436,6 +1436,13 @@ export interface SkillCalcLine {
   ulvl?: true;
   /** The value changes with the skill's own hard points at a fixed skill level (`blvl`): +skills do not raise that part */
   blvl?: true;
+  /**
+   * Line function 13 (summon life): monstats.txt `minHP` of the skill's summon in Normal / Nightmare / Hell (all ESR
+   * summons have `noRatio`: the value is used without a monster level). Life = hp × (100 + calca) / 100 + calcb.
+   */
+  summonLife?: [number, number, number];
+  /** The line's semantics are not checked in game yet: a short reason (the UI shows "Not checked in game yet") */
+  check?: string;
 }
 
 export interface SkillCalcSkill {
@@ -1475,6 +1482,8 @@ export interface SkillCalcBundle {
   missiles: SkillCalcRow[];
   /** The line texts (format strings and names), each once */
   texts: string[];
+  /** `stat('x')` names in the formulas that itemstatcost.txt does not have: the game reads stat 0 (strength) */
+  unknownStats?: string[];
 }
 
 // --- crafting.json ------------------------------------------------------------------------------------------------
@@ -2616,6 +2625,11 @@ export interface CharSheetSkill {
   cls?: number;
   /** Skill tab 1-3 (skilldesc SkillPage) of a class skill */
   tab?: number;
+  /**
+   * skills.txt `EType` as the engine's element id (1 fire, 2 lightning, 3 magic, 4 cold, 5 poison): the param of the
+   * item_elemskill stat ("+2 to Fire Skills") that raises the skill's level; omitted for other skills
+   */
+  elem?: number;
   /** The skill's `aurastate` is a states.txt `transform` state: a shape-shift (one form at a time) */
   shapeshift?: true;
   /**

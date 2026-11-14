@@ -8,6 +8,7 @@ import {
   buffFormText,
   buffGroups,
   canShapeShift,
+  BUFF_MAX_LEVEL,
   castSetText,
   chooseInGroup,
   chosenInGroup,
@@ -101,7 +102,7 @@ function LevelControls({
         label={`${buff.name} level`}
         value={level}
         min={1}
-        max={99}
+        max={BUFF_MAX_LEVEL}
         onCommit={(next) => {
           onChange(setBuffLevel(selections, buff, next));
         }}
