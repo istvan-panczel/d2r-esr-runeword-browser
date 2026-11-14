@@ -28,24 +28,31 @@ export function markNumber(value: number, signed: boolean): string {
 
 export type PrintfArg = string | number;
 
-const TOKEN = /%(\+d|d|i|s|%|[0-9])/g;
+/**
+ * `%d` / `%i` / `%s` with the printf flags `+` (sign) and `-` (left-justify: nothing without a width; ESR's
+ * "%s: %-d%% Fire resist per level"), `%%`, positional `%0`–`%9`
+ */
+const TOKEN = /%(?:([-+]*)([dis])|(%)|([0-9]))/g;
 
-/** Placeholders of a format that take an argument (`%d`, `%+d`, `%i`, `%s`, positional `%0`–`%9`) */
+/** Placeholders of a format that take an argument (`%d`, `%+d`, `%-d`, `%i`, `%s`, positional `%0`–`%9`) */
 export function placeholderCount(format: string): number {
-  return [...format.matchAll(TOKEN)].filter((match) => match[1] !== '%').length;
+  return [...format.matchAll(TOKEN)].filter((match) => match[3] !== '%').length;
 }
 
 /** printf of the game strings; numbers are marked (see `markNumber`); a missing argument prints nothing */
 export function printfMarked(format: string, args: readonly PrintfArg[]): string {
   let next = 0;
-  return format.replace(TOKEN, (_match, token: string) => {
-    if (token === '%') return '%';
-    const i = /^[0-9]$/.test(token) ? Number(token) : next++;
-    if (i >= args.length) return '';
-    const arg = args[i];
-    if (typeof arg === 'string') return arg;
-    return markNumber(arg, token === '+d');
-  });
+  return format.replace(
+    TOKEN,
+    (_match, flags: string | undefined, _conversion: string | undefined, percent: string | undefined, position: string | undefined) => {
+      if (percent !== undefined) return '%';
+      const i = position === undefined ? next++ : Number(position);
+      if (i >= args.length) return '';
+      const arg = args[i];
+      if (typeof arg === 'string') return arg;
+      return markNumber(arg, (flags ?? '').includes('+'));
+    }
+  );
 }
 
 export interface MarkedParts {

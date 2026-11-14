@@ -29,6 +29,7 @@ const SKILL_COLUMNS = [
   'EMax',
   'HitShift',
   'EDmgSymPerCalc',
+  'summon',
 ];
 const DESC_COLUMNS = [
   'skilldesc',
@@ -56,6 +57,7 @@ const DESC_COLUMNS = [
   ]),
 ];
 const MISSILE_COLUMNS = ['Missile', 'Range', 'EMin', 'EMax', 'HitShift', 'Param1'];
+const MONSTATS_COLUMNS = ['Id', 'noRatio', 'minHP', 'maxHP', 'MinHP(N)', 'MaxHP(N)', 'MinHP(H)', 'MaxHP(H)'];
 
 const STRINGS = new Map([
   ['Mana', 'Mana Cost: %d'],
@@ -91,12 +93,16 @@ const details: SkillDetailsBundle = {
     { id: 'Nova', name: 'Nova', cls: 'sor', page: 1, reqLevel: 1, maxLevel: 20, description: [] },
     { id: 'Charge', name: 'Charge', cls: 'sor', page: 1, reqLevel: 1, maxLevel: 15, description: [] },
     { id: 'Axe', name: 'Axe', cls: 'bar', page: 1, reqLevel: 1, maxLevel: 20, description: [] },
+    { id: 'Skel', name: 'Skel', cls: 'nec', page: 1, reqLevel: 1, maxLevel: 20, description: [] },
+    { id: 'Golem', name: 'Golem', cls: 'nec', page: 1, reqLevel: 1, maxLevel: 20, description: [] },
   ],
 };
 
 function build() {
   return buildSkillCalcBundle({
     skills: table(SKILL_COLUMNS, [
+      // skills.txt row 0: what an unknown skill name reads
+      { skill: 'Attack', calc1: '7' },
       {
         skill: 'Blast',
         charclass: 'sor',
@@ -106,7 +112,7 @@ function build() {
         calc1: "skill('Eschuta Passive'.lvl)>0",
         calc2: "lvl*(100+stat('maxhp'.accr)/25600)/100",
         calc3: "(blvl>5)*10+lvl+stat('weaponmastery'.accr)",
-        aurastatcalc1: 'clc0',
+        aurastatcalc1: 'math',
         Param1: '7',
         Param8: '6',
         mana: '10',
@@ -124,6 +130,8 @@ function build() {
       { skill: 'Nova', charclass: 'sor', skilldesc: 'nova', maxlvl: '20' },
       { skill: 'Charge', charclass: 'sor', maxlvl: '15' },
       { skill: 'Axe', charclass: 'bar', maxlvl: '20' },
+      { skill: 'Skel', charclass: 'nec', skilldesc: 'skel', maxlvl: '20', summon: 'skeleton', calc1: 'lvl*10' },
+      { skill: 'Golem', charclass: 'nec', skilldesc: 'skel', maxlvl: '20', summon: 'golem', calc1: 'lvl*10' },
     ]),
     skilldesc: table(DESC_COLUMNS, [
       {
@@ -173,7 +181,8 @@ function build() {
         // non-zero only with points in Charge (same class, not listed): kept, Charge becomes an unlisted synergy
         descline1: '74',
         desctexta1: 'Heal',
-        desccalca1: "(skill('Charge'.blvl)>0)*5+stat('item_bogus '.accr)",
+        // an unknown stat reads strength in game: kept (its value does not depend on it), checked
+        desccalca1: "(skill('Charge'.blvl)>0)*5+stat('item_bogus '.accr)*0",
         // another class's skill: kept, not an input
         descline2: '74',
         desctexta2: 'Heal',
@@ -186,9 +195,27 @@ function build() {
         descline4: '74',
         desctexta4: 'Heal',
         desccalca4: "(skill('Eschuta Passive'.lvl)>0)*skill('Bolt'.blvl)+3",
+        // an unknown skill reads skills.txt row 0 (Attack, level 1): 2 + 1, checked; a text only in strings-legacy
+        descline5: '74',
+        desctexta5: 'OldHeal',
+        desccalca5: "(skill('Lumberjack'.lvl)>0)*2+skill('Lumberjack'.clc1)/7",
+        // stat 0 is strength: a line that depends on it is about the character
+        descline6: '74',
+        desctexta6: 'Heal',
+        desccalca6: "stat('item_bogus '.accr)",
         dsc2line1: '74',
         dsc2texta1: 'Dur',
         dsc2calca1: '5&&1',
+      },
+      {
+        skilldesc: 'skel',
+        descline1: '13',
+        desctexta1: 'Life',
+        desccalca1: 'clc1',
+        descline2: '13',
+        desctexta2: 'Life',
+        desccalca2: '0',
+        desccalcb2: '5',
       },
     ]),
     missiles: table(MISSILE_COLUMNS, [
@@ -196,13 +223,19 @@ function build() {
       { Missile: 'other', Range: '3' },
     ]),
     strings: STRINGS,
+    legacyStrings: new Map([['OldHeal', 'Old heals: %d']]),
     details,
-    statNames: new Set(['weaponmastery', 'maxhp']),
+    statNames: new Set(['weaponmastery', 'maxhp', 'strength']),
+    monstats: table(MONSTATS_COLUMNS, [
+      { Id: 'skeleton', noRatio: '1', minHP: '20', maxHP: '20', 'MinHP(N)': '20', 'MaxHP(N)': '20', 'MinHP(H)': '20', 'MaxHP(H)': '20' },
+      { Id: 'golem', minHP: '50', maxHP: '60', 'MinHP(N)': '50', 'MaxHP(N)': '60', 'MinHP(H)': '50', 'MaxHP(H)': '60' },
+    ]),
   });
 }
 
 describe('buildSkillCalcBundle', () => {
-  const { bundle, hidden, hiddenLines, warnings } = build();
+  const result = build();
+  const { bundle, hidden, hiddenLines, warnings } = result;
   const blast = bundle.skills.find((skill) => skill.id === 'Blast');
 
   it('keeps the evaluable lines and counts the hidden ones by reason', () => {
@@ -214,20 +247,53 @@ describe('buildSkillCalcBundle', () => {
       { skill: 'Blast', key: 'dsc2-2', reason: 'unsupported' },
       { skill: 'Proc', key: 'desc1', reason: 'string' },
       { skill: 'Nova', key: 'desc3', reason: 'gated' },
+      { skill: 'Nova', key: 'desc6', reason: 'stat' },
+      // a summon whose monstats row has a level ratio
+      { skill: 'Golem', key: 'desc1', reason: 'engine' },
+      { skill: 'Golem', key: 'desc2', reason: 'engine' },
     ]);
-    expect(hidden).toMatchObject({ engine: 1, stat: 1, gated: 2, unsupported: 1, string: 1 });
+    expect(hidden).toMatchObject({ engine: 3, stat: 2, gated: 2, unsupported: 1, string: 1 });
     expect(blast).toMatchObject({ hiddenStatLines: 1, hiddenOtherLines: 3, itemEffect: 1, maxHardPoints: 20 });
     expect(warnings).toEqual([
       'skillcalc: string "Missing" not in the strings (Proc desc1)',
-      'skillcalc: code:clc0 in 1 line (Blast dsc2-2)',
+      'skillcalc: string "OldHeal" only in strings-legacy (Nova desc5)',
+      'skillcalc: mastery:math in 1 line (Blast dsc2-2)',
       'skillcalc: stat "item_bogus " is not in itemstatcost.txt (Nova desc1)',
       'skillcalc: stopped at "&" (position 1): the game ignores the rest in "5&&1" (Nova dsc2-1)',
     ]);
   });
 
+  it('marks the lines that need an in-game check: unknown names, strings-legacy texts, summon life', () => {
+    const nova = bundle.skills.find((skill) => skill.id === 'Nova');
+    const check = (key: string) => nova?.lines.find((line) => line.key === key)?.check;
+    expect(check('desc1')).toBe("Reads stat 'item_bogus ', which itemstatcost.txt does not have: the game reads stat 0 (strength) instead");
+    expect(check('desc5')).toBe(
+      'Text "OldHeal" is only in strings-legacy: the game may show the key instead; ' +
+        "reads skill 'Lumberjack', which skills.txt does not have: the game reads row 0 (Attack) instead"
+    );
+    expect(check('desc2')).toBeUndefined();
+    expect(bundle.unknownStats).toEqual(['item_bogus ']);
+    expect(result.legacyStrings).toBe(1);
+    const skel = bundle.skills.find((skill) => skill.id === 'Skel');
+    expect(skel?.lines).toMatchObject([
+      { key: 'desc1', type: 13, summonLife: [20, 20, 20], check: expect.stringMatching(/^Life from monstats\.txt/) as unknown },
+      { key: 'desc2', type: 13, summonLife: [20, 20, 20] },
+    ]);
+    const index = indexSkillCalc(bundle);
+    const at = (id: string, level: number) => {
+      const record = index.record(id);
+      return record === undefined ? [] : evaluateSkill(record, index, defaultContext(record, { level })).map((line) => line.text);
+    };
+    // 20 × (100 + 10 × lvl) / 100; 20 + 5
+    expect(at('Skel', 1)).toEqual(['Life: 25', 'Life: 22']);
+    expect(at('Skel', 10)).toEqual(['Life: 25', 'Life: 40']);
+    // the unknown skill reads Attack: level 1, its calc1 7
+    expect(at('Nova', 1)).toContain('Old heals: 3');
+  });
+
   it('keeps a line that is non-zero only when a class skill it reads has points, and lists unlisted same-class reads', () => {
     const nova = bundle.skills.find((skill) => skill.id === 'Nova');
-    expect(nova?.lines.map((line) => line.key)).toEqual(['desc1', 'desc2', 'desc4', 'dsc2-1']);
+    expect(nova?.lines.map((line) => line.key)).toEqual(['desc1', 'desc2', 'desc4', 'desc5', 'dsc2-1']);
     // Bolt is read too, but only behind a gate that is always 0: an input that could never change a value is left out
     expect(nova?.unlistedSynergies).toEqual(['Charge']);
     expect(nova?.synergies).toBeUndefined();
@@ -251,11 +317,24 @@ describe('buildSkillCalcBundle', () => {
   });
 
   it('cuts the rows to the columns the kept lines reach and stores each text once', () => {
-    expect(bundle.rows.map((row) => row.id)).toEqual(['Blast', 'Bolt', 'Eschuta Passive', 'Proc', 'Nova', 'Charge', 'Axe']);
-    expect(Object.keys(bundle.rows[0] ?? {}).sort()).toEqual(
+    expect(bundle.rows.map((row) => row.id)).toEqual([
+      'Attack',
+      'Blast',
+      'Bolt',
+      'Eschuta Passive',
+      'Proc',
+      'Nova',
+      'Charge',
+      'Axe',
+      'Skel',
+      'Golem',
+    ]);
+    // Attack: what Nova's unknown skill name reads
+    expect(bundle.rows[0]).toEqual({ id: 'Attack', calc1: '7' });
+    expect(Object.keys(bundle.rows[1] ?? {}).sort()).toEqual(
       ['id', 'EDmgSymPerCalc', 'EMax', 'EMin', 'HitShift', 'Param8', 'calc1', 'calc3', 'mana', 'lvlmana', 'manashift'].sort()
     );
-    expect(bundle.rows[1]).toEqual({ id: 'Bolt', maxlvl: 20 });
+    expect(bundle.rows[2]).toEqual({ id: 'Bolt', maxlvl: 20 });
     expect(bundle.missiles).toEqual([{ id: 'blastmissile', Range: '10+lvl' }]);
     expect(bundle.texts).toEqual([
       'Mana Cost: %d',
@@ -268,7 +347,9 @@ describe('buildSkillCalcBundle', () => {
       'Bolt',
       'Bottom\nTop',
       'Heals: %d',
+      'Old heals: %d',
       'Duration: %d',
+      'Life: %d',
     ]);
   });
 

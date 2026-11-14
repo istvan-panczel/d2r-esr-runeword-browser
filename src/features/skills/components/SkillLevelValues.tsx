@@ -15,6 +15,7 @@ import {
 } from '@/features/game-data/engine/skillCalc';
 import { cn } from '@/lib/utils';
 import {
+  difficultySuffix,
   fullTableLevels,
   quickRows,
   MAX_LEVEL,
@@ -26,12 +27,17 @@ import {
   type SkillLevelState,
 } from '../utils/skillLevels';
 import { LevelStepper } from './LevelInput';
+import { NotCheckedMark } from './NotCheckedMark';
 
 /** How a page drives the detail card's per-level values */
 export interface SkillLevelsConfig {
   readonly state: SkillLevelState;
   /** The skill's own hard points (builds: the allocated points); default min(level, max level) */
   readonly hardPoints?: number;
+  /** +skills on the other skills the formulas read (builds: "+skills from gear"), added to their hard points */
+  readonly skillBonus?: number;
+  /** The other skills' levels with every bonus by skill id (My Character); wins over `skillBonus` */
+  readonly skillLevels?: Readonly<Record<string, number>>;
   readonly onChange: (patch: SkillLevelPatch) => void;
   /** Replaces the skill level stepper and quick buttons in the pinned level bar (builds: hard points + gear) */
   readonly levelControl?: ReactNode;
@@ -277,8 +283,8 @@ function HiddenLinesNote({ record }: { readonly record: SkillCalcSkill }) {
       )}
       {other > 0 && (
         <li>
-          {plural(other, 'other line is', 'other lines are')} not shown: the game engine computes {other === 1 ? 'it' : 'them'} (summon life
-          and damage, …) or the calculator does not support {other === 1 ? 'its formula' : 'their formulas'} yet.
+          {plural(other, 'other line is', 'other lines are')} not shown: the game engine computes {other === 1 ? 'it' : 'them'} (summon
+          damage, …) or the calculator does not support {other === 1 ? 'its formula' : 'their formulas'} yet.
         </li>
       )}
     </ul>
@@ -288,7 +294,7 @@ function HiddenLinesNote({ record }: { readonly record: SkillCalcSkill }) {
 /** A line of the values list: one that changes with the level (a table row), or tooltip text */
 type ValueEntry =
   | { readonly kind: 'row'; readonly key: string; readonly row: SkillTableRow }
-  | { readonly kind: 'text'; readonly key: string; readonly text: string };
+  | { readonly kind: 'text'; readonly key: string; readonly text: string; readonly check?: string };
 
 const TEXT_LINE = 'whitespace-pre-line text-blue-700 dark:text-blue-300';
 
@@ -317,7 +323,7 @@ function ValueList({
     if (changing.has(row.key)) return [{ kind: 'row', key: row.key, row }];
     const result = current.get(row.key);
     if (result === undefined || result.unavailable === true || result.text === '') return [];
-    return [{ kind: 'text', key: row.key, text: result.text }];
+    return [{ kind: 'text', key: row.key, text: `${result.text}${difficultySuffix(result.difficulty)}`, check: result.check }];
   });
   if (entries.length === 0) return <p className="text-xs text-muted-foreground">No values at this level.</p>;
   const firstRow = entries.findIndex((entry) => entry.kind === 'row');
@@ -330,6 +336,7 @@ function ValueList({
           {leading.map((entry) => (
             <li key={entry.key} className={TEXT_LINE}>
               {entry.kind === 'text' ? entry.text : null}
+              {entry.kind === 'text' && entry.check !== undefined && <NotCheckedMark reason={entry.check} className="ml-1.5" />}
             </li>
           ))}
         </ul>
@@ -363,6 +370,7 @@ function ValueList({
                     <tr>
                       <th scope="rowgroup" colSpan={QUICK_LEVELS.length} className={cn('px-1 py-0.5 text-left font-normal', TEXT_LINE)}>
                         {entry.text}
+                        {entry.check !== undefined && <NotCheckedMark reason={entry.check} className="ml-1.5" />}
                       </th>
                     </tr>
                   </tbody>
@@ -381,6 +389,7 @@ function ValueList({
                       className="px-1 pt-1.5 text-left align-baseline font-normal"
                     >
                       {label}
+                      {entry.row.check !== undefined && <NotCheckedMark reason={entry.row.check} className="block text-left" />}
                     </th>
                     <td
                       colSpan={2}
@@ -433,7 +442,11 @@ function FullTable({
   readonly onPick: (level: number) => void;
 }) {
   const levels = fullTableLevels(selected);
-  const columns = varyingRows(skillTable(record, index, levels, options)).map((row) => ({ key: row.key, ...tableRow(row) }));
+  const columns = varyingRows(skillTable(record, index, levels, options)).map((row) => ({
+    key: row.key,
+    check: row.check,
+    ...tableRow(row),
+  }));
   const boxRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLTableSectionElement>(null);
   const selectedRef = useRef<HTMLTableRowElement>(null);
@@ -462,6 +475,7 @@ function FullTable({
             {columns.map((column) => (
               <th key={column.key} scope="col" className="min-w-20 px-2 py-1 text-right align-bottom font-normal">
                 {column.label}
+                {column.check !== undefined && <NotCheckedMark reason={column.check} className="ml-auto block text-right" />}
               </th>
             ))}
           </tr>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { computeCharacterSheet } from './sheet';
+import { computeCharacterSheet, computeForBuffs } from './sheet';
+import { auraStats } from './skills';
+import { sumStat } from './statMap';
 import { toStatsSnapshot } from './snapshot';
 import {
   charmAt,
@@ -10,6 +12,7 @@ import {
   setItemIds,
   sheetData as data,
   socketedIn,
+  statId,
   testCharacter,
   charSheetBundle,
 } from './testSheet.mock';
@@ -673,5 +676,27 @@ describe('toStatsSnapshot', () => {
   it('names weapon set 2 (ws) and only then', () => {
     const sheet = computeCharacterSheet(testCharacter({ activeWeapon: 1 }), data);
     expect(toStatsSnapshot(sheet, { savedAt: 0 }).ws).toBe(2);
+  });
+});
+
+describe('computeCharacterSheet: the speed stats start at 100 (D2MOO PlayerStats.cpp)', () => {
+  const skillNamed = (name: string) => {
+    const skill = data.bundle.skills.find((entry) => entry.row.id === name);
+    if (skill === undefined) throw new Error(`no ${name}`);
+    return skill;
+  };
+  const withAura = (name: string, extra: [string, number][] = []) =>
+    testCharacter({ items: [item('cap', equipped('head'), [['item_aura', skillNamed(name).n, 1], ...extra], { defense: 10 })] });
+
+  it("gives Demonhorn's Edge 2 × IAS fire damage: its formula reads (attackrate − 100) × 10", () => {
+    const { ctx } = computeForBuffs(withAura('Demonhorn Edge Aura', [['item_fasterattackrate', 40]]), data);
+    expect(ctx.stats.attackrate).toBe(100);
+    const stats = auraStats(data, skillNamed('Demonhorn Edge Aura'), 1, 0, ctx);
+    expect([sumStat(stats, statId('firemindam')), sumStat(stats, statId('firemaxdam'))]).toEqual([80, 160]);
+  });
+
+  it('gives Shadowdancer its velocitypercent / 10 dodge, avoid and evade per level', () => {
+    const sheet = computeCharacterSheet(withAura('Shadow Dancer Aura'), data);
+    expect([sheet.defenseChances.dodge.value, sheet.defenseChances.avoid.value, sheet.defenseChances.evade.value]).toEqual([10, 10, 10]);
   });
 });

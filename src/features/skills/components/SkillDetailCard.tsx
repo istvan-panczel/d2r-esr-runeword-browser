@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { ExternalLink } from '@/components/ExternalLink';
@@ -49,6 +49,7 @@ import {
   type SkillsView,
 } from '../utils/skills';
 import { LevelStepper } from './LevelInput';
+import { NotCheckedMark } from './NotCheckedMark';
 import { SkillComboBonuses } from './SkillComboBonuses';
 import { SkillIcon } from './SkillIcon';
 import { SkillMasteries } from './SkillMasteries';
@@ -120,7 +121,13 @@ function evaluateCalc(record: SkillCalcSkill, index: SkillCalcIndex, config: Ski
   const { level, charLevel, synergy } = config.state;
   const inputs = synergyInputs(record, index);
   const synergyPoints = resolveSynergyPoints(inputs, synergy);
-  const tableOptions = { charLevel, synergyPoints, hardPoints: config.hardPoints };
+  const tableOptions = {
+    charLevel,
+    synergyPoints,
+    hardPoints: config.hardPoints,
+    skillBonus: config.skillBonus,
+    skillLevels: config.skillLevels,
+  };
   const results = evaluateSkill(record, index, defaultContext(record, { ...tableOptions, level }));
   const rows = skillTable(record, index, valueTableLevels(level), tableOptions);
   const keys = headlineKeys(quickRows(rows));
@@ -736,8 +743,8 @@ function GrantValues({
   const level = grantLevel(grant);
   if (level === null) return null;
   const values = headlines.get(level);
-  if (values === undefined || values.texts.length === 0) return null;
-  const { texts, noHardPoints } = values;
+  if (values === undefined || values.entries.length === 0) return null;
+  const { entries, noHardPoints } = values;
   const belowBuild = minPickLevel !== undefined && level < minPickLevel;
   const suffix = noHardPoints ? ' (no hard points)' : '';
   return (
@@ -757,7 +764,13 @@ function GrantValues({
         </button>
       )}
       {' – '}
-      {texts.join(' · ')}
+      {entries.map((entry, i) => (
+        <Fragment key={`${String(i)}:${entry.text}`}>
+          {i > 0 && ' · '}
+          {entry.text}
+          {entry.check !== undefined && <NotCheckedMark reason={entry.check} className="ml-1" />}
+        </Fragment>
+      ))}
       {suffix}
     </div>
   );
