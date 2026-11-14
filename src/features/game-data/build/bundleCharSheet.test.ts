@@ -78,6 +78,7 @@ const SKILL_COLUMNS = [
   'range',
   'calc1',
   'Param1',
+  'EType',
 ];
 const SET_COLUMNS = [
   'index',
@@ -126,14 +127,24 @@ function input(overrides: Partial<CharSheetInput> = {}): CharSheetInput {
         passivestate: 'ironskin',
         passivestat1: 'passive_dodge',
         passivecalc1: "skill('Helper'.clc1)",
+        EType: 'cold',
       }),
       skillRow({ skill: 'Helper', calc1: 'par1*2', Param1: '7' }),
       skillRow({ skill: 'Enemy Aura', aura: '1', aurafilter: String(0x8000 | 3), aurastat1: 'fireresist', aurastatcalc1: '-lvl' }),
-      skillRow({ skill: 'Own Aura', aura: '1', aurafilter: '73731', aurastat1: 'fireresist', aurastatcalc1: 'lvl' }),
+      skillRow({ skill: 'Own Aura', aura: '1', aurafilter: '73731', aurastat1: 'fireresist', aurastatcalc1: 'lvl', EType: 'fire' }),
       skillRow({ skill: 'Summon It', summon: 'golem', aurastat1: 'damageresist', aurastatcalc1: 'lvl' }),
       skillRow({ skill: 'Self Proc', aurastat1: 'damageresist', aurastatcalc1: 'lvl', range: 'none' }),
       skillRow({ skill: 'Curse Proc', aurafilter: '3', aurastat1: 'damageresist', aurastatcalc1: '-lvl' }),
-      skillRow({ skill: 'Bash', charclass: 'bar', skilldesc: 'bash', ToHit: '20', LevToHit: '5', weapsel: '3', range: 'h2h' }),
+      skillRow({
+        skill: 'Bash',
+        charclass: 'bar',
+        skilldesc: 'bash',
+        ToHit: '20',
+        LevToHit: '5',
+        weapsel: '3',
+        range: 'h2h',
+        EType: 'stun',
+      }),
       skillRow({
         skill: 'Wolf Form',
         charclass: 'dru',
@@ -303,8 +314,13 @@ describe('buildCharSheetBundle', () => {
       n: 1,
       cls: 0,
       tab: 2,
+      elem: 4,
       row: { passive: 1, passivestate: 'ironskin', passivestat1: 'passive_dodge' },
     });
+    // EType as the item_elemskill param: cold 4, fire 1 (an item skill too); stun has no +skills stat
+    expect(byName.get('Own Aura')?.elem).toBe(1);
+    expect(byName.get('Bash')?.elem).toBeUndefined();
+    expect(byName.get('Dodge')?.row.EType).toBeUndefined();
     // read by Dodge's formula: only the column it reaches (and the Param it reads)
     expect(byName.get('Helper')?.row).toEqual({ id: 'Helper', calc1: 'par1*2', Param1: 7 });
     expect(byName.get('Own Aura')?.row).toMatchObject({ aurastat1: 'fireresist', aurafilter: 73731 });

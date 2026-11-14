@@ -122,6 +122,14 @@ const HIRE_DESC_LABELS: Readonly<Partial<Record<string, string>>> = {
   ltng: 'Lightning',
 };
 
+/**
+ * skills.txt `EType` → the engine's element id (elemtypes.txt row: none, fire, ltng, mag, cold, pois, …), the param of
+ * item_elemskill the engine adds to the skill's level (D2MOO SKILLS_GetBonusSkillLevel: item_elemskill[EType]).
+ * properties.txt fireskill / lightningskill / magicskill / coldskill / poisonskill give item_elemskill with val 1 to 5.
+ * `stun` (9) is left out: no property gives item_elemskill 9.
+ */
+const ELEMENT_IDS: Readonly<Partial<Record<string, number>>> = { fire: 1, ltng: 2, mag: 3, cold: 4, pois: 5 };
+
 /** Engine constants the ESR files do not hold (D2 rules; see assertRules for what is checked) */
 const RESIST_CAP = 75;
 const RESIST_CEILING = 95;
@@ -485,7 +493,7 @@ function readSkills(input: CharSheetInput, warnings: string[]): CharSheetSkill[]
 
   /** Per kept skill: the columns the sheet reads (before the formula references) */
   const columnsById = new Map<number, Set<string>>();
-  const meta = new Map<number, { cls?: number; tab?: number; shapeshift?: true }>();
+  const meta = new Map<number, { cls?: number; tab?: number; elem?: number; shapeshift?: true }>();
   input.skills.rows.forEach((tsv, id) => {
     const row = full.at(id);
     if (row === undefined || row.id === '') return;
@@ -516,10 +524,12 @@ function readSkills(input: CharSheetInput, warnings: string[]): CharSheetSkill[]
     for (const column of FORM_COLUMNS) if (row[column] !== undefined) columns.add(column);
     if ('shapeshift' in shapeshift) columns.add('aurastate');
     columnsById.set(id, columns);
+    const elemId = ELEMENT_IDS[tsv.str('EType')];
+    const elem = elemId === undefined ? {} : { elem: elemId };
     if (cls !== undefined) {
       const page = pages.get(tsv.str('skilldesc')) ?? 0;
-      meta.set(id, { ...(page > 0 ? { cls, tab: page } : { cls }), ...shapeshift });
-    } else if ('shapeshift' in shapeshift) meta.set(id, shapeshift);
+      meta.set(id, { ...(page > 0 ? { cls, tab: page } : { cls }), ...elem, ...shapeshift });
+    } else if ('shapeshift' in shapeshift || elemId !== undefined) meta.set(id, { ...elem, ...shapeshift });
   });
 
   const refs: FormulaRefs = { skills: new Map(), missiles: new Map() };

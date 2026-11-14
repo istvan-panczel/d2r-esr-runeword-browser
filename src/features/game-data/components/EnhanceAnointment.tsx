@@ -5,6 +5,7 @@ import type { EnhanceBundle } from '../engine/schema';
 import { specializationHref } from '../engine/specializationLinks';
 import { ANOINTMENT_EXTRA_POOLS, anointmentGroups, filterAnointmentOutcomes, qualityList } from '../utils/enhance';
 import { BonusLines, NoMatches, Pills } from './EnhanceParts';
+import { enhanceSkillHints } from '../utils/skillHints';
 import { LIST_CARD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
 import { IngredientIcons } from './CellIcon';
 
@@ -141,7 +142,7 @@ export function EnhanceAnointment({ bundle, pool, search, onPool }: EnhanceAnoin
                       {notSocketed && <span className="ml-2 rounded border px-1">not on socketed items</span>}
                     </p>
                   )}
-                  <BonusLines lines={outcome.lines} />
+                  <BonusLines lines={outcome.lines} hints={enhanceSkillHints(outcome.mods, bundle.skills)} />
                 </div>
               </li>
             );

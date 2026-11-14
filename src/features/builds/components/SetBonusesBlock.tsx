@@ -2,19 +2,29 @@ import { Link } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { useGameData } from '@/features/game-data/hooks/useGameData';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
+import type { SkillRefHints } from '@/features/skills/utils/skillRefs';
 import { cn } from '@/lib/utils';
 import type { SetBonusGroupSnapshot } from '../buildData';
 import { setBonuses, type SectionItems, type SetBonusSummary } from '../utils/setBonuses';
 import { SET_NAME_CLASS, setItemPageUrl } from '../utils/setItems';
 
-function BonusGroup({ label, lines }: { readonly label: string; readonly lines: readonly string[] }) {
+function BonusGroup({
+  label,
+  lines,
+  hints,
+}: {
+  readonly label: string;
+  readonly lines: readonly string[];
+  /** The skills the set-wide bonuses name (sets.json `skills`) */
+  readonly hints: SkillRefHints | undefined;
+}) {
   return (
     <div className="space-y-0.5">
       <p className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">{label}</p>
       <ul className="space-y-0.5 text-amber-900 dark:text-amber-200">
         {lines.map((line, index) => (
           <li key={`${String(index)}-${line}`}>
-            <SkillRefText line={line} />
+            <SkillRefText line={line} hints={hints} />
           </li>
         ))}
       </ul>
@@ -27,9 +37,11 @@ const groupLabel = (group: SetBonusGroupSnapshot) => `${String(group.pieces)} it
 function SetSummaryCard({
   summary,
   setsStatus,
+  hints,
 }: {
   readonly summary: SetBonusSummary;
   readonly setsStatus: 'loading' | 'ready' | 'error';
+  readonly hints: SkillRefHints | undefined;
 }) {
   const { total, equipped } = summary;
   const itemBonuses = summary.items.filter((item) => item.activePartial.length > 0);
@@ -48,9 +60,9 @@ function SetSummaryCard({
       </div>
 
       {summary.activePartial.map((group) => (
-        <BonusGroup key={group.pieces} label={groupLabel(group)} lines={group.lines} />
+        <BonusGroup key={group.pieces} label={groupLabel(group)} lines={group.lines} hints={hints} />
       ))}
-      {summary.complete && summary.full.length > 0 && <BonusGroup label="Full set" lines={summary.full} />}
+      {summary.complete && summary.full.length > 0 && <BonusGroup label="Full set" lines={summary.full} hints={hints} />}
 
       {itemBonuses.length > 0 && (
         <div className="space-y-1">
@@ -106,7 +118,12 @@ export function SetBonusesBlock({ items }: SetBonusesBlockProps) {
       <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Set bonuses</h3>
       <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
         {summaries.map((summary) => (
-          <SetSummaryCard key={summary.setId} summary={summary} setsStatus={sets.status} />
+          <SetSummaryCard
+            key={summary.setId}
+            summary={summary}
+            setsStatus={sets.status}
+            hints={sets.status === 'ready' ? sets.data.sets.sets.find((set) => set.id === summary.setId)?.skills : undefined}
+          />
         ))}
       </div>
     </div>

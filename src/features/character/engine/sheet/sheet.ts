@@ -29,6 +29,7 @@
 import type { CharacterFile, DifficultyIndex } from '../../parser/types';
 import type { CharSheetSkill } from '@/features/game-data/engine/schema';
 import { affectsOwner } from '@/features/game-data/engine/skillEffects';
+import { BARE_CHARACTER_STATS } from '@/features/game-data/engine/skillCalc/evaluate';
 import { statLayerKind } from '@/features/game-data/engine/statLayers';
 import { statLines } from '@/features/stash/engine/items/itemText';
 import { skillLevel as eventSkill } from '@/features/stash/engine/items/textData';
@@ -37,7 +38,7 @@ import { consumedStats, unappliedOps } from './consumed';
 import { formOf, formProblem, handFormProblem, type Form } from './forms';
 import { castOnSwap, otherWeaponSet, weaponSetName, weaponSetOf } from './otherSet';
 import { BASE_SUFFIX, type SheetData } from './sheetData';
-import { auraStats, buffStats, passiveStats, skillLevels, skillToHit, type EvalContext, type SkillLevels } from './skills';
+import { auraStats, buffStats, levelIsInferred, passiveStats, skillLevels, skillToHit, type EvalContext, type SkillLevels } from './skills';
 import { addStat, entryOf, getStat, mergeInto, sameStats, sumStat, type Contribution, type StatMap } from './statMap';
 import { hasWhatIf, NO_WHAT_IF, whatIfContribution, withWhatIfAuras, type AuraGrant } from './whatIf';
 import type {
@@ -204,6 +205,12 @@ function statRecord(data: SheetData, total: StatMap, base: StatMap): Record<stri
     const name = data.bundle.statNames.at(id);
     if (name !== undefined && name !== '') record[`${name}${BASE_SUFFIX}`] = [...inner.values()].reduce((a, b) => a + b, 0);
   }
+  // The game starts attackrate / velocitypercent / otheranimrate at 100 on a player (D2MOO PlayerStats.cpp); the sheet's
+  // maps hold only the modifiers, so formulas reading them (Demonhorn's Edge, Shadowdancer, Cranebeak) get the base too
+  for (const [name, start] of Object.entries(BARE_CHARACTER_STATS)) {
+    record[name] = start + (record[name] ?? 0);
+    record[`${name}${BASE_SUFFIX}`] = start + (record[`${name}${BASE_SUFFIX}`] ?? 0);
+  }
   return record;
 }
 
@@ -335,7 +342,7 @@ function compute(
   let form: Form | null = null;
   let buffNotes: string[] = [];
   let converged = false;
-  let ctx: EvalContext = { charLevel: character.level, stats: {}, hardByName: {}, levelByName: {}, unsupported };
+  let ctx: EvalContext = { charLevel: character.level, stats: BARE_CHARACTER_STATS, hardByName: {}, levelByName: {}, unsupported };
   for (let pass = 0; pass < MAX_PASSES && !converged; pass++) {
     const sum: StatMap = new Map();
     for (const contribution of [...fixed, ...dynamic]) mergeInto(sum, contribution.stats);
@@ -349,6 +356,9 @@ function compute(
         kind: 'passive',
         label: data.skillName(state.id),
         skill: state.id,
+        skillId: skill.row.id,
+        skillLevel: state.level,
+        skillHard: state.hard,
         stats: passiveStats(data, skill, state.level, state.hard, ctx),
       });
     }
@@ -416,8 +426,9 @@ function compute(
       }
       // A buff cast on the other set: its columns read that set's stats and levels at the time of the cast
       const castCtx = castSet === undefined || swap === undefined ? ctx : { ...swap.ctx, unsupported };
-      const stats = buffStats(data, skill, level, state?.hard ?? 0, castCtx);
-      buffContributions.push({ kind: 'buff', label, skill: skill.n, stats });
+      const hard = state?.hard ?? 0;
+      const stats = buffStats(data, skill, level, hard, castCtx);
+      buffContributions.push({ kind: 'buff', label, skill: skill.n, skillId: skill.row.id, skillLevel: level, skillHard: hard, stats });
       const record: Record<string, number> = {};
       const dropped: string[] = [];
       for (const [id, inner] of stats) {
@@ -439,7 +450,17 @@ function compute(
       const stats = auraStats(data, skill, level, 0, ctx);
       mergeInto(stats, passiveStats(data, skill, level, 0, hardCtx));
       const kind = owner.kind === 'what-if' || owner.kind === 'ascendancy' ? owner.kind : 'item-aura';
-      next.push({ kind, label: `${data.skillName(skill.n)} (${owner.label})`, item: owner.item, skill: skill.n, stats });
+      next.push({
+        kind,
+        label: `${data.skillName(skill.n)} (${owner.label})`,
+        item: owner.item,
+        skill: skill.n,
+        skillId: skill.row.id,
+        skillLevel: level,
+        // An aura from an item or a what-if entry: evaluated without hard points (auraStats … 0)
+        skillHard: 0,
+        stats,
+      });
     }
     next.push(...buffContributions);
     const nextDerived = derive(character, data, base, [...fixed, ...next]);
@@ -569,6 +590,9 @@ function sourcesOf(c: Computed, ids: readonly number[], scale = 1): SheetSource[
     const source: SheetSource = { kind: contribution.kind, label: contribution.label, value: amount / scale };
     if (contribution.item !== undefined) source.item = contribution.item;
     if (contribution.skill !== undefined) source.skill = contribution.skill;
+    if (contribution.skillId !== undefined) source.skillId = contribution.skillId;
+    if (contribution.skillLevel !== undefined) source.skillLevel = contribution.skillLevel;
+    if (contribution.skillHard !== undefined) source.skillHard = contribution.skillHard;
     sources.push(source);
   }
   const perLevel = ids.reduce((sum, id) => sum + sumStat(c.derived.perLevel, id), 0);
@@ -839,7 +863,7 @@ function facts(character: CharacterFile, data: SheetData, c: Computed): SheetFac
   };
 }
 
-function skillLevelList(data: SheetData, c: Computed): SkillLevel[] {
+function skillLevelList(character: CharacterFile, data: SheetData, c: Computed): SkillLevel[] {
   return (
     [...c.levels.byId.values()]
       // Attack, Kick, Throw … (level 1 for everyone) only when something raises them
@@ -854,7 +878,8 @@ function skillLevelList(data: SheetData, c: Computed): SkillLevel[] {
           hard: state.hard,
           level: state.level,
           bonus: state.bonus,
-          status: 'verified' as const,
+          ...(state.uncapped === undefined ? {} : { uncapped: state.uncapped }),
+          status: levelIsInferred(state, cls !== undefined && cls === character.classId) ? ('inferred' as const) : ('verified' as const),
         };
       })
   );
@@ -1007,7 +1032,7 @@ function sheetOf(character: CharacterFile, data: SheetData, c: Computed, difficu
     skills: {
       all: plain(data, c, 'item_allskills'),
       cls: value(getStat(c.derived.total, stat.item_addclassskills, character.classId), [], 'verified'),
-      levels: skillLevelList(data, c),
+      levels: skillLevelList(character, data, c),
     },
     defenseChances: {
       dodge: capped('passive_dodge', cap?.dodge),

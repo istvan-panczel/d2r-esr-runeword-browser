@@ -461,7 +461,10 @@ reagents, vessel item) + `anointmentSlots` + `anointmentOutcomes`, `sanctificati
 `sanctificationOutcomes` + `sanctificationBonuses`, `vessel` (item, start souls) + `vesselTiers` + `vesselRecipes` +
 `vesselTransforms`, `standardOfHeroes` (reagent, once) + `standardOfHeroesOutcomes` (charm, mods, lines). Every outcome and recipe has its visible `mods` (raw cubemain properties, with
 `chance` when the `mod N chance` column is below 100) and the `lines` rendered by the stat renderer; a property with a
-chance gets its own line ending in "(25% chance)". Mods the renderer warns about are dropped with a warning.
+chance gets its own line ending in "(25% chance)". Mods the renderer warns about are dropped with a warning. `skills`:
+skills.txt row → `skill` id for every skill property param of the outcomes and recipes (cubemain names skills by row),
+so the skill peek links a same-name line ("Lower Resist") to the exact skill (`utils/skillHints.ts`
+`enhanceSkillHints`).
 
 Derivation (rows are classified by their data, not their descriptions):
 
@@ -603,7 +606,11 @@ family: the family's `collapse` key; `label` (below); `conditions` every row sha
 `inputNames` / `outputNames` = the unique / set names its rows take / give, only for families without raw rows, for the
 ingredient / result searches), `rows` (the merged rows of `groupFamily(…, 'full')`: the guide's text, uncapped, always
 with the output bonuses unless the family hides them, `variants` = the cubemain rows merged into it, `outputLevel`,
-`dstoneCaps`, `enhanceTab`, `conditions`, `returned`, `odds`, `qualities`) and `recipes` (every row of the families with at most 40 rows: `id` = cubemain line, `description`, parsed
+`dstoneCaps`, `enhanceTab`, `conditions`, `returned`, `odds`, `qualities`; `outputSkillLines` = the skill lines of an
+output's parenthesised details moved out of `output` ("The same item (Level 10 Blessed Aim Aura When Equipped)" →
+"The same item" + the aura line; `splitSkillBonus`, the context's `skillNames`; not for alternatives joined with " / ")
+and `outputSkills` = their exact skills from the rows' mod params, so the Cube page renders them as item lines with
+the skill peek) and `recipes` (every row of the families with at most 40 rows: `id` = cubemain line, `description`, parsed
 `inputs` (`text`, `code`, `qty`, `quals`, `kind` item / type / unique / any), `outputs` (`text`, `code` or null for
 useitem/usetype/cloneitem, `bonus` lines, `details` such as "socketed items come out" for `rem`, "item level N" or "to
 <map>" for the `lvl=` qualifier, `level`), `conditions`, `qualities`).
@@ -774,7 +781,8 @@ holds every set with its items and the rendered bonus lines (`renderMods`, the s
   `lvl`, `lvl req`, `lines` (prop1..9) and `partial`: aprop{N}a and aprop{N}b merged into one group needing **N + 1**
   items (every ESR row has `add func` 2, which counts the set's items worn; another value is a build warning).
 - **Set-wide**: `partial` from PCode{N}a/b (needs **N** items, a and b merged), `full` from FCode1..8. Empty groups are
-  left out.
+  left out. `skills` (omitted when none): the exact skills those bonuses name (`build/skillHints.ts` `skillHintsOf`,
+  property groups read: Darien's Glory's `darien-full-set`), so the skill peek links a same-name line.
 - **Hidden** (`setsHidden`, `setItemsHidden`): sets whose index ends in `_old` (Tyrael's Sanctuary_old) or without
   items, and the items of a hidden or unknown set (the three Tyrael's \*\_old items and Malek's Defense, which ESR keeps
   on a "Malek's Charge_old" set that sets.txt does not have), and disabled rows.
@@ -1074,7 +1082,9 @@ needs on top of `itemtext.json`. Only the character page loads it.
   match, else the build throws). `weaponSpeed` (every weapons.txt code, 0 included), `quivers` (the weapons.txt
   codes whose itemtypes.txt Equiv tree has no `weap`: ESR's magic arrows / bolts; the build throws unless they descend
   from `misl`), `armor` (armor.txt `speed` / `block`, non-zero only).
-- `skills`: `{ n, cls?, tab?, shapeshift?, row }`, `row` cut to the columns the sheet reads; `shapeshift` when the
+- `skills`: `{ n, cls?, tab?, elem?, shapeshift?, row }`, `row` cut to the columns the sheet reads; `elem` = skills.txt
+  `EType` as the engine's element id (1 fire, 2 ltng, 3 mag, 4 cold, 5 pois: the `item_elemskill` param of "+N to Fire
+  Skills", properties.txt fireskill … val; `stun` and others none); `shapeshift` when the
   skill's `aurastate` is a states.txt morph state (`transform` 1 and `gfxtype` 1; `transform` alone also marks Holy
   Armor's glow and the Shadow Warrior disguise). Kept: every class skill (`cls`, `tab` =
   skilldesc SkillPage), Attack / Kick / Throw …, and the skills an item property names (`itemSkillUses`: skill-layer

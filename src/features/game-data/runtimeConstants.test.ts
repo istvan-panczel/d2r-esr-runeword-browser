@@ -4,7 +4,7 @@
  * suite; this file is under game-data so a narrow `vitest run src/features/game-data` runs it too).
  *
  * Each assertion names the stat the code means; a failure says which constant now points at another row. Pinned
- * elsewhere (not repeated here): CLASS_CODES (bundleIntegrity.test.ts), CHARACTER_CLASSES and LEVEL_MAX
+ * elsewhere (not repeated here): CLASS_CODES (bundleIntegrity.test.ts), CHARACTER_CLASSES
  * (builds/utils/skillTree.test.ts), the example rules' unique ids 418/973 and runes r74–r83
  * (loot-filter/utils/exampleRules.test.ts, exampleFilter.test.ts).
  */
@@ -20,6 +20,12 @@ import { LEVEL_REQ, REQ_PERCENT } from '@/features/stash/engine/items/baseLines'
 import { DAMAGE_GROUPS } from '@/features/stash/engine/items/statValues';
 import { STAT_ID } from '@/features/stash/engine/items/textData';
 import { CHARACTER_LEVEL_RANGE } from './store/character';
+import { GAME_LEVEL_CAP } from './constants/levelCap';
+import { DEFAULT_TABLE_LEVELS, MAX_LEVEL } from './engine/skillCalc';
+import { LEVEL_CAP } from '@/features/skills/utils/skillRefs';
+import { LEVEL_MAX } from '@/features/builds/constants';
+import { WHAT_IF_MAX_LEVEL } from '@/features/character/engine/sheet/whatIf';
+import { BUFF_MAX_LEVEL } from '@/features/character/engine/sheetView';
 
 const OUTPUT_DIR = resolve(__dirname, '../../../public/game-data');
 
@@ -165,10 +171,22 @@ describe('loot filter stat constants', () => {
   });
 });
 
-describe('character level cap', () => {
+describe('character and skill level cap', () => {
   const skills = readBundle<{ maxLevel: number }>('skills');
+  /** experience.txt by level 0..MaxLvl */
+  const charsheet = readBundle<{ experience: number[] }>('charsheet');
+
+  it('is experience.txt MaxLvl, as the bundles carry it', () => {
+    expect(GAME_LEVEL_CAP).toBe(skills.maxLevel);
+    expect(GAME_LEVEL_CAP).toBe(charsheet.experience.length - 1);
+  });
 
   it('Best Base allows the same level cap as the game files', () => {
     expect(CHARACTER_LEVEL_RANGE.max).toBe(skills.maxLevel);
+  });
+
+  it('caps every skill level the same way (calculator, item-line peek, builds, My Character buffs and what-if)', () => {
+    for (const cap of [MAX_LEVEL, LEVEL_CAP, LEVEL_MAX, WHAT_IF_MAX_LEVEL, BUFF_MAX_LEVEL]) expect(cap).toBe(skills.maxLevel);
+    expect(DEFAULT_TABLE_LEVELS.at(-1)).toBe(skills.maxLevel);
   });
 });

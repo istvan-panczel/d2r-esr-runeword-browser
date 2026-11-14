@@ -7,14 +7,22 @@
  * - 32-bit integer arithmetic: `/` truncates toward 0 and `x / 0` = 0, `^` is a repeated multiply (exponent ≤ 0 → 1),
  *   comparisons give 1 / 0, the ternary picks a branch by `cond ≠ 0`
  * - the character: skill level `level` (with +skills), own hard points `hardPoints`, `charLevel` (`ulvl`), other skills'
- *   hard points (`skill('X'.blvl)`, the synergies) and total levels (`skill('X'.lvl)`, default = their hard points: a
- *   simplification, in game it includes the character's +skills; the base skills Attack, Kick, Throw, Unsummon, Left
- *   Hand Throw / Swing are at least 1), every stat 0 unless given
+ *   hard points (`skill('X'.blvl)`, the synergies) and total levels (`skill('X'.lvl)`, default = their hard points: in
+ *   game it includes the character's +skills, which callers pass in `skillLevels`; the base skills Attack, Kick, Throw,
+ *   Unsummon, Left Hand Throw / Swing are at least 1), every stat 0 unless given
  * - `skill('X'.code)` evaluates X's column at X's level (0 when the character lacks X: params and calcs still evaluate,
  *   `ln12` / damage / mana give 0); `sklvl('X'.a.b)` evaluates X's `b` at this skill's `a`; `sksrc('X'.lvl)` (D2R) is read
  *   like `skill('X'.lvl)`; `miss('m'.code)` reads a missiles.txt code at this skill's level
+ * - codes are matched on their first 4 characters, as the game's code lookup does (D2MOO `sub_6FD49990` packs
+ *   `szCode[4]`): `par34` reads `par3`, `pst10` reads `pst1`
+ * - unknown link names resolve like the game's compiler (Fog `DATATBLS_ResolveConstantLink`: not found → index 0): an
+ *   unknown skill reads skills.txt row 0 (Attack), an unknown stat (`SkillCalcSource.unknownStat`) reads stat 0
+ *   (strength); both are recorded in `reads.unknown`. For `skill()` / `sklvl()` the game first tries the name's first
+ *   4 characters as a skillcalc code (D2MOO `sub_6FD49990` cases 3 / 6 fall through to the code linker) and reads row
+ *   0 only when that fails too; ESR's one unknown name ('Lumberjack Passive' → "Lumb") is no code, so this is not
+ *   modelled
  * - `rand(a, b)` with a < b is not a number a tooltip can show: it gives a and marks the result random
- * - anything else (an unknown code, function, skill or missile, a parse error, a recursion) gives 0 and is recorded in
+ * - anything else (an unknown code, function or missile, a parse error, a recursion) gives 0 and is recorded in
  *   `reads.unsupported`; callers must not show such a value
  *
  * Every read is recorded (stats by name, `ulvl`, own and other skills' points) so the bundle builder can classify lines.
@@ -23,6 +31,19 @@ import type { SkillCalcRow } from '../schema.ts';
 import { parseCalc, type CalcNode } from './parse.ts';
 
 export const BASE_SKILLS: ReadonlySet<string> = new Set(['Attack', 'Kick', 'Throw', 'Unsummon', 'Left Hand Throw', 'Left Hand Swing']);
+/** skills.txt row 0: what `skill('Unknown Name'.x)` reads in game (an unknown link name compiles to index 0) */
+export const UNKNOWN_SKILL_ROW = 'Attack';
+/** itemstatcost.txt stat 0: what `stat('unknown'.accr)` reads in game */
+export const UNKNOWN_STAT = 'strength';
+/**
+ * Unit stats the game starts at 100 (the base attack speed and movement speed percent the item / skill modifiers add
+ * to): a bare character's value. ESR: Attack's `calc5` (`stat('attackrate'.accr)-100`, Maelstrom Cascade's javelins per
+ * second), Shadow Dancer / Cranebeak auras (`velocitypercent`).
+ */
+export const BARE_CHARACTER_STATS: Readonly<Record<string, number>> = { attackrate: 100, velocitypercent: 100, otheranimrate: 100 };
+
+/** Game difficulty: 0 Normal, 1 Nightmare, 2 Hell */
+export type Difficulty = 0 | 1 | 2;
 
 /** The character a formula is evaluated for */
 export interface SkillCalcContext {
@@ -38,6 +59,8 @@ export interface SkillCalcContext {
   skillLevels: Readonly<Record<string, number>>;
   /** Unit stats by itemstatcost name (`stat('x'.accr)`); missing = 0 */
   stats: Readonly<Record<string, number>>;
+  /** Difficulty of the values that depend on it (summon life); missing = Hell */
+  difficulty?: Difficulty;
 }
 
 /** What an evaluation read */
@@ -51,12 +74,22 @@ export interface CalcReads {
   skills: Set<string>;
   /** `rand(a, b)` with a < b */
   random: boolean;
-  /** Tokens that could not be evaluated: `code:clc0`, `function:foo`, `skill:Name`, `missile:name`, `parse:…`, … */
+  /** Tokens that could not be evaluated: `code:clc0`, `function:foo`, `missile:name`, `parse:…`, … */
   unsupported: Set<string>;
+  /** Unknown link names read like the game does (row / stat 0): `skill:Lumberjack Passive`, `stat:name ` */
+  unknown: Set<string>;
 }
 
 export function emptyReads(): CalcReads {
-  return { stats: new Set(), charLevel: false, ownHardPoints: false, skills: new Set(), random: false, unsupported: new Set() };
+  return {
+    stats: new Set(),
+    charLevel: false,
+    ownHardPoints: false,
+    skills: new Set(),
+    random: false,
+    unsupported: new Set(),
+    unknown: new Set(),
+  };
 }
 
 /** Row lookup by name: exact, then case-insensitive (formulas name skills by their skills.txt id) */
@@ -65,12 +98,15 @@ export interface SkillCalcSource {
   missile(name: string): SkillCalcRow | undefined;
   /** A line text by its index (SkillCalcLine.a / .b) */
   text(index: number): string | undefined;
+  /** A `stat('x')` name the game does not know (read as stat 0); missing = every name is known */
+  unknownStat?(name: string): boolean;
 }
 
 export function createSource(
   skills: readonly SkillCalcRow[],
   missiles: readonly SkillCalcRow[],
-  texts: readonly string[] = []
+  texts: readonly string[] = [],
+  unknownStats: readonly string[] = []
 ): SkillCalcSource {
   const index = (rows: readonly SkillCalcRow[]) => {
     const exact = new Map<string, SkillCalcRow>();
@@ -83,18 +119,24 @@ export function createSource(
   };
   const skill = index(skills);
   const missile = index(missiles);
-  return { skill, missile, text: (i) => texts[i] };
+  const unknown = new Set(unknownStats);
+  return { skill, missile, text: (i) => texts[i], unknownStat: (name) => unknown.has(name) };
 }
 
 // --- columns -----------------------------------------------------------------------------------------------------
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-/** skills.txt formula columns by calc code */
+/**
+ * skills.txt formula columns by calc code (D2R skillcalc.txt): `clc1..9` and `clc0` = calc10, `pst1..9` and
+ * `ps10..ps14` = passivecalc10..14 (codes have 4 characters: there is no `clc10` / `pst10`)
+ */
 const SKILL_CALC_ENTRIES: readonly (readonly [string, string])[] = [
-  ...range(1, 10).map((n) => [`clc${String(n)}`, `calc${String(n)}`] as const),
+  ...range(1, 9).map((n) => [`clc${String(n)}`, `calc${String(n)}`] as const),
+  ['clc0', 'calc10'],
   ...range(1, 6).map((n) => [`ast${String(n)}`, `aurastatcalc${String(n)}`] as const),
-  ...range(1, 14).map((n) => [`pst${String(n)}`, `passivecalc${String(n)}`] as const),
+  ...range(1, 9).map((n) => [`pst${String(n)}`, `passivecalc${String(n)}`] as const),
+  ...range(10, 14).map((n) => [`ps${String(n)}`, `passivecalc${String(n)}`] as const),
   ['len', 'auralencalc'],
   ['rng', 'aurarangecalc'],
   ['pets', 'petmax'],
@@ -112,13 +154,14 @@ export const SKILL_FORMULA_COLUMNS: ReadonlySet<string> = new Set([
 ]);
 /**
  * missiles.txt formula columns. `Range` is a number in the Data Guide (with `LevRange`), but ESR's D2R files have no
- * LevRange and write formulas there ("90+25*lvl"): evaluated as a missile formula at the missile level.
+ * LevRange and write formulas there ("90+25*lvl"): evaluated as a missile formula at the missile level. `Radius`
+ * (misscalc `rad`) holds formulas in D2R too (Miasma Chains' cloud).
  */
-export const MISSILE_FORMULA_COLUMNS: ReadonlySet<string> = new Set(['DmgSymPerCalc', 'EDmgSymPerCalc', 'Range']);
+export const MISSILE_FORMULA_COLUMNS: ReadonlySet<string> = new Set(['DmgSymPerCalc', 'EDmgSymPerCalc', 'Range', 'Radius']);
 /** skills.txt columns holding names (skilldesc descmissile1..3, copied onto the skill row) */
 export const SKILL_NAME_COLUMNS: ReadonlySet<string> = new Set(['descmissile1', 'descmissile2', 'descmissile3']);
 
-/** `ln12` / `dm12` … → the two Param numbers */
+/** `ln12` / `dm12` … → the two Param numbers (D2R skillcalc.txt: `ln43` = pa13 + (lvl-1)·pa14 … `ln92` = Param19/20) */
 const PARAM_PAIRS: Readonly<Partial<Record<string, [number, number]>>> = {
   '12': [1, 2],
   '34': [3, 4],
@@ -126,7 +169,12 @@ const PARAM_PAIRS: Readonly<Partial<Record<string, [number, number]>>> = {
   '78': [7, 8],
   '91': [9, 10],
   '21': [11, 12],
+  '43': [13, 14],
+  '65': [15, 16],
+  '87': [17, 18],
+  '92': [19, 20],
 };
+const PARAM_PAIR_CODE = /^(ln|dm)(12|34|56|78|91|21|43|65|87|92)$/;
 
 const levColumns = (prefix: string) => range(1, 5).map((n) => `${prefix}${String(n)}`);
 const SKILL_ELEM = {
@@ -176,7 +224,11 @@ const MISSILE_PAIRS: Readonly<Partial<Record<string, [string, string, 'ln' | 'dm
   dd12: ['dParam1', 'dParam2', 'dm'],
 };
 
-/** Skill codes that read a skilldesc descmissile: `m<n><what>` → the missile code it evaluates */
+/**
+ * Skill codes that read a skilldesc descmissile: `m<n><what>` → the missile code it evaluates. `m1nm` / `m1xm` (D2R:
+ * "Elemental Damage Min/Max for descmissile1 with Elemental Mastery") add the owner's elemental mastery, 0 for a bare
+ * character (as `enma` / `exma`), so they read the same as `m1en` / `m1ex`.
+ */
 const DESC_MISSILE_CODES: Readonly<Partial<Record<string, string>>> = {
   en: 'edmn',
   ex: 'edmx',
@@ -184,26 +236,43 @@ const DESC_MISSILE_CODES: Readonly<Partial<Record<string, string>>> = {
   rn: 'rang',
   eo: 'edns',
   ey: 'edxs',
+  nm: 'edmn',
+  xm: 'edmx',
 };
 /**
  * `m2eo`, `m2ey`, `me3o`, `me3y`: D2MOO picks the missile with `(code - 43) / 3`, which maps m2eo to descmissile1 and
- * me3o to descmissile2 (its own TODO calls it a copy-paste error). Whether D2R kept that is unknown, so they are refused.
+ * me3o to descmissile2 (its own TODO calls it a copy-paste error); the Data Guide reads descmissile2 / 3. Whether D2R
+ * kept the bug is unknown, so both missiles are evaluated: the value is used when they agree (Overseer Volley's cold
+ * line: firebolt and coldbolt have the same damage), refused (`ambiguous:…`) when they differ.
  */
-const AMBIGUOUS_MISSILE_CODES: ReadonlySet<string> = new Set(['m2eo', 'm2ey', 'me3o', 'me3y']);
+const AMBIGUOUS_MISSILE_CODES: Readonly<Partial<Record<string, { slots: readonly number[]; code: string }>>> = {
+  m2eo: { slots: [1, 2], code: 'edns' },
+  m2ey: { slots: [1, 2], code: 'edxs' },
+  me3o: { slots: [2, 3], code: 'edns' },
+  me3y: { slots: [2, 3], code: 'edxs' },
+};
 
 /**
  * Mastery codes, refused. `math` / `madm` / `macr` are not unit stats: the engine (D2MOO `D2Common_11032`) evaluates the
  * skill's own passivecalc whose passivestat is the melee / throwing mastery to-hit / damage / crit stat (ESR uses none).
- * `mael` / `mapi` / `manc` are D2R additions the engine sources do not cover (ESR: `mael` once, Inferno Sentry).
+ * `mapi` / `manc` are D2R additions the engine sources do not cover (ESR uses neither). `mael` ("Elemental Damage
+ * Mastery", the caster's elemental mastery %) is 0 for a bare character (`MASTERY_ZERO_CODES`).
  */
-const MASTERY_CODES: ReadonlySet<string> = new Set(['math', 'madm', 'macr', 'mael', 'mapi', 'manc']);
+const MASTERY_CODES: ReadonlySet<string> = new Set(['math', 'madm', 'macr', 'mapi', 'manc']);
+const MASTERY_ZERO_CODES: ReadonlySet<string> = new Set(['mael']);
 
-function descMissileCode(code: string): { slot: number; code: string } | null {
-  const match = /^m([123])(en|ex|el|rn|eo|ey)$/.exec(code);
+/** The skilldesc descmissile slots a code reads (two for the ambiguous codes) and the missile code it evaluates there */
+function descMissileCode(code: string): { slots: readonly number[]; code: string } | null {
+  const ambiguous = AMBIGUOUS_MISSILE_CODES[code];
+  if (ambiguous !== undefined) return ambiguous;
+  const match = /^m([123])(en|ex|el|rn|eo|ey|nm|xm)$/.exec(code);
   if (match === null) return null;
   const target = DESC_MISSILE_CODES[match[2]];
-  return target === undefined ? null : { slot: Number(match[1]), code: target };
+  return target === undefined ? null : { slots: [Number(match[1])], code: target };
 }
+
+/** The game matches codes on their first 4 characters */
+const codeKey = (code: string) => code.slice(0, 4);
 
 function paramCode(code: string): number | null {
   const short = /^par([1-9])$/.exec(code);
@@ -213,11 +282,12 @@ function paramCode(code: string): number | null {
 }
 
 /** The skills.txt columns a skill code reads (formula columns are followed separately); null for an unknown code */
-export function skillCodeColumns(code: string): readonly string[] | null {
-  if (code === 'lvl' || code === 'blvl' || code === 'ulvl' || MASTERY_CODES.has(code)) return [];
+export function skillCodeColumns(fullCode: string): readonly string[] | null {
+  const code = codeKey(fullCode);
+  if (code === 'lvl' || code === 'blvl' || code === 'ulvl' || MASTERY_CODES.has(code) || MASTERY_ZERO_CODES.has(code)) return [];
   const param = paramCode(code);
   if (param !== null) return [`Param${String(param)}`];
-  const pair = /^(ln|dm)(12|34|56|78|91|21)$/.exec(code);
+  const pair = PARAM_PAIR_CODE.exec(code);
   if (pair !== null) {
     const [a, b] = PARAM_PAIRS[pair[2]] ?? [0, 0];
     return [`Param${String(a)}`, `Param${String(b)}`];
@@ -232,14 +302,16 @@ export function skillCodeColumns(code: string): readonly string[] | null {
   if (code === 'pnma' || code === 'pnms') return SKILL_PHYS.min;
   if (code === 'pxma' || code === 'pxms') return SKILL_PHYS.max;
   const missile = descMissileCode(code);
-  if (missile !== null) return [`descmissile${String(missile.slot)}`];
+  if (missile !== null) return missile.slots.map((slot) => `descmissile${String(slot)}`);
   return null;
 }
 
 /** The missiles.txt columns a missile code reads; null for an unknown code */
-export function missileCodeColumns(code: string): readonly string[] | null {
+export function missileCodeColumns(fullCode: string): readonly string[] | null {
+  const code = codeKey(fullCode);
   if (code === 'lvl') return [];
   if (code === 'rang') return ['Range'];
+  if (code === 'rad') return ['Radius'];
   const param = MISSILE_PARAMS[code];
   if (param !== undefined) return [param];
   const pair = MISSILE_PAIRS[code];
@@ -331,6 +403,10 @@ export class CalcRun {
     return this.#source;
   }
 
+  get context(): SkillCalcContext {
+    return this.#ctx;
+  }
+
   resetReads(): void {
     Object.assign(this.reads, emptyReads());
   }
@@ -367,8 +443,21 @@ export class CalcRun {
   }
 
   #stat(name: string): number {
-    this.reads.stats.add(name);
-    return this.#ctx.stats[name] ?? 0;
+    let stat = name;
+    if (this.#source.unknownStat?.(name) === true) {
+      this.reads.unknown.add(`stat:${name}`);
+      stat = UNKNOWN_STAT;
+    }
+    this.reads.stats.add(stat);
+    return this.#ctx.stats[stat] ?? 0;
+  }
+
+  /** A skill row by name; an unknown name reads row 0 (Attack) like the game */
+  #skillRow(name: string): SkillCalcRow | undefined {
+    const row = this.#source.skill(name);
+    if (row !== undefined) return row;
+    this.reads.unknown.add(`skill:${name}`);
+    return this.#source.skill(UNKNOWN_SKILL_ROW);
   }
 
   #column(frame: Frame, column: string): number {
@@ -446,7 +535,7 @@ export class CalcRun {
       return this.#missileCode({ kind: 'missile', row: missile, level: frame.level, depth: frame.depth + 1 }, field);
     }
     if (name !== 'skill' && name !== 'sksrc' && name !== 'sklvl') return this.#unsupported(`function:${name}`);
-    const row = this.#source.skill(link.name);
+    const row = this.#skillRow(link.name);
     if (row === undefined) return this.#unsupported(`skill:${link.name}`);
     if (name === 'sklvl') {
       // sklvl('X'.a.b): X's code b at the level this skill's code a gives
@@ -461,8 +550,9 @@ export class CalcRun {
     return this.#skillCode({ kind: 'skill', row, level: this.#level(row.id), depth: frame.depth + 1 }, field);
   }
 
-  #skillCode(frame: Frame, code: string): number {
+  #skillCode(frame: Frame, fullCode: string): number {
     const { row, level } = frame;
+    const code = codeKey(fullCode);
     if (code === 'lvl') return level;
     if (code === 'blvl') return this.#hardPoints(row.id);
     if (code === 'ulvl') {
@@ -471,7 +561,7 @@ export class CalcRun {
     }
     const param = paramCode(code);
     if (param !== null) return this.#num(row, `Param${String(param)}`);
-    const pair = /^(ln|dm)(12|34|56|78|91|21)$/.exec(code);
+    const pair = PARAM_PAIR_CODE.exec(code);
     if (pair !== null) {
       const [a, b] = PARAM_PAIRS[pair[2]] ?? [0, 0];
       const pa = this.#num(row, `Param${String(a)}`);
@@ -521,15 +611,21 @@ export class CalcRun {
       case 'pxms':
         return this.#skillPhys(frame, 'max');
     }
+    if (MASTERY_ZERO_CODES.has(code)) return 0;
     if (MASTERY_CODES.has(code)) return this.#unsupported(`mastery:${code}`);
-    if (AMBIGUOUS_MISSILE_CODES.has(code)) return this.#unsupported(`ambiguous:${code}`);
     const missileCode = descMissileCode(code);
     if (missileCode !== null) {
       if (level <= 0) return 0;
-      const name = row[`descmissile${String(missileCode.slot)}`];
-      const missile = typeof name === 'string' ? this.#source.missile(name) : undefined;
-      if (missile === undefined) return this.#unsupported(`descmissile:${code}`);
-      return this.#missileCode({ kind: 'missile', row: missile, level, depth: frame.depth + 1 }, missileCode.code);
+      const values = missileCode.slots.map((slot) => {
+        const name = row[`descmissile${String(slot)}`];
+        const missile = typeof name === 'string' ? this.#source.missile(name) : undefined;
+        if (missile === undefined) return null;
+        return this.#missileCode({ kind: 'missile', row: missile, level, depth: frame.depth + 1 }, missileCode.code);
+      });
+      const [first = null] = values;
+      if (values.includes(null) || first === null) return this.#unsupported(`descmissile:${code}`);
+      if (values.some((value) => value !== first)) return this.#unsupported(`ambiguous:${code}`);
+      return first;
     }
     return this.#unsupported(`code:${code}`);
   }
@@ -589,10 +685,12 @@ export class CalcRun {
     return i32(damage << this.#num(row, 'HitShift'));
   }
 
-  #missileCode(frame: Frame, code: string): number {
+  #missileCode(frame: Frame, fullCode: string): number {
     const { row, level } = frame;
+    const code = codeKey(fullCode);
     if (code === 'lvl') return level;
     if (code === 'rang') return this.#column(frame, 'Range');
+    if (code === 'rad') return this.#column(frame, 'Radius');
     const param = MISSILE_PARAMS[code];
     if (param !== undefined) return this.#num(row, param);
     const pair = MISSILE_PAIRS[code];
@@ -688,7 +786,8 @@ export interface FormulaRefs {
 
 /**
  * Collects every row and column a formula (a cell of `row`) can read, following formula columns, `skill()` / `miss()` /
- * `sklvl()` targets and descmissiles transitively. Unknown names are skipped (the evaluator reports them).
+ * `sklvl()` targets and descmissiles transitively. An unknown skill name reads row 0 (Attack) as in the evaluator;
+ * unknown missiles are skipped (the evaluator refuses them).
  */
 export function collectFormulaRefs(source: SkillCalcSource, row: SkillCalcRow, text: string, refs: FormulaRefs): void {
   const visited = new Set<string>();
@@ -714,11 +813,11 @@ export function collectFormulaRefs(source: SkillCalcSource, row: SkillCalcRow, t
       const value = target[column];
       if (formulas.has(column) && typeof value === 'string' && value !== '') walk(parseCalc(value), kind, target);
     }
-    const missileCode = kind === 'skill' ? descMissileCode(name) : null;
-    if (missileCode !== null) {
-      const missileName = target[`descmissile${String(missileCode.slot)}`];
+    const missileCode = kind === 'skill' ? descMissileCode(codeKey(name)) : null;
+    for (const slot of missileCode?.slots ?? []) {
+      const missileName = target[`descmissile${String(slot)}`];
       const missile = typeof missileName === 'string' ? source.missile(missileName) : undefined;
-      if (missile !== undefined) code('missile', missile, missileCode.code);
+      if (missile !== undefined && missileCode !== null) code('missile', missile, missileCode.code);
     }
   };
   const walk = (node: CalcNode, kind: 'skill' | 'missile', target: SkillCalcRow): void => {
@@ -751,7 +850,7 @@ export function collectFormulaRefs(source: SkillCalcSource, row: SkillCalcRow, t
           return;
         }
         if (node.name !== 'skill' && node.name !== 'sksrc' && node.name !== 'sklvl') return;
-        const other = source.skill(link.name);
+        const other = source.skill(link.name) ?? source.skill(UNKNOWN_SKILL_ROW);
         if (other === undefined) return;
         add('skill', other, null);
         if (node.name === 'sklvl') {

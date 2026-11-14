@@ -7,6 +7,7 @@ import type { EnhanceBundle } from '../engine/schema';
 import { STANDARD_CUBE_HREF, filterStandardOutcomes } from '../utils/enhance';
 import { CellIcon, IngredientIcons } from './CellIcon';
 import { BonusLines, NoMatches } from './EnhanceParts';
+import { enhanceSkillHints } from '../utils/skillHints';
 import { LIST_CARD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
 
 const LINK_CLASS = 'text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary';
@@ -71,7 +72,7 @@ export function EnhanceStandard({ bundle, search }: EnhanceStandardProps) {
                 <CellIcon item={{ kind: 'unique', name: outcome.charm.name }} />
                 <span className="min-w-0">{outcome.charm.name}</span>
               </div>
-              <BonusLines lines={outcome.lines} className="min-w-0" />
+              <BonusLines lines={outcome.lines} className="min-w-0" hints={enhanceSkillHints(outcome.mods, bundle.skills)} />
             </li>
           ))}
         </ul>

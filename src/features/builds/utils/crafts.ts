@@ -9,8 +9,10 @@ import type {
   EnhanceQuality,
   ForgingKind,
   ForgingOption,
+  SkillHint,
   StackingCraftOption,
 } from '@/features/game-data/engine/schema';
+import { enhanceSkillHints } from '@/features/game-data/utils/skillHints';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type ItemRef } from '../buildData';
 import { slotGroup, type PickerSlot } from './slotFit';
 
@@ -83,6 +85,8 @@ export interface CraftLookups {
   /** bases.json bases by code and by name (the item's base, which picks its anointment pool) */
   readonly baseByCode: ReadonlyMap<string, BaseItem>;
   readonly baseByName: ReadonlyMap<string, BaseItem>;
+  /** enhance.json `skills` (skills.txt row → id): the exact skills of an outcome's lines for the skill peek */
+  readonly enhanceSkills: EnhanceBundle['skills'];
 }
 
 const forgeId = (kind: string, key: string) => `${kind}:${key}`;
@@ -122,6 +126,7 @@ export function craftLookups(
     anointmentSlots: enhance?.anointmentSlots ?? [],
     baseByCode: new Map(bases.map((base) => [base.code, base])),
     baseByName: new Map([...bases].reverse().map((base) => [base.name.toLowerCase(), base])),
+    enhanceSkills: enhance?.skills,
   };
 }
 
@@ -179,6 +184,8 @@ export const OUTDATED_ANOINTMENT = 'Anointment outdated, pick again';
 export interface RenderedCraft {
   readonly title: string;
   readonly lines: readonly string[];
+  /** The exact skills the lines' properties name (corruption / anointment outcomes), for the skill peek */
+  readonly hints?: readonly SkillHint[];
   /** A muted extra line (D-stoning per-use steps and cap, corruption quality variants) */
   readonly note?: string;
   /** The ids no longer resolve in the current bundles (or the bundles are unavailable): title from the ids, no lines */
@@ -186,6 +193,12 @@ export interface RenderedCraft {
 }
 
 const stale = (title: string): RenderedCraft => ({ title, lines: [], stale: true });
+
+/** An outcome's exact skills (`hints`), left out when its lines name none */
+function hintsOf(outcome: Pick<CorruptionOutcome, 'mods'>, lookups: CraftLookups | undefined): Pick<RenderedCraft, 'hints'> {
+  const hints = enhanceSkillHints(outcome.mods, lookups?.enhanceSkills);
+  return hints.length === 0 ? {} : { hints };
+}
 const levelLine = (levelReq: number, uses: number) => `+${String(levelReq * uses)} Level Required`;
 
 /**
@@ -206,6 +219,7 @@ export function renderCraft(
       return {
         title: 'Corruption',
         lines: outcome.lines,
+        ...hintsOf(outcome, lookups),
         ...(variantQualities.length > 0 ? { note: `Other values on ${variantQualities.join(' / ')} items` } : {}),
         stale: false,
       };
@@ -215,7 +229,12 @@ export function renderCraft(
       if (item !== undefined && lookups !== undefined && !anointmentFits(craft, item, family, lookups)) return stale(OUTDATED_ANOINTMENT);
       const outcome = lookups?.anointment.get(rollId(craft.itemType, craft.roll));
       if (outcome === undefined) return stale(`Anointment (roll ${String(craft.roll)})`);
-      return { title: outcome.label !== undefined ? `Anointment · ${outcome.label}` : 'Anointment', lines: outcome.lines, stale: false };
+      return {
+        title: outcome.label !== undefined ? `Anointment · ${outcome.label}` : 'Anointment',
+        lines: outcome.lines,
+        ...hintsOf(outcome, lookups),
+        stale: false,
+      };
     }
     case 'forge': {
       const option = lookups?.forgings.get(forgeId(craft.forge, craft.key));

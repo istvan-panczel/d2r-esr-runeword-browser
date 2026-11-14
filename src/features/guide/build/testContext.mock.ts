@@ -221,6 +221,12 @@ export function fixtureGameData(): GameDataInputs {
         { key: 'bleed.enabled', label: 'Bleed', value: true, origin: 'esr-config', source: { file: 'x', key: 'y' } },
       ],
     },
+    skills: [
+      { id: 'Teleport', name: 'Teleport' },
+      { id: 'Lower Resist', name: 'Lower Resist' },
+      { id: 'Lower Resist Aura', name: 'Lower Resist' },
+      { id: 'Bind Demon', name: 'Bind Monster' },
+    ],
   } as unknown as GameDataInputs;
 }
 

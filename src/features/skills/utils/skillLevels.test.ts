@@ -14,6 +14,7 @@ import {
   buildSkillLevel,
   cellText,
   clampLevel,
+  difficultySuffix,
   formatSynergyParam,
   fullTableLevels,
   gearForLevel,
@@ -216,7 +217,11 @@ describe('grant headlines (committed skillcalc.json)', () => {
   };
 
   it('shows damage first and follows the synergy points', () => {
-    expect(headline('Fire Ball', 40)).toEqual({ texts: ['Fire Damage: 260-348', 'Radius: 6.7 yards'], noHardPoints: false });
+    expect(headline('Fire Ball', 40)).toEqual({
+      texts: ['Fire Damage: 260-348', 'Radius: 6.7 yards'],
+      entries: [{ text: 'Fire Damage: 260-348' }, { text: 'Radius: 6.7 yards' }],
+      noHardPoints: false,
+    });
     expect(headline('Blizzard', 20).texts).toEqual(['Cold Damage: 76-120', 'Cold and Freeze Length: 4.8 seconds']);
     expect(headline('Blizzard', 20, true).texts).toEqual(['Cold Damage: 440-696', 'Cold and Freeze Length: 9.6 seconds']);
   });
@@ -234,6 +239,22 @@ describe('grant headlines (committed skillcalc.json)', () => {
     expect(withSelected.every((row) => row.cells.length === QUICK_LEVELS.length + 1)).toBe(true);
   });
 
+  it('carries the in-game check of a line and names the difficulty of a value that differs by it', () => {
+    // Bone Wall: the Hell value, labelled
+    const wall = headline('Bone Wall', 10).entries.find((entry) => entry.text.startsWith('Life'));
+    expect(wall?.text).toBe('Life: 2685 (Hell)');
+    expect(wall?.check).toMatch(/^Life from monstats\.txt/);
+    const boneWall = index.record('Bone Wall');
+    if (boneWall === undefined) throw new Error('Bone Wall');
+    const life = skillTable(boneWall, index, [1, 10]).find((entry) => entry.key === 'desc1');
+    expect(life === undefined ? null : tableRow(life).label).toBe('Life (Hell)');
+    expect(
+      life === undefined ? null : skillTable(boneWall, index, [10], { difficulty: 0 }).find((entry) => entry.key === 'desc1')?.difficulty
+    ).toBe(0);
+    expect(difficultySuffix(undefined)).toBe('');
+    expect(difficultySuffix(1)).toBe(' (Nightmare)');
+  });
+
   it('marks values that differ without hard points (not by the skill flag)', () => {
     expect(headline('Venom', 20).noHardPoints).toBe(true);
     expect(headline('Lycanthropy', 20).noHardPoints).toBe(true);
@@ -244,7 +265,7 @@ describe('grant headlines (committed skillcalc.json)', () => {
     const calls: number[] = [];
     const values = grantHeadlines([20, 5, 20, 20], (level) => {
       calls.push(level);
-      return { texts: [`at ${String(level)}`], noHardPoints: false };
+      return { texts: [`at ${String(level)}`], entries: [{ text: `at ${String(level)}` }], noHardPoints: false };
     });
     expect(calls).toEqual([20, 5]);
     expect(values.get(20)?.texts).toEqual(['at 20']);

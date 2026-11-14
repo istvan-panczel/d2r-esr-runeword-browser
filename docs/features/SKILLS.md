@@ -263,10 +263,17 @@ orphaned file and on a key whose cel is outside its sheet. No vanilla art is nee
 
 ## Skill levels
 
-The calculator evaluates a skill's tooltip lines at any skill level (1–110, 110 being the owner's "theoretical max")
-from the game's own formulas, shipped in `skillcalc.json`. It is pure TypeScript (`src/features/game-data/engine/
+The calculator evaluates a skill's tooltip lines at any skill level (1–110) from the game's own formulas, shipped in `skillcalc.json`. It is pure TypeScript (`src/features/game-data/engine/
 skillCalc/`), shared by the bundle builder (Node) and the browser, which loads the bundle lazily where the calculator
 is shown.
+
+110 is the game's skill level cap, not a community estimate: the engine clamps a skill's effective level (hard points
+plus every +skills bonus) to experience.txt `MaxLvl` (D2MOO `SKILLS_GetSkillLevel` → `DATATBLS_GetMaxLevel`), the
+character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count as 110. The value lives in one constant
+(`game-data/constants/levelCap.ts` `GAME_LEVEL_CAP`, behind the calculator's `MAX_LEVEL`, the item-line peek's
+`LEVEL_CAP`, builds' `LEVEL_MAX`, Best Base's character level and My Character's buff and what-if levels);
+`runtimeConstants.test.ts` checks it against skills.json `maxLevel` and charsheet.json's experience table, so a new
+`MaxLvl` fails the update. Only charge and chance-to-cast levels are lower (1–63: a 6-bit param field).
 
 ### skillcalc.json
 
@@ -275,27 +282,32 @@ is shown.
 - **skills**: one record per skilldetails.json skill, same order. `lines` = the shown skilldesc lines in file order
   (`evaluateSkill` / `skillTable` return them in tooltip order, see "Line order"):
   `desc1..6` (the per-level block), `dsc2-1..5` (pinned lines, may still vary), `dsc3-1..7` (the synergy block), each
-  with its line function `type`, texts `a` / `b` (indexes into `texts`), formulas `ca` / `cb` and the flags `ulvl` /
-  `blvl`. `maxHardPoints` = skills.txt `maxlvl` for class skills, 0 for item skills (items never give hard points).
+  with its line function `type`, texts `a` / `b` (indexes into `texts`), formulas `ca` / `cb`, the flags `ulvl` /
+  `blvl`, `summonLife` (line function 13: the summon's monstats.txt `minHP` in Normal / Nightmare / Hell) and `check`
+  (a short reason when the line's semantics are not checked in game yet, see "Which lines are shown"). `maxHardPoints` = skills.txt `maxlvl` for class skills, 0 for item skills (items never give hard points).
   `synergies` = the skills.txt ids of the skills the dsc3 "Receives Bonuses From" lines name (skilldetails.json
   `synergies` that resolve to a skills.txt row other than the skill itself; `*Passive` / `*Control` rows excluded).
   `unlistedSynergies` = other skills of the same class tree whose points the shown lines read without the tooltip
   listing them (Weaken reads every curse's hard points through Attack's `calc1`; Werewolf reads Lycanthropy), kept only
   when that skill alone at its cap (the other inputs at 0, ascendancy gates at 0) changes a shown line at a sample
   level: Fire Ball reads Zap, Conduit, Storm Nexus and Static Focus only behind `skill('Eschuta Temper Passive'.lvl)>0`,
-  so it has none. ESR 3.3: 72 skills, 234 inputs (3.2.24: 73 / 235; 104 / 343 unfiltered). Other classes' skills are left out
+  so it has none. ESR 3.3.04: 69 skills, 231 inputs (the summon life lines add Blood Oath, Bone Mastery and Call of the
+  Wild; Legendary Arrow's Weapon Damage line Pierce). Other classes' skills are left out
   (only Elemental Nova and Fist of the Heavens read any), as are `*Passive` / `*Control` rows and item skills. Flags: `scalesWithCharLevel`, `scalesWithHardPointsOnly`, `hiddenStatLines`, `hiddenOtherLines`, `itemEffect`.
 - **rows** / **missiles**: the skills.txt / missiles.txt rows the shown lines' formulas can read on any branch
   (`collectFormulaRefs`: formula columns, `skill()` / `sklvl()` / `miss()` targets and skilldesc descmissiles,
   transitively), each cut to those columns; numbers as numbers, formulas as text, blank / 0 cells left out. Synergy
   rows (listed and unlisted) also carry `maxlvl` (the input cap). descmissile1..3 are copied from skilldesc onto the skill row.
 - **texts**: every line text once (format strings and skill names through the strings).
+- **unknownStats**: `stat('x')` names of the bundle's formulas that itemstatcost.txt lacks (read as stat 0, strength);
+  left out when there are none (ESR 3.3.04).
 
 A self-check at build time evaluates the shown lines again from the cut rows and warns
 (`skillcalc: the cut rows change …`) on any difference. The builder also warns on every formula cell in the bundle
 where the game's compiler ignores part of the formula (`stopped at "&"`, an unclosed `(`, left-over values) and on
 `stat('x'.…)` names that are not in itemstatcost.txt (a trailing space: `'item_demondamage_percent '` on the DEFUNCT
-ballistas, not in the bundle; the game resolves an unknown link name to index 0, the calculator reads 0).
+ballistas, not in the bundle; the game resolves an unknown link name to index 0, and so does the calculator:
+strength).
 
 ### Evaluator
 
@@ -320,15 +332,30 @@ the D2R Data Guide's SkillCalc / MissCalc code lists:
   bundle formulas. D2MOO's evaluator has no `break` after `AST_Ternary`, which would return right after the first
   ternary; this is most likely a transcription slip (ESR's formulas would then mostly show the ternary alone), not
   verified, so the calculator evaluates the whole formula.
-- Codes: `lvl`, `blvl`, `ulvl`, `par1..par9` / `pa10..pa20`, `ln12/34/56/78/91/21` (`a + (lvl-1)·b`, 0 at level ≤ 0),
-  `dm12…` (`a + (b-a)·(110·lvl/(lvl+6))/100`, capped at b, so every dm value stops at level 60), `clc1..10`,
-  `ast1..6`, `pst1..14`, `len`, `rng`, `pets`, `skpt`, `toht`, `usmc` / `mana` / `mps`, `edmn` / `edmx` / `edns` /
+- Codes (D2R's own skillcalc.txt / misscalc.txt tables, blizzhackers/d2data `skillcalc.json` / `misscalc.json`):
+  `lvl`, `blvl`, `ulvl`, `par1..par9` / `pa10..pa20`, `ln12/34/56/78/91/21/43/65/87/92` (`a + (lvl-1)·b`, 0 at level
+  ≤ 0; 43 = Param13/14 … 92 = Param19/20), `dm12…` the same pairs (`a + (b-a)·(110·lvl/(lvl+6))/100`, capped at b, so
+  every dm value stops at level 60), `clc1..9` and `clc0` (= calc10), `ast1..6`, `pst1..9` and `ps10..ps14`
+  (passivecalc10..14), `len`, `rng`, `pets`, `skpt`, `toht`, `usmc` / `mana` / `mps`, `edmn` / `edmx` / `edns` /
   `edxs` / `enma` / `exma` / `enms` / `exms`, `edln` / `edma`, `pnma` / `pxma` / `pnms` / `pxms`, `m1en..m3el`,
-  `m1rn..m3rn`, `m1eo` / `m1ey`. Mastery codes are refused: `math` / `madm` / `macr` evaluate the skill's own
-  passivecalc whose passivestat is a melee / throwing mastery stat (`D2Common_11032`; ESR uses none), `mael` / `mapi` /
-  `manc` are D2R codes D2MOO does not cover (`mael`: Meteor Sentry's average fire damage line, hidden). Functions: `skill('X'.code)` (X's code at X's
-  level), `sklvl('X'.a.b)` (X's b at this skill's a), `sksrc('X'.lvl)`, `stat('x'.accr|base)`, `miss('m'.code)`
-  (missile code at this skill's level), `min`, `max`, `rand`.
+  `m1rn..m3rn`, `m1eo` / `m1ey`, `m1nm..m3xm` ("with Elemental Mastery": = `m1en` / `m1ex` for a bare character, like
+  `enma`), `mael` (the caster's elemental mastery %, 0); missile codes add `rad` (the `Radius` column, a formula in
+  D2R: Miasma Chains' cloud). **Codes are matched on their first 4 characters** (D2MOO `sub_6FD49990` packs
+  `szCode[4]`): `par34` (Bone Wall calc2) reads `par3`, `clc10` / `pst10` read `clc1` / `pst1`. `m2eo` / `m2ey` /
+  `me3o` / `me3y`: D2MOO picks descmissile1 / 2 (`(code-43)/3`, its own TODO calls it a copy-paste error), the Data
+  Guide descmissile2 / 3; the calculator evaluates both and uses the value when they agree (Overseer Volley's cold line:
+  firebolt = coldbolt), else refuses it (its lightning line: coldbolt ≠ lightbolt). Refused mastery codes: `math` /
+  `madm` / `macr` evaluate the skill's own passivecalc whose passivestat is a melee / throwing mastery stat
+  (`D2Common_11032`; ESR uses none), `mapi` / `manc` are D2R codes D2MOO does not cover (ESR uses neither).
+  Functions: `skill('X'.code)` (X's code at X's level), `sklvl('X'.a.b)` (X's b at this skill's a), `sksrc('X'.lvl)`,
+  `stat('x'.accr|base)`, `miss('m'.code)` (missile code at this skill's level), `min`, `max`, `rand`.
+- **Unknown link names compile to index 0** (Fog `DATATBLS_ResolveConstantLink`: not found → constant 0):
+  `skill('Unknown'.x)` reads skills.txt row 0, Attack (assumed level 1 on every character, as the base skills: an
+  in-game check), `stat('unknown'.accr)` stat 0, strength (`unknownStats`). Both are recorded (`reads.unknown`) and the
+  line gets a `check`. For `skill()` / `sklvl()` the game first tries the name's first 4 characters as a skillcalc code
+  (D2MOO `sub_6FD49990` falls through to the code linker) and reads row 0 only when that fails; a name starting with a
+  code ("lvl…", "mana…") would read that code. Not modelled: ESR's one unknown name, "Lumb…", is no code. ESR 3.3.04: Hatchet
+  Flurry's `skill('Lumberjack Passive'.lvl)` (no such row) is always 1, so the axes get a permanent +2 (4 at level 1).
 - Damage: per-level damage for levels 2-8, 9-16, 17-22, 23-28 and 29+ (`L1..L5`, linear from 29 on); skill elemental
   damage `(EMin + bonus) << HitShift`, then `EDmgSymPerCalc` % (for the minimum only when above 256 or `EMinLev1` ≠ 0);
   missiles apply their synergy % before the shift. Elemental length: `ELevLen1` for 2-8, `ELevLen2` for 9-16,
@@ -342,14 +369,26 @@ manashift` in 256ths (minmana applies when casting, not in the tooltip). Skill-o
 
 - `level` = skill level with +skills; own hard points `blvl` default `min(level, maxHardPoints)` (0 for item skills).
 - `charLevel` (`ulvl`) default 110.
-- Other skills: hard points from the synergy inputs (default 0); their level (`.lvl`) = their hard points (a
-  simplification: in game it includes the character's +skills). The base
+- Other skills: hard points from the synergy inputs (default 0); their level (`.lvl`, which in game includes +skills,
+  D2MOO `SKILLS_GetSkillLevel(…, TRUE)`) = their hard points + `skillBonus` for those with ≥ 1 hard point, or the
+  caller's `skillLevels`. Builds pass the "+Skills from gear" as `skillBonus` and My Character the sheet's levels with
+  every bonus, both only while the synergies are the build's / character's own points (with "Max all" or edited
+  points, `.lvl` = those points). Builds apply the one gear number to every learned skill, whether the gear gives +all,
+  +class, +tab or +single skills (an approximation). The Skills page passes neither: `.lvl` = hard
+  points, a simplification (26 class skills are read with `.lvl`: Curse Enhancement, Scosglen Empowerment, Trap
+  Augmentation, Command Mastery, Demonic Mastery …). The base
   skills Attack, Kick, Throw, Unsummon, Left Hand Throw / Swing are at least 1. `skill('X'.clc3)` of a skill the
   character lacks is evaluated at level 0 (params and calcs still evaluate, `ln12` / damage / mana give 0), as in the
   engine.
-- Every stat is 0: no items, no ascendancy, no passive masteries, `playermode` 0. ESR uses many stats as 0/1 toggles or
-  gear counters (`weaponmastery`, `item_corrupted`, `item_skill_cooldown`, `randomgenerator`, `skillcontrol*`); at 0 the
-  value is the bare character's tooltip.
+- Every stat is 0 (no items, no ascendancy, no passive masteries, `playermode` 0) except the unit stats the game starts
+  at 100 (`BARE_CHARACTER_STATS`: `attackrate`, `velocitypercent`, `otheranimrate`): Attack's `calc5` reads
+  `stat('attackrate'.accr)-100`, which made Maelstrom Cascade's javelins per second drop to 0 at level 40 with 0. ESR
+  uses many stats as 0/1 toggles or gear counters (`weaponmastery`, `item_corrupted`, `item_skill_cooldown`,
+  `randomgenerator`, `skillcontrol*`); at 0 the value is the bare character's tooltip.
+- `difficulty` (summon life only) default Hell (`DEFAULT_DIFFICULTY` 2, the endgame): only Bone Wall / Bone Prison and
+  Shadow Warrior / Master differ by difficulty. Their results and table rows carry `difficulty`, and the UI labels the
+  value "(Hell)" (`difficultySuffix`: "Life (Hell)", "Life: 2685 (Hell)" in the headlines); their `check` gives the
+  Normal / Nightmare base life.
 
 ### Which lines are shown
 
@@ -361,12 +400,12 @@ Reap Souls' poison resist, and Werewolf / Werebear's Max Life (+96% with Lycanth
 
 | Reason        | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `engine`      | line function 13 (summon life: monstats.txt life × %), 31 (difficulty divisor), 34 (summon damage), 56 (book quantity)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `engine`      | line function 31 (difficulty divisor), 34 (summon damage), 56 (book quantity); 13 (summon life) without a `noRatio` monstats.txt row for the skill's `summon` (none in ESR 3.3.04)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `type`        | a line function the calculator does not format                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `string`      | texta / textb missing from the strings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `string`      | texta / textb missing from the strings and from strings-legacy (the fallback)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `format`      | the text has more placeholders than the line function fills                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `parse`       | a formula it reaches does not parse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `unsupported` | a formula it reaches uses an unknown code / function / skill / missile, text in a numeric column, a recursion (a formula column read again while it is being evaluated, or 40 levels deep), more than 200,000 formula nodes in one formula (`steps`), or an ambiguous code                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `unsupported` | a formula it reaches uses an unknown code / function / missile, text in a numeric column, a recursion (a formula column read again while it is being evaluated, or 40 levels deep), more than 200,000 formula nodes in one formula (`steps`), or an ambiguous code whose two missiles differ                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `random`      | it reaches `rand(a, b)` with a < b (the engine rolls; a tooltip value would be one roll). `rand(a, a)` = a                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `stat`        | **its value changes when the character stats are set**: strength, dexterity, vitality, energy, life, mana, stamina (pools full), level, experience, defense, attack rating are set to two probe value sets at 14 sample levels; if any value differs from the all-0 state the line is about the character, not the skill (Righteous Fire's damage from max life, Wisdom of Athulua's per-attribute bonuses). Those stats are never 0 on a real character, unlike gear / toggle stats. A stat read that the line does not depend on (Might's `maxhp/25600` behind an ascendancy gate, `hitpoints·3 < maxhp` at full life) keeps the line. `hiddenStatLines` on the skill tells the UI how many lines depend on character stats |
 | `gated`       | every number in it is 0 at every level in all three states: ESR's ascendancy / item gates (a 0-second cooldown without the item effect)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -375,6 +414,14 @@ Kept lines get `ulvl` when the value differs between character level 1, 55 and 1
 Venom, Hex Purge, Eldritch Blast), `blvl` when it differs between the default hard points and 1 hard point at a sample
 level (ESR passives that scale with hard points only: Lycanthropy, Molten Focus, Critical Strike, …).
 
+Kept lines get `check` (a short reason; the UI shows "Not checked in game yet" with it as the tooltip) when their
+semantics need an in-game check: every summon life line (line function 13, 22), a text from strings-legacy (Bind
+Demon's "Mana Cost: %d per second", `StrSkillManaCostPerSecond` is missing from ESR's `strings/`: the game may show the
+key) and a formula that reads an unknown skill or stat name (Hatchet Flurry's axes). ESR 3.3.04: 24 lines
+(`skillCalcChecks`; `skillCalcSummonLifeLines` 22, `skillCalcLegacyStrings` 1). Still hidden: Overseer Volley's lightning
+line (ambiguous `me3o`), Plague Javelin's descmissile `plaguejavsplash` (not in missiles.txt), the two strings that
+exist nowhere (`shurikennumber`, `physicaldamagewhilewwdesc`), 10 stat lines and 81 gated ones.
+
 ### Line functions
 
 `lines.ts` formats the line functions ESR uses: 74 `printf(a, calca)`, 75 `printf(a, calca, calcb)`, 76
@@ -382,7 +429,11 @@ level (ESR passives that scale with hard points only: Lycanthropy, Molten Focus,
 `calca / calcb` (calcb blank = 1) with texta when the shown value is exactly 1 and textb otherwise (texta when there is
 no textb), 40 header `printf(a, b)` with `calca` = colour, 18 text, 78 `printf(a, b)`, 25 `a + b`, the old 3
 (`a + value + b`), 4 (`a + "+" value`), 5 (`a + value`), 6 (`"+" value + a`), 63 (`a: +value% b`) and 67
-(`a: +value b`). 3-6 and 63 follow the Phrozen Keep SkillDesc.txt File Guide (`4 '%s+%d',desctexta,desccalca`,
+(`a: +value b`), and 13 summon life (`printf(a, life)`, life = `summonLife[difficulty] × (100 + calca) / 100 +
+calcb`, integer math; the Data Guide: "multiplies this value with [desccalca] as a Life Percent bonus or adds …
+[desccalcb] as a Life Add"; the 22 summon life lines (22 skills, 20 monstats rows) all read `noRatio` rows, so monstats `minHP` is used without a monster level
+and no pet level is needed). printf knows the `+` and `-` flags (`%-d`: Conviction's "Holy Fire: -1% Fire resist per
+level"). 3-6 and 63 follow the Phrozen Keep SkillDesc.txt File Guide (`4 '%s+%d',desctexta,desccalca`,
 `6 '+%d%s',desccalca,desctexta`): types 4 and 6 print no textb, so Vigor of the Ancients shows "+76 to Vitality" (its
 textb " percent" is dropped). The guide's 67 (`'%s+%d%s'`) would print "Lycanthropy+1Second per Level", so 67 keeps the
 63 layout. Multi-line strings read bottom-up, like skilldetails.json's lines.
@@ -401,9 +452,9 @@ skilldetails.json `lines` (the fallback without the calculator) use the same ord
 ```ts
 const index = indexSkillCalc(bundle); // cached per bundle object
 const skill = index.record('Fire Ball'); // SkillCalcSkill | undefined
-defaultContext(skill, { level, hardPoints?, charLevel?, synergyPoints? }); // SkillCalcContext of a bare character
-evaluateSkill(skill, index, ctx); // SkillLineResult[]: key, block, type, text, values, before/span/after, color?, unavailable?
-skillTable(skill, index, [1, 20, 30, 50, 110], { synergyPoints, charLevel }); // SkillTableRow[]: label, cells, varies
+defaultContext(skill, { level, hardPoints?, charLevel?, synergyPoints?, skillBonus?, skillLevels?, difficulty? }); // a bare character
+evaluateSkill(skill, index, ctx); // SkillLineResult[]: key, block, type, text, values, before/span/after, color?, unavailable?, check?
+skillTable(skill, index, [1, 20, 30, 50, 110], { synergyPoints, charLevel }); // SkillTableRow[]: label, cells, varies, check?
 synergyInputs(skill, index); // [{ id, max, listed }]: listed synergies, then unlistedSynergies, once per skill id
 maxSynergyPoints(skill, index); // every synergy input (listed and unlisted) at its cap
 tooltipOrder(skill.lines); // lines top to bottom as the tooltip draws them
@@ -439,9 +490,15 @@ after checking.
 | Vigor of the Ancients                        | 1 / 6 (5)         | Vitality                          | "+10 to Vitality" / "+23"; run speed +10% / +14%                                                | no "percent" in the text                |        |
 | Feral Rage                                   | any               | synergy                           | "Lycanthropy: +1 Second per Level"                                                              | type-67 layout                          |        |
 | Raise Skeleton                               | 1 / 2             | Physical Damage                   | 4-4 / 12-12                                                                                     | min-min as the data says?               |        |
-| Raise Skeleton                               | 1                 | Life                              | hidden (type 13)                                                                                | the value the game shows                |        |
+| Raise Skeleton                               | 1 / 10            | Life                              | 240 / 600                                                                                       | monstats life × (100 + calca%)          |        |
+| Valkyrie                                     | 1                 | Life                              | 480 (monstats 400-480: minHP)                                                                   | 480 (minHP) or 576 (maxHP)              |        |
+| Shadow Warrior                               | 1                 | Life (Normal / Nightmare / Hell)  | Hell 499 (Normal 249, Nightmare 374)                                                            | the tooltip follows the difficulty      |        |
+| Bone Wall                                    | 10                | Life (Normal / Nightmare / Hell)  | Hell 2685 (Normal 83, Nightmare 684)                                                            | a summon without a life % calc          |        |
+| Hatchet Flurry                               | 1 / 10            | Axes                              | 4 / 5 (`'Lumberjack Passive'` is no skill: reads Attack)                                        | 4 (row 0) or 2 (unknown = 0)            |        |
+| Bind Demon                                   | 1                 | Mana Cost                         | "Mana Cost: 9 per second" (strings-legacy)                                                      | the text or the raw key                 |        |
 | Hellfire Lance                               | 1                 | Cooldown                          | not shown                                                                                       | is a cooldown line shown?               |        |
-| Overseer Volley (Shenk's Mask, oskill 10-30) | 10                | Avg Lightning / Cold              | hidden; Fire 225-375, Mana 38                                                                   | the hidden values; the fire value       |        |
+| Overseer Volley (Shenk's Mask, oskill 10-30) | 10                | Avg Lightning / Cold              | Lightning hidden; Cold 225-375; Fire 225-375, Mana 38                                           | Lightning 412-600 or 225-375 (`me3o`)   |        |
+| Maelstrom Cascade                            | 40                | Javelins per Second               | 1 (base attackrate 100)                                                                         | 1, not 0                                |        |
 | Fire Ball + 5 Fire Bolt                      | 1 / 2             | Fire Damage                       | 13-26 / 15-31 (no synergy 10-20 / 12-24)                                                        | synergy % applied                       |        |
 | Frenzy + Warpath (combo bonus)               | 20 (19) + 1 gear  | Frenzy's weapon damage            | the combo needs 20 hard points in both: not active at 19 + 1                                    | the +25% bonus off until 20 hard points |        |
 
@@ -449,21 +506,19 @@ What the rows test: type-36 decimals (one decimal at most, rounded) and the sing
 memory and the Data Guide; the line functions 5 / 6 / 67 and the line order (dsc2 / desc bottom-up, dsc3 top-down) from
 one community guide and the Mana Cost convention; the compiler quirks (ternary, minus) from D2MOO's port of Fog;
 Raise Skeleton (and Fire Golem) "Physical Damage" use `pnma` for both values in ESR's skilldesc (shown as the data says:
-4-4, 204-204); summon life (type 13) needs monstats.txt and the difficulty and is not computed.
+4-4, 204-204); summon life (type 13) follows the Data Guide's one-line description and D2MOO's monstats reading
+(`noRatio`: minHP / maxHP as written); whether the tooltip uses minHP and the current difficulty is open.
 
 Other assumptions, not checked yet:
 
-- D2R-only codes taken by analogy with the documented ones: `clc5..10`, `pst6..14`, `pa13..pa20`, `ln91` / `dm91` /
-  `ln21` / `dm21`, `sksrc('X'.lvl)` read like `skill('X'.lvl)`, `sklvl('X'.a.b)`. missiles.txt `Range` holds formulas in
-  ESR ("90+25*lvl", no `LevRange`): evaluated as a missile formula at the skill level.
+- The D2R codes come from D2R's own code tables (d2data `skillcalc.json` / `misscalc.json`: `clc0` "The calc10 field
+  value", `ln43` "pa13 + (lvl - 1) * pa14", `m1nm` "… with Elemental Mastery", `rad` "The Radius field value"), not from
+  engine code; `dm43…` use the `dm12` integer math (the table's description has one division). `sksrc('X'.lvl)` is
+  read like `skill('X'.lvl)`, `sklvl('X'.a.b)` by its name. missiles.txt `Range` and `Radius` hold formulas in ESR
+  ("90+25*lvl", no `LevRange`): evaluated as a missile formula at the skill level.
 - The old line functions 3 / 4 / 63 (one community guide, "a first pass") and the D2R 79 (inferred from its texts).
-- Refused, left for round 2: `m2eo` / `m2ey` / `me3o` / `me3y` (D2MOO picks descmissile1 / 2 for them, a copy-paste bug
-  D2R may have fixed: Overseer Volley), `m1nm` / `m1xm` (not in the Data Guide: Miasma Chains, Abyss), missile `rad`, the
-  broken `clc0` (Frenzy, Mirrored Blades; since ESR 3.3 also Tornado Shot and Legendary Arrow, whose Weapon Damage
-  lines read `clc0*100/128`), `ln43` (Bind Demon), `ps10` / `ps11` (Bind Demon's 3.3 rework), the mastery code `mael`
-  (Meteor Sentry), Plague Javelin's descmissile that is not in missiles.txt, and the three lines whose strings are
-  missing (`shurikennumber`, Flurry of Shurikens; `StrSkillManaCostPerSecond`, Bind Demon;
-  `physicaldamagewhilewwdesc`, Fire Whirlwind).
+- Meteor Sentry's average fire damage divides by 25 where vanilla's Meteor lines divide by 100 (4×): shown as ESR writes
+  it (a question for the mod author).
 
 ## Page
 
@@ -548,7 +603,8 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   `lines` and the synergy texts. With the calculator, the fixed lines come from its `fixed` block instead (no
   duplicates). In order:
   - the pinned **level bar** (`SkillLevelBar`): "Lvl" − [20] + (1..110, default 20) and the quick buttons 1 / 20 / 30 /
-    50 / 110\* (110 is "the theoretical max skill level (player community)", as a tooltip). Hidden for a skill without
+    50 / 110 (110 has the tooltip "110 is the game's skill level cap (the same as the character level cap); higher
+    totals count as 110", `SKILL_LEVEL_CAP_TEXT`). Hidden for a skill without
     varying lines (also the builds pages' gear control); a line "varies" when its quick-level values differ
     (`quickRows`: the selected level's extra column does not count, so the list, the bar and the Granted by headline
     lines do not change with the level). The number inputs commit after a 250 ms pause, on Enter or on blur, so the URL is not rewritten on
@@ -564,9 +620,12 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   - **At level N**: one list in tooltip order (`level` and `fixed` blocks, synergy block left out, from
     `skillTable` at `valueTableLevels(level)`: the quick levels plus the selected level when it is not one of them). A
     line that changes between those levels shows its label with the current value (bold, blue) and the five quick-level
-    values under it (the selected one bold; a header row "Lvl 1 … Lvl 110\*" over the first such line); the other lines
+    values under it (the selected one bold; a header row "Lvl 1 … Lvl 110" over the first such line, the cap's column with the cap tooltip); the other lines
     are the tooltip text (blue). A trailing text every value shares moves into the label ("Radius (yards)", "Average
-    Fire Damage (per second)"), "%" stays in the values (`tableRow`). Then muted notes "N lines depend on character
+    Fire Damage (per second)"), "%" stays in the values (`tableRow`). A line with a `check` gets a muted "Not checked
+    in game yet" under its label or after its text (`NotCheckedMark`: a button that opens the reason in a popover, so
+    mouse, keyboard and touch reach it and a screen reader reads it once; in the All levels column headers only the short
+    button name is part of the header; also in the "Granted by" headline values and the skill peek). Then muted notes "N lines depend on character
     stats and are not shown" (`hiddenStatLines`) and "N other lines are not shown: the game engine computes them … or
     the calculator does not support their formulas yet" (`hiddenOtherLines`).
   - **All levels** (a button): a wide dialog (`sm:max-w-5xl`, computed only while open) with rows = levels 1..20, then
@@ -574,7 +633,7 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     row highlighted and kept in view. A level number is a button that shows that level in the card (the dialog stays
     open; builds: levels below the allocated points are plain text). Focus returns to the button on close.
   - **About these values** (`<details>`): a character without items or ascendancy bonuses, levels above 20 need
-    +skills, \*110 is the theoretical max (player community), formulas from the game files, not all verified in game.
+    +skills, the cap text above, formulas from the game files, not all verified in game.
 
   Every value (the list, the dialog, synergy texts, the Granted by values) uses the current synergy points and
   character level. Below `lg` the card is full width under the trees; the list fits 375 px.
@@ -588,7 +647,7 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
 - **Builds**: a build's Skills tab and the create / edit form reuse the card through `BuildSkillTrees`, which passes a
   `levels` config (`SkillLevelsConfig`: state, hard points, onChange, plus slots for its own level control, a note and
   a synergy action, and `minPickLevel`). Level = the build's allocated points + a "+Skills from gear" − / + stepper in the pinned
-  level bar (default 0, up to 110 − points, local, not saved);
+  level bar (default 0, up to 110 − points, local, not saved; "(the cap)" after the level at 110);
   hard points = the allocated points; synergy points default to the build's own points in each synergy skill (editable,
   "Reset to build"; reset on another skill unless Max all is on). A skill with 0 points shows the normal level
   bar, and the Values tab starts with "Not learned in this build: the level is not tied to the build." The character level input is
@@ -615,8 +674,17 @@ touch, screen readers' link lists and their link navigation), marked `aria-haspo
 (Radix `role="dialog"`) is named by the skill (`aria-label`). Keyboard users reach a skill through the Skills page or
 its search instead of the peek.
 
+The rule is about item lines (orchestrator decision 2026-11-14, within the owner's rule): low-count surfaces whose
+names were tab stops before or have no other way to the skill keep normal focusability (`focusable` on
+`SkillNameLink` / `SkillRefAnchor`; focus opens the peek, Enter follows the link): My Character's Skills tab, the
+Mercenaries card and table, the weapon mastery headings and skill lists, guide and content/modifiers `skill:` links, and
+the buffs' (i) buttons (`SkillInfoButton`, always a tab stop: it has no link to fall back on). Item lines, mastery
+effect sentences (the heading links the same skills), the cube / guide recipe outputs and My Character's "Where it
+comes from" rows stay out of the Tab order.
+
 **Templates** (whole line, case-insensitive, trailing footnote `*` marks allowed; nothing else is matched, so skill names
-in prose such as "Your Teleport now automatically casts …" stay plain text):
+in prose such as "Your Teleport now automatically casts …" stay plain text; an enhance line's own "(25% chance)", the
+chance the cube adds the property with, is matched without it and stays in the text):
 
 | Kind      | Template                                                          | Level shown                                                           |
 | --------- | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -631,18 +699,33 @@ when Taking Damage, when you Level Up (`hit-skill`, `att-skill`, `gethit-skill`,
 (descfunc 15 / 16 / 24 / 27 / 28). ESR's HTM pages print `+N to X (All Classes)` as the item's oskill and skill levels
 summed (Reason: oskill 3 + skill 17 = "+20 to Soul Shiver"), so a plus line's level is never matched against the grants.
 
+**Curated stat lines** (`STAT_MENTIONS`, owner decision 2026-11-14): a short list of skill-specific stat strings that
+name one skill link it as a `mention` (no level: the peek shows level 20 for reference): "Increase Twister Count by
++N%", "Increase the bonuses granted by Blade Nova by N%", "+N Hatchet Flurry Axes", "Melee Attacks and Base Smite
+Damage +N", "Increase the Raise Skeletal Mage's Spell Level by N", "Increase Cataclysm's total damage and cooldown by
+N%", Strafe's two target / magic conversion lines and "Bonuses are based on your current Bone Armor / Shout of the
+Ancients level". Whole lines only, each with its exact skill id (the test checks every id and that one skill carries
+its name); a skill link wins over the modifier peek those lines would otherwise get. No automatic prose matching.
+
 **Names and ambiguity**: the name must equal a skilldetails.json skill name exactly (case-insensitive; a `Map` by
 lower-case name). Non-skill targets ("All Skills", "Fire Skills", "Trap Limit", "Random Class Skill", procs without a
 skilldesc row such as Annihilation) stay plain text. When several skills share the name (Amplify Damage / Amplify
 Damage Aura, Conduit / Conduit Proc, Holy Bolt / Holy Bolt Weapon Damage, Empowered Enchant × 6, …):
 
 1. a `(<Class> Only)` hint keeps that class's skill; a hint naming another class (or a non-class word) gives no link;
-2. the line's item (the renderer passes `{ kind, name }`, matched by kind + normalised name against the bundle's
+2. the exact skills the line's properties name (`hints`, `SkillHint` = skills.txt id + property, owner decision
+   2026-11-14): the one candidate a hint names with the line's property; several → no link. Sources: an affix's mods
+   (`param` = the skill id; `game-data/utils/skillHints.ts` `affixSkillHints`), an enhance outcome's or recipe's mods
+   (cubemain params are skills.txt rows; enhance.json `skills` maps row → id, `enhanceSkillHints`; also the builds'
+   crafting lines), a set's set-wide bonuses (sets.json `skills`, property groups such as Darien's Glory's
+   `darien-full-set` read) and a cube row's skill lines (cube.json `outputSkills`). A hint never changes a line that
+   already links (the integration test checks every bundle line);
+3. the line's item (the renderer passes `{ kind, name }`, matched by kind + normalised name against the bundle's
    `items`): the one candidate that item grants the same way (`aura`, `charged`, the event property, `skill` / `oskill`);
    several → no link;
-3. without the item (or when it grants none of them, e.g. ESR's random auras): the one candidate any item grants the same
+4. without the item (or when it grants none of them, e.g. ESR's random auras): the one candidate any item grants the same
    way at that level (and chance; plus lines: any level);
-4. otherwise no link. A wrong link is worse than none.
+5. otherwise no link. A wrong link is worse than none.
 
 **Data**: the first `SkillRefText` that renders starts loading skilldetails.json on idle (`requestIdleCallback`,
 3 s timeout; 1 s timer without it), cached for the page's lifetime (`hooks/useSkillRefIndex.ts`); lines render as plain
@@ -653,7 +736,35 @@ first peek opens without a "Loading…" step; skillcalc.json loads with the firs
 calculator); it copies their route, params and default / max level, and the test checks the copies. Matching costs ~1 µs
 per line (32k fixture lines in ~22 ms).
 
-**One popover, shared with the modifier peek**: `SkillPeekLayer` (mounted once in `AppLayout` around the routed page)
+**Skills named by id** (`components/SkillLink.tsx`): outside item lines the page knows the exact skill, so it links it
+directly. `SkillNameLink { id, level?, hardPoints?, className?, focusable? }` (one shared anchor, `SkillRefAnchor`, with
+SkillRefText) opens the Skills page at the level shown and the peek there: reference kind `level` (`namedSkillRef`: one
+level or the [min, max] of several; the peek says "Level N" and shows values "At level N", a range at its highest,
+"(the highest shown)"); no level → `mention` (level 20 for reference). **Hard points** (`SkillRef.hardPoints`,
+`skillRefHardPoints`): item grants (aura, charges, chance to cast) evaluate with 0; a `level` reference with the hard
+points it carries, so the peek matches the page: My Character passes the character's own points (the Skills tab's
+points, the sheet's `state.hard` for passives and buffs, as `sheet.ts` `passiveStats` / `buffStats` use; 0 for item
+auras and item-granted skills), Mercenaries the band level (the game assigns hireling.txt's skill level as the skill's
+base level: D2MOO D2Skills.cpp `SKILLS_AssignSkill` sets `nSkillLevel`, what `blvl` reads; merc Battle Orders at 10 →
+duration 320 s, not 230 s). Without hard points (`+N` lines, mentions) the calculator's default applies (the level up to
+the skill's hard-point cap). The Skills page's URL has no hard-point parameter, so "Open in Skills" shows the level with
+the default hard points: a character with fewer hard points than the cap (levels from items) sees other values there
+(`skillPeekValues.test.ts` pins Critical Strike 25 with 20 hard points +64% / with 0 +40%, merc Battle Orders). Plain text once the skill names are loaded when the id is not a
+skilldetails.json skill (Attack, Kick, procs without a skilldesc row). `SkillInfoButton` is the same anchor as a small
+(i) button, for a name inside a switch's `<label>` (a link there would toggle the switch): hover, click or tap opens the
+peek (a button anchor has no link to follow). `SkillMentionText { text, skills }` links only the given skills' names in
+a sentence (`findSkillMentions`: whole words, case-sensitive, longest first); `OutputDetailsText` links the skill lines
+of a recipe output's parenthesised details ("The same item (Level 10 Blessed Aim Aura When Equipped)",
+`splitOutputDetails`); `SkillTargetLink` resolves a hand-written `skill:` target. The hand-written `skill:` link scheme
+(`[Teleport](skill:Teleport)`, `utils/skillTargets.ts`: a skilldetails.json id, or a name only one skill carries; an id
+that is also a name several skills share, such as the curse "Lower Resist" next to Lower Resist Aura, resolves with a
+warning unless written `skill:id:Lower Resist`) is
+used by the guide notes (resolved at build time, docs/features/GUIDE.md) and content/modifiers/*.md
+([MODIFIERS.md](./MODIFIERS.md) "Content"); `npm run game-data:generate` lists unresolved targets as manifest warnings
+and `scripts/lib/skillLinkContent.test.ts` pins the reviewed links.
+
+**One popover, shared with the modifier peek**: `SkillPeekLayer` (mounted once in `AppLayout` around the whole shell:
+the routed page, the header, the terror zone widget and the drawers; it was the routed page only until 2026-11-14)
 delegates pointer / focus / click events from anchors marked `data-skill-ref` (the reference as JSON,
 `utils/skillRefData.ts`) or `data-mod-ref` (a modifier line, `features/modifiers/utils/modifierRefData.ts`; a `PeekRef`
 union `{ type: 'skill' | 'modifier', ref }`) and renders one shared `PeekPopover` (`hooks/useSkillRefPeek.ts`, the
@@ -661,33 +772,56 @@ stash table's useItemPeek pattern) through the lazy `SkillPeekHost`, which lazy-
 `ModifierPeekCard`. `SkillRefText` renders both: a line whose skill name resolves links the name; otherwise a whole line
 that is a modifier template links the line (fainter underline). Everything below applies to both; see
 [MODIFIERS.md](./MODIFIERS.md) "Modifier peek".
-Anchors inside another popover (the stash table's item peek) keep only their link. Inside a `<form>` (the build editor)
+Anchors inside another popover (the stash table's item peek) keep only their link, unless that popover's content is
+marked `data-skill-peeks` (`NESTED_PEEKS_ATTRIBUTE`): My Character's click-opened "Where it comes from" popover, which
+stays open while its peek is used (`onInteractOutside` ignores `isInSkillPeek` targets; the peek's content is marked
+`data-skill-peek-card`). Modal dialogs (the loot filter browsers, the global search) are not handled: the peek would
+open outside the dialog's focus trap, so no anchor is placed there. Inside a `<form>` (the build editor)
 a click, tap or Enter opens the peek instead of navigating, so edits are not lost, and the peek's "Open in Skills"
 link opens a new tab (`target="_blank"`). Ctrl / Cmd / Shift / Alt clicks and other mouse buttons are never
 intercepted (open in a new tab or window). A peek belongs to the page (path + query) its name was picked on: after a
 navigation (Enter on a name, a tap on the peek's link) it is not rendered, and Radix `hideWhenDetached` hides it while
 its name is scrolled out or removed from the page.
 
-**Surfaces** (item context passed where known):
+**Surfaces** (item context or exact skills passed where known):
 
-| Surface                                                                                   | Item context                  |
-| ----------------------------------------------------------------------------------------- | ----------------------------- |
-| Runewords / gemwords (`RecipeAffixes`: bonuses, gemword random pools; also builds, guide) | runeword / gemword name       |
-| Socketable bonuses on runeword / gemword cards, Socketables page                          | none                          |
-| Uniques (`HtmUniqueItemCard`: Uniques page, builds, guide, stash coupons), Mythicals      | unique name                   |
-| Sets page: item lines and item partial bonuses (`BonusLines`); set-wide boxes             | set item name; set-wide: none |
-| Builds: saved snapshots (`ItemRefDisplay`), set item cards, set bonus summaries           | snapshot / set item name      |
-| Stash item cards (`ItemCards` Lines, also the item table's peek)                          | none (exact rolled levels)    |
-| Ascendancy tier bonuses                                                                   | none                          |
-| Affixes (`AffixCard`), Enhance / Cube outputs (`BonusLines`)                              | none                          |
+| Surface                                                                                                    | Item context / exact skills                       |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Runewords / gemwords (`RecipeAffixes`: bonuses, gemword random pools; also builds, guide)                  | runeword / gemword name                           |
+| Socketable bonuses on runeword / gemword cards, Socketables page                                           | none                                              |
+| Uniques (`HtmUniqueItemCard`: Uniques page, builds, guide, stash coupons), Mythicals                       | unique name                                       |
+| Sets page: item lines and item partial bonuses (`BonusLines`); set-wide boxes                              | set item name; set-wide: sets.json `skills`       |
+| Builds: saved snapshots (`ItemRefDisplay`), set item cards, set bonus summaries                            | snapshot / set item name; set-wide: `skills`      |
+| Builds: crafting annotations (`CraftsDisplay`, one line each)                                              | the outcome's mods (enhance.json `skills`)        |
+| Stash and My Character item cards (`ItemCards` Lines, also the item table's peek)                          | the item's unique / set item / runeword / gemword |
+| Ascendancy tier bonuses (Ascendancies page, My Character `AscendancySummary`)                              | none                                              |
+| Affixes (`AffixCard`)                                                                                      | the affix's mods                                  |
+| Enhance outcomes and Vessel recipes (`BonusLines`)                                                         | the outcome's mods                                |
+| Cube outputs: raw recipes' bonus lines; merged rows' skill lines (`outputSkillLines`, split at build time) | none; `outputSkills`                              |
+| Best Base "Game-file stats" (`BestBaseScreen` `GameFileStats`)                                             | the runeword                                      |
+| Mercenaries skills (card and table, `MercenarySkillName`)                                                  | exact id, the bands' levels                       |
+| My Character Skills tab (skill levels, granted by items, mouse buttons and hotkeys)                        | exact id, the skill's level                       |
+| My Character "Where it comes from" (passives, item auras, buffs: `SheetParts`)                             | exact id, the level counted                       |
+| My Character buffs (`BuffsPanel`: an (i) button next to each switch label)                                 | exact id, the buff's level                        |
+| Weapon mastery names and effect sentences (Weapon Masteries page, Bases, the Skills page's About tab)      | exact ids (the effect's skills)                   |
+| Guide notes (`skill:` links) and recipe block outputs (`OutputDetailsText`); content/modifiers (`skill:`)  | exact id; none                                    |
 
-Not covered: base automods (`BaseCard` joins the lines with " · "), the loot filter browsers, the cube's "Magic item of
-the same type (…)" and "The same item (Level 10 Blessed Aim Aura When Equipped)" outputs (the skill line is
-parenthesised inside another text, not a whole-line template) and guide prose. Fixture numbers (ESR 3.3 HTM pages): runewords
-924 linked lines, uniques 1606, gemwords 936, mythicals 83, ascendancies 15; every line whose template names a known
-skill is linked except Lich King's Essence "+(5 to 15) To Empowered Enchant" (it grants all six variants). Checked
-against skilldetails.json grants: every linked chance-to-cast / charges line and all but ESR's random auras (Ars
-Tor'Baalos) match a grant of that item with the same property, level and chance.
+Not covered: base automods (`BaseCard` joins the lines with " · "; 179 lines, none names a skill: "+1 to Bow and
+Crossbow Skills" is a tab), the loot filter browsers and pickers and the global search (modal dialogs, see above), the
+Skills page's synergy / prerequisite / combo buttons (they select the skill in the card; owner decision 2026-11-14: no
+peek), the skill trees' tiles, builds' "Other skills" and free-text notes, patch notes and their item-change reports,
+campaign map monster abilities (monster copies) and other prose (no automatic prose matching). Still plain on purpose:
+lines whose skill has no skilldetails.json entry (Venom Veil, Fury of Creation, Cold Enhanced Fury, Arcane Poison Nova,
+the cube's "+(10 to 20) to Raise Kor'nac") and Lich King's Essence "+(5 to 15) To Empowered Enchant" (all six
+variants).
+
+**Linked lines** (ESR 3.3.04; `utils/skillRefs.integration.test.ts` pins them, an ESR update that moves them is reviewed
+and re-pinned): HTM pages: uniques 1,613, mythicals 83, runewords 1,664 (all affix rows), gemwords 1,508, ascendancies
+15; of these 75 are curated stat lines. Bundles (without / with exact skills): affixes 689 / 718, anointments 3,415 /
+3,506, Vessel recipes 285 / 305, corruptions 1 / 1, set-wide bonuses 80 / 88, cube skill lines 40 / 41; set items 202,
+Best Base game-file stats 911, My Character ascendancy lines 15, the guide's recipe outputs 12, mastery sentences 10
+mentions, mercenary skills 70. Checked against skilldetails.json grants: every linked chance-to-cast / charges line and
+all but ESR's random auras (Ars Tor'Baalos) match a grant of that item with the same property, level and chance.
 
 ## Code
 
@@ -710,6 +844,7 @@ src/features/skills/
   components/SkillComboBonuses.tsx the amber combo bonus box (card only, not the peek: owner 2026-11-07; a build's active / not active line)
   utils/comboBonuses.ts            comboSegments (condition around the skill names), comboStatus (a build's hard points)
   components/SkillLevelValues.tsx  the Values tab: level bar, character level, synergies slot, values list, All levels dialog
+  components/NotCheckedMark.tsx    the muted "Not checked in game yet" button of a line with a `check` (reason in a popover)
   components/LevelInput.tsx        compact integer input and the − / + LevelStepper (levels, synergy points, +skills from gear)
   components/SkillIcon.tsx         icon <img> with a reserved square
   hooks/useDetailScroll.ts         scrolls the card into view after a tap below lg; scrollToTop for the card; saveScroll / restoreScroll (Back to items)
@@ -719,6 +854,8 @@ src/features/skills/
   hooks/useSkillRefPeek.ts         the delegated peek of skill names and modifier lines in item lines (PeekRef)
   components/SkillRefText.tsx      an item line with its skill name (data-skill-ref) or the whole modifier line
                                    (data-mod-ref) linked
+  components/SkillLink.tsx         the shared skill anchor (SkillRefAnchor), SkillNameLink (exact id + level),
+                                   SkillInfoButton, SkillSegments, SkillMentionText, OutputDetailsText, SkillTargetLink
   components/SkillPeekLayer.tsx    app-shell wrapper: delegation, lazy-loads the popover host with the first peek
   components/SkillPeekHost.tsx     the one shared PeekPopover (lazy chunk: Radix Popover; lazy skill / modifier card)
   components/SkillPeekCard.tsx     the peek's content (with the calculator)
@@ -727,6 +864,10 @@ src/features/skills/
                                    synergy texts, grant headline values, builds level (points + gear)
   utils/skillRefs.ts               item line templates → skill references, ambiguity rules, peek texts / level / URL
   utils/skillRefData.ts            the reference type and its data-skill-ref attribute form (no imports)
+  utils/skillTargets.ts            the `skill:` link scheme: resolve a target, read and check a markdown file's links
+src/features/game-data/utils/skillHints.ts   exact skills of affix / enhance mods (SkillRefText hints)
+src/features/game-data/build/skillHints.ts   build side: skillHintsOf (property groups), skillRowIds (enhance.json skills)
+scripts/lib/skillLinkContent.ts              the content files' skill: links → manifest warnings
 ```
 
 The builds feature imports the components, hooks and utils by deep path (`@/features/skills/components/SkillTile`);
@@ -740,7 +881,10 @@ Tests: `build/bundleSkillDetails.test.ts`, `build/bundleSkillCalc.test.ts` and `
 Bolt / Teleport / Rift Shot examples, one icon file per key; skillcalc.json: Fire Ball 10-20 / 80-128 / 160-228 /
 360-468 and 960-1188 at 110, with synergies 58-116 / … / 2088-2714, mana, radius, resist, Blizzard, Fanaticism, Might,
 Raise Skeleton, Whirlwind, Hellfire Lance, Rift Shot; the compiler quirks Cloak of Shadows (−10% / −20%) and Sharpened
-Focus (−5% / −14%, −24%); unlisted synergies Weaken (−115% at 20) and Werewolf (+96% at 20), 73 skills / 235 inputs;
+Focus (−5% / −14%, −24%); unlisted synergies Weaken (−115% at 20) and Werewolf (+96% at 20), 69 skills / 231 inputs;
+the D2R codes (Frenzy / Tornado Shot / Legendary Arrow / Mirrored Blades Weapon Damage, Bind Demon 11-15 … 266-355,
+Miasma Chains, Abyss, Meteor Sentry), Overseer Volley Cold 225-375 at 10, Hatchet Flurry 4 axes, summon life (Raise
+Skeleton 240 / 600, Bone Wall 83 / 684 / 2685, Shadow Warrior 249 / 374 / 499), Maelstrom Cascade, Conviction `%-d`;
 the fixed-line order; skillcalc.json < 450,000 bytes; the skill information page: Warm Up, Fire Surge, Thrown Axe,
 Fanaticism ← Desert Mercenary Comb - Nightmare, Conduit not Conduit Proc, no unmatched names),
 `features/skills/utils/skills.test.ts` (incl. the `lvl` / `clvl` / `syn` URL state), `skillLevels.test.ts` and
@@ -749,6 +893,14 @@ peek texts / levels / URLs, the attribute round trip, the class names against sk
 
 ## Known gaps
 
+- Skill calculator: on the Skills page other skills' `.lvl` are their hard points (no +skills input; builds and My
+  Character pass theirs); mastery codes (`enma`, `m1nm`, `mael`) use 0 mastery, also with a character; summon life is
+  the Hell value in the UI (labelled "(Hell)", no difficulty control); the 24 `check` lines are unverified (see
+  "In-game checks").
+- My Character's own aura / passive formulas read the speed stats as 100 + modifiers too (CHARACTER-SAVE.md, "Rules"),
+  as D2MOO does; ESR's Shadowdancer / Nomad texts ("per 10% base run/walk speed bonus") suggest the author assumed
+  `velocitypercent` starts at 0, so Shadowdancer's 10% dodge / avoid / evade and Cranebeak's +2000 lightning damage from
+  the base may not match the game (an in-game check and a mod-author question).
 - skilldetails.json synergy texts still show `?` for formula bonuses; the page replaces them with the calculator's
   values once skillcalc.json is loaded (a synergy line the calculator hides keeps the `?`).
 - Hidden item powers are not entries (owner 2026-11-14): only the ones a skill formula reads are shown, under

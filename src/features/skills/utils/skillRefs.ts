@@ -11,8 +11,10 @@ import type {
   SkillGrant,
   SkillGrantHow,
   SkillGrantItemKind,
+  SkillHint,
 } from '@/features/game-data/engine/schema';
 import { normaliseItemName } from '@/core/utils/itemName';
+import { GAME_LEVEL_CAP } from '@/features/game-data/constants/levelCap';
 import type { SkillRef, SkillRefKind } from './skillRefData';
 
 export type { SkillRef, SkillRefKind } from './skillRefData';
@@ -24,9 +26,9 @@ export const ROUTE = 'skills';
 /** skills.ts SKILLS_URL_PARAMS.SKILL / .LEVEL */
 export const SKILL_PARAM = 'skill';
 export const LEVEL_PARAM = 'lvl';
-/** skillLevels.ts DEFAULT_SKILL_LEVEL / MAX_LEVEL */
+/** skillLevels.ts DEFAULT_SKILL_LEVEL / MAX_LEVEL (the game's level cap, a constants module of its own) */
 export const PAGE_DEFAULT_LEVEL = 20;
-export const LEVEL_CAP = 110;
+export const LEVEL_CAP = GAME_LEVEL_CAP;
 
 function clampLevel(level: number): number {
   return Math.min(LEVEL_CAP, Math.max(1, Math.trunc(level)));
@@ -78,6 +80,35 @@ const PLUS = new RegExp(String.raw`^\+${LEVEL} to (.+?)(?: \((?:all classes|([a-
 /** Lines too long to be one of the templates are skipped without running the patterns */
 const MAX_LINE_LENGTH = 160;
 
+/**
+ * The chance a cube property is added with, as the enhance bundle appends it to its own line ("… on Striking (25%
+ * chance)"): matched without it, kept in the text after the name
+ */
+const ADDED_CHANCE = /^(.+) \(\d+% chance\)$/i;
+
+/** A stat value: "+20", "-3", "(10 to 20)" */
+const STAT_VALUE = String.raw`[+-]?(?:\d+|\(\d+ to \d+\))`;
+
+/**
+ * Skill-specific stat lines (itemtext.json strings and the HTM pages' item strings) that name one skill: whole lines,
+ * the name in the one group, linked to that exact skill id (`mention`, no level). A short curated list, never prose
+ * matching (skillRefs.test.ts checks every id and name against skilldetails.json); docs/features/SKILLS.md.
+ */
+export const STAT_MENTIONS: readonly { readonly id: string; readonly pattern: RegExp }[] = (
+  [
+    { id: 'Twister', text: String.raw`increase (twister) count by ${STAT_VALUE}%` },
+    { id: 'Blade Nova', text: String.raw`increase the bonuses granted by (blade nova) by ${STAT_VALUE}%` },
+    { id: 'Hatchet Flurry', text: String.raw`${STAT_VALUE} (hatchet flurry) axes` },
+    { id: 'Smite', text: String.raw`melee attacks and base (smite) damage ${STAT_VALUE}` },
+    { id: 'Raise Skeletal Mage', text: String.raw`increase the (raise skeletal mage)'s spell level by ${STAT_VALUE}` },
+    { id: 'Cataclysm', text: String.raw`increase (cataclysm)'s total damage and cooldown by ${STAT_VALUE}%` },
+    { id: 'Strafe', text: String.raw`adds ${STAT_VALUE} additional minimum and maximum targets to (strafe)` },
+    { id: 'Strafe', text: String.raw`converts ${STAT_VALUE}% of the physical damage dealt by (strafe) to magic damage` },
+    { id: 'Bone Armor', text: String.raw`bonuses are based on your current (bone armor) level` },
+    { id: 'Shout of the Ancients', text: String.raw`bonuses are based on your current (shout of the ancients) level` },
+  ] as const
+).map(({ id, text }) => ({ id, pattern: new RegExp(String.raw`^${text}${MARKS}$`, 'id') }));
+
 export interface SkillRefIndex {
   /** Lower-case skill name → every skill with that name (several for "Amplify Damage", "Empowered Enchant", …) */
   readonly byName: ReadonlyMap<string, readonly SkillDetail[]>;
@@ -87,6 +118,12 @@ export interface SkillRefIndex {
   /** Names more than one skill carries (the peek shows the id suffix then) */
   readonly duplicates: ReadonlySet<string>;
 }
+
+/**
+ * The exact skills the line's item properties name (`SkillHint`: id + property), when the renderer knows them (an
+ * affix's mods, an enhance outcome's mods, a set's set-wide bonuses): a same-name line links the hinted skill
+ */
+export type SkillRefHints = readonly SkillHint[];
 
 /** The item a line belongs to, when the renderer knows it: picks between same-name skills by what the item grants */
 export interface SkillRefItem {
@@ -212,10 +249,16 @@ function grantFits(grant: SkillGrant, template: Template): boolean {
 
 /**
  * The skill a template names. The name must equal a skill's name (case-insensitive). Same-name skills: a "(Class
- * Only)" hint keeps that class's skill; then the one skill the line's item grants that way; then the one skill any
- * item grants that way at that level (and chance). Anything still ambiguous resolves to null (no link).
+ * Only)" hint keeps that class's skill; then the one skill the line's properties name exactly (`hints`, with the
+ * line's property); then the one skill the line's item grants that way; then the one skill any item grants that way at
+ * that level (and chance). Anything still ambiguous resolves to null (no link).
  */
-function resolveSkill(template: Template, index: SkillRefIndex, item: SkillRefItem | undefined): SkillDetail | null {
+function resolveSkill(
+  template: Template,
+  index: SkillRefIndex,
+  item: SkillRefItem | undefined,
+  hints: SkillRefHints | undefined
+): SkillDetail | null {
   let candidates = index.byName.get(template.name.toLowerCase()) ?? [];
   if (template.classHint === null) return null;
   if (template.classHint !== undefined) {
@@ -223,6 +266,11 @@ function resolveSkill(template: Template, index: SkillRefIndex, item: SkillRefIt
     candidates = candidates.filter((skill) => skill.cls === hint);
   }
   if (candidates.length <= 1) return candidates.at(0) ?? null;
+  if (hints !== undefined && hints.length > 0) {
+    const hinted = candidates.filter((skill) => hints.some((hint) => hint.id === skill.id && template.hows.has(hint.how)));
+    if (hinted.length === 1) return hinted[0] ?? null;
+    if (hinted.length > 1) return null;
+  }
   const itemIds = item === undefined ? undefined : index.items.get(itemKey(item.kind, item.name));
   if (itemIds !== undefined) {
     const granted = candidates.filter((skill) => skill.grantedBy?.some((grant) => itemIds.has(grant.item) && template.hows.has(grant.how)));
@@ -233,18 +281,43 @@ function resolveSkill(template: Template, index: SkillRefIndex, item: SkillRefIt
   return fitting.length === 1 ? (fitting[0] ?? null) : null;
 }
 
+/** The line split around [start, end), the middle segment carrying the reference */
+function splitAt(line: string, start: number, end: number, ref: SkillRef): SkillRefSegment[] {
+  const segments: SkillRefSegment[] = [];
+  if (start > 0) segments.push({ text: line.slice(0, start) });
+  segments.push({ text: line.slice(start, end), ref });
+  if (end < line.length) segments.push({ text: line.slice(end) });
+  return segments;
+}
+
+/** A curated skill-specific stat line ("Increase Twister Count by +20%"): its skill name as a mention */
+function findStatMention(line: string, index: SkillRefIndex): SkillRefSegment[] | null {
+  for (const { id, pattern } of STAT_MENTIONS) {
+    const match = pattern.exec(line);
+    if (match === null) continue;
+    const name = nameAt(match, 1);
+    const skill = index.byId.get(id);
+    if (name === null || skill?.name.toLowerCase() !== name.name.toLowerCase()) return null;
+    return splitAt(line, name.start, name.end, { id, kind: 'mention', level: [1, 1] });
+  }
+  return null;
+}
+
 /**
  * A line split around the skill name it names, or null when it is not a skill property line (or the skill cannot be
- * told apart): ["10% Chance to Cast Level 5 ", { "Frost Nova", ref }, " on Striking"]. `item` is the line's item.
+ * told apart): ["10% Chance to Cast Level 5 ", { "Frost Nova", ref }, " on Striking"]. `item` is the line's item,
+ * `hints` the exact skills its properties name. A curated skill-specific stat line links its skill as a mention.
  */
-export function findSkillRefs(line: string, index: SkillRefIndex, item?: SkillRefItem): SkillRefSegment[] | null {
+export function findSkillRefs(line: string, index: SkillRefIndex, item?: SkillRefItem, hints?: SkillRefHints): SkillRefSegment[] | null {
   if (line.length > MAX_LINE_LENGTH) return null;
   const first = line.charAt(0);
-  if (first !== '+' && first !== 'L' && first !== 'l' && !(first >= '0' && first <= '9')) return null;
-  const template = matchTemplate(line);
+  if (first !== '+' && first !== 'L' && first !== 'l' && !(first >= '0' && first <= '9')) return findStatMention(line, index);
+  // An enhance line's "(25% chance)" (the property's own chance) is not part of the template
+  const template = matchTemplate(ADDED_CHANCE.exec(line)?.[1] ?? line);
   // A level-0 line ("Level 0 aura when equipped") has no level to show values at
-  if (template === null || template.level[1] < 1) return null;
-  const skill = resolveSkill(template, index, item);
+  if (template === null) return findStatMention(line, index);
+  if (template.level[1] < 1) return null;
+  const skill = resolveSkill(template, index, item, hints);
   if (skill === null) return null;
   const ref: SkillRef = {
     id: skill.id,
@@ -254,10 +327,32 @@ export function findSkillRefs(line: string, index: SkillRefIndex, item?: SkillRe
     ...(template.charges === undefined ? {} : { charges: template.charges }),
     ...(template.event === undefined ? {} : { event: template.event }),
   };
+  return splitAt(line, template.start, template.end, ref);
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+
+/**
+ * Text split around the names of the given skills only (a weapon mastery effect sentence and the skills that effect
+ * lists): every whole-word, case-sensitive occurrence, the longest name first; the names link as mentions. Nothing
+ * else in the text is matched.
+ */
+export function findSkillMentions(text: string, skills: readonly { readonly id: string; readonly name: string }[]): SkillRefSegment[] {
+  const named = skills.filter((skill) => skill.name !== '');
+  if (named.length === 0) return [{ text }];
+  const idByName = new Map(named.map((skill) => [skill.name, skill.id]));
+  const names = [...idByName.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  const pattern = new RegExp(String.raw`(?<![\p{L}\p{N}'’])(?:${names.join('|')})(?![\p{L}\p{N}])`, 'gu');
   const segments: SkillRefSegment[] = [];
-  if (template.start > 0) segments.push({ text: line.slice(0, template.start) });
-  segments.push({ text: line.slice(template.start, template.end), ref });
-  if (template.end < line.length) segments.push({ text: line.slice(template.end) });
+  let at = 0;
+  for (const match of text.matchAll(pattern)) {
+    const id = idByName.get(match[0]);
+    if (id === undefined) continue;
+    if (match.index > at) segments.push({ text: text.slice(at, match.index) });
+    segments.push({ text: match[0], ref: { id, kind: 'mention', level: [1, 1] } });
+    at = match.index + match[0].length;
+  }
+  if (at < text.length) segments.push({ text: text.slice(at) });
   return segments;
 }
 
@@ -277,6 +372,8 @@ export function skillRefText(ref: SkillRef): string {
       return `Level ${level}, ${String(ref.charges ?? 0)} charges`;
     case 'chance':
       return `${String(ref.chance ?? 0)}% chance to cast level ${level} ${ref.event ?? ''}`.trimEnd();
+    case 'level':
+      return `Level ${level}`;
     case 'mention':
       return '';
   }
@@ -303,6 +400,10 @@ export function skillRefLevel(ref: SkillRef, skill: Pick<SkillDetail, 'cls'>): S
   if (ref.kind === 'mention') {
     return { level: PAGE_DEFAULT_LEVEL, label: `At level ${String(PAGE_DEFAULT_LEVEL)} for reference`, urlLevel: null };
   }
+  // A level shown on the page (a mercenary's bands, a character's skill): the highest of them
+  if (ref.kind === 'level') {
+    return { level: max, label: `At level ${String(max)}${ranged ? ' (the highest shown)' : ''}`, urlLevel: max };
+  }
   if (ref.kind !== 'plus') {
     return { level: max, label: `At level ${String(max)}${ranged ? ' (the roll’s maximum)' : ''}`, urlLevel: max };
   }
@@ -321,4 +422,49 @@ export function skillRefUrl(skill: Pick<SkillDetail, 'id'>, level: number | null
   const params = new URLSearchParams({ [SKILL_PARAM]: skill.id });
   if (level !== null && level !== PAGE_DEFAULT_LEVEL) params.set(LEVEL_PARAM, String(level));
   return `/${ROUTE}?${params.toString()}`;
+}
+
+/**
+ * The reference of a skill named by id outside an item line (a mercenary's skill, a character's skill, a buff): at the
+ * level shown (`level`: one level or the [min, max] of several, e.g. a mercenary's bands) with the hard points the page
+ * counts (`hardPoints`; omitted: the skill's default, the level up to its cap), or a mention without a level
+ */
+export function namedSkillRef(id: string, level?: number | readonly [number, number], hardPoints?: number): SkillRef {
+  if (level === undefined) return { id, kind: 'mention', level: [1, 1] };
+  const [min, max] = typeof level === 'number' ? [level, level] : level;
+  if (!(max >= 1)) return { id, kind: 'mention', level: [1, 1] };
+  const hard = hardPoints === undefined ? {} : { hardPoints: Math.max(0, Math.trunc(hardPoints)) };
+  return { id, kind: 'level', level: [clampLevel(Math.max(1, min)), clampLevel(max)], ...hard };
+}
+
+/**
+ * The hard points the peek evaluates a reference with: item grants (aura, charges, chance to cast) give levels, never
+ * hard points (0); a named skill's level uses the hard points it carries (a character's own points; omitted: the
+ * default); a +levels line or a mention shows a maxed skill (undefined: the calculator's default, the level up to the
+ * skill's hard-point cap)
+ */
+export function skillRefHardPoints(ref: SkillRef): number | undefined {
+  switch (ref.kind) {
+    case 'plus':
+    case 'mention':
+      return undefined;
+    case 'level':
+      return ref.hardPoints;
+    case 'aura':
+    case 'charges':
+    case 'chance':
+      return 0;
+  }
+}
+
+/**
+ * An output text with its details in parentheses ("The same item (Level 10 Blessed Aim Aura When Equipped)", "The
+ * same item (mercenary only, +10 to Molten Focus, +10 to Glacial Focus)"): the head and the details, each detail a
+ * possible item line; null for any other text (alternatives joined with " / " too)
+ */
+export function splitOutputDetails(text: string): { readonly head: string; readonly details: readonly string[] } | null {
+  if (text.includes(' / ')) return null;
+  const match = /^(.+?) \((.+)\)$/.exec(text);
+  if (match === null) return null;
+  return { head: match[1], details: match[2].split(', ') };
 }

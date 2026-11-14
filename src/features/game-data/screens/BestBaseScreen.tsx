@@ -21,6 +21,7 @@ import { GameDataError } from '../components/GameDataError';
 import { GameDataLoading } from '../components/GameDataLoading';
 import { useGameData } from '../hooks/useGameData';
 import { useBestBaseUrlState } from '../hooks/useBestBaseUrlState';
+import { SkillRefText } from '@/features/skills/components/SkillRefText';
 import { useManifest } from '../hooks/useManifest';
 import { selectBestBaseOptions, selectCharacter, setBestBaseRuneword, setTxtKeyOverride } from '../store/gameDataSlice';
 import {
@@ -245,7 +246,7 @@ function SelectedRuneword({
         <TxtSourceLine source={source} />
       </div>
 
-      <GameFileStats source={source} />
+      <GameFileStats source={source} runewordName={runeword.name} />
 
       {(source.kind === 'none' || source.kind === 'override') && (
         <div className="space-y-2 rounded-md border border-amber-600/40 bg-amber-500/5 p-3 text-sm">
@@ -321,7 +322,8 @@ function TxtSourceLine({ source }: { readonly source: TxtSource }) {
   );
 }
 
-function GameFileStats({ source }: { readonly source: TxtSource }) {
+/** The runeword's txt rows rendered; skill names peek at the skill this runeword grants (`runewordName`, the HTM name) */
+function GameFileStats({ source, runewordName }: { readonly source: TxtSource; readonly runewordName: string }) {
   const blocks = gameFileStats(source.rows);
   if (blocks.length === 0) return null;
   return (
@@ -333,7 +335,9 @@ function GameFileStats({ source }: { readonly source: TxtSource }) {
             {blocks.length > 1 && <p className="mb-1 text-xs text-muted-foreground">{block.sockets.join(' / ')} sockets</p>}
             <ul className="space-y-0.5 text-sky-700 dark:text-sky-400">
               {block.lines.map((line, index) => (
-                <li key={`${line}-${String(index)}`}>{line}</li>
+                <li key={`${line}-${String(index)}`}>
+                  <SkillRefText line={line} item={{ kind: 'runeword', name: runewordName }} />
+                </li>
               ))}
             </ul>
           </div>

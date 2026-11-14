@@ -87,3 +87,11 @@ export function anyWeaponPerkText(bundle: MasteriesBundle): string {
   const perk = bundle.anyWeaponPerk;
   return perk === undefined ? '' : `With the ${perk.tree} perk ${perk.title}, any weapon takes any specialisation.`;
 }
+
+/** An effect's skills with their names (`skillNames`: masteries.json), for its sentences: only those names link */
+export function effectSkills(
+  effect: Pick<MasteryEffect, 'skills'>,
+  skillNames: Readonly<Record<string, string>>
+): { id: string; name: string }[] {
+  return effect.skills.map((id) => ({ id, name: skillNames[id] ?? id }));
+}

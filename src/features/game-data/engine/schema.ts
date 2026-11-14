@@ -643,6 +643,11 @@ export interface EnhanceBundle {
     once: boolean;
   };
   standardOfHeroesOutcomes: StandardOfHeroesOutcome[];
+  /**
+   * skills.txt row → `skill` id of every skill property param the outcomes and recipes use (cubemain names skills by
+   * row): the skill peek links a same-name line ("Lower Resist") to the exact skill. Omitted by builds without it
+   */
+  skills?: Record<string, string>;
 }
 
 // --- cube.json ----------------------------------------------------------------------------------------------------
@@ -707,6 +712,13 @@ export interface CubeMergedRow {
   group: number;
   inputs: string[];
   output: string;
+  /**
+   * The output's skill lines taken out of its parentheses ("Level 10 Blessed Aim Aura When Equipped"), shown as item
+   * lines (the skill peek links them); omitted when the output has none
+   */
+  outputSkillLines?: string[];
+  /** The exact skills the `outputSkillLines` lines name (cubemain mod params), for the skill peek; omitted when none */
+  outputSkills?: SkillHint[];
   variants: number;
   /**
    * The created item's level from the `lvl` / `plvl` / `ilvl` columns ("Item level 99", "Item level 60% of character
@@ -903,6 +915,8 @@ export interface SetInfo {
   partial: SetBonusGroup[];
   /** Full-set bonuses (FCode1..8) */
   full: string[];
+  /** The skills the set-wide bonuses (partial and full) name exactly, for the skill peek; omitted when none */
+  skills?: SkillHint[];
 }
 
 /** sets.json: every set (sets.txt) with its items (setitems.txt) and rendered bonuses; `_old` and itemless sets left out */
@@ -975,6 +989,24 @@ export type SkillGrantHow =
   | 'mercenary'
   | 'basic'
   | 'scroll';
+
+/**
+ * The SkillGrantHow values that are item properties (properties.txt codes whose param names the skill): what a rendered
+ * line's property can be, so what a SkillHint carries
+ */
+export type SkillPropertyHow =
+  | 'skill'
+  | 'oskill'
+  | 'aura'
+  | 'charged'
+  | 'hit-skill'
+  | 'att-skill'
+  | 'gethit-skill'
+  | 'kill-skill'
+  | 'death-skill'
+  | 'levelup-skill'
+  | 'cast-skill'
+  | 'takedmg-skill';
 
 /**
  * What grants a skill: uniques (Uniques or Mythicals page), set items (Sets), runewords, gemwords, a set's own bonuses
@@ -1068,6 +1100,15 @@ export interface SkillItemText {
   page?: string;
   /** One entry per line, in reading order */
   text: string[];
+}
+
+/**
+ * A skill an item property names exactly (its skills.txt `skill` id and the property), carried next to rendered lines
+ * whose skill name alone may be ambiguous (sets.json set-wide bonuses); the skill peek then links that skill
+ */
+export interface SkillHint {
+  id: string;
+  how: SkillPropertyHow;
 }
 
 export interface SkillSynergy {
@@ -1513,6 +1554,13 @@ export interface SkillCalcLine {
   ulvl?: true;
   /** The value changes with the skill's own hard points at a fixed skill level (`blvl`): +skills do not raise that part */
   blvl?: true;
+  /**
+   * Line function 13 (summon life): monstats.txt `minHP` of the skill's summon in Normal / Nightmare / Hell (all ESR
+   * summons have `noRatio`: the value is used without a monster level). Life = hp × (100 + calca) / 100 + calcb.
+   */
+  summonLife?: [number, number, number];
+  /** The line's semantics are not checked in game yet: a short reason (the UI shows "Not checked in game yet") */
+  check?: string;
 }
 
 export interface SkillCalcSkill {
@@ -1552,6 +1600,8 @@ export interface SkillCalcBundle {
   missiles: SkillCalcRow[];
   /** The line texts (format strings and names), each once */
   texts: string[];
+  /** `stat('x')` names in the formulas that itemstatcost.txt does not have: the game reads stat 0 (strength) */
+  unknownStats?: string[];
 }
 
 // --- crafting.json ------------------------------------------------------------------------------------------------
@@ -2693,6 +2743,11 @@ export interface CharSheetSkill {
   cls?: number;
   /** Skill tab 1-3 (skilldesc SkillPage) of a class skill */
   tab?: number;
+  /**
+   * skills.txt `EType` as the engine's element id (1 fire, 2 lightning, 3 magic, 4 cold, 5 poison): the param of the
+   * item_elemskill stat ("+2 to Fire Skills") that raises the skill's level; omitted for other skills
+   */
+  elem?: number;
   /** The skill's `aurastate` is a states.txt `transform` state: a shape-shift (one form at a time) */
   shapeshift?: true;
   /**

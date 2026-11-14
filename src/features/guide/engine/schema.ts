@@ -122,7 +122,7 @@ export interface GuideBundle {
 // Body tree: a deliberately small subset of markdown, fully resolved at build time.
 // ---------------------------------------------------------------------------
 
-export type LinkKind = 'note' | 'app' | 'external';
+export type LinkKind = 'note' | 'app' | 'external' | 'skill';
 
 export type GuideInline =
   | { type: 'text'; value: string }
@@ -130,7 +130,10 @@ export type GuideInline =
   | { type: 'emphasis'; children: GuideInline[] }
   | { type: 'code'; value: string }
   | { type: 'break' }
-  /** note: href is a slug · app: an app path incl. query, without the base URL · external: absolute URL */
+  /**
+   * note: href is a slug · app: an app path incl. query, without the base URL · external: absolute URL · skill: a
+   * skilldetails.json id (rendered as a skill name with the skill peek)
+   */
   | { type: 'link'; kind: LinkKind; href: string; children: GuideInline[] }
   /** Glossary hover; `term` matches a GlossaryEntry.term */
   | { type: 'term'; term: string; children: GuideInline[] };

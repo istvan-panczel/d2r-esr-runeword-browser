@@ -1,20 +1,11 @@
 import { Link } from 'react-router-dom';
-import { defaultContext, evaluateSkill, skillTable, type SkillCalcIndex } from '@/features/game-data/engine/skillCalc';
-import type { SkillCalcSkill } from '@/features/game-data/engine/schema';
 import { useSkillCalc } from '../hooks/useSkillCalc';
 import { useSkillRefIndex } from '../hooks/useSkillRefIndex';
-import { headlineKeys, headlineTexts, QUICK_LEVELS } from '../utils/skillLevels';
+import { peekHeadlines } from '../utils/skillPeekValues';
 import { disambiguation, firstSentence } from '../utils/skills';
-import { CLASS_NAMES, skillRefLevel, skillRefText, skillRefUrl, type SkillRef } from '../utils/skillRefs';
+import { CLASS_NAMES, skillRefHardPoints, skillRefLevel, skillRefText, skillRefUrl, type SkillRef } from '../utils/skillRefs';
+import { NotCheckedMark } from './NotCheckedMark';
 import { SkillIcon } from './SkillIcon';
-
-/** The first one or two per-level lines that vary (mana left out) at a level, as the Skills page's "Granted by" shows them */
-function headlineValues(record: SkillCalcSkill, index: SkillCalcIndex, level: number, hardPoints: number | undefined): string[] {
-  const options = hardPoints === undefined ? {} : { hardPoints };
-  const keys = headlineKeys(skillTable(record, index, QUICK_LEVELS, options));
-  if (keys.length === 0) return [];
-  return headlineTexts(evaluateSkill(record, index, defaultContext(record, { ...options, level })), keys);
-}
 
 /**
  * The skill peek of an item line: icon, name, class, what the line gives, the first sentence of ESR's skill information
@@ -31,9 +22,9 @@ export function SkillPeekCard({ skillRef, newTab = false }: { readonly skillRef:
   const suffix = disambiguation(skill, index.duplicates);
   const at = skillRefLevel(skillRef, skill);
   const record = calc.index?.record(skill.id);
-  // Item grants give levels, never hard points; a +levels line or a mention (weapon mastery text) shows a maxed skill
-  const hardPoints = skillRef.kind === 'plus' || skillRef.kind === 'mention' ? undefined : 0;
-  const values = calc.index === undefined || record === undefined ? [] : headlineValues(record, calc.index, at.level, hardPoints);
+  // Item grants give levels, never hard points; a named skill's level its own hard points; +levels / mentions: maxed
+  const hardPoints = skillRefHardPoints(skillRef);
+  const values = calc.index === undefined || record === undefined ? [] : peekHeadlines(record, calc.index, at.level, hardPoints);
   // Item skills without a skilldesc description: the first sentence of ESR's skill information page
   const infoText = skill.description.length === 0 ? skill.infoPage?.text[0] : undefined;
 
@@ -57,7 +48,10 @@ export function SkillPeekCard({ skillRef, newTab = false }: { readonly skillRef:
           <p className="text-muted-foreground">{at.label}:</p>
           <ul className="text-blue-700 dark:text-blue-400">
             {values.map((value, i) => (
-              <li key={`${String(i)}:${value}`}>{value}</li>
+              <li key={`${String(i)}:${value.text}`}>
+                {value.text}
+                {value.check !== undefined && <NotCheckedMark reason={value.check} className="ml-1.5" />}
+              </li>
             ))}
           </ul>
         </div>

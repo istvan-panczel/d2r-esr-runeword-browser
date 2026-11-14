@@ -39,6 +39,7 @@ import type {
   SkillGrantItemKind,
   SkillItemPower,
   SkillItemText,
+  SkillPropertyHow,
   SkillRandomGrant,
   SkillSynergy,
 } from '../engine/schema.ts';
@@ -59,7 +60,7 @@ export type { GrantSource };
 export type ItemGrantSource = GrantSource & { kind: 'unique' | 'set' | 'runeword' | 'gemword' };
 
 /** The item properties that grant a skill */
-export const GRANT_PROPERTIES: readonly SkillGrantHow[] = [
+export const GRANT_PROPERTIES: readonly SkillPropertyHow[] = [
   'oskill',
   'skill',
   'aura',

@@ -13,6 +13,7 @@ import type { BaseItem, ClassInfo, ItemTypeInfo, SetBonusGroup, SetInfo, SetItem
 import type { ModsRenderer } from './bundleRunewords.ts';
 import { resolveName } from './itemNames.ts';
 import type { PropertyMod } from './model.ts';
+import { skillHintsOf, type GroupMods, type SkillIdOf } from './skillHints.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
 
 /** Retired sets kept in the tables under a suffixed index */
@@ -28,6 +29,10 @@ export interface SetsInput {
   classes: readonly Pick<ClassInfo, 'code' | 'name'>[];
   strings: ReadonlyMap<string, string>;
   renderMods: ModsRenderer;
+  /** skills.txt row / name → `skill` id (the set-wide bonuses' `skills` for the skill peek); omitted: none */
+  skillIdOf?: SkillIdOf;
+  /** A property group's entries (Darien's Glory names its procs through `darien-full-set`); omitted: none */
+  groupMods?: GroupMods;
 }
 
 export interface SetsBuildResult {
@@ -132,6 +137,10 @@ export function buildSetsBundle(input: SetsInput): SetsBuildResult {
       mod(row, `FCode${String(n)}`, `FParam${String(n)}`, `FMin${String(n)}`, `FMax${String(n)}`)
     );
     const levels = items.map((item) => item.reqLevel);
+    const skills =
+      input.skillIdOf === undefined
+        ? []
+        : skillHintsOf([...partial.flatMap((group) => group.mods), ...full], input.skillIdOf, input.groupMods);
     sets.push({
       id,
       name: resolveName(input.strings, row.str('name'), id),
@@ -141,6 +150,7 @@ export function buildSetsBundle(input: SetsInput): SetsBuildResult {
       items,
       partial: groups(partial, id),
       full: render(full, `${id} (full set)`),
+      ...(skills.length > 0 ? { skills } : {}),
     });
   }
 

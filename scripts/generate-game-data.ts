@@ -11,6 +11,8 @@
  * agent pack, public/loot-filters/agent/ (scripts/lib/lootFilterAgentPack.ts; `npm run loot-filter:agent-pack` alone), and
  * the Patch Notes page's public/patch-notes/ (scripts/lib/patchNotesFiles.ts; `npm run patch-notes:generate` alone).
  * icons.json comes from scripts/generate-item-icons.ts; when present it is only listed in the manifest (hash, counts).
+ * A content file's `skill:` link that names no skill of the fresh skilldetails.json is a manifest warning
+ * (scripts/lib/skillLinkContent.ts).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,6 +26,7 @@ import { git, REPO_ROOT, resolveEsrDir } from './lib/esrClone.ts';
 import { updateLootFilterAgentPack } from './lib/lootFilterAgentPack.ts';
 import { updateModifierRefs } from './lib/modifierRefsFile.ts';
 import { updatePatchNotes } from './lib/patchNotesFiles.ts';
+import { skillLinkWarnings } from './lib/skillLinkContent.ts';
 
 const OUTPUT_DIR = join(REPO_ROOT, 'public', 'game-data');
 
@@ -128,6 +131,8 @@ async function main(): Promise<void> {
     combat: serializeBundle(generated.combat),
     charsheet: serializeBundle(generated.charsheet),
   };
+  // The content files' hand-written `skill:` links against the fresh skill list (a renamed skill shows up here)
+  const warnings = [...generated.warnings, ...skillLinkWarnings(generated.skilldetails.skills)];
   const icons = readIcons();
   const manifest = buildManifest({
     esrVersion: sources.esrVersion,
@@ -136,7 +141,7 @@ async function main(): Promise<void> {
     esrDate: git(esrDir, ['log', '-1', '--format=%cI', 'HEAD']),
     files: icons === null ? files : { ...files, icons: icons.text },
     counts: icons === null ? generated.counts : { ...generated.counts, ...icons.counts },
-    warnings: generated.warnings,
+    warnings,
     previous: readPreviousManifest(),
     now: new Date(),
   });
@@ -146,8 +151,8 @@ async function main(): Promise<void> {
   for (const [key, value] of Object.entries(generated.counts)) console.log(`  ${key}: ${String(value)}`);
   console.log(`\nString conflicts (${String(generated.stringWarnings.length)}, not stored in the manifest):`);
   for (const warning of generated.stringWarnings) console.log(`  - ${warning}`);
-  console.log(`\nWarnings (${String(generated.warnings.length)}):`);
-  for (const warning of generated.warnings) console.log(`  - ${warning}`);
+  console.log(`\nWarnings (${String(warnings.length)}):`);
+  for (const warning of warnings) console.log(`  - ${warning}`);
 
   // The modifier peek's data comes from the modifiers bundle as written (JSON, not the in-memory objects)
   const modifiers = JSON.parse(files.modifiers) as ModifiersBundle;

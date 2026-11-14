@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-14T19:56:27.527Z",
+  "generatedAt": "2026-11-14T20:44:50.084Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -31,20 +31,20 @@
       "bytes": 913402
     },
     "enhance": {
-      "hash": "481468701a78950d521829d2e62fb55714a029826f0f21e796a18c681282aaf0",
-      "bytes": 1184876
+      "hash": "45e36531aae80c58b9aa81aac360982eebd9d593024c401243ff565b6d74d02a",
+      "bytes": 1191952
     },
     "cube": {
-      "hash": "50ea1f0b5ad2d79499ce156a0aa6ab9a59b0d96951b1184342dd6a06be2dcdff",
-      "bytes": 793645
+      "hash": "65e6ab466390c8edc6c239a615a17d0d5a8b5d29a947c91587aaaa56b803d504",
+      "bytes": 795158
     },
     "materials": {
       "hash": "725a9badf2b3d8ef98f14bd70e9d71ef12bc8fd5f655d1022a603238211ae3e0",
       "bytes": 185950
     },
     "sets": {
-      "hash": "27c09f0ac7a20409b32f7f7189d5590a855953e058e0b82a49e4a26f2a5cf250",
-      "bytes": 153731
+      "hash": "87727e38fe0f37fbd934a05a4e05911d46470320c0478478ad82ec2855ac4e84",
+      "bytes": 157747
     },
     "skills": {
       "hash": "2d9a02c3a427adc7e0c8a3a74efee9b19b7702923435ffe1aa47ef65d1427930",
@@ -55,8 +55,8 @@
       "bytes": 547919
     },
     "skillcalc": {
-      "hash": "817e0152ac94cd829a9bcb17be4c98ef9d396539a59f8d2ae7a78653ebc7e37f",
-      "bytes": 408281
+      "hash": "3df10de20145162f9756dc9c81046aea2e2f914daec11898eb7cb153b86bc70e",
+      "bytes": 419151
     },
     "crafting": {
       "hash": "1529acb4ff871f73df52abbd842d3f1e9dc840aff5c399c789f3b622321a1f7f",
@@ -115,8 +115,8 @@
       "bytes": 38461
     },
     "charsheet": {
-      "hash": "c9b5ff53ec75f9cfa980e4d016498e27ee2a0764705202b94461013ab9ba7610",
-      "bytes": 343704
+      "hash": "dfd56b002adf2f92df0367ee74cd69653073c8556d64f27893654d24bf74d976",
+      "bytes": 345223
     },
     "icons": {
       "hash": "309d5fe359b29d945038a540650b9288ad58516675225f458f7d74792d5ddd90",
@@ -233,26 +233,29 @@
     "skillItemPowers": 402,
     "skillItemPowersUnexplained": 8,
     "skillCalcSkills": 497,
-    "skillCalcSkillsWithLevelLines": 383,
-    "skillCalcLines": 2773,
-    "skillCalcLevelLines": 1286,
-    "skillCalcFixedLines": 496,
+    "skillCalcSkillsWithLevelLines": 384,
+    "skillCalcLines": 2809,
+    "skillCalcLevelLines": 1316,
+    "skillCalcFixedLines": 502,
     "skillCalcSynergyLines": 991,
     "skillCalcHiddenStat": 10,
-    "skillCalcHiddenEngine": 23,
-    "skillCalcHiddenUnsupported": 14,
+    "skillCalcHiddenEngine": 0,
+    "skillCalcHiddenUnsupported": 2,
     "skillCalcHiddenParse": 0,
     "skillCalcHiddenRandom": 0,
     "skillCalcHiddenGated": 83,
     "skillCalcHiddenType": 0,
-    "skillCalcHiddenString": 3,
+    "skillCalcHiddenString": 2,
     "skillCalcHiddenFormat": 0,
+    "skillCalcChecks": 25,
+    "skillCalcSummonLifeLines": 23,
+    "skillCalcLegacyStrings": 1,
     "skillCalcCharLevelSkills": 3,
-    "skillCalcHardPointSkills": 28,
+    "skillCalcHardPointSkills": 30,
     "skillCalcSynergyInputs": 634,
     "skillCalcItemEffect": 352,
     "skillCalcRows": 557,
-    "skillCalcMissiles": 31,
+    "skillCalcMissiles": 33,
     "skillIcons": 331,
     "craftingForgings": 84,
     "craftingStacking": 32,
@@ -396,23 +399,12 @@
     "skilldetails: hidden item powers without an official text (no mythicaldesc, no panel text): Corruption Debuff, Dark Knight Dread Passive, Fire Whirlwind Fire Trails, Fire Whirlwind Splash, Opalvein Aura Enhanced Damage, Opalvein Aura Spell Damage, Stormseeker Lightning, Wolfhowl Aura",
     "skilldetails: ascendancy tier row \"Stance Dancer Ascendancy Tier 4\" is not granted by any ascendancy tier",
     "skillcalc: string \"shurikennumber\" not in the strings (Flurry of Shurikens desc4)",
-    "skillcalc: string \"StrSkillManaCostPerSecond\" not in the strings (Bind Demon desc1)",
+    "skillcalc: string \"StrSkillManaCostPerSecond\" only in strings-legacy (Bind Demon desc1)",
     "skillcalc: string \"physicaldamagewhilewwdesc\" not in the strings (Fire Whirlwind desc3)",
-    "skillcalc: ambiguous:m2eo in 1 line (Overseer Volley desc3)",
-    "skillcalc: ambiguous:m2ey in 1 line (Overseer Volley desc3)",
     "skillcalc: ambiguous:me3o in 1 line (Overseer Volley desc2)",
     "skillcalc: ambiguous:me3y in 1 line (Overseer Volley desc2)",
-    "skillcalc: code:clc0 in 4 lines (Tornado Shot dsc2-1, Legendary Arrow dsc2-1, Frenzy dsc2-1, Mirrored Blades dsc2-1)",
-    "skillcalc: code:ln43 in 1 line (Bind Demon desc5)",
-    "skillcalc: code:m1nm in 2 lines (Miasma Chains desc2, Abyss desc5)",
-    "skillcalc: code:m1xm in 2 lines (Miasma Chains desc2, Abyss desc5)",
-    "skillcalc: code:ps10 in 1 line (Bind Demon desc5)",
-    "skillcalc: code:ps11 in 1 line (Bind Demon desc6)",
     "skillcalc: descmissile:m1en in 1 line (Plague Javelin desc5)",
     "skillcalc: descmissile:m1ex in 1 line (Plague Javelin desc5)",
-    "skillcalc: mastery:mael in 1 line (Meteor Sentry desc3)",
-    "skillcalc: missile code:rad in 1 line (Miasma Chains dsc2-3)",
-    "skillcalc: skill:Lumberjack Passive in 1 line (Hatchet Flurry desc2)",
     "stash: unique \"Azurewrath_old\" (row 728) has no string; named \"Azurewrath\" after coupon 24f",
     "stash: cpn3 coupons whose base is not elite: 44e (exceptional)",
     "itemtext: string \"ModStr3kSum\" (stat description) not found",

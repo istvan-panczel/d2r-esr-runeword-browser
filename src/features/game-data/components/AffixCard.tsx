@@ -4,6 +4,7 @@ import type { Affix } from '../engine/schema';
 import { AFFIX_KIND_LABELS } from '../constants/affixes';
 import { affixDisplayName, affixTypeNames, formatAffixLevel, formatWeight } from '../utils/filterAffixes';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
+import { affixSkillHints } from '../utils/skillHints';
 
 const KIND_BADGE_CLASS: Record<Affix['kind'], string> = {
   p: 'border-sky-600/50 text-sky-700 dark:text-sky-400',
@@ -22,6 +23,8 @@ interface AffixCardProps {
 export function AffixCard({ affix, typeNames, classNames, weight }: AffixCardProps) {
   const types = affixTypeNames(affix, typeNames);
   const className = (code: string) => classNames.get(code) ?? code;
+  // Same-name skill lines ("Lower Resist") link the skill the affix's property names
+  const hints = affixSkillHints(affix.mods);
   const meta = [
     formatAffixLevel(affix),
     `req lvl ${String(affix.reqLvl)}`,
@@ -56,7 +59,7 @@ export function AffixCard({ affix, typeNames, classNames, weight }: AffixCardPro
           {affix.text.map((line, index) => (
             // Lines can repeat (e.g. identical stats on several mods); the index keeps keys unique
             <li key={`${String(index)}-${line}`}>
-              <SkillRefText line={line} />
+              <SkillRefText line={line} hints={hints} />
             </li>
           ))}
         </ul>

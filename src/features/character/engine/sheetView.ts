@@ -4,6 +4,7 @@
  * and the "Copy as text" summary. Pure: the components stay thin over these.
  */
 import type { CharacterFile, DifficultyIndex } from '../parser/types';
+import { GAME_LEVEL_CAP } from '@/features/game-data/constants/levelCap';
 import type { StatKey } from '@/features/builds/buildStats';
 import {
   BASE_RESIST_CAP,
@@ -30,6 +31,7 @@ import type {
   SkillLevel,
 } from './sheet/types';
 import { weaponSetName } from './sheet/otherSet';
+import { OWN_CLASS_OSKILL_CAP } from './sheet/skills';
 
 /** How a row's number reads: the stat units, a yes/no flag, or a reduction ("−28%") */
 export type RowUnit = StatUnit | 'flag' | 'reduction';
@@ -510,6 +512,23 @@ export interface SourceLine {
   /** Signed: "+50", "−150", "+12.5" (pools add up in fractions of a point) */
   readonly text: string;
   readonly item: number | null;
+  /**
+   * A skill's source (passive, item aura, buff): its id and level and the skill name the label starts with (the rest,
+   * " (Head)", " (cast on weapon set II)", follows it); null for the others
+   */
+  readonly skill: {
+    readonly id: string;
+    readonly level: number | undefined;
+    /** The hard points the source was evaluated with (the peek uses them too) */
+    readonly hardPoints: number | undefined;
+    readonly name: string;
+  } | null;
+}
+
+/** The skill name a skill source's label starts with: the label up to its " (owner)" part, or all of it */
+function skillLabelName(label: string): string {
+  const at = label.indexOf(' (');
+  return at === -1 ? label : label.slice(0, at);
 }
 
 function signed(value: number, format: Intl.NumberFormat): string {
@@ -538,6 +557,10 @@ export function sourceLines(
       kind: KIND_LABELS[source.kind],
       text: signed(source.value, format),
       item: source.item ?? null,
+      skill:
+        source.skillId === undefined || useName
+          ? null
+          : { id: source.skillId, level: source.skillLevel, hardPoints: source.skillHard, name: skillLabelName(source.label) },
     };
   });
 }
@@ -665,13 +688,16 @@ export function toggleBuff(selections: readonly BuffSelection[], buff: Available
   return [...rest, buff.kind === 'proc' ? { skillId: buff.skillId, level: buff.level } : { skillId: buff.skillId }];
 }
 
-/** Sets a selected buff's level (1 or more, whole); null goes back to the character's own level (procs keep theirs) */
+/** The highest level a buff can be set to: the game's skill level cap (higher totals count as it) */
+export const BUFF_MAX_LEVEL = GAME_LEVEL_CAP;
+
+/** Sets a selected buff's level (1 to BUFF_MAX_LEVEL, whole); null goes back to the character's own level (procs keep theirs) */
 export function setBuffLevel(selections: readonly BuffSelection[], buff: AvailableBuff, level: number | null): BuffSelection[] {
   return selections.map((entry) => {
     if (entry.skillId !== buff.skillId) return entry;
     if (level === null || !Number.isFinite(level))
       return buff.kind === 'proc' ? { skillId: buff.skillId, level: buff.level } : { skillId: buff.skillId };
-    return { skillId: buff.skillId, level: Math.max(1, Math.min(99, Math.floor(level))) };
+    return { skillId: buff.skillId, level: Math.max(1, Math.min(BUFF_MAX_LEVEL, Math.floor(level))) };
   });
 }
 
@@ -770,6 +796,8 @@ export interface SkillBonus {
   readonly bonus: number;
   /** The bonus parts (only the non-zero ones) */
   readonly parts: SkillLevel['bonus'];
+  /** What a game cap cut (the own-class oskill +3, the 110 skill level cap) */
+  readonly uncapped?: SkillLevel['uncapped'];
   /** `unverified` when a selected buff changes the level */
   readonly status: SheetStatus;
 }
@@ -778,19 +806,27 @@ const BONUS_PART_LABELS: Readonly<Record<keyof SkillLevel['bonus'], string>> = {
   all: 'all skills',
   cls: 'class skills',
   tab: 'skill tab',
+  elem: 'element skills',
   single: 'this skill',
   oskill: 'granted by items',
   buff: 'buffs',
 };
 
-/** "all skills +10, class skills +2" ('' without a bonus) */
-export function bonusPartsText(parts: SkillLevel['bonus']): string {
-  return (Object.keys(BONUS_PART_LABELS) as (keyof SkillLevel['bonus'])[])
-    .flatMap((key) => {
-      const value = parts[key];
-      return value === undefined || value === 0 ? [] : [`${BONUS_PART_LABELS[key]} ${formatValue(value, 'bonus')}`];
-    })
-    .join(', ');
+/**
+ * "all skills +10, class skills +2" ('' without a bonus); with what a cap cut: "granted by items +3 (+5, at most +3 on
+ * your own class)", "level capped at 110 (115 in all)"
+ */
+export function bonusPartsText(parts: SkillLevel['bonus'], uncapped: SkillLevel['uncapped'] = {}): string {
+  const texts = (Object.keys(BONUS_PART_LABELS) as (keyof SkillLevel['bonus'])[]).flatMap((key) => {
+    const value = parts[key];
+    if (value === undefined || value === 0) return [];
+    const text = `${BONUS_PART_LABELS[key]} ${formatValue(value, 'bonus')}`;
+    return key === 'oskill' && uncapped.oskill !== undefined
+      ? [`${text} (${formatValue(uncapped.oskill, 'bonus')}, at most +${String(OWN_CLASS_OSKILL_CAP)} on your own class)`]
+      : [text];
+  });
+  if (uncapped.level !== undefined) texts.push(`level capped at ${String(GAME_LEVEL_CAP)} (${String(uncapped.level)} in all)`);
+  return texts.join(', ');
 }
 
 /**
@@ -807,6 +843,7 @@ export function skillBonusById(sheet: CharacterSheet, skillIds: readonly string[
       hard: skill.hard,
       bonus: skill.level - skill.hard,
       parts: skill.bonus,
+      ...(skill.uncapped === undefined ? {} : { uncapped: skill.uncapped }),
       status: skill.status ?? 'verified',
     });
   }

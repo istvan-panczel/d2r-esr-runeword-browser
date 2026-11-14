@@ -169,6 +169,11 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   ];
   // Skill, tab and class params of the layered stats (affixes.json `layers`, lootfilter.json `knownLayers`)
   const skillLookup = createSkillLookup(statTables, strings);
+  // A skill property param (row number or `skill` name) → the skills.txt `skill` id (the skill peek's exact links)
+  const skillIdOf = (param: string): string | null => {
+    const row = skillLookup.skillId(param);
+    return row === null ? null : (statTables.skills[row]?.name ?? null);
+  };
   const statIndex = readStatIndex(rowTable('itemstatcost'));
   const layers = createPropertyLayerResolver(statTables.properties, statIndex, (param) => skillLookup.skillId(param));
   const affixes = buildAffixesBundle(affixRows, types.bundle, strings, renderMods, {
@@ -266,7 +271,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
 
   const enhance = buildEnhanceBundle(
     { cubemain: table('cubemain'), uniqueitems: table('uniqueitems') },
-    enhanceContext(strings, items, types.bundle, statTables.properties, rowTable('itemstatcost'), renderMods)
+    { ...enhanceContext(strings, items, types.bundle, statTables.properties, rowTable('itemstatcost'), renderMods), skillIdOf }
   );
   const { corruptionSlots, corruptionOutcomes, anointmentOutcomes, vesselRecipes, vesselTransforms } = enhance.bundle;
   const countPool = (pool: string) => anointmentOutcomes.filter((outcome) => outcome.pool === pool).length;
@@ -302,6 +307,8 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     setNames: new Set(table('setitems').rows.map((row) => row.str('index'))),
     uniqueNames: new Set(table('uniqueitems').rows.map((row) => row.str('index'))),
     statIdsOf: propertyStatIds(statTables.properties, rowTable('itemstatcost'), statTables.groups),
+    skillNames: new Set(statTables.skills.flatMap((_, row) => skillLookup.skill(String(row))?.name.toLowerCase() ?? [])),
+    skillIdOf,
   });
   const cubeFallbackRows = cube.fallback.reduce((sum, family) => sum + family.rows, 0);
 
@@ -327,6 +334,9 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     classes: types.bundle.classes,
     strings,
     renderMods,
+    skillIdOf,
+    groupMods: (code) =>
+      statTables.groups.get(code)?.entries.map((entry) => ({ code: entry.prop, param: entry.parMin === '' ? null : entry.parMin })),
   });
 
   const skills = buildSkillsBundle({
@@ -434,6 +444,8 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     strings,
     details: skillDetails.bundle,
     statNames: new Set(rowTable('itemstatcost').rows.map((row) => row.str('Stat'))),
+    monstats: table('monstats'),
+    legacyStrings: buildStringTable(sources.legacyStrings).strings,
   });
   const skillCalcLines = skillCalc.bundle.skills.flatMap((skill) => skill.lines);
   const skillCalcCounts = {
@@ -453,6 +465,9 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     skillCalcHiddenType: skillCalc.hidden.type,
     skillCalcHiddenString: skillCalc.hidden.string,
     skillCalcHiddenFormat: skillCalc.hidden.format,
+    skillCalcChecks: skillCalcLines.filter((line) => line.check !== undefined).length,
+    skillCalcSummonLifeLines: skillCalcLines.filter((line) => line.summonLife !== undefined).length,
+    skillCalcLegacyStrings: skillCalc.legacyStrings,
     skillCalcCharLevelSkills: skillCalc.bundle.skills.filter((skill) => skill.scalesWithCharLevel === true).length,
     skillCalcHardPointSkills: skillCalc.bundle.skills.filter((skill) => skill.scalesWithHardPointsOnly === true).length,
     skillCalcSynergyInputs: skillCalc.bundle.skills.reduce((sum, skill) => sum + (skill.synergies?.length ?? 0), 0),
