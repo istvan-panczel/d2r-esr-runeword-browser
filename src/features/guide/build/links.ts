@@ -142,6 +142,12 @@ export function resolveLink(url: string, ctx: GuideContext): ResolvedLink | Buil
       }
       return { kind: 'external', href: DROP_FINDER_URL };
     }
+    // A skill name with the skill peek: a skilldetails.json id, or a name only one skill carries (href = the id)
+    case 'skill': {
+      if (ctx.skillTarget === null) return { error: `skill: link "${target}": skilldetails.json is not loaded` };
+      const result = ctx.skillTarget(target);
+      return 'error' in result ? { error: result.error } : { kind: 'skill', href: result.id };
+    }
     default:
       return { error: `unknown link scheme "${scheme}:" in "${url}"` };
   }

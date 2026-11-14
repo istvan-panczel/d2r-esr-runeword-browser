@@ -3,7 +3,16 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useSkillRefIndex } from '../hooks/useSkillRefIndex';
-import { findSkillMentions, namedSkillRef, skillRefLevel, skillRefUrl, type SkillRefIndex, type SkillRefSegment } from '../utils/skillRefs';
+import {
+  findSkillMentions,
+  findSkillRefs,
+  namedSkillRef,
+  skillRefLevel,
+  skillRefUrl,
+  splitOutputDetails,
+  type SkillRefIndex,
+  type SkillRefSegment,
+} from '../utils/skillRefs';
 import { encodeSkillRef, SKILL_REF_ATTRIBUTE, type SkillRef } from '../utils/skillRefData';
 
 /** The skill name underline of item lines (dotted, solid on hover) */
@@ -125,4 +134,45 @@ export function SkillMentionText({ text, skills }: SkillMentionTextProps) {
   const index = useSkillRefIndex();
   if (index === null) return text;
   return <SkillSegments segments={findSkillMentions(text, skills)} index={index} />;
+}
+
+/**
+ * A recipe output whose parenthesised details may be item lines ("The same item (Level 10 Blessed Aim Aura When
+ * Equipped)", the guide's recipe blocks): each detail that is a skill line (`findSkillRefs`) links its skill; the rest
+ * stays plain text, and so does the whole text until the skill names load
+ */
+export function OutputDetailsText({ text }: { readonly text: string }) {
+  const index = useSkillRefIndex();
+  const parts = splitOutputDetails(text);
+  if (index === null || parts === null) return text;
+  const linked = parts.details.map((detail) => findSkillRefs(detail, index));
+  if (linked.every((segments) => segments === null)) return text;
+  return (
+    <>
+      {parts.head} (
+      {parts.details.map((detail, i) => {
+        const segments = linked[i];
+        return (
+          <span key={`${String(i)}:${detail}`}>
+            {i > 0 && ', '}
+            {segments === null ? detail : <SkillSegments segments={segments} index={index} />}
+          </span>
+        );
+      })}
+      )
+    </>
+  );
+}
+
+/**
+ * A hand-written `skill:` link (content/modifiers/*.md; skillTargets.ts): the target is a skill id or a name one skill
+ * carries. Plain text until the skill names load and when the target names no skill (the content test checks them).
+ */
+export function SkillTargetLink({ target, children }: { readonly target: string; readonly children: ReactNode }) {
+  const index = useSkillRefIndex();
+  if (index === null) return children;
+  const named = index.byName.get(target.toLowerCase());
+  const id = index.byId.has(target) ? target : named?.length === 1 ? named[0]?.id : undefined;
+  if (id === undefined) return children;
+  return <SkillNameLink id={id}>{children}</SkillNameLink>;
 }

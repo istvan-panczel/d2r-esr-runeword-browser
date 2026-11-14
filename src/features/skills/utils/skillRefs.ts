@@ -433,3 +433,15 @@ export function namedSkillRef(id: string, level?: number | readonly [number, num
   if (!(max >= 1)) return { id, kind: 'mention', level: [1, 1] };
   return { id, kind: 'level', level: [clampLevel(Math.max(1, min)), clampLevel(max)] };
 }
+
+/**
+ * An output text with its details in parentheses ("The same item (Level 10 Blessed Aim Aura When Equipped)", "The
+ * same item (mercenary only, +10 to Molten Focus, +10 to Glacial Focus)"): the head and the details, each detail a
+ * possible item line; null for any other text (alternatives joined with " / " too)
+ */
+export function splitOutputDetails(text: string): { readonly head: string; readonly details: readonly string[] } | null {
+  if (text.includes(' / ')) return null;
+  const match = /^(.+?) \((.+)\)$/.exec(text);
+  if (match === null) return null;
+  return { head: match[1], details: match[2].split(', ') };
+}

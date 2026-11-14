@@ -14,6 +14,7 @@ import type {
   TxtRunewordsBundle,
   TypesBundle,
 } from '../../game-data/engine/schema.ts';
+import { createSkillTargets, type SkillTargetResult, type SkillTargetSkill } from '../../skills/utils/skillTargets.ts';
 import type { GlossaryEntry } from '../engine/schema.ts';
 import type { EsrGuideTables } from './esrGuideSources.ts';
 
@@ -28,6 +29,8 @@ export interface GameDataInputs {
   crafting?: Pick<CraftingBundle, 'stacking'>;
   /** areas.json map bosses (`::map-bosses`); omitted: the directive fails */
   mapBosses?: readonly MapBoss[];
+  /** skilldetails.json skills (`skill:` links: an id or a name one skill carries); omitted: `skill:` links fail */
+  skills?: readonly SkillTargetSkill[];
 }
 
 /** File name → anchors of the official docs pages (the clone's docs/ folder) */
@@ -52,6 +55,8 @@ export interface GuideContext {
   crafting: Pick<CraftingBundle, 'stacking'> | null;
   /** areas.json map bosses with their rewards; null when not loaded */
   mapBosses: readonly MapBoss[] | null;
+  /** Resolves a `skill:` link target to a skilldetails.json id; null when the skills are not loaded */
+  skillTarget: ((target: string) => SkillTargetResult) | null;
   /** null when the ESR clone is missing (ESR-backed directives then fail) */
   esr: EsrGuideTables | null;
   /** null when the clone (or its docs/ folder) is missing; docs: links are then not checked */
@@ -118,6 +123,7 @@ export function createGuideContext(input: ContextInput): GuideContext {
     modifierFacts: new Map(input.gameData.modifiers.facts.map((fact) => [fact.key, fact])),
     crafting: input.gameData.crafting ?? null,
     mapBosses: input.gameData.mapBosses ?? null,
+    skillTarget: input.gameData.skills === undefined ? null : createSkillTargets(input.gameData.skills),
     esr: input.esr,
     docs: input.docs,
   };

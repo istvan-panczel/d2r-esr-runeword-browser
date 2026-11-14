@@ -8,6 +8,7 @@ import { useLoadedGuide } from '../hooks/useLoadedGuide';
 import { AppLinkIcon } from './AppLinkIcon';
 import { GlossaryAppLink } from './GlossaryAppLink';
 import { ExternalLink } from '@/components/ExternalLink';
+import { SkillNameLink } from '@/features/skills/components/SkillLink';
 import { PeekPopover, PeekText } from '@/components/PeekPopover';
 import { GUIDE_PROSE_FONT, LINK_CLASS } from './styles';
 
@@ -111,6 +112,14 @@ function GuideInlineView({ node }: GuideInlineViewProps) {
       return <Term term={node.term}>{node.children}</Term>;
     case 'link': {
       if (node.kind === 'note') return <NoteLink slug={node.href}>{node.children}</NoteLink>;
+      // A skill name (`skill:` link): the Skills page and the app's skill peek
+      if (node.kind === 'skill') {
+        return (
+          <SkillNameLink id={node.href} className={LINK_CLASS}>
+            <GuideInlines nodes={node.children} />
+          </SkillNameLink>
+        );
+      }
       if (node.kind === 'app') {
         return (
           <Link to={node.href} className={LINK_CLASS}>

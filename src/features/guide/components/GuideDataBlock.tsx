@@ -1,6 +1,7 @@
 /* eslint-disable react-x/no-array-index-key -- the body is a static generated tree that never reorders, so positional keys are stable */
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
+import { OutputDetailsText } from '@/features/skills/components/SkillLink';
 import type { SourceLabel } from '@/features/game-data/engine/schema';
 import { cn } from '@/lib/utils';
 import { DROP_FINDER_URL } from '../engine/linkSchemes';
@@ -113,7 +114,9 @@ export function GuideDataBlock({ block }: GuideDataBlockProps) {
                   →
                 </span>
                 <div>
-                  <p className="font-medium">{row.output}</p>
+                  <p className="font-medium">
+                    <OutputDetailsText text={row.output} />
+                  </p>
                   {row.note !== null && <p className="text-xs text-muted-foreground">{row.note}</p>}
                 </div>
               </li>

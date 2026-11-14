@@ -1,10 +1,15 @@
 import { Link } from 'react-router-dom';
 import { ExternalLink } from '@/components/ExternalLink';
 import type { RichLine } from '../utils/modifiersView';
+import { SkillTargetLink } from '@/features/skills/components/SkillLink';
+import { SKILL_LINK_SCHEME } from '@/features/skills/utils/skillTargets';
 import { SourceBadge } from './SourceBadge';
 
+const SKILL_HREF = `${SKILL_LINK_SCHEME}:`;
+
 /**
- * One resolved content line: text, `code`, **bold**, links (an app path as a router link) and the source badges after each claim. `badgeDetails`:
+ * One resolved content line: text, `code`, **bold**, links (an app path as a router link, a `skill:` link as a skill name with
+ * the skill peek) and the source badges after each claim. `badgeDetails`:
  * a badge with a detail ("D2MOO SUnitDmg.cpp:…") opens it on click or tap; off inside a link (the list cards).
  */
 export function RichText({ line, badgeDetails = true }: { readonly line: RichLine; readonly badgeDetails?: boolean }) {
@@ -29,6 +34,13 @@ export function RichText({ line, badgeDetails = true }: { readonly line: RichLin
               </strong>
             );
           case 'link':
+            // A skill (`[Whirlwind](skill:Whirlwind)`): the skill name with the skill peek
+            if (token.href.startsWith(SKILL_HREF))
+              return (
+                <SkillTargetLink key={key} target={token.href.slice(SKILL_HREF.length)}>
+                  {token.text}
+                </SkillTargetLink>
+              );
             // An app path (`[Elixirs](/elixirs)`) stays in the app; anything else opens in a new tab
             if (token.href.startsWith('/'))
               return (

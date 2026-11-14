@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveLink } from './links.ts';
-import { fixtureContext } from './testContext.mock.ts';
+import { createGuideContext } from './context.ts';
+import { fixtureContext, fixtureGameData } from './testContext.mock.ts';
 
 describe('resolveLink', () => {
   const ctx = fixtureContext();
@@ -84,6 +85,32 @@ describe('resolveLink', () => {
     expect(resolveLink('dropfinder:Zod%20Rune', fixtureContext({ esr: null }))).toEqual(external);
     // A plain link to the page stays a plain external link
     expect(resolveLink('https://easternsunresurrected.com/drop-finder.html', ctx)).toEqual(external);
+  });
+
+  it('resolves skill: to the skilldetails.json id (an id, or a name one skill carries)', () => {
+    expect(resolveLink('skill:Teleport', ctx)).toEqual({ kind: 'skill', href: 'Teleport' });
+    expect(resolveLink('skill:teleport', ctx)).toEqual({ kind: 'skill', href: 'Teleport' });
+    expect(resolveLink('skill:Bind%20Monster', ctx)).toEqual({ kind: 'skill', href: 'Bind Demon' });
+    expect(resolveLink('skill:Lower%20Resist%20Aura', ctx)).toEqual({ kind: 'skill', href: 'Lower Resist Aura' });
+    // The id wins over a shared name
+    expect(resolveLink('skill:Lower%20Resist', ctx)).toEqual({ kind: 'skill', href: 'Lower Resist' });
+  });
+
+  it('rejects skill: targets that name no skill or several', () => {
+    expect(resolveLink('skill:Telport', ctx)).toEqual({ error: 'skill: "Telport" is no skill id or name of skilldetails.json' });
+    const twoNames = createGuideContext({
+      glossary: [],
+      esr: null,
+      docs: null,
+      gameData: {
+        ...fixtureGameData(),
+        skills: [
+          { id: 'A', name: 'Same' },
+          { id: 'B', name: 'Same' },
+        ],
+      },
+    });
+    expect(resolveLink('skill:Same', twoNames)).toEqual({ error: 'skill: "Same" is the name of several skills (A, B); use the id' });
   });
 
   it('rejects dropfinder: names missing from sources.json', () => {
