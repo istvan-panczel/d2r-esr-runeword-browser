@@ -14,6 +14,7 @@ import {
 } from '@/features/game-data/engine/skillCalc';
 import { cn } from '@/lib/utils';
 import {
+  difficultySuffix,
   fullTableLevels,
   quickRows,
   MAX_LEVEL,
@@ -321,7 +322,7 @@ function ValueList({
     if (changing.has(row.key)) return [{ kind: 'row', key: row.key, row }];
     const result = current.get(row.key);
     if (result === undefined || result.unavailable === true || result.text === '') return [];
-    return [{ kind: 'text', key: row.key, text: result.text, check: result.check }];
+    return [{ kind: 'text', key: row.key, text: `${result.text}${difficultySuffix(result.difficulty)}`, check: result.check }];
   });
   if (entries.length === 0) return <p className="text-xs text-muted-foreground">No values at this level.</p>;
   const firstRow = entries.findIndex((entry) => entry.kind === 'row');
@@ -388,7 +389,7 @@ function ValueList({
                       className="px-1 pt-1.5 text-left align-baseline font-normal"
                     >
                       {label}
-                      {entry.row.check !== undefined && <NotCheckedMark reason={entry.row.check} className="block" />}
+                      {entry.row.check !== undefined && <NotCheckedMark reason={entry.row.check} className="block text-left" />}
                     </th>
                     <td
                       colSpan={2}
@@ -474,7 +475,7 @@ function FullTable({
             {columns.map((column) => (
               <th key={column.key} scope="col" className="min-w-20 px-2 py-1 text-right align-bottom font-normal">
                 {column.label}
-                {column.check !== undefined && <NotCheckedMark reason={column.check} className="block" />}
+                {column.check !== undefined && <NotCheckedMark reason={column.check} className="ml-auto block text-right" />}
               </th>
             ))}
           </tr>

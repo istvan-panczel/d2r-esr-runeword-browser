@@ -86,8 +86,9 @@ export function BuildSkillTrees({ view, cls, skillPoints, tabCounts, onChange, d
     return {
       state: { level, charLevel, synergy: setting },
       hardPoints: learned ? points : undefined,
-      // the gear's +skills raise the other skills the formulas read too (their hard points + gear)
-      skillBonus: learned ? shownGear : undefined,
+      // the gear's +skills raise the other skills the formulas read too (their hard points + gear), while the synergies
+      // are the build's own points (as My Character)
+      skillBonus: learned && synergy === null ? shownGear : undefined,
       // gear cannot lower the level below the allocated points
       minPickLevel: learned ? points : undefined,
       onChange: (patch) => {

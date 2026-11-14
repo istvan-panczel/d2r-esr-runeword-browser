@@ -3,8 +3,15 @@
  * synergy state with its URL form, the table levels, the column labels, the synergy texts, the "Granted by" headline
  * values and the builds mapping. See docs/features/SKILLS.md ("Page").
  */
-import { DEFAULT_CHAR_LEVEL, DEFAULT_TABLE_LEVELS, defaultContext, evaluateSkill, MAX_LEVEL } from '@/features/game-data/engine/skillCalc';
-import type { SkillCalcSource, SkillLineResult, SkillTableRow } from '@/features/game-data/engine/skillCalc';
+import {
+  DEFAULT_CHAR_LEVEL,
+  DEFAULT_TABLE_LEVELS,
+  defaultContext,
+  DIFFICULTY_NAMES,
+  evaluateSkill,
+  MAX_LEVEL,
+} from '@/features/game-data/engine/skillCalc';
+import type { Difficulty, SkillCalcSource, SkillLineResult, SkillTableRow } from '@/features/game-data/engine/skillCalc';
 import type { SkillCalcSkill, SkillGrant, SkillSynergy } from '@/features/game-data/engine/schema';
 
 export { DEFAULT_CHAR_LEVEL, MAX_LEVEL };
@@ -168,12 +175,17 @@ function sharedTrailing(cells: readonly SkillLineResult[]): { percent: boolean; 
   return /[a-z]/i.test(words) ? { percent, words } : null;
 }
 
+/** " (Hell)" for a value that differs by difficulty (summon life; the calculator shows one difficulty), else '' */
+export function difficultySuffix(difficulty: Difficulty | undefined): string {
+  return difficulty === undefined ? '' : ` (${DIFFICULTY_NAMES[difficulty]})`;
+}
+
 /**
  * A table row ready to draw: a trailing text every cell shares moves into the label ("Radius (yards)": 4, 5.3, …;
  * "Average Fire Damage (per second)") so the narrow columns hold only numbers; "%" stays in the cells.
  */
 export function tableRow(row: SkillTableRow): { label: string; cells: string[] } {
-  const label = rowLabel(row);
+  const label = `${rowLabel(row)}${difficultySuffix(row.difficulty)}`;
   const available = row.cells.filter((cell) => cell.unavailable !== true && cell.span !== '');
   const shared = available.every((cell) => cell.before.trim() !== '') ? sharedTrailing(available) : null;
   if (available.length === 0 || shared === null) return { label, cells: row.cells.map(cellText) };
@@ -220,7 +232,7 @@ export function headlineEntries(results: readonly SkillLineResult[], keys: reado
   return keys.flatMap((key) => {
     const result = results.find((entry) => entry.key === key);
     if (result === undefined || result.unavailable === true || result.text === '') return [];
-    const text = result.text.replace(/\s*\n\s*/g, ' ');
+    const text = `${result.text.replace(/\s*\n\s*/g, ' ')}${difficultySuffix(result.difficulty)}`;
     return [result.check === undefined ? { text } : { text, check: result.check }];
   });
 }
@@ -243,11 +255,13 @@ export function grantLevel(grant: Pick<SkillGrant, 'how' | 'level'>): number | n
 /** A "Granted by" row's values at the item's level */
 export interface GrantHeadline {
   readonly texts: readonly string[];
+  /** The same lines with their in-game check reasons */
+  readonly entries: readonly HeadlineEntry[];
   /** The texts use no hard points (items give none) and differ from the calculator's default hard points */
   readonly noHardPoints: boolean;
 }
 
-const NO_HEADLINE: GrantHeadline = { texts: [], noHardPoints: false };
+const NO_HEADLINE: GrantHeadline = { texts: [], entries: [], noHardPoints: false };
 
 /**
  * The headline lines (`keys`) at an item's skill level with the page's synergy points and character level, without
@@ -263,10 +277,11 @@ export function grantHeadline(
 ): GrantHeadline {
   if (keys.length === 0) return NO_HEADLINE;
   const at = (hardPoints: { hardPoints?: number }) =>
-    headlineTexts(evaluateSkill(record, source, defaultContext(record, { ...options, ...hardPoints, level })), keys);
-  const texts = at({ hardPoints: 0 });
-  const withDefault = at({});
-  return { texts, noHardPoints: texts.join('\n') !== withDefault.join('\n') };
+    headlineEntries(evaluateSkill(record, source, defaultContext(record, { ...options, ...hardPoints, level })), keys);
+  const entries = at({ hardPoints: 0 });
+  const texts = entries.map((entry) => entry.text);
+  const withDefault = at({}).map((entry) => entry.text);
+  return { texts, entries, noHardPoints: texts.join('\n') !== withDefault.join('\n') };
 }
 
 /** Each grant level's headline, every level evaluated once (many grants share a level) */

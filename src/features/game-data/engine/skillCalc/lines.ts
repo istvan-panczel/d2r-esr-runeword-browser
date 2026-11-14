@@ -44,6 +44,12 @@ export const LINE_TYPES: ReadonlySet<number> = new Set([74, 75, 76, 77, 79, 36, 
 export const ENGINE_LINE_TYPES: ReadonlySet<number> = new Set([31, 34, 56]);
 /** The difficulty of summon life values unless the caller picks one (the endgame) */
 export const DEFAULT_DIFFICULTY: Difficulty = 2;
+export const DIFFICULTY_NAMES: readonly ['Normal', 'Nightmare', 'Hell'] = ['Normal', 'Nightmare', 'Hell'];
+
+/** The line's value differs by difficulty (summon life of Bone Wall / Prison, Shadow Warrior / Master) */
+export function variesByDifficulty(line: SkillCalcLine): boolean {
+  return line.summonLife !== undefined && new Set(line.summonLife).size > 1;
+}
 /** Line functions that only print texts (no number) */
 export const TEXT_LINE_TYPES: ReadonlySet<number> = new Set([40, 18, 78, 25]);
 
@@ -72,6 +78,8 @@ export interface SkillLineResult {
   unavailable?: true;
   /** Not checked in game yet: why (SkillCalcLine.check) */
   check?: string;
+  /** The value differs by difficulty: the difficulty it is shown for (show it next to the value) */
+  difficulty?: Difficulty;
   /** The line scales with the character level / with the skill's own hard points (bundle flags) */
   readsCharLevel: boolean;
   readsHardPoints: boolean;
@@ -174,7 +182,7 @@ export function evaluateLine(line: SkillCalcLine, run: CalcRun): EvaluatedLine {
     unsupported: new Set(run.reads.unsupported),
     unknown: new Set(run.reads.unknown),
   };
-  const base = {
+  const base: Omit<SkillLineResult, 'text' | 'values' | 'before' | 'span' | 'after'> = {
     key: line.key,
     block: lineBlock(line.key),
     type: line.type,
@@ -183,6 +191,7 @@ export function evaluateLine(line: SkillCalcLine, run: CalcRun): EvaluatedLine {
     ...(line.check === undefined ? {} : { check: line.check }),
   };
   const difficulty = run.context.difficulty ?? DEFAULT_DIFFICULTY;
+  if (variesByDifficulty(line)) base.difficulty = difficulty;
   const marked = reads.unsupported.size > 0 || reads.random ? null : formatLine(line, run.source, va, vb, difficulty);
   if (marked === null) {
     return {

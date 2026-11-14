@@ -23,7 +23,7 @@
  */
 import type { SkillCalcBundle, SkillCalcSkill } from '../schema.ts';
 import { BARE_CHARACTER_STATS, createSource, type Difficulty, type SkillCalcContext, type SkillCalcSource } from './evaluate.ts';
-import { DEFAULT_DIFFICULTY, evaluateSkill, tooltipOrder, type SkillLineBlock, type SkillLineResult } from './lines.ts';
+import { DEFAULT_DIFFICULTY, evaluateSkill, tooltipOrder, variesByDifficulty, type SkillLineBlock, type SkillLineResult } from './lines.ts';
 
 export {
   evaluateSkill,
@@ -32,7 +32,9 @@ export {
   oneDecimal,
   summonLife,
   tooltipOrder,
+  variesByDifficulty,
   DEFAULT_DIFFICULTY,
+  DIFFICULTY_NAMES,
   ENGINE_LINE_TYPES,
   LINE_TYPES,
   TEXT_LINE_TYPES,
@@ -171,6 +173,8 @@ export interface SkillTableRow {
   readsHardPoints: boolean;
   /** Not checked in game yet: why */
   check?: string;
+  /** The values differ by difficulty: the one the cells are for (`options.difficulty`, default Hell) */
+  difficulty?: Difficulty;
 }
 
 /**
@@ -200,6 +204,7 @@ export function skillTable(
         readsCharLevel: line.ulvl === true,
         readsHardPoints: line.blvl === true,
         ...(line.check === undefined ? {} : { check: line.check }),
+        ...(variesByDifficulty(line) ? { difficulty: options.difficulty ?? DEFAULT_DIFFICULTY } : {}),
       },
     ];
   });

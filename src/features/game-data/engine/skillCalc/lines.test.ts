@@ -187,7 +187,11 @@ describe('summon life (line function 13)', () => {
   it('is the monstats life × (100 + calca) / 100 + calcb, in the context difficulty (Hell by default)', () => {
     expect(summonLife(20, 315, 0)).toBe(83);
     expect(summonLife(240, 0, 5)).toBe(245);
-    expect(life(1)).toMatchObject({ text: 'Life: 647', values: [647], check: 'Summon life' });
+    expect(life(1)).toMatchObject({ text: 'Life: 647', values: [647], check: 'Summon life', difficulty: 2 });
+    expect(life(1, 0)?.difficulty).toBe(0);
+    // a life that is the same in every difficulty names none
+    const same: SkillCalcSkill = { ...GOLEM, lines: [line('desc1', 13, { a: 16, ca: '0', summonLife: [5, 5, 5] })] };
+    expect(evaluateSkill(same, index, defaultContext(same, { level: 1 }))[0]?.difficulty).toBeUndefined();
     expect([0, 1, 2].map((difficulty) => life(10, difficulty as 0 | 1 | 2)?.text)).toEqual(['Life: 83', 'Life: 684', 'Life: 2685']);
     expect(DEFAULT_DIFFICULTY).toBe(2);
   });
