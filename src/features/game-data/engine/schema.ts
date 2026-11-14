@@ -716,8 +716,8 @@ export interface CubeMergedRow {
    * The output's skill lines taken out of its parentheses ("Level 10 Blessed Aim Aura When Equipped"), shown as item
    * lines (the skill peek links them); omitted when the output has none
    */
-  outputBonus?: string[];
-  /** The exact skills the `outputBonus` lines name (cubemain mod params), for the skill peek; omitted when none */
+  outputSkillLines?: string[];
+  /** The exact skills the `outputSkillLines` lines name (cubemain mod params), for the skill peek; omitted when none */
   outputSkills?: SkillHint[];
   variants: number;
   /**

@@ -73,10 +73,10 @@ export interface CubeContext {
   statIdsOf?: (property: string) => readonly number[];
   /**
    * Lower-case skill display names (skilldesc names), to move an output's skill lines out of its parentheses into
-   * `outputBonus` (splitSkillBonus); omitted: outputs stay one text
+   * `outputSkillLines` (splitSkillBonus); omitted: outputs stay one text
    */
   skillNames?: ReadonlySet<string>;
-  /** skills.txt row / name → `skill` id (`outputSkills`: the exact skills of the `outputBonus` lines); omitted: none */
+  /** skills.txt row / name → `skill` id (`outputSkills`: the exact skills of the `outputSkillLines` lines); omitted: none */
   skillIdOf?: SkillIdOf;
 }
 
@@ -703,7 +703,7 @@ export function buildCubeBundle(ctx: CubeContext): CubeBuildResult {
           group: id,
           inputs: variant.inputs,
           output: split?.output ?? variant.output,
-          ...(split === null ? {} : { outputBonus: split.bonus }),
+          ...(split === null ? {} : { outputSkillLines: split.bonus }),
           ...outputSkills(split === null ? [] : merged, ctx),
           variants: count,
           ...(levels.length === 0 ? {} : { outputLevel: levels.join(' / ') }),

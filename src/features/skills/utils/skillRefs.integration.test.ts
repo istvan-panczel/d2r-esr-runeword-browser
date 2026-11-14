@@ -111,8 +111,7 @@ describe('skill names on the HTM item pages (ESR 3.3.04 fixtures)', () => {
       rawTexts(gemword).map((line): Line => ({ line, item: { kind: 'gemword', name: gemword.name } }))
     );
     expect(count(gemwords)).toBe(1508);
-  }, // The gemwords parser is the suite's slowest (a known flake under load)
-  30_000);
+  }, 30_000); // The gemwords parser is the suite's slowest (a known flake under load)
 });
 
 describe('skill names in the game-data bundles', () => {
@@ -139,7 +138,7 @@ describe('skill names in the game-data bundles', () => {
   );
   const cube = bundle<CubeBundle>('cube');
   const cubeLines = [
-    ...cube.rows.flatMap((row) => (row.outputBonus ?? []).map((line): Line => ({ line, hints: row.outputSkills }))),
+    ...cube.rows.flatMap((row) => (row.outputSkillLines ?? []).map((line): Line => ({ line, hints: row.outputSkills }))),
     ...cube.recipes.flatMap((recipe) => recipe.outputs.flatMap((output) => output.bonus)).map((line): Line => ({ line })),
   ];
   const bestBase = bundle<TxtRunewordsBundle>('runewords').runewords.flatMap((runeword) =>
@@ -189,11 +188,13 @@ describe('skill names in the game-data bundles', () => {
     }
   });
 
-  it('splits the cube outputs with skill lines (outputBonus) and links them', () => {
-    const split = cube.rows.filter((row) => row.outputBonus !== undefined);
+  it('splits the cube outputs with skill lines (outputSkillLines) and links them', () => {
+    const split = cube.rows.filter((row) => row.outputSkillLines !== undefined);
     expect(split.length).toBe(19);
     // Raise Kor'nac has a skilldesc row (a skill line) but no skilldetails.json entry (no item grants it)
-    const plain = split.flatMap((row) => (row.outputBonus ?? []).filter((line) => linkedId(line, undefined, row.outputSkills) === null));
+    const plain = split.flatMap((row) =>
+      (row.outputSkillLines ?? []).filter((line) => linkedId(line, undefined, row.outputSkills) === null)
+    );
     expect(plain).toEqual(["+(10 to 20) to Raise Kor'nac"]);
   });
 
