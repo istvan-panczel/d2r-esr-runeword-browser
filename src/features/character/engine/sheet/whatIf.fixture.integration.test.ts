@@ -78,7 +78,7 @@ describe.skipIf(!existsSync(JAVAZON))('what if on Javazon with buffs cast on wea
   const casts = (sheet: typeof buffed) => sheet.buffs.map((buff) => [buff.name, buff.level, buff.castSet]);
 
   it('a what-if stat on top changes What changes by its own effect only; the swap casts stay', () => {
-    expect(buffed.life.value).toBe(2893);
+    expect(buffed.life.value).toBe(3462);
     const sheet = computeCharacterSheet(character, data, { buffs, whatIf: { stats: [{ stat: 'dexterity', value: 50 }] } });
     expect(casts(sheet)).toEqual(casts(buffed));
     const keys = whatIfChanges(buffed, sheet).numbers.map((entry) => entry.key);
@@ -87,15 +87,19 @@ describe.skipIf(!existsSync(JAVAZON))('what if on Javazon with buffs cast on wea
     expect(keys).not.toContain('mana');
   });
 
-  it('+1 to all skills as a what-if stat leaves them: oskills of another class get no +all skills', () => {
-    // Battle Orders 25 and Battle Command 20 come from Call to Arms on set II as oskills of a Barbarian skill
+  it('+1 to all skills as a what-if stat raises the swap casts too: oskills of another class get +all skills', () => {
+    // Battle Orders and Battle Command come from Call to Arms on set II as oskills of a Barbarian skill, + her all skills
     expect(casts(buffed)).toEqual([
-      ['Battle Orders', 25, 2],
-      ['Battle Command', 20, 2],
+      ['Battle Orders', 40, 2],
+      ['Battle Command', 35, 2],
     ]);
     const sheet = computeCharacterSheet(character, data, { buffs, whatIf: { stats: [{ stat: 'item_allskills', value: 1 }] } });
-    expect(casts(sheet)).toEqual(casts(buffed));
-    // Her own skills rise (life 2,893 → 2,897 through them), the swap casts do not
+    expect(casts(sheet)).toEqual([
+      ['Battle Orders', 41, 2],
+      ['Battle Command', 36, 2],
+    ]);
+    // Her own skills and the swap casts rise (life 3,462 → 3,500)
+    expect(sheet.life.value).toBe(3500);
     expect(whatIfChanges(buffed, sheet).numbers.find((entry) => entry.key === 'sk')).toMatchObject({ deltaText: '+1' });
   });
 });

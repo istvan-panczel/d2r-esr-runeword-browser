@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SKILL_LEVEL_CAP_TEXT } from '@/features/game-data/constants/levelCap';
 import type { SkillDetail } from '@/features/game-data/engine/schema';
 import { SkillPointsCounter } from '@/features/builds/components/SkillPointControls';
 import { LevelStepper } from '@/features/skills/components/LevelInput';
@@ -62,6 +63,7 @@ export function CharacterSkillTrees({ view, cls, hardPoints, levels, tabCounts, 
   const levelsOf = (skill: SkillDetail): SkillLevelsConfig => {
     const hard = hardOf(skill.id);
     const own = levelOf(skill.id);
+    const uncapped = levels.get(skill.id)?.uncapped?.level;
     const level = Math.max(1, Math.min(MAX_LEVEL, picked ?? own));
     return {
       state: { level, charLevel, synergy: synergy ?? hardPoints },
@@ -79,6 +81,7 @@ export function CharacterSkillTrees({ view, cls, hardPoints, levels, tabCounts, 
               <>
                 This character: level <span className="font-semibold text-foreground tabular-nums">{own}</span> = {hard} hard + {own - hard}{' '}
                 from bonuses
+                {uncapped !== undefined && <span title={SKILL_LEVEL_CAP_TEXT}> (the cap; {uncapped} in all)</span>}
               </>
             ) : (
               'Not learned by this character'

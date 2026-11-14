@@ -854,6 +854,7 @@ function skillLevelList(data: SheetData, c: Computed): SkillLevel[] {
           hard: state.hard,
           level: state.level,
           bonus: state.bonus,
+          ...(state.uncapped === undefined ? {} : { uncapped: state.uncapped }),
           status: 'verified' as const,
         };
       })

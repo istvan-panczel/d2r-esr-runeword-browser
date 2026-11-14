@@ -1,9 +1,15 @@
 /**
  * Skill levels and the skill stat columns (passive, item aura, buff), evaluated with the game-data formula evaluator.
  *
- * - Effective level of a class skill with hard points (or a +single-skill bonus): hard + all skills + class skills + tab
- *   + single skill, + oskills. A skill without either gets only oskills (item_nonclassskill). VERIFIED on the three
- *   ground-truth saves (skill-dependent numbers match); a single-skill bonus on a skill without hard points is INFERRED.
+ * - Effective level, as D2MOO SKILLS_GetBonusSkillLevel / SKILLS_GetSkillLevel add it up: a class skill the character
+ *   has (hard points, a +single-skill bonus or an oskill) gets hard + all skills + class skills + tab + element skills
+ *   (item_elemskill of its EType) + single skill + oskills, the oskills counting at most +3 on the character's own class
+ *   (OWN_CLASS_OSKILL_CAP; ESR's items add "oskill 3 + skill N" for more). Another class's skill or an item skill
+ *   (oskills only) gets oskills + all skills + element skills + single skill. The total is clamped to 0..GAME_LEVEL_CAP
+ *   (110, experience.txt MaxLvl). Hard points + all / class / tab / single are VERIFIED on the three ground-truth saves
+ *   (skill-dependent numbers match); the oskill cap, element skills, all skills on oskills and the clamp follow D2MOO
+ *   (INFERRED, no ground truth has them), as does a single-skill bonus on a skill without hard points. The skill
+ *   shrine's +2 (ESR: +2 / +4 / +6 by difficulty, shrine-rework.toml) is not counted: the sheet has no shrines.
  * - A passive skill (`passive` 1) gives its passivestat columns at its level only when it has a `passivestate`: Wisdom
  *   of Athulua has none and gives nothing (VERIFIED on Javazon).
  * - An item aura (item_aura, level = the stat's value) gives its aurastat columns evaluated on the current totals; its
@@ -15,6 +21,7 @@
  */
 import type { CharacterFile } from '../../parser/types';
 import { BASE_SKILLS, CalcRun } from '@/features/game-data/engine/skillCalc/evaluate';
+import { GAME_LEVEL_CAP } from '@/features/game-data/constants/levelCap';
 import type { CharSheetSkill } from '@/features/game-data/engine/schema';
 import { addStat, getStat, mergeInto, sumStat, type StatMap } from './statMap';
 import type { SheetData } from './sheetData';
@@ -23,7 +30,9 @@ export interface SkillState {
   id: number;
   hard: number;
   level: number;
-  bonus: { all?: number; cls?: number; tab?: number; single?: number; oskill?: number };
+  bonus: { all?: number; cls?: number; tab?: number; elem?: number; single?: number; oskill?: number };
+  /** What a game cap cut: the oskills before the own-class +3, the level before GAME_LEVEL_CAP; absent when none did */
+  uncapped?: { oskill?: number; level?: number };
 }
 
 export interface SkillLevels {
@@ -33,37 +42,52 @@ export interface SkillLevels {
   levelByName: Record<string, number>;
 }
 
+/** The most item_nonclassskill adds to a skill of the character's own class (D2MOO SKILLS_GetBonusSkillLevel) */
+export const OWN_CLASS_OSKILL_CAP = 3;
+
 const nonZero = (parts: SkillState['bonus']): SkillState['bonus'] =>
   Object.fromEntries(Object.entries(parts).filter(([, value]) => value !== 0));
+
+const sumParts = (parts: SkillState['bonus']): number => Object.values(parts).reduce((total, value) => total + value, 0);
+
+/** A skill's state from its hard points and bonus parts: the level clamped to 0..GAME_LEVEL_CAP, the caps recorded */
+function skillState(id: number, hard: number, parts: SkillState['bonus'], rawOskill: number): SkillState {
+  const total = hard + sumParts(parts);
+  const level = Math.min(GAME_LEVEL_CAP, Math.max(0, total));
+  const uncapped = {
+    ...(rawOskill !== (parts.oskill ?? 0) ? { oskill: rawOskill } : {}),
+    ...(total > GAME_LEVEL_CAP ? { level: total } : {}),
+  };
+  return { id, hard, level, bonus: nonZero(parts), ...(Object.keys(uncapped).length > 0 ? { uncapped } : {}) };
+}
 
 /** Effective skill levels from the summed stats (items, sets, auras, passives, buffs) */
 export function skillLevels(character: CharacterFile, data: SheetData, sum: StatMap): SkillLevels {
   const { stat } = data;
   const all = sumStat(sum, stat.item_allskills);
   const cls = getStat(sum, stat.item_addclassskills, character.classId);
+  const elemOf = (skill: CharSheetSkill | undefined) => (skill?.elem === undefined ? 0 : getStat(sum, stat.item_elemskill, skill.elem));
   const hardById = new Map(character.skills.map((skill) => [skill.skillId, skill.points]));
   const byId = new Map<number, SkillState>();
   for (const skill of data.classSkills(character.classId)) {
     const hard = hardById.get(skill.n) ?? 0;
     const single = getStat(sum, stat.item_singleskill, skill.n);
-    const oskill = getStat(sum, stat.item_nonclassskill, skill.n);
+    const rawOskill = getStat(sum, stat.item_nonclassskill, skill.n);
+    const oskill = Math.min(OWN_CLASS_OSKILL_CAP, rawOskill);
     const tab = skill.tab === undefined ? 0 : getStat(sum, stat.item_addskill_tab, (character.classId << 3) | (skill.tab - 1));
-    const known = hard > 0 || single > 0;
-    const level = known ? hard + all + cls + tab + single + oskill : oskill;
-    byId.set(skill.n, {
-      id: skill.n,
-      hard,
-      level: Math.max(0, level),
-      bonus: nonZero(known ? { all, cls, tab, single, oskill } : { oskill }),
-    });
+    // In the character's skill list: learned, or added by an item (a single-skill bonus INFERRED, an oskill as D2MOO)
+    const known = hard > 0 || single > 0 || rawOskill > 0;
+    const parts = known ? { all, cls, tab, elem: elemOf(skill), single, oskill } : {};
+    byId.set(skill.n, skillState(skill.n, hard, parts, known ? rawOskill : 0));
   }
   // The skills every character has (Attack, Kick, Throw …): level 1
   for (const skill of data.bundle.skills)
     if (skill.cls === undefined && BASE_SKILLS.has(skill.row.id)) byId.set(skill.n, { id: skill.n, hard: 0, level: 1, bonus: {} });
-  // Oskills of other classes and item skills
+  // Oskills of other classes and item skills: no class or tab bonus, no oskill cap
   for (const [id, value] of sum.get(stat.item_nonclassskill) ?? []) {
     if (byId.has(id) || value <= 0) continue;
-    byId.set(id, { id, hard: 0, level: value, bonus: { oskill: value } });
+    const parts = { all, elem: elemOf(data.skill(id)), single: getStat(sum, stat.item_singleskill, id), oskill: value };
+    byId.set(id, skillState(id, 0, parts, value));
   }
   const hardByName: Record<string, number> = {};
   const levelByName: Record<string, number> = {};
