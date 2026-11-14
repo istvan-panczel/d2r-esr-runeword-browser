@@ -20,6 +20,7 @@
  * `unavailable` marks a value that reached a formula the calculator refuses for this input (never show a number then).
  */
 import type { SkillCalcBundle, SkillCalcSkill } from '../schema.ts';
+import { GAME_LEVEL_CAP } from '../../constants/levelCap.ts';
 import { createSource, type SkillCalcContext, type SkillCalcSource } from './evaluate.ts';
 import { evaluateSkill, tooltipOrder, type SkillLineBlock, type SkillLineResult } from './lines.ts';
 
@@ -49,12 +50,12 @@ export type { CalcReads, SkillCalcContext, SkillCalcSource } from './evaluate.ts
 export { compileCalc, formatCalc, parseCalc } from './parse.ts';
 export type { CalcNode, CompiledCalc } from './parse.ts';
 
-/** The highest skill and character level the calculator offers (the owner's "theoretical max") */
-export const MAX_LEVEL = 110;
-/** Character level used for lines that scale with it, unless the user sets one */
-export const DEFAULT_CHAR_LEVEL = 110;
-/** The compact table's columns */
-export const DEFAULT_TABLE_LEVELS: readonly number[] = [1, 20, 30, 50, 110];
+/** The highest skill and character level the calculator offers: the game's level cap (experience.txt MaxLvl) */
+export const MAX_LEVEL = GAME_LEVEL_CAP;
+/** Character level used for lines that scale with it, unless the user sets one (the cap) */
+export const DEFAULT_CHAR_LEVEL = GAME_LEVEL_CAP;
+/** The compact table's columns (the last is the cap) */
+export const DEFAULT_TABLE_LEVELS: readonly number[] = [1, 20, 30, 50, GAME_LEVEL_CAP];
 /** Hard points a synergy gets in the "max synergies" state when its row has no maxlvl */
 const DEFAULT_SYNERGY_POINTS = 20;
 

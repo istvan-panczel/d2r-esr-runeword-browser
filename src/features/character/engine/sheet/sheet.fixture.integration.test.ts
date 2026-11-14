@@ -384,6 +384,23 @@ describe.skipIf(!existsSync(DUDU))('computed sheet: a buff cross-check (no buffe
   });
 });
 
+const SPIN_1108 = resolve(FIXTURES, 'SpinToWin.d2s');
+
+describe.skipIf(!existsSync(SPIN_1108))('computed sheet: SpinToWin 2026-11-08 (in-game Hell screen, unbuffed)', () => {
+  it('gives another class’s oskill +all skills: Weapon Mastery (oskill +10, +9 all skills) at 19, attack rating 67,831', () => {
+    const characterData = createCharacterData(JSON.parse(readFileSync(STASH, 'utf-8')) as StashBundle);
+    const sheet = computeCharacterSheet(parseCharacter(new Uint8Array(readFileSync(SPIN_1108)), characterData), data);
+    // Weapon Mastery is an Assassin passive: without +all skills on the oskill it is level 10 and Frenzy reads 65,606
+    expect(sheet.skills.levels.find((skill) => skill.name === 'Weapon Mastery')).toMatchObject({
+      hard: 0,
+      level: 19,
+      bonus: { all: 9, oskill: 10 },
+    });
+    expect(sheet.skills.all.value).toBe(9);
+    expect(sheet.attackRating.hands.find((hand) => hand.name === 'Frenzy')?.mainHand).toBe(67831);
+  });
+});
+
 const REVIEW = ['PhysMagicBowazo', 'EleBowazon', 'Dudu', 'ZealoProcadin'] as const;
 
 describe.skipIf(!REVIEW.every((name) => existsSync(resolve(FIXTURES, `${name}.d2s`))))(
@@ -394,11 +411,12 @@ describe.skipIf(!REVIEW.every((name) => existsSync(resolve(FIXTURES, `${name}.d2
       parseCharacter(new Uint8Array(readFileSync(resolve(FIXTURES, `${name}.d2s`))), characterData);
 
     it('PhysMagicBowazo (bow + magic quiver): the quiver’s 29 IAS counts, no off-hand line', () => {
+      // Strafe: 11 hard points + an oskill +20 that counts +3 on her own class (level 14; 3,669 when it counted in full)
       const sheet = computeCharacterSheet(load('PhysMagicBowazo'), data);
       expect(sheet.speed.attack.value).toBe(88);
       expect(sheet.offense.offHand).toBeNull();
       expect(sheet.attackRating.hands.map((hand) => [hand.name, hand.mainHand, hand.offHand])).toEqual([
-        ['Strafe', 3669, null],
+        ['Strafe', 2251, null],
         ['Multiple Shot', 1417, null],
       ]);
     });
@@ -517,27 +535,30 @@ describe.skipIf(allSaves.length === 0)('computed sheet: buffs cast on the other 
     expect(sheet.buffs.some((entry) => entry.castSet !== undefined)).toBe(true);
   });
 
-  it.skipIf(!present)('Javazon: Call to Arms on set II gives Battle Orders 25 and Battle Command 20 (the set in hand has neither)', () => {
+  it.skipIf(!present)('Javazon: Call to Arms on set II gives Battle Orders 36 and Battle Command 31 (the set in hand has neither)', () => {
+    // Call to Arms' oskills (+25 Battle Orders, +20 Battle Command) are another class's skills: her +11 all skills on set II
+    // add to them (D2MOO SKILLS_GetBonusSkillLevel; the CTA cast order Battle Command → Battle Orders), no oskill cap
     const character = load(`ground-truth/${PAIRS.Javazon}/Javazon.d2s`);
     const swapped = listAvailableBuffs(character, data)
       .filter((buff) => buff.castSet !== undefined)
       .map((buff) => [buff.name, buff.level, buff.castSet]);
     expect(swapped).toEqual([
-      ['Battle Command', 20, 2],
-      ['Battle Orders', 25, 2],
+      ['Battle Command', 31, 2],
+      ['Battle Orders', 36, 2],
       ['Eagle Eye', 12, 2],
     ]);
     const plain = computeCharacterSheet(character, data);
     const sheet = computeCharacterSheet(character, data, { buffs: [{ skillId: 570 }, { skillId: 582 }] });
+    // Battle Command raises itself (31 → 35) and Battle Orders (36 → 40) on set II
     expect(sheet.buffs.map((buff) => [buff.name, buff.level, buff.castSet])).toEqual([
-      ['Battle Orders', 25, 2],
-      ['Battle Command', 20, 2],
+      ['Battle Orders', 40, 2],
+      ['Battle Command', 35, 2],
     ]);
-    // Battle Command’s +3 skills (skill-based vitality and the Kill Ledger aura add a little), Battle Orders’ 107% life, mana and stamina: the predictions
+    // Battle Command’s +4 skills (skill-based vitality and the Kill Ledger aura add a little), Battle Orders’ life, mana and stamina %: the predictions
     // for the in-game check
-    expect(sheet.skills.all.value).toBe(plain.skills.all.value + 3);
+    expect(sheet.skills.all.value).toBe(plain.skills.all.value + 4);
     expect([plain.life.value, plain.mana.value, plain.stamina.value]).toEqual([1550, 234, 813]);
-    expect([sheet.life.value, sheet.mana.value, sheet.stamina.value]).toEqual([2893, 462, 1578]);
+    expect([sheet.life.value, sheet.mana.value, sheet.stamina.value]).toEqual([3462, 558, 1902]);
     expect(sheet.life.status).toBe('unverified');
     expect(unflaggedChanges(plain, sheet)).toEqual([]);
   });

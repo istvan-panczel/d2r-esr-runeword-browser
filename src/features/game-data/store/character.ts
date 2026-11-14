@@ -1,4 +1,5 @@
 import { isClassCode } from '../engine/schema';
+import { GAME_LEVEL_CAP } from '../constants/levelCap';
 import type { Character } from '../engine/bestBase';
 
 export type { Character };
@@ -6,8 +7,8 @@ export type { Character };
 /** localStorage key of the persisted character (Best Base page). */
 export const CHARACTER_STORAGE_KEY = 'gameData.character';
 
-/** Character level 1–110: ESR raises the cap to 110 (skills.json `maxLevel`; runtimeConstants.test.ts pins it). */
-export const CHARACTER_LEVEL_RANGE = { min: 1, max: 110 } as const;
+/** Character level 1–110: ESR raises the cap to 110 (GAME_LEVEL_CAP, skills.json `maxLevel`). */
+export const CHARACTER_LEVEL_RANGE = { min: 1, max: GAME_LEVEL_CAP } as const;
 export const CHARACTER_STAT_RANGE = { min: 0, max: 999 } as const;
 
 export const DEFAULT_CHARACTER: Character = { cls: 'any', level: CHARACTER_LEVEL_RANGE.max, str: 100, dex: 100 };

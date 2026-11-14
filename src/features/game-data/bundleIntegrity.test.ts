@@ -2384,3 +2384,22 @@ describe('committed charsheet bundle: ascendancies (ESR 3.3.04, celestialrayone.
     expect([...named].sort((a, b) => a - b)).toEqual(auras.filter((id) => id !== 1520));
   });
 });
+
+// --- charsheet.json element skills ----------------------------------------------------------------------------------
+
+describe('committed charsheet bundle: element ids (item_elemskill params)', () => {
+  const { skills: sheetSkills } = JSON.parse(charSheetText) as CharSheetBundle;
+  /** properties.txt fireskill / lightningskill / magicskill / coldskill / poisonskill: item_elemskill val 1..5 */
+  const ELEMENT_IDS: Readonly<Partial<Record<string, number>>> = { Fire: 1, Lightning: 2, Magic: 3, Cold: 4, Poison: 5 };
+
+  it('gives every sheet skill the element id of its skilldetails.json element (none for Stun or no element)', () => {
+    const elementOf = new Map(skillDetails.skills.map((skill) => [skill.id, skill.element]));
+    const checked = sheetSkills.filter((skill) => elementOf.has(skill.row.id));
+    expect(checked.length).toBeGreaterThan(200);
+    for (const skill of checked) {
+      const element = elementOf.get(skill.row.id);
+      expect(skill.elem, `${skill.row.id} (${element ?? 'no element'})`).toBe(element === undefined ? undefined : ELEMENT_IDS[element]);
+    }
+    expect(sheetSkills.find((skill) => skill.row.id === 'Fire Ball')?.elem).toBe(1);
+  });
+});

@@ -2593,6 +2593,11 @@ export interface CharSheetSkill {
   cls?: number;
   /** Skill tab 1-3 (skilldesc SkillPage) of a class skill */
   tab?: number;
+  /**
+   * skills.txt `EType` as the engine's element id (1 fire, 2 lightning, 3 magic, 4 cold, 5 poison): the param of the
+   * item_elemskill stat ("+2 to Fire Skills") that raises the skill's level; omitted for other skills
+   */
+  elem?: number;
   /** The skill's `aurastate` is a states.txt `transform` state: a shape-shift (one form at a time) */
   shapeshift?: true;
   /**

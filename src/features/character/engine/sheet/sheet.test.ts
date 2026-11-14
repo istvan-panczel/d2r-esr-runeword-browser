@@ -396,8 +396,79 @@ describe('computeCharacterSheet: skills, passives, auras', () => {
     const levels = computeCharacterSheet(character, data).skills.levels;
     expect(levels.find((skill) => skill.skillId === 570)).toMatchObject({ hard: 1, level: 4, bonus: { all: 2, cls: 1 } });
     expect(levels.find((skill) => skill.skillId === 574)).toBeUndefined();
-    expect(levels.find((skill) => skill.skillId === 582)).toMatchObject({ hard: 0, level: 3, bonus: { oskill: 3 } });
-    expect(levels.find((skill) => skill.skillId === 479)).toMatchObject({ level: 1 });
+    // An oskill of her own class puts Battle Command in the skill list: the other bonuses count too (D2MOO)
+    expect(levels.find((skill) => skill.skillId === 582)).toMatchObject({ hard: 0, level: 6, bonus: { all: 2, cls: 1, oskill: 3 } });
+    // Another class's oskill (Teleport): + all skills, no class skills
+    expect(levels.find((skill) => skill.skillId === 479)).toMatchObject({ level: 3, bonus: { all: 2, oskill: 1 } });
+  });
+
+  describe('skill level caps and element skills (D2MOO SKILLS_GetBonusSkillLevel / SKILLS_GetSkillLevel)', () => {
+    const SORCERESS = 1;
+    const FIRE_BALL = 465;
+    const BLIZZARD = 463;
+    const ENERGY_SHIELD = 469;
+    const BATTLE_ORDERS = 570;
+    const sorceress = (skills: Record<number, number>, specs: Parameters<typeof item>[2]) =>
+      computeCharacterSheet(testCharacter({ classId: SORCERESS, skills, items: [item('cap', equipped('head'), specs)] }), data).skills
+        .levels;
+    const levelOf = (levels: ReturnType<typeof sorceress>, id: number) => levels.find((skill) => skill.skillId === id);
+
+    it('counts an oskill at most +3 on a skill of her own class', () => {
+      const levels = sorceress({ [ENERGY_SHIELD]: 10 }, [['item_nonclassskill', ENERGY_SHIELD, 5]]);
+      expect(levelOf(levels, ENERGY_SHIELD)).toMatchObject({ hard: 10, level: 13, bonus: { oskill: 3 }, uncapped: { oskill: 5 } });
+    });
+
+    it('marks a level that rests on an inferred rule (cap, element, own class without points) as inferred', () => {
+      const levels = sorceress({ [ENERGY_SHIELD]: 10, [BLIZZARD]: 1 }, [
+        ['item_nonclassskill', ENERGY_SHIELD, 5],
+        ['item_nonclassskill', FIRE_BALL, 1],
+        ['item_nonclassskill', BATTLE_ORDERS, 2],
+        ['item_allskills', 1],
+      ]);
+      expect(levelOf(levels, ENERGY_SHIELD)?.status).toBe('inferred');
+      expect(levelOf(levels, FIRE_BALL)).toMatchObject({ hard: 0, level: 2, status: 'inferred' });
+      // VERIFIED: hard points + all skills, and another class's oskill + all skills (SpinToWin 2026-11-08)
+      expect(levelOf(levels, BLIZZARD)?.status).toBe('verified');
+      expect(levelOf(levels, BATTLE_ORDERS)).toMatchObject({ level: 3, status: 'verified' });
+    });
+
+    it('gives the "oskill 3 + skill N" pattern its whole bonus (Soul Stealer: oskill Energy Shield 3 + Energy Shield 47)', () => {
+      const levels = sorceress({ [ENERGY_SHIELD]: 20 }, [
+        ['item_nonclassskill', ENERGY_SHIELD, 3],
+        ['item_singleskill', ENERGY_SHIELD, 47],
+      ]);
+      const state = levelOf(levels, ENERGY_SHIELD);
+      expect(state).toMatchObject({ hard: 20, level: 70, bonus: { single: 47, oskill: 3 } });
+      expect(state?.uncapped).toBeUndefined();
+    });
+
+    it('does not cap an oskill of another class (Battle Orders +5 with +2 all skills: 7)', () => {
+      const levels = sorceress({}, [
+        ['item_nonclassskill', BATTLE_ORDERS, 5],
+        ['item_allskills', 2],
+      ]);
+      expect(levelOf(levels, BATTLE_ORDERS)).toMatchObject({ hard: 0, level: 7, bonus: { all: 2, oskill: 5 } });
+      expect(levelOf(levels, BATTLE_ORDERS)?.uncapped).toBeUndefined();
+    });
+
+    it('adds +fire skills (item_elemskill 1) to fire skills only', () => {
+      const levels = sorceress({ [FIRE_BALL]: 1, [BLIZZARD]: 1 }, [['item_elemskill', 1, 2]]);
+      expect(levelOf(levels, FIRE_BALL)).toMatchObject({ level: 3, bonus: { elem: 2 } });
+      expect(levelOf(levels, BLIZZARD)).toMatchObject({ level: 1, bonus: {} });
+    });
+
+    it('clamps the level at the game cap, 110 (hard points + every bonus)', () => {
+      const levels = sorceress({ [ENERGY_SHIELD]: 20 }, [
+        ['item_singleskill', ENERGY_SHIELD, 90],
+        ['item_allskills', 5],
+      ]);
+      expect(levelOf(levels, ENERGY_SHIELD)).toMatchObject({
+        hard: 20,
+        level: 110,
+        bonus: { all: 5, single: 90 },
+        uncapped: { level: 115 },
+      });
+    });
   });
 
   it('gives a passive with a passivestate its stats, and one without none (Wisdom of Athulua)', () => {

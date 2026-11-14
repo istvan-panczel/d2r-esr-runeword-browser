@@ -95,7 +95,7 @@ function HardPointsTable({ rows, levelOf }: { readonly rows: readonly PointsRow[
         <tbody>
           {rows.map((row) => {
             const level = levelOf?.(row.id);
-            const parts = level === undefined ? '' : bonusPartsText(level.parts);
+            const parts = level === undefined ? '' : bonusPartsText(level.parts, level.uncapped);
             return (
               <tr key={row.id} className="border-t">
                 <td className="py-1 pr-3">

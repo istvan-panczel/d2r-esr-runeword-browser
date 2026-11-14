@@ -37,7 +37,7 @@ import { consumedStats, unappliedOps } from './consumed';
 import { formOf, formProblem, handFormProblem, type Form } from './forms';
 import { castOnSwap, otherWeaponSet, weaponSetName, weaponSetOf } from './otherSet';
 import { BASE_SUFFIX, type SheetData } from './sheetData';
-import { auraStats, buffStats, passiveStats, skillLevels, skillToHit, type EvalContext, type SkillLevels } from './skills';
+import { auraStats, buffStats, levelIsInferred, passiveStats, skillLevels, skillToHit, type EvalContext, type SkillLevels } from './skills';
 import { addStat, entryOf, getStat, mergeInto, sameStats, sumStat, type Contribution, type StatMap } from './statMap';
 import { hasWhatIf, NO_WHAT_IF, whatIfContribution, withWhatIfAuras, type AuraGrant } from './whatIf';
 import type {
@@ -839,7 +839,7 @@ function facts(character: CharacterFile, data: SheetData, c: Computed): SheetFac
   };
 }
 
-function skillLevelList(data: SheetData, c: Computed): SkillLevel[] {
+function skillLevelList(character: CharacterFile, data: SheetData, c: Computed): SkillLevel[] {
   return (
     [...c.levels.byId.values()]
       // Attack, Kick, Throw … (level 1 for everyone) only when something raises them
@@ -854,7 +854,8 @@ function skillLevelList(data: SheetData, c: Computed): SkillLevel[] {
           hard: state.hard,
           level: state.level,
           bonus: state.bonus,
-          status: 'verified' as const,
+          ...(state.uncapped === undefined ? {} : { uncapped: state.uncapped }),
+          status: levelIsInferred(state, cls !== undefined && cls === character.classId) ? ('inferred' as const) : ('verified' as const),
         };
       })
   );
@@ -1007,7 +1008,7 @@ function sheetOf(character: CharacterFile, data: SheetData, c: Computed, difficu
     skills: {
       all: plain(data, c, 'item_allskills'),
       cls: value(getStat(c.derived.total, stat.item_addclassskills, character.classId), [], 'verified'),
-      levels: skillLevelList(data, c),
+      levels: skillLevelList(character, data, c),
     },
     defenseChances: {
       dodge: capped('passive_dodge', cap?.dodge),

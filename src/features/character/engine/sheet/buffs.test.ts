@@ -347,10 +347,10 @@ describe('buffs cast on the other weapon set (swap, cast, swap back)', () => {
         ['item_nonclassskill', BATTLE_COMMAND, 5],
       ]),
     ]);
-    // A Sorceress with oskills only: Battle Command's +all skills does not raise an oskill of another class
+    // A Sorceress with oskills only: Battle Command's +1 all skills raises the oskills of another class too (D2MOO)
     const sorc = computeCharacterSheet(character, data, { buffs: [{ skillId: BATTLE_ORDERS }, { skillId: BATTLE_COMMAND }] });
-    expect(levelOf(sorc, BATTLE_ORDERS)).toMatchObject({ level: 5, castSet: 2 });
-    expect(levelOf(sorc, BATTLE_COMMAND)).toMatchObject({ level: 5, castSet: 2 });
+    expect(levelOf(sorc, BATTLE_ORDERS)).toMatchObject({ level: 6, castSet: 2 });
+    expect(levelOf(sorc, BATTLE_COMMAND)).toMatchObject({ level: 6, castSet: 2 });
     expect(sorc.skills.all.value).toBeGreaterThan(0);
 
     // A Barbarian with points: on set II Battle Command raises itself and Battle Orders, and the set in hand gets both

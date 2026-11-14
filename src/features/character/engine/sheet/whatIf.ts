@@ -14,6 +14,7 @@
  * Also the pure lists for the pickers: the stats that can be added (the ones the sheet applies, grouped, labelled as an
  * item tooltip words them) and the skills (every class's, and the item-only auras that change a sheet number).
  */
+import { GAME_LEVEL_CAP } from '@/features/game-data/constants/levelCap';
 import type { CharSheetSkill } from '@/features/game-data/engine/schema';
 import { affectsOwner } from '@/features/game-data/engine/skillEffects';
 import { statLines } from '@/features/stash/engine/items/itemText';
@@ -43,8 +44,8 @@ const FALLBACK_LABELS: ReadonlyMap<string, (value: string) => string> = new Map(
 /** No entry list: the sheet without what-if entries */
 export const NO_WHAT_IF: WhatIfEntries = {};
 
-/** The highest level a what-if skill can be given (the buff stepper's) */
-export const WHAT_IF_MAX_LEVEL = 99;
+/** The highest level a what-if skill can be given: the game's skill level cap, as the buff stepper's */
+export const WHAT_IF_MAX_LEVEL = GAME_LEVEL_CAP;
 /** The largest stat value a what-if entry can carry, either sign */
 export const WHAT_IF_MAX_VALUE = 100_000;
 

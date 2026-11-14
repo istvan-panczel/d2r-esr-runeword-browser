@@ -1,3 +1,5 @@
+import { GAME_LEVEL_CAP } from '@/features/game-data/constants/levelCap';
+
 // The 8 Diablo 2 Resurrected classes playable in ESR (see FEATURE-BUILD-SHARING.md).
 export const CHARACTER_CLASSES = ['Amazon', 'Necromancer', 'Barbarian', 'Sorceress', 'Paladin', 'Druid', 'Assassin', 'Warlock'] as const;
 export type CharacterClass = (typeof CHARACTER_CLASSES)[number];
@@ -17,8 +19,8 @@ export const SKILLS_MAX_LENGTH = 2000;
 /** Max length of a per-item crafting/corruption note (stored inside build_data JSONB). */
 export const ITEM_NOTE_MAX_LENGTH = 500;
 
-/** Highest character level (ESR's cap; skills.json also carries it as `maxLevel`, experience.txt MaxLvl). */
-export const LEVEL_MAX = 110;
+/** Highest character level (ESR's cap, experience.txt MaxLvl: GAME_LEVEL_CAP; skills.json carries it as `maxLevel`). */
+export const LEVEL_MAX = GAME_LEVEL_CAP;
 /** Most points stored on one skill in `build_data.skillPoints` (validator cap; the game's own cap is the skill's maxLevel). */
 export const SKILL_POINTS_MAX = 99;
 /** Most entries kept in `build_data.skillPoints` (a class tree has 35 skills; leaves room for another class's leftovers). */

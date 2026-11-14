@@ -43,6 +43,7 @@ const KNOWN_STATS = [
   'item_addskill_tab',
   'item_singleskill',
   'item_nonclassskill',
+  'item_elemskill',
   'item_aura',
   'armorclass',
   'item_armor_percent',
