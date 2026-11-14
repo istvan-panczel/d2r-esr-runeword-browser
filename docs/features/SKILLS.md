@@ -8,8 +8,10 @@ fields, synergies and the uniques, set items and runewords that grant it (`/skil
 - Browse the 8 class trees (Amazon … Warlock) as the in-game grid: 3 tabs of 6 rows × 3 columns
 - See what a skill does (description text, fixed values), its mana cost, level requirements, prerequisites and
   synergies
-- Answer "which item gives me this skill?": every unique, set item and runeword that grants it, and how (usable
-  skill, +levels, aura, charges, chance to cast on …), linked to that item's page
+- Answer "which item gives me this skill?": every unique, set item, runeword, set bonus, affix, cube recipe,
+  ascendancy tier, mercenary, perk and scroll that grants it, and how (usable skill, +levels, aura, charges, chance to
+  cast on …, hidden), linked to that source's page; the random skill properties of the class; the hidden item powers
+  its formulas read ("Modified by")
 - Look up skills no class has: procs and item-only spells such as Rift Shot, Fire Surge or Mythical Decrepify
 - Search every skill by name; share a view by URL
 - Point to the official Frame Table (`FRAME_TABLE_URL` in `navConfig.ts`, `ias-calculator.html`; also an `OFFICIAL_LINKS`
@@ -39,14 +41,31 @@ detail card.
 
 ### skilldetails.json
 
-`SkillDetailsBundle` (`engine/schema.ts`): `items` (the granting items, `{ kind, name }`, sorted by kind and name;
-same-name rows such as the 20 Ember of Creation variants share one entry) and `skills`:
+`SkillDetailsBundle` (`engine/schema.ts`): `items` (the grant sources, `{ kind, name, detail?, href? }`, sorted by kind
+and name; same-name rows such as the 20 Ember of Creation variants, or the tiers of an affix, share one entry),
+`skills`, `randomGrants` and `powers` (both below):
 
-- **Which skills**: every class skill of the trees (skills.txt `charclass` set, a skilldesc row on page 1..3), in class /
-  tab / row / column order, then the **item skills**: skills.txt rows without a `charclass` that have a skilldesc row
-  and that at least one item grants. ESR 3.3: 280 + 185 = 465.
+- **Which skills** (scope: everything a player can get, owner 2026-11-14): every class skill of the trees (skills.txt
+  `charclass` set, a skilldesc row on page 1..3), in class / tab / row / column order, then every **class-less** row
+  that a source grants **visibly** (not only through a hidden property or a random skill range), by name. ESR 3.3.04:
+  280 + 217 = 497 (212 item skills, 3 basic, 2 mercenary). A row without a skilldesc row or name string is named by its
+  skills.txt id with `internalName: true` (the Alien Artefacts 1–5 and Redemption Buff; the page labels it "internal
+  name"). A row whose id says DEFUNCT is never listed (a grant of one is a warning). The 2026-11 additions: the set-wide
+  bonus skills (Judgement Proc, Freezing Claws Proc, Fury of Creation, Arcane Poison Nova, Cold Enhanced Fury), the
+  ascendancy tier 5 skills (Annihilation, Scurry, Life Pact, Ravage), Venom Veil, Wind Walk and Poison Enhanced Axe
+  (affixes, anointments), Raise Kor'nac (cube), Guardian Angel's four Resist Shrines (a random pool), Redemption Buff,
+  Mass Dig (archaeology perk), the five Alien Artefacts (skill scrolls), Kick / Throw / Unsummon and the two mercenary
+  copies.
+- **origin**: omitted for item skills; `basic` (charstats.txt Skill 1..10 that every class row lists: Kick, Throw,
+  Unsummon; the scroll / tome skills and Move Only are plumbing, `BASIC_PLUMBING`: a scroll item casts them, Move Only is
+  a movement mode; Attack is no charstats skill and stays out), `mercenary` (a row only hireling.txt grants: Conduit
+  Hireling, Whirlpool Hireling).
+- **variantOf**: a class-less entry that shares its skilldesc row (name, icon, texts) with a class skill: the mercenary
+  copies and the item copies (Conduit Proc, Holy Bolt Weapon Damage, Shout Aura, …; 23 in ESR 3.3.04). mercenaries.json
+  is built without the mercenary copies, so the Mercenaries page keeps showing the class skill for the page's "Conduit".
 - **Scalars**: `reqLevel` (`reqlevel`), `maxLevel` (`maxlvl`), `reqSkills` (`reqskill1..3`), `type` (`aura` column = 1 →
-  aura, else `passive` = 1 → passive), `element` (`EType` as a label: fire → Fire, ltng → Lightning, …), `mana`
+  aura, else `passive` = 1 → passive; a row with both flags is a passive when only its passive columns are filled:
+  Combat Mastery's passivestat1-2 are its damage and attack speed, so it is a passive, `skillType`), `element` (`EType` as a label: fire → Fire, ltng → Lightning, …), `mana`
   = `[mana, lvlmana] × 2^manashift / 256` (cost at level 1 and per extra level; Fire Bolt 8 / 2 / shift 6 → 2 + 0.5 per
   level). `minmana` and calc-modified costs (`usmc`) are not applied.
 - **Text**: `name` = skilldesc `str name`, `description` = `str long` split into lines (`str short` is identical for
@@ -62,8 +81,16 @@ same-name rows such as the 20 Ember of Creation variants share one entry) and `s
   skillcalc.json loads (pinned in `bundleIntegrity.test.ts`).
 - **synergies**: dsc3 lines after the `Sksyn` header ("%s Receives Bonuses From:"): textb is the synergy skill's name,
   texta the bonus format ("%s: %+d%% Fire Damage per Level"); `text` is the format without the name, with constants /
-  params filled in and `?` for formulas ("+12% Fire Damage per Level", "+?% …"). `id` links to the skill when the name
-  resolves (same class first) and differs from the name; the page links `id ?? name` when the bundle has that skill
+  params filled in and `?` for formulas ("+12% Fire Damage per Level", "+?% …"). Line function 79 prints calca / calcb:
+  Hex: Bane's "Eldritch Blast: Hex Duration +%d seconds per level" (par9 10 / 25 frames) reads "+0.4 seconds" (until
+  2026-11 "+10"). A dsc3 text "A, B, C: bonus" without textb lists several synergies with one bonus (`splitSynergyList`):
+  Zeal's "Crucify, Vengeance, Judgement: +15% Attack Rating per Level", Corpse Explosion's "Bone Spear, Spirit, Wave,
+  Prison, Mastery" (a part that is no skill takes the first name's leading words: Bone Spirit, …), Sanctuary's two-line
+  "Zeal, Crucify, Vengeance, Judgement,\nHoly Rain, Trinity: …" (read bottom-up, joined); each name is its own entry,
+  so the calculator lists them as synergies (they were `unlistedSynergies` before). `id` links to the skill when the name
+  resolves (class skills first: same class, then any class skill, then an item skill, as the combo names; until 2026-11
+  an item skill's synergy "Holy Bolt" linked the item skill Holy Bolt Weapon Damage, whose points its formula never
+  reads) and differs from the name; the page links `id ?? name` when the bundle has that skill
   ("Any Other Curse" and "All sentries" stay plain text). A dsc3 line that is just a skill name is a synergy without a
   bonus. The old synergy layouts are synergies too, with texta = the skill name and textb the bonus: line function 63
   ("Fists of Fire: +6% All Damage per Level", Phoenix Strike), 67 ("Lycanthropy: +1 Second per Level", Feral Rage, Maul,
@@ -80,7 +107,11 @@ same-name rows such as the 20 Ember of Creation variants share one entry) and `s
   (`COMBO_GROUPS`: "All Elemental Armors" → Fire / Shiver / Shock Armor, Fanatic Swing); "Any Finishing Move" (Blade
   Nova) stays as written without an id: its formula, `((skill('Dragon Tail'.blvl)==20)+(skill('Iaigiri'.blvl)==20)+
 (skill('Dragon Talon'.blvl)==20)*(skill('Blade Nova'.blvl)==20))>0`, does not match the text (Dragon Tail or Iaigiri
-  at 20 alone would do; the multiplication only binds Dragon Talon to Blade Nova). One text can hold two conditions (Fanatic Swing); a skill can have two texts (Meteor Shower,
+  at 20 alone would do; the multiplication only binds Dragon Talon to Blade Nova). Such a bonus carries `formula:
+{ calc, anyOf }`: the skills.txt calc as written (`calc4: …`) and its groups (`readComboFormula`: a sum of products of
+  `skill('X'.blvl)==N` tests; any group with every skill at the level switches it on). The builds' combo status follows
+  `anyOf` (Dragon Tail 20 alone: active, "by the skill's formula"); the text stays as the game shows it, and the `calc`
+  is there for a later "the tooltip says X, the formula Y" note. One text can hold two conditions (Fanatic Swing); a skill can have two texts (Meteor Shower,
   Overwhelm, Storm of the Old Gods, Dragon Fury, Execute, Blade Nova). ESR 3.3: 63 bonuses on 56 skills (two are the
   item skills Maelstrom Cascade Proc and Reap Souls Proc, which share the class skill's skilldesc row). **What "have 20
   levels" means**: ESR's formulas test the sum of both skills' hard points, `(skill('Splintering Javelin'.blvl)+
@@ -89,7 +120,8 @@ skill('Shiver Armor'.blvl)+skill('Shock Armor'.blvl))==60`). `blvl` is the base 
   calculator's "hard points"), capped at `maxlvl` 20, so both need 20 hard points: +skills from items do not count.
   Other dsc3 texts without placeholders are `notes` (none in ESR 3.3).
 - **icon**: `<class prefix>-<IconCel>` or `gen-<IconCel>` (see "Icons").
-- **grantedBy**: `{ item, how, level, chance?, charges?, partial? }` per granting property (deduplicated):
+- **grantedBy**: `{ item, how, level, chance?, charges?, partial?, pieces?, full?, tier?, hidden?, pool?, merc? }` per
+  grant (deduplicated):
 
 | `how`                                                                                                                 | Columns                      | Shown as                                    |
 | --------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------- |
@@ -98,22 +130,81 @@ skill('Shiver Armor'.blvl)+skill('Shock Armor'.blvl))==60`). `blvl` is the base 
 | `aura`                                                                                                                | par = skill, min–max = level | "Level N aura when equipped"                |
 | `charged`                                                                                                             | min = charges, max = level   | "Level N, C charges"                        |
 | `hit-skill`, `att-skill`, `gethit-skill`, `kill-skill`, `death-skill`, `levelup-skill`, `cast-skill`, `takedmg-skill` | min = % chance, max = level  | "C% chance to cast level N on striking / …" |
+| `mercenary`                                                                                                           | hireling.txt SkillN / LevelN | "Level 5-25 · Lightning, Normal"            |
+| `basic`                                                                                                               | charstats.txt Skill 1..10    | "Every character has this skill"            |
+| `scroll`                                                                                                              | archaeology `skill_scrolls`  | "Using the item casts level N"              |
 
-Sources: uniqueitems.txt `prop1..12` (rows with an `index`, not `disabled`), setitems.txt `prop1..9` and the partial
-bonuses `aprop1..5 a/b` (`partial: true`), runes.txt `T1Code1..7` (every recipe with a resolvable name: a recipe with
-a rune code is a runeword, otherwise a gemword). The `par` is a skills.txt `skill` name (exact, then case-insensitive,
-then a numeric row id). Not followed: the hidden variants (`oskill-hidden`, `aura-hidden`, `hit-skill-hidden`, …:
-invisible on the item, mostly internal mechanics), random skills (`skill-rand`, `oskill-rand`), propertygroups.txt
-pools and the set-wide bonuses of sets.txt.
+The hidden property variants (`oskill-hidden`, `aura-hidden`, `hit-skill-hidden`, …) are their base `how` with
+`hidden: true` (shown with a small muted "hidden" badge). A grant whose level is 0 or below is skipped (the "Remove
+Aura Forging" / "Remove Merc Only Conversion" recipes write −10; Fortune's `gethit-skill Time Lapse 0 0`). The `par` is
+a skills.txt `skill` name (exact, then case-insensitive, then a numeric row id).
 
-Counts (manifest, ESR 3.3): `skillDetails` 465, `skillDetailsItemSkills` 185, `skillDetailsWithGrants` 445,
-`skillDetailsWithSynergies` 231, `skillComboBonuses` 63, `skillDetailsWithoutDescription` 96 (mostly item skills: ESR's surges, masteries,
-trophies; 63 of them get the skill information page's text, see below), `skillGrantItems` 1194, `skillGrants` 3168,
-`skillGrantsUndescribed` 1 (grants of class-less skills without a skilldesc row, not listed), `skillIcons` 325.
-Size: 410 KB / 62 KB gzip.
+Sources (`readGrantSources` in bundleSkillDetails.ts, the rest in `build/skillGrantSources.ts`), by `items[].kind`:
 
-Warnings (manifest): `skilldetails: unknown skill in <prop> "<par>" (<item>)` (ESR 3.3: one, Ember of Creation's
-`oskill Axe Swarm`), missing name / description / dsc3 strings, duplicate skills.txt ids.
+| Kind         | Source                                                                                                                                    | Name / extra fields                                                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unique`     | uniqueitems.txt `prop1..12` (rows with an `index`, not `disabled`)                                                                        | the unique                                                                                                                                                            |
+| `set`        | setitems.txt `prop1..9`, partial bonuses `aprop1..5 a/b` (`partial: true`)                                                                | the set item                                                                                                                                                          |
+| `runeword`   | runes.txt `T1Code1..7` (a recipe with a rune code; else `gemword`)                                                                        | the recipe                                                                                                                                                            |
+| `setBonus`   | sets.txt `PCode2..5 a/b` (`pieces`), `FCode1..8` (`full: true`); the `_old` sets left out                                                 | the set                                                                                                                                                               |
+| `affix`      | affixes.json (spawnable magicprefix / magicsuffix / automagic rows) on an item type some base has (Monster Ring, Morph Charm affixes out) | the affix name; tiers merged into one level range; `detail` "Magic / rare suffix · Amulet, Ring" (more than 4 types: "25 item types")                                 |
+| `cube`       | cubemain.txt outputs (enabled rows; the bookkeeping rows the Cube page hides are out)                                                     | the family: enhance rows "Anointment" / "Vessel of Souls" / "Corruption" (`href` `/enhance?tab=…`), else the Cube page family (`/cube-recipes?family=…`); rows merged |
+| `ascendancy` | celestialrayone.ascendancies.toml `tier1..5` (`tier`; `class-skills` is no skill) and `lich_king`                                         | the ascendancy title ("Awakened") or "Lich King"                                                                                                                      |
+| `mercenary`  | hireling.txt Version 100 `Skill1..6` / `Level1..6`                                                                                        | the hireling as the Mercenaries page names it; `merc { type, difficulty }`, the level bands merged                                                                    |
+| `perk`       | celestialrayone.archaeology.toml `[mass_dig]` (`perk_stat` → the perk, `skill_id` as a usable skill)                                      | the perk title, `detail` its tree                                                                                                                                     |
+| `scroll`     | celestialrayone.archaeology.toml `[skill_scrolls]` ("item code,skill id,level")                                                           | the misc item                                                                                                                                                         |
+| `basic`      | charstats.txt (see `origin`)                                                                                                              | "Every character"                                                                                                                                                     |
+
+A propertygroups.txt code in any of these is resolved (`expandGroups`): PickMode 0 adds every entry, 1 / 2 pick one
+(weighted by `Chance`), and a numeric ParMin < ParMax picks one param of the range, also inside a PickMode 0 group
+(Guardian Angel's `random-resist-shrine`: aura 1577–1580 = one of the four Resist Shrines, `pool: 25`, the % chance one
+roll gives it; the shared `stats/propertyGroups.ts` `resolveGroups` keeps only ParMin in PickMode 0 groups).
+
+- **randomGrants** (top level): the random skill properties (`skill-rand` = one skill of a skills.txt row range at a
+  fixed level; `oskill-rand` has 0 uses), one `{ item, how, level, cls }` per source instead of one grant per skill:
+  `cls` is the class whose tree the range is, `any` when it covers every tree (Robes of Power, The Stone of Jordan, …:
+  418–697). A range that is not whole class trees is a warning and left out (the unspawnable class-less "Skillful"
+  prefix range 362–396 never gets here: affixes.json only has spawnable rows). The page shows them on every skill of the
+  class under "Random skill". ESR 3.3.04: 21 (8 class Skillful prefixes, the uniques).
+- **powers** / **modifiedBy**: a row only hidden properties grant is an item power, not an entry (402 in ESR 3.3.04,
+  plumbing left out: `* Counter`, `* Control`, Kill Tracker, the DamageAugment rows, Tyrael's Might's stat swaps, and
+  every hidden grant of the Kill Ledger, whose own text only says how to transmute it). When a listed skill's formulas
+  read one (`skill('X'.lvl)` / `sklvl('X'…` in its skills.txt cells, or in the missiles.txt cells of a missile whose
+  `Skill` is that skill), the power is in `powers` `{ id, sources: [{ item, text }] }` and its id in the skill's
+  `modifiedBy`. `text` is the source's official text, one entry per paragraph: the item's `mythicaldesc` properties
+  (param = a monstats.txt row; its NameStr string, read bottom-up) or the ascendancy tier's panel text (`text<tier>`).
+  The page shows the paragraphs that name the skill (an item with two powers, Faith, explains each in its own), else
+  all. ESR 3.3.04: 56 powers on 138 skills (Aegis of Corruption Passive on 36, Summon Curse Immunity 22, Curse
+  Enhancement 16, …). Every such text is also on the item's own page (checked against the docs pages and sets.json /
+  runewords.json): no item card change was needed.
+- **itemText**: the official text of a granting item that explains a skill without a description of its own
+  (`build/skillItemTexts.ts`, a reviewed list from the 2026-11-14 audit, the text itself always read from the files):
+  `{ name, item?, source, page?, text }`. `source: 'string'`: an item tooltip string (`ITEM_TEXT_STRINGS`: the granting
+  item is the one whose mythicaldesc uses the key, else the listed `label`: Djinn Slayer's attunement skill text,
+  Lilith's Crystallized Tear's misc.txt description); `source: 'docs'`: the notes column of the item's row on
+  `docs/unique_mythicals.htm` (`ITEM_TEXT_NOTES`, the paragraphs that name the skill). 22 skills in ESR 3.3.04 (Blizzard
+  Cannon, Blood Empowerment, Eternal Winter, Spell Mastery, Word of God, Wraithstep, …). A missing string or note, or a
+  skill that got a description of its own, is a warning. The page shows it as the description, labelled "From
+  <item>'s description:" / "From the note on <item> (ESR item page):"; never text of our own.
+
+Counts (manifest, ESR 3.3.04): `skillDetails` 497, `skillDetailsItemSkills` 212 (class-less without `origin`),
+`skillDetailsBasic` 3, `skillDetailsMercenary` 2, `skillDetailsInternalNames` 6, `skillDetailsWithGrants` 485,
+`skillDetailsWithSynergies` 235, `skillComboBonuses` 65, `skillDetailsWithoutDescription` 112 (mostly item skills: ESR's
+surges, masteries, trophies; 63 get the skill information page's text, see below, 22 an `itemText`),
+`skillDetailsWithItemText` 22, `skillDetailsModifiedBy` 138, `skillGrantItems` 1358, `skillGrants` 4424
+(`skillGrantsSetBonus` 87, `skillGrantsAffix` 400, `skillGrantsCube` 552, `skillGrantsAscendancy` 27,
+`skillGrantsMercenary` 138, `skillGrantsPool` 36, `skillGrantsHidden` 5), `skillGrantsRandom` 21, `skillItemPowers` 402,
+`skillItemPowersRead` 56, `skillItemPowersUnexplained` 8, `skillIcons` 331. Before 2026-11-14: 468 skills, 1194 items,
+3170 grants. Size: 548 KB / 82 KB gzip (was 422 KB / 67 KB: the grants of the new kinds, about 70 KB; not split, the
+peek index loads it once on idle).
+
+Warnings (manifest): `skilldetails: unknown skill in <prop> "<par>" (<kind> <source>)` (ESR 3.3.04: Ember of
+Creation's `oskill Axe Swarm`, Lance Guard's `gethit-skill-hidden Lanceguard Buff`, the row is "Lance Guard Buff"), a
+grant of a DEFUNCT row, a random skill range that is not whole class trees, an ascendancy tier row ("… Ascendancy Tier
+N") no tier grants (ESR 3.3.04: Stance Dancer Ascendancy Tier 4), the hidden item powers without an official text (ESR
+3.3.04: Corruption Debuff, Dark Knight Dread Passive (only its missiles read it), Fire Whirlwind Fire Trails / Splash
+(Hellslayer), Opalvein Aura Enhanced Damage / Spell Damage, Stormseeker Lightning, Wolfhowl Aura), a missing item text,
+missing name / description / dsc3 strings, duplicate skills.txt ids.
 
 ### ESR skill information page
 
@@ -140,7 +231,8 @@ https://easternsunresurrected.com/skill_information.htm, also tracked by `esr:di
   same name. For Conduit and Whirlpool the class skill stands in for the hireling's own copy (hireling.txt "Conduit
   Hireling" / "Whirlpool Hireling", separate skills.txt rows that are not in the bundle);
   item skills match when no class skill has the name (Fire / Cold / Lightning Damage Aura).
-- Only skills in skilldetails.json can carry the fields. A name that resolves to nothing is a manifest warning
+- Only skills in skilldetails.json can carry the fields (the mercenary copies Conduit / Whirlpool Hireling share the
+  class skill's name, so a Mercenaries row's "Conduit" resolves to the class skill, which gets the entry). A name that resolves to nothing is a manifest warning
   (`skilldetails: skill_information.htm Oskills "<heading>" names "<name>": no such skill`, or `…: a skills.txt
 skill not in skilldetails.json` when no item grants it); a missing table, an empty row, a skill described by two
   entries and a missing file are warnings too.
@@ -165,7 +257,7 @@ what the game files reference.
 
 `npm run game-data:skill-icons` (also the last step of `npm run game-data:icons`) reads the icon keys of the committed
 `skilldetails.json`, crops each cel, scales it to 64 × 63 and writes `icons/skills/<key>.webp` (WebP quality 80;
-ESR 3.3: 325 files, 433 KB). The key names the file, so there is no separate index; the manifest count
+ESR 3.3.04: 331 files, 441 KB). The key names the file, so there is no separate index; the manifest count
 `skillIcons` is the number of keys. `--check` (part of `npm run game-data:check`) fails on a changed, missing or
 orphaned file and on a key whose cel is outside its sheet. No vanilla art is needed.
 
@@ -379,16 +471,19 @@ Route `/skills` (`SkillsScreen`, lazy-loaded), nav: Character ▾ → Skills (fi
 page's Character card. The home search lists every skill name (class and item skills from `skilldetails.json`,
 same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills?skill=<id>`.
 
-- **Class pills**: the 8 classes in types.json order plus "Item skills" (with its count).
+- **Class pills**: the 8 classes in types.json order plus "Item skills" (with the count of every class-less skill).
 - **Trees**: each tab is a card with a 6 × 3 CSS grid; a tile (icon, name, required level) sits at its skilldesc row /
   column. From `lg` (1024 px) the three tabs are side by side and the detail card is a sticky column on the right;
   below that one tab is shown at a time (tab pills) and the card follows the tree (a tap scrolls to it).
 - **Selection**: the selected tile is ringed; its prerequisites (transitively) are amber, the skills it unlocks
   directly sky blue.
-- **Detail card** (`components/SkillDetailCard.tsx`): a header (48 px icon, name, class · tab or "Item skill", one
-  muted facts line "Req 12 · Max 20 · Mana 5 (+0.5 per level) · Fire · Aura"), the builds pages' point controls, the
-  description (or the **ESR skill information page** text when skilldesc has none, with "From the ESR skill information
-  page" under it), the **combo bonuses** (`SkillComboBonuses.tsx`, owner request 2026-11-07: the tooltip's "If both A
+- **Detail card** (`components/SkillDetailCard.tsx`): a header (48 px icon, name with a muted "(internal name)" when
+  the game files give it none, class · tab, "Item skill", "Every character" or "Mercenary skill", one muted facts line
+  "Req 12 · Max 20 · Mana 5 (+0.5 per level) · Fire · Aura"), the builds pages' point controls, the description (or the
+  **ESR skill information page** text when skilldesc has none, with "From the ESR skill information page" under it; or
+  the granting item's official text, `itemText`, "From Stormshield's description:" / "From the note on Buriza-Do Kyanon
+  (ESR item page):" with the item linked; else a muted "No description in the game files." Owner 2026-11-14: only
+  official text, never our own), the **combo bonuses** (`SkillComboBonuses.tsx`, owner request 2026-11-07: the tooltip's "If both A
   and B have 20 levels:" rules matter, so they sit above the tabs instead of muted in About): one amber box (no icon or
   heading, owner 2026-11-07: "too much"; `border-amber-500/50 bg-amber-500/10` like the app's other amber boxes,
   amber-900 / -200 condition), per bonus the condition with the other skills as links that select them (the
@@ -398,9 +493,19 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   every skill):
   - **Values** (default; left out when the skill has no calculator lines, no fixed lines and no synergies, e.g. Warm Up:
     the card opens on Items): see "Values per level" below.
-  - **Items N**: "Item procs can cast this skill." / "Unknown whether …" with the reason (`itemTriggerInfo`), then
-    **Granted by**, grouped into Usable skill, +Skill levels, Aura when equipped, Charges and Chance to cast; 8 per
-    group, then "Show all N". Every grant except "+N levels (class only)" (a bonus on top of the character's points,
+  - **Items N** (grants plus random skill properties): "Item procs can cast this skill." / "Unknown whether …" with the
+    reason (`itemTriggerInfo`), then **Granted by**, grouped into Usable skill, +Skill levels, Aura when equipped,
+    Charges, Chance to cast, Skill scrolls, Mercenaries and Every character; 8 per group, then "Show all N". Each entry
+    is the source (linked when it has a page: uniques, sets and set bonuses `?name=`, affixes `/affixes?search="…"`,
+    cube families their `href`, ascendancies `/ascendancies?search=`, mercenaries `/mercenaries?hireling=`, perks
+    `/specializations?tree=&perk=`; scrolls and "Every character" plain), its kind ("Set bonus", "Affix", "Cube
+    recipe", "Ascendancy", …) and `detail`, a small muted "hidden" badge for a hidden property, and the grant text with
+    its condition ("(2 set pieces)", "(full set)", "(tier 5)", "(25% of the random pool rolls)", "Level 5-25 ·
+    Lightning, Normal"). Then **Random skill (N)** on class skills (`randomGrantsOf`: the class's and the any-class
+    `randomGrants`, "+5 to a random Sorceress skill (class only)") and **Modified by (N)**: the hidden item powers of
+    `modifiedBy`, per source the item, the power's skills.txt id as a muted badge and the item's text (the paragraphs
+    that name the skill, `paragraphsAbout`), or "No text in the game files explains it". "Nothing in the game files
+    grants this skill." when there is nothing. Every grant except "+N levels (class only)" (a bonus on top of the character's points,
     not a level) gets a muted line with the skill's headline values at the item's level (a range's maximum, no hard
     points: items never give any): the first one or two per-level lines that vary, mana left out, damage lines first,
     then attack rating / defense / life lines, then the others in tooltip order (`headlineKeys`): "Lvl 40 – Fire
@@ -416,7 +521,8 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     Item links: uniques → `/uniques?name=`, or `/mythicals?name=` when the HTM mythicals list in IndexedDB has the
     name; set items → `/sets?name=`; runewords → `/runewords?name=`; gemwords → `/gemwords?name=`.
   - **About**: the facts as a list (skill, required / max level, mana, damage element, aura / passive, Requires and
-    Unlocks links, the skills.txt id when it differs from the name), the calculator's scaling tags written out ("Scales
+    Unlocks links, "Hireling copy of" / "Tooltip of" the class skill for a `variantOf` entry, the skills.txt id when it
+    differs from the name), the calculator's scaling tags written out ("Scales
     with character level", "Scales with hard points only": +skills do not raise that part), the ESR skill information
     page block when skilldesc has a description too (labelled with the link; the entry's heading is shown when it names
     more skills), "Used by mercenaries: Desert Mercenary (Comb – Normal, …)" (`mercenaries` grouped by hireling, with a
@@ -430,9 +536,10 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   from `lg`, the page below), so the level stays in reach while the values scroll. Fire Ball's card is about 780 px
   high at 1440 × 900 (1,735 px before the tabs).
 
-- **Item skills**: the 181 class-less granted skills as a tile grid by name; the subtitle is the number of granting
-  items, and same-name skills (Empowered Enchant × 6, Chain Lightning × 2, …) also show the id suffix ("Cold",
-  "Djinn").
+- **Item skills**: the class-less skills as tile grids by name in three sections: the item skills (212; the subtitle is
+  the number of grants), "Every character" (Kick, Throw, Unsummon) and the mercenary copies (Conduit, Whirlpool, with
+  the "Hireling" id suffix). Same-name skills (Empowered Enchant × 6, Chain Lightning × 2, Judgement / Judgement Proc,
+  …) also show the id suffix ("Cold", "Djinn", "Proc").
 - **Search**: name search over all class and item skills (every word or "quoted phrase" must occur, case-insensitive); results replace
   the trees, picking one opens its class.
 - **Values per level** (`components/SkillLevelValues.tsx`): `skillcalc.json` loads lazily the first time a card
@@ -487,8 +594,9 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   bar, and the Values tab starts with "Not learned in this build: the level is not tied to the build." The character level input is
   local too (default 110, not the build's level). `comboPoints` (the allocated points) adds a status line to each
   combo bonus (`comboStatus`): "Active in this build" (green check) when every named skill has the level in hard
-  points, else "Not active in this build", with "Splintering Javelin 20/20 · Eagle Eye 12/20"; a name that is not one
-  skill ("Any Finishing Move") gives "Not checked (… is not one skill)". +Skills from gear do not count (the formulas
+  points, else "Not active in this build", with "Splintering Javelin 20/20 · Eagle Eye 12/20"; a bonus with a
+  `formula` (Blade Nova's "Any Finishing Move") follows the formula's groups, "(by the skill's formula)", with every
+  skill the formula tests; any other name that is not one skill gives "Not checked (… is not one skill)". +Skills from gear do not count (the formulas
   read `blvl`). The tree tiles carry no combo marker (owner decision).
 
 ## Skill peek on item lines
@@ -585,6 +693,8 @@ Tor'Baalos) match a grant of that item with the same property, level and chance.
 
 ```
 src/features/game-data/build/bundleSkillDetails.ts   builder (+ readGrantSources, evalSimpleCalc; re-exports bottomUp)
+src/features/game-data/build/skillGrantSources.ts    the other grant sources: set bonuses, affixes, cube families, ascendancies, hirelings, basic skills, archaeology
+src/features/game-data/build/skillItemTexts.ts       itemText: the reviewed string keys / docs notes per skill, the unique_mythicals.htm notes reader
 src/features/game-data/build/skillInfoPage.ts        ESR skill information page: parse, heading expansion, names → infoPage / mercenaries
 src/features/game-data/build/bundleSkillCalc.ts      skillcalc.json builder: line classification, row cutting, self-check
 src/features/game-data/engine/skillCalc/             calculator: parse.ts, evaluate.ts, lines.ts, text.ts, index.ts
@@ -641,7 +751,15 @@ peek texts / levels / URLs, the attribute round trip, the class names against sk
 
 - skilldetails.json synergy texts still show `?` for formula bonuses; the page replaces them with the calculator's
   values once skillcalc.json is loaded (a synergy line the calculator hides keeps the `?`).
-- Hidden grants, random-skill properties, propertygroups pools and set-wide bonuses are not listed.
+- Hidden item powers are not entries (owner 2026-11-14): only the ones a skill formula reads are shown, under
+  "Modified by" on that skill. A power read only by engine code (its stats, states or missiles) is not linked to any
+  skill. The 8 without any official text are listed in the manifest warning (mod-author question).
+- Random skill properties are shown per class (`randomGrants`), not on the item skills; `oskill-rand` has no uses.
+- Merged sources lose their per-row detail: an affix lists the level range over its tiers (not per item level), a cube
+  family the range over its rows (anointments per jewellery type, vessel tiers), a mercenary the range over its level
+  bands. The pages they link show the rows.
+- Pool chances (`pool`) are per roll of the pool; a pool rolled more than once ("1-2 of the following") is not summed.
+- A grant with level 0 is dropped (Fortune's `gethit-skill Time Lapse 0 0`, probably a data slip; mod-author question).
 - The "Used by mercenaries" line comes from the ESR skill information page (which hireling uses which skill) and links
   to the hireling on the [Mercenaries page](./MERCENARIES.md), which has the skill levels per band from hireling.txt.
   No `hireables/hrskillicon.sprite` icons: both pages use the class skill icons. The page's subtype labels
@@ -651,7 +769,10 @@ peek texts / levels / URLs, the attribute round trip, the class names against sk
   manifest warning).
 - A unique and a runeword with the same name (Enigma) are separate entries; the unique links to the Uniques page
   unless the HTM mythicals list knows it.
-- Combo bonuses: Blade Nova's "If both Blade Nova and Any Finishing Move have 20 levels" is not checked on builds (no
-  single skill; ESR's formula does not match the text, see "comboBonuses"), and a group name other than "All Elemental
-  Armors" needs a `COMBO_GROUPS` entry. dsc3 type-74 lines that list several skills in one text ("Crucify, Vengeance,
-  Judgement: +N% Attack Rating per Level", Zeal; Corpse Explosion; Sanctuary) are still left out of `synergies`.
+- Combo bonuses: Blade Nova's "If both Blade Nova and Any Finishing Move have 20 levels" is checked on builds by its
+  formula (`formula.anyOf`), which does not match the text (see "comboBonuses"; the card shows the text as the game
+  does, a "the tooltip says X, the formula Y" note can use `formula.calc` later). A group name other than "All
+  Elemental Armors" needs a `COMBO_GROUPS` entry.
+- `itemText` is a reviewed list (`skillItemTexts.ts`): a new item skill without a description gets none until it is
+  added (`skillDetailsWithoutDescription` minus the info page and item text skills shows "No description in the game
+  files").

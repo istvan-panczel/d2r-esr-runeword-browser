@@ -44,7 +44,7 @@ lazily (`src/features/game-data/engine/browser/loadGameData.ts`).
 | `materials.json`       | every misc item worth looking up, with its sources, the cube families using / making it and its Enhance roles (see "Materials")                                                                     |
 | `sets.json`            | every set with its items, own lines, per-item and set-wide partial bonuses and full-set bonuses (see "Sets")                                                                                        |
 | `skills.json`          | the class skill trees (tabs, grid position, level and skill requirements) and the level cap, for builds (see "Skills")                                                                              |
-| `skilldetails.json`    | details of every class and item-granted skill, the items granting it, the official skill information page's texts and mercenaries ([SKILLS.md](./SKILLS.md))                                        |
+| `skilldetails.json`    | details of every class skill and every other skill a player can get, every source granting it, the item powers skills read, the official texts ([SKILLS.md](./SKILLS.md))                           |
 | `skillcalc.json`       | per-level skill values: each skilldetails skill's tooltip lines with the formulas and skills.txt / missiles.txt columns they read ([SKILLS.md](./SKILLS.md))                                        |
 | `crafting.json`        | forging, D-stoning and gem meld options with rendered lines per slot family, for builds (see "Crafting options")                                                                                    |
 | `tiers.json`           | base tier of every weapons.txt / armor.txt row with one, spawnable or not, for the unique and set item tier badges (see "Tiers")                                                                    |
@@ -84,7 +84,7 @@ misread. Schema 2 came with ESR 3.3 (`WeaponMastery.property` replaced `value`; 
 | `materials.json`       | ESR 3.3: 180 KB / 12 KB                                                                                                            |
 | `sets.json`            | ESR 3.3: 150 KB / 21 KB                                                                                                            |
 | `skills.json`          | ESR 3.3: 31 KB / 4 KB                                                                                                              |
-| `skilldetails.json`    | ESR 3.3: 410 KB / 64 KB (+ `icons/skills/`: 325 WebP files, 433 KB)                                                                |
+| `skilldetails.json`    | ESR 3.3.04: 548 KB / 82 KB (+ `icons/skills/`: 331 WebP files, 441 KB)                                                             |
 | `skillcalc.json`       | ESR 3.3: 388 KB / 53 KB (skills + lines 188 KB, rows 149 KB, texts 33 KB, missiles 9 KB)                                           |
 | `crafting.json`        | ESR 3.3: 63 KB / 7 KB (55 KB / 6 KB before the caps)                                                                               |
 | `tiers.json`           | ESR 3.3: 23 KB / 3 KB                                                                                                              |
