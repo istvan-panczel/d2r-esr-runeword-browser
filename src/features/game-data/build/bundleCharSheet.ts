@@ -239,7 +239,7 @@ const ASCENDANCY_MOD = /^([^[\]=\s]+)(?:\[([^\]]*)\])?=(-?\d+)(?:\.\.(-?\d+))?$/
 const CLASS_SKILLS = 'class-skills';
 const TIERS = range(1, 5);
 
-function parseAscendancyMod(text: string, where: string): AscendancyMod {
+export function parseAscendancyMod(text: string, where: string): AscendancyMod {
   const match = ASCENDANCY_MOD.exec(text.trim());
   if (match === null) throw new Error(`charsheet: ascendancies ${where}: "${text}" is not code[param]=min..max`);
   const min = Number(match[3]);

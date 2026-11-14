@@ -23,6 +23,7 @@ import { PERK_CONFIG_FILES, SPECIALIZATIONS_CONFIG_FILE } from '../../src/featur
 import { MASTERY_PAGE_FILE } from '../../src/features/game-data/build/masteryPage.ts';
 import { SKILL_INFO_PAGE_FILE } from '../../src/features/game-data/build/skillInfoPage.ts';
 import { KILL_LEDGER_PAGE_FILE } from '../../src/features/game-data/build/killLedgerPage.ts';
+import { ITEM_NOTES_FILE } from '../../src/features/game-data/build/skillItemTexts.ts';
 import { SPECIALIZATIONS_PAGE_FILE } from '../../src/features/game-data/build/specializationsPage.ts';
 
 export type EsrReferenceKind = 'hand-kept' | 'generated' | 'tested' | 'runtime';
@@ -94,6 +95,11 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
     kind: 'generated',
     follows:
       'skilldetails.json infoPage / mercenaries (build/skillInfoPage.ts; NAME_ALIASES for renamed skills) and mercenaries.json (build/bundleMercenaries.ts, the Mercenaries table joined to hireling.txt)',
+  },
+  {
+    path: ITEM_NOTES_FILE,
+    kind: 'generated',
+    follows: 'skilldetails.json itemText (build/skillItemTexts.ts ITEM_TEXT_NOTES: the notes column of the listed mythicals)',
   },
   {
     path: SPECIALIZATIONS_PAGE_FILE,

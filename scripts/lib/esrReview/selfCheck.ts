@@ -32,6 +32,8 @@ export const KNOWN_COUNT_PREFIXES: readonly string[] = [
   'skills',
   'skillDetails',
   'skillGrant',
+  // skillItemPowers, skillItemPowersRead, skillItemPowersUnexplained: hidden item powers (skilldetails.json powers)
+  'skillItem',
   'skillCalc',
   // skillComboBonuses: the "20/20 combo" lines of skilldesc.txt on the skill cards
   'skillCombo',

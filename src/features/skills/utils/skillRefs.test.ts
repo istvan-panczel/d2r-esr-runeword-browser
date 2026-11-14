@@ -108,7 +108,6 @@ describe('findSkillRefs: templates (committed skilldetails.json, lines from the 
     '+(1 to 2) to Non-Unique Summons Limit',
     '+20 To Random Class Skill (Class Specific Only)',
     '+1 to Random Class Skill',
-    '10% Chance to Cast Level 60 Annihilation when Struck**',
     '% Chance to Cast Level Time Lapse when Struck',
     'Your Teleport now automatically casts Elemental Nova on use',
     'Sanctuary Aura now reduces elemental resists instead of magic',

@@ -1019,7 +1019,7 @@ describe('committed game-data bundles', () => {
     const itemSkills = details.filter((skill) => skill.cls === null);
     expect(itemSkills.length).toBeGreaterThan(150);
     expect(manifest.counts.skillDetails).toBe(details.length);
-    expect(manifest.counts.skillDetailsItemSkills).toBe(itemSkills.length);
+    expect(manifest.counts.skillDetailsItemSkills).toBe(itemSkills.filter((skill) => skill.origin === undefined).length);
     expect(manifest.counts.skillGrantItems).toBe(items.length);
     const grants = details.flatMap((skill) => skill.grantedBy ?? []);
     expect(manifest.counts.skillGrants).toBe(grants.length);
@@ -1792,7 +1792,8 @@ describe('committed skillcalc bundle', () => {
     // ESR 3.3: Shuriken Trap's unlisted "Shuriken" synergy became a listed one (patch: added synergy for damage bonus).
     // The old synergy layouts (dsc3 line functions 63 / 67 / 25) and Dance of Death's written-out Spearstorm line are
     // listed synergies since they are read as such (Maul's Lycanthropy, Dance of Death's Spearstorm, …)
-    expect(counts).toEqual({ skills: 65, inputs: 224 });
+    // Corpse Explosion's and Sanctuary's "A, B, C: bonus" dsc3 lists are listed synergies since 2026-11 (5 + 6 inputs)
+    expect(counts).toEqual({ skills: 63, inputs: 213 });
     // Blizzard's tooltip lists Orb of Winter twice: one input
     const blizzard = index.record('Blizzard');
     expect(blizzard === undefined ? [] : synergyInputs(blizzard, index).map((input) => input.id)).toEqual([

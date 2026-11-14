@@ -36,6 +36,7 @@ import { buildMapBosses } from './bundleMapBosses.ts';
 import { readBossSetRules } from './pluginUniques.ts';
 import { attachAutomods, buildBasesBundle, readStaffMods } from './bundleBases.ts';
 import { assignCubeRows, buildCubeBundle, itemTypeCodes } from './bundleCube.ts';
+import { cubePageFamily } from './cube/cubeCatalog.ts';
 import { buildKillLedgerBundle } from './bundleKillLedger.ts';
 import { buildMasteriesBundle, readMasterySkills } from './bundleMasteries.ts';
 import { buildSpecializationsBundle } from './bundleSpecializations.ts';
@@ -56,7 +57,18 @@ import { buildCharacterSaveData } from './bundleCharacterSave.ts';
 import { ascendancyMods, buildCharSheetBundle, itemSkillUses } from './bundleCharSheet.ts';
 import { buildStashBundle } from './bundleStash.ts';
 import { buildItemTextBundle } from './bundleItemText.ts';
-import { buildSkillDetailsBundle, readGrantSources } from './bundleSkillDetails.ts';
+import { BASIC_PLUMBING, buildSkillDetailsBundle, readGrantSources, skillGrantCounts } from './bundleSkillDetails.ts';
+import {
+  cubeFamilyOf,
+  readAffixSources,
+  readArchaeologySources,
+  readAscendancySources,
+  readBasicSources,
+  readCubeSources,
+  readMercenarySources,
+  readSetBonusSources,
+} from './skillGrantSources.ts';
+import { readItemNotes } from './skillItemTexts.ts';
 import { buildSkillCalcBundle } from './bundleSkillCalc.ts';
 import { applySkillInfoPage, parseSkillInfoPage } from './skillInfoPage.ts';
 import { buildCraftingBundle } from './bundleCrafting.ts';
@@ -325,18 +337,46 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     strings,
   });
 
+  // Every source that may grant a skill: items, set bonuses, affixes, cube outputs, ascendancies, mercenaries, every
+  // character's skills, the archaeology plugin (build/skillGrantSources.ts)
+  const realTypes = new Set(types.bundle.types.filter((type) => baseTypes.has(type.code)).flatMap((type) => type.ancestors));
+  const skillTypeNames = new Map(types.bundle.types.map((type) => [type.code, type.name]));
+  const cubeFamilies = new Map<CubeRow, { id: string; label: string }>();
+  for (const { family, rows } of assignCubeRows(cubeTables).assigned.values())
+    for (const row of rows) cubeFamilies.set(row, cubePageFamily(family));
   const skillDetails = buildSkillDetailsBundle({
     skills: table('skills'),
     skilldesc: table('skilldesc'),
     classes: types.bundle.classes,
     strings,
-    items: readGrantSources({
-      uniqueitems: table('uniqueitems'),
-      setitems: table('setitems'),
-      runes: readRuneRecipes(table('runes')),
-      strings,
-      isRune: (code) => runeCodes.has(code),
-    }),
+    items: [
+      ...readGrantSources({
+        uniqueitems: table('uniqueitems'),
+        setitems: table('setitems'),
+        runes: readRuneRecipes(table('runes')),
+        strings,
+        isRune: (code) => runeCodes.has(code),
+      }),
+      ...readSetBonusSources(table('sets'), strings),
+      ...readAffixSources(affixes.bundle.affixes, (code) => skillTypeNames.get(code) ?? code, realTypes),
+      ...readCubeSources(cubeTables.cube, (i) => {
+        const row = cubeTables.cube.at(i);
+        return row === undefined ? null : cubeFamilyOf(row.description, cubeFamilies.get(row));
+      }),
+      ...readAscendancySources(sources.plugins.ascendancies, strings),
+      ...readMercenarySources(table('hireling')),
+      ...readBasicSources(table('charstats'), BASIC_PLUMBING),
+      ...readArchaeologySources(
+        sources.charSheet.archaeology,
+        (stat) => perkOfStat(statNameById.get(stat) ?? '', strings),
+        (code) => cubeTables.nameOf(code)
+      ),
+    ],
+    groups: statTables.groups,
+    missiles: table('missiles'),
+    // mythicaldesc's param is a monstats.txt row (its NameStr holds the text), as the stat renderer reads it
+    mythicalKey: (param) => (/^\d+$/.test(param) ? (statTables.monsterNames[Number(param)] ?? null) : null),
+    itemNotes: sources.itemNotesPage === null ? undefined : readItemNotes(sources.itemNotesPage),
   });
   // ESR's skill information page: hand-written oskill descriptions and the mercenaries' skills
   const skillInfoPage = sources.skillInfoPage === null ? null : parseSkillInfoPage(sources.skillInfoPage);
@@ -349,7 +389,8 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   const mercenaries = buildMercenariesBundle({
     hireling: table('hireling'),
     page: skillInfoPage?.mercenaries ?? [],
-    skills: skillDetails.bundle.skills,
+    // The hirelings' own copies (Conduit Hireling) share the class skill's name: the page's "Conduit" is the class skill
+    skills: skillDetails.bundle.skills.filter((skill) => skill.origin !== 'mercenary'),
   });
   // --- end mercenaries.json ---
   // --- masteries.json ---
@@ -799,7 +840,11 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       skills: skills.bundle.classes.reduce((sum, cls) => sum + cls.tabs.reduce((tabSum, tab) => tabSum + tab.skills.length, 0), 0),
       skillsSkipped: skills.skipped,
       skillDetails: skillDetails.bundle.skills.length,
-      skillDetailsItemSkills: skillDetailCount((skill) => skill.cls === null),
+      skillDetailsItemSkills: skillDetailCount((skill) => skill.cls === null && skill.origin === undefined),
+      skillDetailsMercenary: skillDetailCount((skill) => skill.origin === 'mercenary'),
+      skillDetailsBasic: skillDetailCount((skill) => skill.origin === 'basic'),
+      skillDetailsWithItemText: skillDetailCount((skill) => skill.itemText !== undefined),
+      skillDetailsModifiedBy: skillDetailCount((skill) => skill.modifiedBy !== undefined),
       skillDetailsWithGrants: skillDetailCount((skill) => skill.grantedBy !== undefined),
       skillDetailsWithSynergies: skillDetailCount((skill) => skill.synergies !== undefined),
       skillComboBonuses: skillDetails.bundle.skills.reduce((sum, skill) => sum + (skill.comboBonuses?.length ?? 0), 0),
@@ -807,7 +852,8 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...skillInfo?.counts,
       skillGrantItems: skillDetails.bundle.items.length,
       skillGrants: skillDetails.bundle.skills.reduce((sum, skill) => sum + (skill.grantedBy?.length ?? 0), 0),
-      skillGrantsUndescribed: skillDetails.undescribedGrants,
+      ...skillGrantCounts(skillDetails.bundle),
+      ...skillDetails.counts,
       ...skillCalcCounts,
       skillIcons: new Set(skillDetails.bundle.skills.flatMap((skill) => (skill.icon === undefined ? [] : [skill.icon]))).size,
       craftingForgings: crafting.bundle.forgings.length,
