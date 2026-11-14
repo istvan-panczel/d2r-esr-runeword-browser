@@ -281,8 +281,8 @@ function HiddenLinesNote({ record }: { readonly record: SkillCalcSkill }) {
       )}
       {other > 0 && (
         <li>
-          {plural(other, 'other line is', 'other lines are')} not shown: the game engine computes {other === 1 ? 'it' : 'them'} (summon life
-          and damage, …) or the calculator does not support {other === 1 ? 'its formula' : 'their formulas'} yet.
+          {plural(other, 'other line is', 'other lines are')} not shown: the game engine computes {other === 1 ? 'it' : 'them'} (summon
+          damage, …) or the calculator does not support {other === 1 ? 'its formula' : 'their formulas'} yet.
         </li>
       )}
     </ul>
