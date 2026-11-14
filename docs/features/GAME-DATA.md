@@ -84,7 +84,7 @@ misread. Schema 2 came with ESR 3.3 (`WeaponMastery.property` replaced `value`; 
 | `materials.json`       | ESR 3.3: 180 KB / 12 KB                                                                                                            |
 | `sets.json`            | ESR 3.3: 150 KB / 21 KB                                                                                                            |
 | `skills.json`          | ESR 3.3: 31 KB / 4 KB                                                                                                              |
-| `skilldetails.json`    | ESR 3.3.04: 548 KB / 82 KB (+ `icons/skills/`: 331 WebP files, 441 KB)                                                             |
+| `skilldetails.json`    | ESR 3.3.04: 559,042 bytes / 83,056 bytes gzip (+ `icons/skills/`: 331 WebP files, 451,184 bytes)                                   |
 | `skillcalc.json`       | ESR 3.3: 388 KB / 53 KB (skills + lines 188 KB, rows 149 KB, texts 33 KB, missiles 9 KB)                                           |
 | `crafting.json`        | ESR 3.3: 63 KB / 7 KB (55 KB / 6 KB before the caps)                                                                               |
 | `tiers.json`           | ESR 3.3: 23 KB / 3 KB                                                                                                              |

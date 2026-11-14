@@ -123,16 +123,16 @@ skill('Shiver Armor'.blvl)+skill('Shock Armor'.blvl))==60`). `blvl` is the base 
 - **grantedBy**: `{ item, how, level, chance?, charges?, partial?, pieces?, full?, tier?, hidden?, pool?, merc? }` per
   grant (deduplicated):
 
-| `how`                                                                                                                 | Columns                      | Shown as                                    |
-| --------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------- |
-| `oskill`                                                                                                              | par = skill, min–max = level | "+N levels (any class)" (usable skill)      |
-| `skill`                                                                                                               | par = skill, min–max = level | "+N levels (class only)"                    |
-| `aura`                                                                                                                | par = skill, min–max = level | "Level N aura when equipped"                |
-| `charged`                                                                                                             | min = charges, max = level   | "Level N, C charges"                        |
-| `hit-skill`, `att-skill`, `gethit-skill`, `kill-skill`, `death-skill`, `levelup-skill`, `cast-skill`, `takedmg-skill` | min = % chance, max = level  | "C% chance to cast level N on striking / …" |
-| `mercenary`                                                                                                           | hireling.txt SkillN / LevelN | "Level 5-25 · Lightning, Normal"            |
-| `basic`                                                                                                               | charstats.txt Skill 1..10    | "Every character has this skill"            |
-| `scroll`                                                                                                              | archaeology `skill_scrolls`  | "Using the item casts level N"              |
+| `how`                                                                                                                 | Columns                      | Shown as                                                |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------- |
+| `oskill`                                                                                                              | par = skill, min–max = level | "+N levels (any class)" (usable skill)                  |
+| `skill`                                                                                                               | par = skill, min–max = level | "+N levels (class only)"                                |
+| `aura`                                                                                                                | par = skill, min–max = level | "Level N aura when equipped"                            |
+| `charged`                                                                                                             | min = charges, max = level   | "Level N, C charges"                                    |
+| `hit-skill`, `att-skill`, `gethit-skill`, `kill-skill`, `death-skill`, `levelup-skill`, `cast-skill`, `takedmg-skill` | min = % chance, max = level  | "C% chance to cast level N on striking / …"             |
+| `mercenary`                                                                                                           | hireling.txt SkillN / LevelN | "Level 5-25 · Lightning, Normal · +0.63 per merc level" |
+| `basic`                                                                                                               | charstats.txt Skill 1..10    | "Every character has this skill"                        |
+| `scroll`                                                                                                              | archaeology `skill_scrolls`  | "Using the item casts level N"                          |
 
 The hidden property variants (`oskill-hidden`, `aura-hidden`, `hit-skill-hidden`, …) are their base `how` with
 `hidden: true` (shown with a small muted "hidden" badge). A grant whose level is 0 or below is skipped (the "Remove
@@ -141,19 +141,19 @@ a skills.txt `skill` name (exact, then case-insensitive, then a numeric row id).
 
 Sources (`readGrantSources` in bundleSkillDetails.ts, the rest in `build/skillGrantSources.ts`), by `items[].kind`:
 
-| Kind         | Source                                                                                                                                    | Name / extra fields                                                                                                                                                   |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unique`     | uniqueitems.txt `prop1..12` (rows with an `index`, not `disabled`)                                                                        | the unique                                                                                                                                                            |
-| `set`        | setitems.txt `prop1..9`, partial bonuses `aprop1..5 a/b` (`partial: true`)                                                                | the set item                                                                                                                                                          |
-| `runeword`   | runes.txt `T1Code1..7` (a recipe with a rune code; else `gemword`)                                                                        | the recipe                                                                                                                                                            |
-| `setBonus`   | sets.txt `PCode2..5 a/b` (`pieces`), `FCode1..8` (`full: true`); the `_old` sets left out                                                 | the set                                                                                                                                                               |
-| `affix`      | affixes.json (spawnable magicprefix / magicsuffix / automagic rows) on an item type some base has (Monster Ring, Morph Charm affixes out) | the affix name; tiers merged into one level range; `detail` "Magic / rare suffix · Amulet, Ring" (more than 4 types: "25 item types")                                 |
-| `cube`       | cubemain.txt outputs (enabled rows; the bookkeeping rows the Cube page hides are out)                                                     | the family: enhance rows "Anointment" / "Vessel of Souls" / "Corruption" (`href` `/enhance?tab=…`), else the Cube page family (`/cube-recipes?family=…`); rows merged |
-| `ascendancy` | celestialrayone.ascendancies.toml `tier1..5` (`tier`; `class-skills` is no skill) and `lich_king`                                         | the ascendancy title ("Awakened") or "Lich King"                                                                                                                      |
-| `mercenary`  | hireling.txt Version 100 `Skill1..6` / `Level1..6`                                                                                        | the hireling as the Mercenaries page names it; `merc { type, difficulty }`, the level bands merged                                                                    |
-| `perk`       | celestialrayone.archaeology.toml `[mass_dig]` (`perk_stat` → the perk, `skill_id` as a usable skill)                                      | the perk title, `detail` its tree                                                                                                                                     |
-| `scroll`     | celestialrayone.archaeology.toml `[skill_scrolls]` ("item code,skill id,level")                                                           | the misc item                                                                                                                                                         |
-| `basic`      | charstats.txt (see `origin`)                                                                                                              | "Every character"                                                                                                                                                     |
+| Kind         | Source                                                                                                                                                                                                                                                                                                                                   | Name / extra fields                                                                                                                                                                                                                                                                                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unique`     | uniqueitems.txt `prop1..12` (rows with an `index`, not `disabled`)                                                                                                                                                                                                                                                                       | the unique                                                                                                                                                                                                                                                                                                                                                                |
+| `set`        | setitems.txt `prop1..9`, partial bonuses `aprop1..5 a/b` (`partial: true`)                                                                                                                                                                                                                                                               | the set item                                                                                                                                                                                                                                                                                                                                                              |
+| `runeword`   | runes.txt `T1Code1..7` (a recipe with a rune code; else `gemword`)                                                                                                                                                                                                                                                                       | the recipe                                                                                                                                                                                                                                                                                                                                                                |
+| `setBonus`   | sets.txt `PCode2..5 a/b` (`pieces`), `FCode1..8` (`full: true`); the `_old` sets left out                                                                                                                                                                                                                                                | the set; the hireling sets' difficulty rows (`-N` / `-NM` / `-H`: Asheara's Iron Wolf Division, …) are items of their own, `detail` "Normal" / "Nightmare" / "Hell"                                                                                                                                                                                                       |
+| `affix`      | affixes.json (spawnable rows): magic prefixes / suffixes on an item type some base has (Monster Ring, Morph Charm affixes out); automagic rows only through the `auto prefix` group of an obtainable base (bases.json `autoGroup`), never by itype: the nameless Commander's Medallion groups 322 / 323 (md0–md5, not spawnable) are out | the affix name (a nameless automagic row: its bases); `detail` the kind and the row's own item types, "Magic / rare suffix · Amulet, Ring" (more than 4: "25 item types"), or "Automagic · <bases>"; rows of one name and detail merge into one level range, rows on other types are other items (ESR's "of Fire Armor" also holds Shiver Armor rows on other types)      |
+| `cube`       | cubemain.txt outputs (enabled rows; the bookkeeping rows the Cube page hides are out)                                                                                                                                                                                                                                                    | the family: enhance rows "Anointment" / "Vessel of Souls" / "Corruption" (`href` `/enhance?tab=…`), else the Cube page family (`/cube-recipes?family=…`); rows merged. A row whose family says nothing about the skill is named by its description (`ROW_NAMED`: "Rathma's Eternal Skull Uber Challenge", Raise Kor'nac's only source, filed under "Opening map portals") |
+| `ascendancy` | celestialrayone.ascendancies.toml `tier1..5` (`tier`; `class-skills` is no skill) and `lich_king`                                                                                                                                                                                                                                        | the ascendancy title ("Awakened") or "Lich King"                                                                                                                                                                                                                                                                                                                          |
+| `mercenary`  | hireling.txt Version 100 `Skill1..6` / `Level1..6` / `LvlPerLvl1..6`                                                                                                                                                                                                                                                                     | the hireling as the Mercenaries page names it; `merc { type, difficulty, perLevel? }`, the level bands' `LevelN` merged; `perLevel` = `LvlPerLvlN`, the level gain per hireling level in 32nds (Data Guide; 20 → "+0.63 per merc level")                                                                                                                                  |
+| `perk`       | celestialrayone.archaeology.toml `[mass_dig]` (`perk_stat` → the perk, `skill_id` as a usable skill)                                                                                                                                                                                                                                     | the perk title, `detail` its tree                                                                                                                                                                                                                                                                                                                                         |
+| `scroll`     | celestialrayone.archaeology.toml `[skill_scrolls]` ("item code,skill id,level")                                                                                                                                                                                                                                                          | the misc item; `detail` its misc.txt `name` when the display name is shared (the five Alien Artefacts are all "Alien Artefact": "Alien Artefact 1" … 5); its `spelldescstr` is the skill's `itemText`                                                                                                                                                                     |
+| `basic`      | charstats.txt (see `origin`)                                                                                                                                                                                                                                                                                                             | "Every character"                                                                                                                                                                                                                                                                                                                                                         |
 
 A propertygroups.txt code in any of these is resolved (`expandGroups`): PickMode 0 adds every entry, 1 / 2 pick one
 (weighted by `Chance`), and a numeric ParMin < ParMax picks one param of the range, also inside a PickMode 0 group
@@ -173,37 +173,42 @@ roll gives it; the shared `stats/propertyGroups.ts` `resolveGroups` keeps only P
   `Skill` is that skill), the power is in `powers` `{ id, sources: [{ item, text }] }` and its id in the skill's
   `modifiedBy`. `text` is the source's official text, one entry per paragraph: the item's `mythicaldesc` properties
   (param = a monstats.txt row; its NameStr string, read bottom-up) or the ascendancy tier's panel text (`text<tier>`).
-  The page shows the paragraphs that name the skill (an item with two powers, Faith, explains each in its own), else
-  all. ESR 3.3.04: 56 powers on 138 skills (Aegis of Corruption Passive on 36, Summon Curse Immunity 22, Curse
+  Mythicaldesc properties inside the source's propertygroups count too (Opalvein's `opalvein-ed` / `opalvein-spell`).
+  Formulas in `*` comment columns are no reads. The page shows the paragraphs that name the skill (an item with two
+  powers, Faith, explains each in its own), else all. ESR 3.3.04: 56 powers on 138 skills (Aegis of Corruption Passive on 36, Summon Curse Immunity 22, Curse
   Enhancement 16, …). Every such text is also on the item's own page (checked against the docs pages and sets.json /
   runewords.json): no item card change was needed.
 - **itemText**: the official text of a granting item that explains a skill without a description of its own
   (`build/skillItemTexts.ts`, a reviewed list from the 2026-11-14 audit, the text itself always read from the files):
   `{ name, item?, source, page?, text }`. `source: 'string'`: an item tooltip string (`ITEM_TEXT_STRINGS`: the granting
-  item is the one whose mythicaldesc uses the key, else the listed `label`: Djinn Slayer's attunement skill text,
-  Lilith's Crystallized Tear's misc.txt description); `source: 'docs'`: the notes column of the item's row on
-  `docs/unique_mythicals.htm` (`ITEM_TEXT_NOTES`, the paragraphs that name the skill). 22 skills in ESR 3.3.04 (Blizzard
-  Cannon, Blood Empowerment, Eternal Winter, Spell Mastery, Word of God, Wraithstep, …). A missing string or note, or a
-  skill that got a description of its own, is a warning. The page shows it as the description, labelled "From
-  <item>'s description:" / "From the note on <item> (ESR item page):"; never text of our own.
+  item is the one whose mythicaldesc uses the key, else the listed `label`: Lilith's Crystallized Tear's misc.txt
+  description; Redemption Buff ← Redemption's `redemptiondesc`), and every skill scroll's own misc.txt `spelldescstr`
+  (the Alien Artefacts, read from the scroll sources, no list entry); `source: 'skill'`: the tooltip of a skill the item
+  gives (`skillTooltip`, top-down: Djinn Slayer's attunement text for Fire Swarm and Chain Lightning Djinn);
+  `source: 'docs'`: the notes column of the item's row on `docs/unique_mythicals.htm` (`ITEM_TEXT_NOTES`, the
+  paragraphs that name the skill). 28 skills in ESR 3.3.04 (Blizzard Cannon, Blood Empowerment, Eternal Winter, Spell
+  Mastery, Word of God, Wraithstep, Redemption Buff, the five Alien Artefacts, …). A missing string or note, or a skill
+  that got a description of its own, is a warning. The page shows it as the description, labelled "From <item>'s
+  description:" / "From <item>'s skill tooltip:" / "From the note on <item> (ESR item page):"; never text of our own.
 
 Counts (manifest, ESR 3.3.04): `skillDetails` 497, `skillDetailsItemSkills` 212 (class-less without `origin`),
 `skillDetailsBasic` 3, `skillDetailsMercenary` 2, `skillDetailsInternalNames` 6, `skillDetailsWithGrants` 485,
 `skillDetailsWithSynergies` 235, `skillComboBonuses` 65, `skillDetailsWithoutDescription` 112 (mostly item skills: ESR's
-surges, masteries, trophies; 63 get the skill information page's text, see below, 22 an `itemText`),
-`skillDetailsWithItemText` 22, `skillDetailsModifiedBy` 138, `skillGrantItems` 1358, `skillGrants` 4424
-(`skillGrantsSetBonus` 87, `skillGrantsAffix` 400, `skillGrantsCube` 552, `skillGrantsAscendancy` 27,
+surges, masteries, trophies; 63 get the skill information page's text, see below, 28 an `itemText`),
+`skillDetailsWithItemText` 28, `skillDetailsModifiedBy` 138, `skillGrantItems` 1430, `skillGrants` 4454
+(`skillGrantsSetBonus` 91, `skillGrantsAffix` 426, `skillGrantsCube` 552, `skillGrantsAscendancy` 27,
 `skillGrantsMercenary` 138, `skillGrantsPool` 36, `skillGrantsHidden` 5), `skillGrantsRandom` 21, `skillItemPowers` 402,
-`skillItemPowersRead` 56, `skillItemPowersUnexplained` 8, `skillIcons` 331. Before 2026-11-14: 468 skills, 1194 items,
-3170 grants. Size: 548 KB / 82 KB gzip (was 422 KB / 67 KB: the grants of the new kinds, about 70 KB; not split, the
-peek index loads it once on idle).
+`skillItemPowersRead` 56, `skillItemPowersUnexplained` 6, `skillIcons` 331. Before 2026-11-14: 468 skills, 1194 items,
+3170 grants. Size: 559,042 bytes, 83,056 bytes gzip -6 (was 430,397 / 66,928 bytes: mostly the grants of the new kinds
+and the items list; not split: the peek index loads it once on idle, and a split would be a peek-only slice of id /
+name / cls / grantedBy).
 
 Warnings (manifest): `skilldetails: unknown skill in <prop> "<par>" (<kind> <source>)` (ESR 3.3.04: Ember of
 Creation's `oskill Axe Swarm`, Lance Guard's `gethit-skill-hidden Lanceguard Buff`, the row is "Lance Guard Buff"), a
 grant of a DEFUNCT row, a random skill range that is not whole class trees, an ascendancy tier row ("… Ascendancy Tier
 N") no tier grants (ESR 3.3.04: Stance Dancer Ascendancy Tier 4), the hidden item powers without an official text (ESR
 3.3.04: Corruption Debuff, Dark Knight Dread Passive (only its missiles read it), Fire Whirlwind Fire Trails / Splash
-(Hellslayer), Opalvein Aura Enhanced Damage / Spell Damage, Stormseeker Lightning, Wolfhowl Aura), a missing item text,
+(Hellslayer), Stormseeker Lightning, Wolfhowl Aura), a missing item text,
 missing name / description / dsc3 strings, duplicate skills.txt ids.
 
 ### ESR skill information page
@@ -257,7 +262,7 @@ what the game files reference.
 
 `npm run game-data:skill-icons` (also the last step of `npm run game-data:icons`) reads the icon keys of the committed
 `skilldetails.json`, crops each cel, scales it to 64 × 63 and writes `icons/skills/<key>.webp` (WebP quality 80;
-ESR 3.3.04: 331 files, 441 KB). The key names the file, so there is no separate index; the manifest count
+ESR 3.3.04: 331 files, 451,184 bytes). The key names the file, so there is no separate index; the manifest count
 `skillIcons` is the number of keys. `--check` (part of `npm run game-data:check`) fails on a changed, missing or
 orphaned file and on a key whose cel is outside its sheet. No vanilla art is needed.
 
@@ -534,7 +539,7 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   directly sky blue.
 - **Detail card** (`components/SkillDetailCard.tsx`): a header (48 px icon, name with a muted "(internal name)" when
   the game files give it none, class · tab, "Item skill", "Every character" or "Mercenary skill", one muted facts line
-  "Req 12 · Max 20 · Mana 5 (+0.5 per level) · Fire · Aura"), the builds pages' point controls, the description (or the
+  "Req 12 · Max 20 · Mana 5 (+0.5 per level) · Fire · Aura"; no "Max" for maxlvl 0: Kick, Throw, Unsummon), the builds pages' point controls, the description (or the
   **ESR skill information page** text when skilldesc has none, with "From the ESR skill information page" under it; or
   the granting item's official text, `itemText`, "From Stormshield's description:" / "From the note on Buriza-Do Kyanon
   (ESR item page):" with the item linked; else a muted "No description in the game files." Owner 2026-11-14: only
@@ -554,7 +559,9 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     is the source (linked when it has a page: uniques, sets and set bonuses `?name=`, affixes `/affixes?search="…"`,
     cube families their `href`, ascendancies `/ascendancies?search=`, mercenaries `/mercenaries?hireling=`, perks
     `/specializations?tree=&perk=`; scrolls and "Every character" plain), its kind ("Set bonus", "Affix", "Cube
-    recipe", "Ascendancy", …) and `detail`, a small muted "hidden" badge for a hidden property, and the grant text with
+    recipe", "Ascendancy", …) and `detail`, a small muted "hidden" badge for a hidden property (the badges,
+    "(internal name)" and "(by the skill's formula)" are `InfoMark` buttons: the explanation opens in a popover, so
+    touch and keyboard reach it, as `NotCheckedMark`), and the grant text with
     its condition ("(2 set pieces)", "(full set)", "(tier 5)", "(25% of the random pool rolls)", "Level 5-25 ·
     Lightning, Normal"). Then **Random skill (N)** on class skills (`randomGrantsOf`: the class's and the any-class
     `randomGrants`, "+5 to a random Sorceress skill (class only)") and **Modified by (N)**: the hidden item powers of
@@ -841,6 +848,7 @@ src/features/skills/
   components/SkillTreeTab.tsx      one tab grid (optional point count in the title)
   components/SkillTile.tsx         one tile (optional corner badge, dimmed state)
   components/SkillDetailCard.tsx   the card: header, combo bonuses, Values / Items / About tabs, pinned level bar (optional slot after the header, optional `levels` config, optional `comboPoints`)
+  components/InfoMark.tsx          a small label whose explanation opens in a popover (hidden badge, internal name, by the formula)
   components/SkillComboBonuses.tsx the amber combo bonus box (card only, not the peek: owner 2026-11-07; a build's active / not active line)
   utils/comboBonuses.ts            comboSegments (condition around the skill names), comboStatus (a build's hard points)
   components/SkillLevelValues.tsx  the Values tab: level bar, character level, synergies slot, values list, All levels dialog
