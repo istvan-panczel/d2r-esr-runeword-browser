@@ -24,7 +24,7 @@ In short: your resistances drop sharply, monsters get extra skill levels, and yo
 
 - **Resistances:** get fire, cold, lightning and poison back to the cap after the :term[Resistance penalty]{label=penalty}, and add some [physical](page:/modifiers?kind=physical-resist) and magic resistance if you can.
 - **Life:** Stat Forging with a chipped Topaz adds % maximum life ([[forging]]); the first Kill Ledger milestones add resistances and more ([[kill-ledger]]).
-- **Damage:** Skill Forging (+1 to your class skills) on every slot is the standard early boost for skill-based builds. Plan a way past :term[Immunity]{label=immunities}, such as [Lower Resist](<skill:Lower Resist>) charges, a [Conviction](skill:Conviction) aura forged onto your amulet with a White Aura Stone, or a Hell Combat Desert Mercenary, whose skills include [Conviction](skill:Conviction) ([[mercenaries-oskills]]).
+- **Damage:** Skill Forging (+1 to your class skills) on every slot is the standard early boost for skill-based builds. Plan a way past :term[Immunity]{label=immunities}, such as [Lower Resist](<skill:id:Lower Resist>) charges, a [Conviction](skill:Conviction) aura forged onto your amulet with a White Aura Stone, or a Hell Combat Desert Mercenary, whose skills include [Conviction](skill:Conviction) ([[mercenaries-oskills]]).
 - **Materials:** farm Nightmare's special areas first. The official Maps page lists them (the Secret Cow Level, Blood Raven's Workshop, Lost Farm and others) and recommends them once you have beaten that difficulty.
 - **Players setting:** raise it for more experience and drops when you are comfortable, and lower it when you are not.
 

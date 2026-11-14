@@ -216,7 +216,7 @@ stats: damageresist (36), total_physical_resist (427)
 
 summary: Cuts physical damage you take by a percent, capped at {engine.resist.physical-cap}%. Also shrinks Crushing Blow against you.
 
-body: The ESR tooltip says "Physical Resist: +X%" [ESR files]. It is the same stat as vanilla "Damage Reduced by X%" [ESR files] [Community 3.9, author]. It caps at 50% for players and hirelings [Vanilla], and ESR applies the same cap to your summons [ESR config]. There is no difficulty penalty on it [Vanilla]. Stacking above 50% is not wasted: monster debuffs such as [Amplify Damage](skill:Amplify Damage) lower it first [Community 3.9], and Crushing Blow against you is reduced by your uncapped value [Vanilla]. Flat "Damage Reduced by N" is subtracted before this percent [Vanilla].
+body: The ESR tooltip says "Physical Resist: +X%" [ESR files]. It is the same stat as vanilla "Damage Reduced by X%" [ESR files] [Community 3.9, author]. It caps at 50% for players and hirelings [Vanilla], and ESR applies the same cap to your summons [ESR config]. There is no difficulty penalty on it [Vanilla]. Stacking above 50% is not wasted: monster debuffs such as [Amplify Damage](skill:id:Amplify Damage) lower it first [Community 3.9], and Crushing Blow against you is reduced by your uncapped value [Vanilla]. Flat "Damage Reduced by N" is subtracted before this percent [Vanilla].
 
 facts:
 

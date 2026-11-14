@@ -261,7 +261,7 @@ rewordings) are two markdown files, Prettier-formatted like the rest of the repo
   optionally with a detail after a comma (`[Vanilla, D2MOO SUnitDmg.cpp:1000]`: on hover, and in a popover on click /
   tap). `` `code` ``, `**bold**`, `[text](url)` and bare URLs render too (`[text](/path)`, an app path, is a router link in the same
   tab; `[text](skill:Whirlwind)` is a skill name with the skill peek (a skilldetails.json id or a name one skill
-  carries; spaces allowed, no angle brackets; [SKILLS.md](./SKILLS.md) "Skill peek on item lines": unresolved targets are
+  carries; spaces allowed, no angle brackets; `skill:id:Amplify Damage` for an id that is also a shared name; [SKILLS.md](./SKILLS.md) "Skill peek on item lines": unresolved targets are
   manifest warnings at `game-data:generate` and fail `scripts/lib/skillLinkContent.test.ts`, which pins the reviewed
   links; only where the text clearly means the skill, not in quotes, code or modifier names such as Critical Strike);
   anything else opens a new tab); any other `[…]` stays text. Path prefixes in

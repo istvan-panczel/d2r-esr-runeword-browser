@@ -564,8 +564,15 @@ same name) opens `/skills?skill=<id>&lvl=<N>` (`lvl` omitted at 20). The values 
 page has ~1,560 of them, which made it ~70% more Tab presses to get through the items. They stay real links (mouse,
 touch, screen readers' link lists and their link navigation), marked `aria-haspopup="dialog"`; the peek's popover
 (Radix `role="dialog"`) is named by the skill (`aria-label`). Keyboard users reach a skill through the Skills page or
-its search instead of the peek. Every skill anchor follows this, including the ones named by id (`SkillNameLink`,
-below: the weapon mastery names were tab stops until 2026-11-14) and the buffs' (i) buttons.
+its search instead of the peek.
+
+The rule is about item lines (orchestrator decision 2026-11-14, within the owner's rule): low-count surfaces whose
+names were tab stops before or have no other way to the skill keep normal focusability (`focusable` on
+`SkillNameLink` / `SkillRefAnchor`; focus opens the peek, Enter follows the link): My Character's Skills tab, the
+Mercenaries card and table, the weapon mastery headings and skill lists, guide and content/modifiers `skill:` links, and
+the buffs' (i) buttons (`SkillInfoButton`, always a tab stop: it has no link to fall back on). Item lines, mastery
+effect sentences (the heading links the same skills), the cube / guide recipe outputs and My Character's "Where it
+comes from" rows stay out of the Tab order.
 
 **Templates** (whole line, case-insensitive, trailing footnote `*` marks allowed; nothing else is matched, so skill names
 in prose such as "Your Teleport now automatically casts …" stay plain text; an enhance line's own "(25% chance)", the
@@ -622,17 +629,28 @@ calculator); it copies their route, params and default / max level, and the test
 per line (32k fixture lines in ~22 ms).
 
 **Skills named by id** (`components/SkillLink.tsx`): outside item lines the page knows the exact skill, so it links it
-directly. `SkillNameLink { id, level?, className? }` (one shared anchor, `SkillRefAnchor`, with SkillRefText) opens the
-Skills page at the level shown and the peek there: reference kind `level` (`namedSkillRef`: one level or the [min, max]
-of several; the peek says "Level N" and shows values "At level N", a range at its highest, "(the highest shown)"); no
-level → `mention` (level 20 for reference). Plain text once the skill names are loaded when the id is not a
+directly. `SkillNameLink { id, level?, hardPoints?, className?, focusable? }` (one shared anchor, `SkillRefAnchor`, with
+SkillRefText) opens the Skills page at the level shown and the peek there: reference kind `level` (`namedSkillRef`: one
+level or the [min, max] of several; the peek says "Level N" and shows values "At level N", a range at its highest,
+"(the highest shown)"); no level → `mention` (level 20 for reference). **Hard points** (`SkillRef.hardPoints`,
+`skillRefHardPoints`): item grants (aura, charges, chance to cast) evaluate with 0; a `level` reference with the hard
+points it carries, so the peek matches the page: My Character passes the character's own points (the Skills tab's
+points, the sheet's `state.hard` for passives and buffs, as `sheet.ts` `passiveStats` / `buffStats` use; 0 for item
+auras and item-granted skills), Mercenaries the band level (the game assigns hireling.txt's skill level as the skill's
+base level: D2MOO D2Skills.cpp `SKILLS_AssignSkill` sets `nSkillLevel`, what `blvl` reads; merc Battle Orders at 10 →
+duration 320 s, not 230 s). Without hard points (`+N` lines, mentions) the calculator's default applies (the level up to
+the skill's hard-point cap). The Skills page's URL has no hard-point parameter, so "Open in Skills" shows the level with
+the default hard points: a character with fewer hard points than the cap (levels from items) sees other values there
+(`skillPeekValues.test.ts` pins Critical Strike 25 with 20 hard points +64% / with 0 +40%, merc Battle Orders). Plain text once the skill names are loaded when the id is not a
 skilldetails.json skill (Attack, Kick, procs without a skilldesc row). `SkillInfoButton` is the same anchor as a small
 (i) button, for a name inside a switch's `<label>` (a link there would toggle the switch): hover, click or tap opens the
 peek (a button anchor has no link to follow). `SkillMentionText { text, skills }` links only the given skills' names in
 a sentence (`findSkillMentions`: whole words, case-sensitive, longest first); `OutputDetailsText` links the skill lines
 of a recipe output's parenthesised details ("The same item (Level 10 Blessed Aim Aura When Equipped)",
 `splitOutputDetails`); `SkillTargetLink` resolves a hand-written `skill:` target. The hand-written `skill:` link scheme
-(`[Teleport](skill:Teleport)`, `utils/skillTargets.ts`: a skilldetails.json id, or a name only one skill carries) is
+(`[Teleport](skill:Teleport)`, `utils/skillTargets.ts`: a skilldetails.json id, or a name only one skill carries; an id
+that is also a name several skills share, such as the curse "Lower Resist" next to Lower Resist Aura, resolves with a
+warning unless written `skill:id:Lower Resist`) is
 used by the guide notes (resolved at build time, docs/features/GUIDE.md) and content/modifiers/*.md
 ([MODIFIERS.md](./MODIFIERS.md) "Content"); `npm run game-data:generate` lists unresolved targets as manifest warnings
 and `scripts/lib/skillLinkContent.test.ts` pins the reviewed links.
