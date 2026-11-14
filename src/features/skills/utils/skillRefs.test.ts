@@ -7,15 +7,19 @@ import { duplicateNames, SKILLS_ROUTE, SKILLS_URL_PARAMS } from './skills';
 import {
   buildSkillRefIndex,
   CLASS_NAMES,
+  findSkillMentions,
   findSkillRefs,
   LEVEL_CAP,
   LEVEL_PARAM,
+  namedSkillRef,
   PAGE_DEFAULT_LEVEL,
   ROUTE,
   SKILL_PARAM,
   skillRefLevel,
   skillRefText,
   skillRefUrl,
+  splitOutputDetails,
+  STAT_MENTIONS,
   type SkillRefSegment,
 } from './skillRefs';
 import { decodeSkillRef, encodeSkillRef } from './skillRefData';
@@ -174,6 +178,81 @@ describe('findSkillRefs: same-name skills', () => {
   });
 });
 
+describe('findSkillRefs: exact skills (hints), the added-chance suffix and the curated stat lines', () => {
+  const id = (line: string, hints?: Parameters<typeof findSkillRefs>[3]) =>
+    findSkillRefs(line, synthetic, undefined, hints)?.find((segment) => segment.ref)?.ref?.id ?? null;
+
+  it('a hint with the line’s property links that same-name skill', () => {
+    // Level 7 / 4%: no item grants it that way, so the name alone is ambiguous
+    const line = '4% Chance to Cast Level 7 Amplify Damage on Striking';
+    expect(id(line)).toBeNull();
+    expect(id(line, [{ id: 'Amplify Damage Aura', how: 'hit-skill' }])).toBe('Amplify Damage Aura');
+    // Another property: the hint is not this line's
+    expect(id(line, [{ id: 'Amplify Damage Aura', how: 'aura' }])).toBeNull();
+    // Both same-name skills hinted: still ambiguous
+    expect(
+      id(line, [
+        { id: 'Amplify Damage', how: 'hit-skill' },
+        { id: 'Amplify Damage Aura', how: 'hit-skill' },
+      ])
+    ).toBeNull();
+    // A hint for another skill does not decide anything
+    expect(id(line, [{ id: 'Teleport', how: 'hit-skill' }])).toBeNull();
+  });
+
+  it('the committed same-name lines link the hinted skill (Lower Resist from an anointment)', () => {
+    const line = '3% Chance to Cast Level 50 Lower Resist on Striking';
+    expect(findSkillRefs(line, real)).toBeNull();
+    expect(findSkillRefs(line, real, undefined, [{ id: 'Lower Resist', how: 'hit-skill' }])?.find((s) => s.ref)?.ref?.id).toBe(
+      'Lower Resist'
+    );
+  });
+
+  it('matches an enhance line without its "(N% chance)" and keeps it in the text', () => {
+    expect(show(findSkillRefs('4% Chance to Cast Level 25 Inner Sight on Striking (25% chance)', real))).toBe(
+      '4% Chance to Cast Level 25 [Inner Sight→Inner Sight chance 25-25] on Striking (25% chance)'
+    );
+  });
+
+  it('links the curated skill-specific stat lines as mentions of that skill', () => {
+    expect(show(findSkillRefs('Increase Twister Count by +20%', real))).toBe('Increase [Twister→Twister mention 1-1] Count by +20%');
+    expect(show(findSkillRefs('+(1 to 3) Hatchet Flurry Axes', real))).toBe('+(1 to 3) [Hatchet Flurry→Hatchet Flurry mention 1-1] Axes');
+    expect(show(findSkillRefs('Melee Attacks and Base Smite Damage +40', real))).toBe(
+      'Melee Attacks and Base [Smite→Smite mention 1-1] Damage +40'
+    );
+    expect(show(findSkillRefs('Increase the bonuses granted by Blade Nova by 50%', real))).toBe(
+      'Increase the bonuses granted by [Blade Nova→Blade Nova mention 1-1] by 50%'
+    );
+    // Anything else around the name stays plain
+    expect(findSkillRefs('Increase Twister Count and damage by +20%', real)).toBeNull();
+  });
+
+  it('names a skill of skilldetails.json in every curated line (one skill carries the name)', () => {
+    for (const { id: skillId, pattern } of STAT_MENTIONS) {
+      const skill = real.byId.get(skillId);
+      expect(skill, skillId).toBeDefined();
+      expect(pattern.source.toLowerCase(), skillId).toContain(`(${skill?.name.toLowerCase() ?? ''})`);
+      expect(real.byName.get(skillId.toLowerCase())?.length, skillId).toBe(1);
+    }
+  });
+});
+
+describe('findSkillMentions: only the given skills’ names', () => {
+  it('links every whole-word occurrence, the longest name first', () => {
+    const skills = [
+      { id: 'Multiple Shot', name: 'Multiple Shot' },
+      { id: 'Strafe', name: 'Strafe' },
+      { id: 'Shot', name: 'Shot' },
+    ];
+    const segments = findSkillMentions('Causes Multiple Shot to fire a nova; Strafe and Strafed stay, Shot too.', skills);
+    expect(show(segments)).toBe(
+      'Causes [Multiple Shot→Multiple Shot mention 1-1] to fire a nova; [Strafe→Strafe mention 1-1] and Strafed stay, [Shot→Shot mention 1-1] too.'
+    );
+    expect(findSkillMentions('Nothing here', skills)).toEqual([{ text: 'Nothing here' }]);
+    expect(findSkillMentions('Strafe', [])).toEqual([{ text: 'Strafe' }]);
+  });
+});
+
 describe('peek texts, levels and links', () => {
   it('copies the Skills page constants (kept apart so item pages do not load the calculator)', () => {
     expect([ROUTE, SKILL_PARAM, LEVEL_PARAM]).toEqual([SKILLS_ROUTE, SKILLS_URL_PARAMS.SKILL, SKILLS_URL_PARAMS.LEVEL]);
@@ -210,6 +289,32 @@ describe('peek texts, levels and links', () => {
     expect(skillRefUrl({ id: 'Fire Ball' }, 15)).toBe('/skills?skill=Fire+Ball&lvl=15');
     expect(skillRefUrl({ id: 'Fire Ball' }, 20)).toBe('/skills?skill=Fire+Ball');
     expect(skillRefUrl({ id: 'Fire Ball' }, null)).toBe('/skills?skill=Fire+Ball');
+  });
+
+  it('names a skill at the level a page shows (mercenary bands, a character’s skill) or as a mention', () => {
+    expect(namedSkillRef('Conviction', [5, 12])).toEqual({ id: 'Conviction', kind: 'level', level: [5, 12] });
+    expect(namedSkillRef('Conviction', 23)).toEqual({ id: 'Conviction', kind: 'level', level: [23, 23] });
+    expect(namedSkillRef('Conviction', 0)).toEqual({ id: 'Conviction', kind: 'mention', level: [1, 1] });
+    expect(namedSkillRef('Conviction')).toEqual({ id: 'Conviction', kind: 'mention', level: [1, 1] });
+    expect(namedSkillRef('Conviction', 400).level).toEqual([LEVEL_CAP, LEVEL_CAP]);
+    const level = namedSkillRef('Conviction', [5, 12]);
+    expect(skillRefText(level)).toBe('Level 5-12');
+    expect(skillRefLevel(level, { cls: 'pal' })).toEqual({ level: 12, label: 'At level 12 (the highest shown)', urlLevel: 12 });
+    expect(skillRefLevel(namedSkillRef('Conviction', 20), { cls: 'pal' })).toEqual({ level: 20, label: 'At level 20', urlLevel: 20 });
+    expect(decodeSkillRef(encodeSkillRef(level))).toEqual(level);
+  });
+
+  it('splits an output text’s parenthesised details', () => {
+    expect(splitOutputDetails('The same item (Level 10 Blessed Aim Aura When Equipped)')).toEqual({
+      head: 'The same item',
+      details: ['Level 10 Blessed Aim Aura When Equipped'],
+    });
+    expect(splitOutputDetails('The same item (mercenary only, +10 to Molten Focus)')?.details).toEqual([
+      'mercenary only',
+      '+10 to Molten Focus',
+    ]);
+    expect(splitOutputDetails('The same item (+4 to Dexterity) / The same item (+2 to Dexterity)')).toBeNull();
+    expect(splitOutputDetails('The same item')).toBeNull();
   });
 
   it('round-trips the anchor attribute and refuses anything else', () => {

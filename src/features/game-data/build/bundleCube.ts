@@ -52,6 +52,7 @@ import {
 } from './cube/cubeText.ts';
 import { dstoneBlockers, dstoneCap, isCapMod } from './cube/dstoneCaps.ts';
 import { perkCheckText } from './cube/perks.ts';
+import { skillHintsOf, type SkillIdOf } from './skillHints.ts';
 import type { TsvTable } from './tsv.ts';
 import { cubeCellKeys, withoutCount, type CubeIconToken } from '../engine/cubeIcons.ts';
 
@@ -75,6 +76,18 @@ export interface CubeContext {
    * `outputBonus` (splitSkillBonus); omitted: outputs stay one text
    */
   skillNames?: ReadonlySet<string>;
+  /** skills.txt row / name → `skill` id (`outputSkills`: the exact skills of the `outputBonus` lines); omitted: none */
+  skillIdOf?: SkillIdOf;
+}
+
+/** The exact skills of a split row's outputs (same-name skill lines link these), as `outputSkills`; none: {} */
+function outputSkills(rows: readonly CubeRow[], ctx: CubeContext): Pick<CubeMergedRow, 'outputSkills'> {
+  if (ctx.skillIdOf === undefined || rows.length === 0) return {};
+  const mods = rows
+    .flatMap((row) => row.outputs.flatMap((output) => output.mods))
+    .map((mod) => ({ code: mod.mod, param: mod.param === '' ? null : mod.param }));
+  const skills = skillHintsOf(mods, ctx.skillIdOf);
+  return skills.length === 0 ? {} : { outputSkills: skills };
 }
 
 /** Bonus line shapes that name a skill (the skill peek's templates, docs/features/SKILLS.md); group 1 = the name */
@@ -691,6 +704,7 @@ export function buildCubeBundle(ctx: CubeContext): CubeBuildResult {
           inputs: variant.inputs,
           output: split?.output ?? variant.output,
           ...(split === null ? {} : { outputBonus: split.bonus }),
+          ...outputSkills(split === null ? [] : merged, ctx),
           variants: count,
           ...(levels.length === 0 ? {} : { outputLevel: levels.join(' / ') }),
           ...(caps.length === 0 ? {} : { dstoneCaps: caps }),

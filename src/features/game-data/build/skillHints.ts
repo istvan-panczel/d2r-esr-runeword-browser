@@ -22,15 +22,32 @@ interface ModLike {
   readonly param: string | null;
 }
 
-/** The skills a property list names, once each (property order) */
-export function skillHintsOf(mods: readonly ModLike[], skillIdOf: SkillIdOf): SkillHint[] {
+/** The properties a property group code stands for (propertygroups.txt entries); undefined for a plain property */
+export type GroupMods = (code: string) => readonly ModLike[] | undefined;
+
+/** Property groups nest at most this deep (propertyStatIds uses the same limit) */
+const MAX_GROUP_DEPTH = 5;
+
+/**
+ * The skills a property list names, once each (property order). With `groupMods`, a property group's entries count
+ * too (every entry of a random pool: a hint only picks among skills of the same name, so a candidate is enough).
+ */
+export function skillHintsOf(mods: readonly ModLike[], skillIdOf: SkillIdOf, groupMods?: GroupMods): SkillHint[] {
   const hints: SkillHint[] = [];
-  for (const mod of mods) {
-    if (!isSkillProperty(mod.code) || mod.param === null) continue;
-    const id = skillIdOf(mod.param);
-    if (id === null || hints.some((hint) => hint.id === id && hint.how === mod.code)) continue;
-    hints.push({ id, how: mod.code });
-  }
+  const visit = (list: readonly ModLike[], depth: number) => {
+    for (const mod of list) {
+      const group = depth < MAX_GROUP_DEPTH ? groupMods?.(mod.code) : undefined;
+      if (group !== undefined) {
+        visit(group, depth + 1);
+        continue;
+      }
+      if (!isSkillProperty(mod.code) || mod.param === null) continue;
+      const id = skillIdOf(mod.param);
+      if (id === null || hints.some((hint) => hint.id === id && hint.how === mod.code)) continue;
+      hints.push({ id, how: mod.code });
+    }
+  };
+  visit(mods, 0);
   return hints;
 }
 

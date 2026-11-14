@@ -296,6 +296,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     uniqueNames: new Set(table('uniqueitems').rows.map((row) => row.str('index'))),
     statIdsOf: propertyStatIds(statTables.properties, rowTable('itemstatcost'), statTables.groups),
     skillNames: new Set(statTables.skills.flatMap((_, row) => skillLookup.skill(String(row))?.name.toLowerCase() ?? [])),
+    skillIdOf,
   });
   const cubeFallbackRows = cube.fallback.reduce((sum, family) => sum + family.rows, 0);
 
@@ -322,6 +323,8 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     strings,
     renderMods,
     skillIdOf,
+    groupMods: (code) =>
+      statTables.groups.get(code)?.entries.map((entry) => ({ code: entry.prop, param: entry.parMin === '' ? null : entry.parMin })),
   });
 
   const skills = buildSkillsBundle({

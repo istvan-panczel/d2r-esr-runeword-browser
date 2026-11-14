@@ -717,6 +717,8 @@ export interface CubeMergedRow {
    * lines (the skill peek links them); omitted when the output has none
    */
   outputBonus?: string[];
+  /** The exact skills the `outputBonus` lines name (cubemain mod params), for the skill peek; omitted when none */
+  outputSkills?: SkillHint[];
   variants: number;
   /**
    * The created item's level from the `lvl` / `plvl` / `ilvl` columns ("Item level 99", "Item level 60% of character
