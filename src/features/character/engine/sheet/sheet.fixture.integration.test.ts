@@ -384,6 +384,23 @@ describe.skipIf(!existsSync(DUDU))('computed sheet: a buff cross-check (no buffe
   });
 });
 
+const SPIN_1108 = resolve(FIXTURES, 'SpinToWin.d2s');
+
+describe.skipIf(!existsSync(SPIN_1108))('computed sheet: SpinToWin 2026-11-08 (in-game Hell screen, unbuffed)', () => {
+  it('gives another class’s oskill +all skills: Weapon Mastery (oskill +10, +9 all skills) at 19, attack rating 67,831', () => {
+    const characterData = createCharacterData(JSON.parse(readFileSync(STASH, 'utf-8')) as StashBundle);
+    const sheet = computeCharacterSheet(parseCharacter(new Uint8Array(readFileSync(SPIN_1108)), characterData), data);
+    // Weapon Mastery is an Assassin passive: without +all skills on the oskill it is level 10 and Frenzy reads 65,606
+    expect(sheet.skills.levels.find((skill) => skill.name === 'Weapon Mastery')).toMatchObject({
+      hard: 0,
+      level: 19,
+      bonus: { all: 9, oskill: 10 },
+    });
+    expect(sheet.skills.all.value).toBe(9);
+    expect(sheet.attackRating.hands.find((hand) => hand.name === 'Frenzy')?.mainHand).toBe(67831);
+  });
+});
+
 const REVIEW = ['PhysMagicBowazo', 'EleBowazon', 'Dudu', 'ZealoProcadin'] as const;
 
 describe.skipIf(!REVIEW.every((name) => existsSync(resolve(FIXTURES, `${name}.d2s`))))(

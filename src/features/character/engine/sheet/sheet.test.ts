@@ -418,6 +418,20 @@ describe('computeCharacterSheet: skills, passives, auras', () => {
       expect(levelOf(levels, ENERGY_SHIELD)).toMatchObject({ hard: 10, level: 13, bonus: { oskill: 3 }, uncapped: { oskill: 5 } });
     });
 
+    it('marks a level that rests on an inferred rule (cap, element, own class without points) as inferred', () => {
+      const levels = sorceress({ [ENERGY_SHIELD]: 10, [BLIZZARD]: 1 }, [
+        ['item_nonclassskill', ENERGY_SHIELD, 5],
+        ['item_nonclassskill', FIRE_BALL, 1],
+        ['item_nonclassskill', BATTLE_ORDERS, 2],
+        ['item_allskills', 1],
+      ]);
+      expect(levelOf(levels, ENERGY_SHIELD)?.status).toBe('inferred');
+      expect(levelOf(levels, FIRE_BALL)).toMatchObject({ hard: 0, level: 2, status: 'inferred' });
+      // VERIFIED: hard points + all skills, and another class's oskill + all skills (SpinToWin 2026-11-08)
+      expect(levelOf(levels, BLIZZARD)?.status).toBe('verified');
+      expect(levelOf(levels, BATTLE_ORDERS)).toMatchObject({ level: 3, status: 'verified' });
+    });
+
     it('gives the "oskill 3 + skill N" pattern its whole bonus (Soul Stealer: oskill Energy Shield 3 + Energy Shield 47)', () => {
       const levels = sorceress({ [ENERGY_SHIELD]: 20 }, [
         ['item_nonclassskill', ENERGY_SHIELD, 3],

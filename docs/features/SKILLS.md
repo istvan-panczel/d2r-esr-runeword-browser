@@ -176,13 +176,12 @@ skillCalc/`), shared by the bundle builder (Node) and the browser, which loads t
 is shown.
 
 110 is the game's skill level cap, not a community estimate: the engine clamps a skill's effective level (hard points
-
-- every +skills bonus) to experience.txt `MaxLvl` (D2MOO `SKILLS_GetSkillLevel` → `DATATBLS_GetMaxLevel`), the
-  character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count as 110. The value lives in one constant
-  (`game-data/constants/levelCap.ts` `GAME_LEVEL_CAP`, behind the calculator's `MAX_LEVEL`, the item-line peek's
-  `LEVEL_CAP`, builds' `LEVEL_MAX`, Best Base's character level and My Character's buff and what-if levels);
-  `runtimeConstants.test.ts` checks it against skills.json `maxLevel` and charsheet.json's experience table, so a new
-  `MaxLvl` fails the update. Only charge and chance-to-cast levels are lower (1–63: a 6-bit param field).
+plus every +skills bonus) to experience.txt `MaxLvl` (D2MOO `SKILLS_GetSkillLevel` → `DATATBLS_GetMaxLevel`), the
+character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count as 110. The value lives in one constant
+(`game-data/constants/levelCap.ts` `GAME_LEVEL_CAP`, behind the calculator's `MAX_LEVEL`, the item-line peek's
+`LEVEL_CAP`, builds' `LEVEL_MAX`, Best Base's character level and My Character's buff and what-if levels);
+`runtimeConstants.test.ts` checks it against skills.json `maxLevel` and charsheet.json's experience table, so a new
+`MaxLvl` fails the update. Only charge and chance-to-cast levels are lower (1–63: a 6-bit param field).
 
 ### skillcalc.json
 

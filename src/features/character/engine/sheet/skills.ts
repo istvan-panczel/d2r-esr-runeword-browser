@@ -6,10 +6,15 @@
  *   (item_elemskill of its EType) + single skill + oskills, the oskills counting at most +3 on the character's own class
  *   (OWN_CLASS_OSKILL_CAP; ESR's items add "oskill 3 + skill N" for more). Another class's skill or an item skill
  *   (oskills only) gets oskills + all skills + element skills + single skill. The total is clamped to 0..GAME_LEVEL_CAP
- *   (110, experience.txt MaxLvl). Hard points + all / class / tab / single are VERIFIED on the three ground-truth saves
- *   (skill-dependent numbers match); the oskill cap, element skills, all skills on oskills and the clamp follow D2MOO
- *   (INFERRED, no ground truth has them), as does a single-skill bonus on a skill without hard points. The skill
- *   shrine's +2 (ESR: +2 / +4 / +6 by difficulty, shrine-rework.toml) is not counted: the sheet has no shrines.
+ *   (110, experience.txt MaxLvl). Which skills are in the list: D2MOO D2Game ITEMS/ItemMode.cpp, the stat callback
+ *   that adds an item's skill (SKILLS_AddSkill) for any item_nonclassskill and for an item_singleskill of the wearer's
+ *   own class. Hard points + all / class / tab / single are VERIFIED on the three ground-truth saves (skill-dependent
+ *   numbers match), +all skills on another class's oskill on SpinToWin 2026-11-08 (Weapon Mastery 19, Frenzy attack
+ *   rating 67,831 as in game). The oskill cap, element skills, the clamp and an own-class skill without hard points
+ *   follow D2MOO (INFERRED, no ground truth has them; `levelIsInferred` marks such rows). Element skills read the
+ *   skills.txt EType, as the in-game skill tree does: ESR's celestialrayone.dynamic-etype.toml changes some Warlock
+ *   skills' element per cast (Void Blade mastery), which the sheet does not follow. The skill shrine's +2 (ESR: +2 /
+ *   +4 / +6 by difficulty, shrine-rework.toml) is not counted: the sheet has no shrines.
  * - A passive skill (`passive` 1) gives its passivestat columns at its level only when it has a `passivestate`: Wisdom
  *   of Athulua has none and gives nothing (VERIFIED on Javazon).
  * - An item aura (item_aura, level = the stat's value) gives its aurastat columns evaluated on the current totals; its
@@ -61,6 +66,16 @@ function skillState(id: number, hard: number, parts: SkillState['bonus'], rawOsk
   return { id, hard, level, bonus: nonZero(parts), ...(Object.keys(uncapped).length > 0 ? { uncapped } : {}) };
 }
 
+/**
+ * Whether a level rests on a rule no ground truth checks yet: element skills, the own-class oskill cap, the 110 clamp,
+ * or an own-class skill without hard points that an oskill or a single-skill bonus put in the list (D2MOO, INFERRED).
+ * Hard points + all / class / tab / single and +all skills on another class's oskill are VERIFIED.
+ */
+export function levelIsInferred(state: SkillState, ownClassSkill: boolean): boolean {
+  if (state.bonus.elem !== undefined || state.uncapped !== undefined) return true;
+  return ownClassSkill && state.hard === 0 && Object.keys(state.bonus).length > 0;
+}
+
 /** Effective skill levels from the summed stats (items, sets, auras, passives, buffs) */
 export function skillLevels(character: CharacterFile, data: SheetData, sum: StatMap): SkillLevels {
   const { stat } = data;
@@ -75,7 +90,7 @@ export function skillLevels(character: CharacterFile, data: SheetData, sum: Stat
     const rawOskill = getStat(sum, stat.item_nonclassskill, skill.n);
     const oskill = Math.min(OWN_CLASS_OSKILL_CAP, rawOskill);
     const tab = skill.tab === undefined ? 0 : getStat(sum, stat.item_addskill_tab, (character.classId << 3) | (skill.tab - 1));
-    // In the character's skill list: learned, or added by an item (a single-skill bonus INFERRED, an oskill as D2MOO)
+    // In the character's skill list: learned, or added by an item's oskill or own-class single skill (D2MOO ItemMode.cpp)
     const known = hard > 0 || single > 0 || rawOskill > 0;
     const parts = known ? { all, cls, tab, elem: elemOf(skill), single, oskill } : {};
     byId.set(skill.n, skillState(skill.n, hard, parts, known ? rawOskill : 0));
