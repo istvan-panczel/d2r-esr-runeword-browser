@@ -3,6 +3,7 @@ import { CircleCheck, CircleDashed, CircleQuestionMark } from 'lucide-react';
 import type { SkillComboBonus, SkillComboSkill } from '@/features/game-data/engine/schema';
 import { cn } from '@/lib/utils';
 import { comboSegments, comboStatus, type ComboStatus } from '../utils/comboBonuses';
+import { InfoMark } from './InfoMark';
 import { descriptionParagraphs, keyed } from '../utils/skills';
 
 interface SkillComboBonusesProps {
@@ -83,10 +84,13 @@ function BuildStatus({
       <span>
         <span className={cn('font-medium', className)}>{label}</span>
         {byFormula && (
-          <span className="text-muted-foreground" title="The text names no single skill: the skill's formula in skills.txt decides">
+          <>
             {' '}
-            (by the skill&apos;s formula)
-          </span>
+            <InfoMark label="(by the skill's formula)">
+              The text names no single skill: the skill&apos;s formula in skills.txt decides. It is on when every skill of one of its groups
+              has the level in hard points.
+            </InfoMark>
+          </>
         )}
         {unchecked.length > 0 && <span className="text-muted-foreground"> ({unchecked.join(', ')} is not one skill)</span>}
         {status.skills.map((skill) =>

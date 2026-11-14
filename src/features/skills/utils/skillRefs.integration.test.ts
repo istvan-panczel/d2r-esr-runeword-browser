@@ -164,8 +164,8 @@ describe('skill names in the game-data bundles', () => {
     }).toEqual({
       // 2026-11-14 (every obtainable skill listed): the new entries link; 9 hint-less affix lines of Judgement / Freezing
       // Claws no longer link without hints (Judgement Proc / Freezing Claws Proc share the names), the hinted ones do
-      affixes: [697, 725],
-      anointments: [3488, 3524],
+      affixes: [699, 725],
+      anointments: [3515, 3524],
       vessels: [306, 306],
       corruptions: [1, 1],
       setWide: [91, 91],

@@ -64,6 +64,7 @@ import {
 import { LevelStepper } from './LevelInput';
 import { NotCheckedMark } from './NotCheckedMark';
 import { SkillComboBonuses } from './SkillComboBonuses';
+import { InfoMark } from './InfoMark';
 import { SkillIcon } from './SkillIcon';
 import { SkillMasteries } from './SkillMasteries';
 import { SkillLevelBar, SkillLevelValues, type SkillLevelsConfig } from './SkillLevelValues';
@@ -307,7 +308,8 @@ export function SkillDetailCard({
 
   const facts = [
     skill.cls === null ? null : `Req ${String(skill.reqLevel)}`,
-    `Max ${String(skill.maxLevel)}`,
+    // Kick, Throw and Unsummon have maxlvl 0 (no levels)
+    skill.maxLevel > 0 ? `Max ${String(skill.maxLevel)}` : null,
     skill.mana === undefined ? null : `Mana ${formatMana(skill.mana)}`,
     skill.element ?? null,
     skill.type === 'aura' ? 'Aura' : skill.type === 'passive' ? 'Passive' : null,
@@ -340,12 +342,9 @@ export function SkillDetailCard({
           <h2 className="text-lg leading-tight font-semibold">
             {skill.name}
             {skill.internalName === true && (
-              <span
-                className="ml-1.5 align-middle text-xs font-normal text-muted-foreground"
-                title="The game files give this skill no name: this is its skills.txt id"
-              >
-                (internal name)
-              </span>
+              <InfoMark label="(internal name)" className="ml-1.5 align-middle text-xs">
+                The game files give this skill no name: this is its skills.txt id.
+              </InfoMark>
             )}
           </h2>
           <p className="text-xs text-muted-foreground">{skillContext(view, skill)}</p>
@@ -470,7 +469,7 @@ export function SkillDetailCard({
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
             <AboutFact label="Skill">{skillContext(view, skill)}</AboutFact>
             {skill.cls !== null && <AboutFact label="Required level">{skill.reqLevel}</AboutFact>}
-            <AboutFact label="Max level">{skill.maxLevel}</AboutFact>
+            {skill.maxLevel > 0 && <AboutFact label="Max level">{skill.maxLevel}</AboutFact>}
             {skill.mana !== undefined && <AboutFact label="Mana">{formatMana(skill.mana)}</AboutFact>}
             {skill.element !== undefined && <AboutFact label="Damage">{skill.element}</AboutFact>}
             {skill.type === 'aura' && <AboutFact label="Type">Aura</AboutFact>}
@@ -735,9 +734,9 @@ function GrantGroup({
             <li key={key} className="leading-snug">
               <GrantItem item={item} mythicals={mythicals} />
               {grant.hidden === true && (
-                <span className={cn(HIDDEN_BADGE, 'ml-1.5')} title="A hidden property: the item tooltip does not show it">
-                  hidden
-                </span>
+                <InfoMark label="hidden" className={cn(HIDDEN_BADGE, 'ml-1.5 no-underline')}>
+                  A hidden property: the item&apos;s tooltip does not show it, the game applies it all the same.
+                </InfoMark>
               )}
               <div className="text-xs">{grantText(grant)}</div>
               <GrantValues
@@ -863,9 +862,10 @@ function ModifiedBy({
               return (
                 <div key={`${power.id}:${String(source.item)}`}>
                   {item !== undefined && <GrantItem item={item} mythicals={mythicals} />}
-                  <span className={cn(HIDDEN_BADGE, 'ml-1.5')} title={`skills.txt ${power.id}: granted by a hidden property`}>
-                    {power.id}
-                  </span>
+                  <InfoMark label={power.id} className={cn(HIDDEN_BADGE, 'ml-1.5 no-underline')}>
+                    The skills.txt row {power.id}: the item grants it through a hidden property, and this skill&apos;s formulas read its
+                    level.
+                  </InfoMark>
                   {paragraphs.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No text in the game files explains it.</p>
                   ) : (
@@ -922,7 +922,9 @@ function ItemTexts({
                   ):
                 </>
               ) : (
-                <>From {name}&apos;s description:</>
+                <>
+                  From {name}&apos;s {text.source === 'skill' ? 'skill tooltip' : 'description'}:
+                </>
               )}
             </p>
             {keyed(descriptionParagraphs(text.text), String).map(({ key: line, value }) => (

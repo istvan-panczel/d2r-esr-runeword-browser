@@ -1024,7 +1024,8 @@ export interface SkillGrantItem {
   name: string;
   /**
    * What the name does not say: an affix's kind and item types ("Magic suffix · Amulet, Charm", "… · 25 item types"),
-   * a perk's tree ("Archaeologist"); omitted when nothing
+   * a hireling set's difficulty ("Nightmare"), a perk's tree ("Archaeologist"), a skill scroll's misc.txt name ("Alien
+   * Artefact 3"); omitted when nothing. Same-name sources with another detail are separate items
    */
   detail?: string;
   /** App page of a cube family or enhance tab (`/cube-recipes?family=…`, `/enhance?tab=…`); omitted for the other kinds */
@@ -1036,6 +1037,11 @@ export interface SkillGrantMercenary {
   /** As the Mercenaries page names it: "Combat", "Fire", "Elemental" */
   type: string;
   difficulty: 'normal' | 'nightmare' | 'hell';
+  /**
+   * hireling.txt `LvlPerLvlN`: the skill's level gain per hireling level, in 32nds of a level (Data Guide; 20 = +0.625
+   * per level), on top of the band's `LevelN`; omitted when 0
+   */
+  perLevel?: number;
 }
 
 export interface SkillGrant {
@@ -1094,8 +1100,11 @@ export interface SkillItemText {
   name: string;
   /** Index into SkillDetailsBundle.items when the item is one of the skill's grants (a link); omitted otherwise */
   item?: number;
-  /** Where the text is: the item's tooltip string (in game) or a note on ESR's item page (docs/*.htm) */
-  source: 'string' | 'docs';
+  /**
+   * Where the text is: the item's tooltip string (in game), the tooltip of a skill the item gives (`skill`: Djinn Slayer's
+   * attunement) or a note on ESR's item page (docs/*.htm)
+   */
+  source: 'string' | 'skill' | 'docs';
   /** docs: the page file (unique_mythicals.htm) */
   page?: string;
   /** One entry per line, in reading order */

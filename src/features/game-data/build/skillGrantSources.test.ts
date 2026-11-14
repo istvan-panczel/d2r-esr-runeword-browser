@@ -55,9 +55,18 @@ describe('skill grant sources', () => {
           FMax1: '40',
         },
         { index: 'Cow_old', name: 'CowName', FCode1: 'oskill', FParam1: 'Teleport', FMin1: '1', FMax1: '1' },
+        { index: 'Wolves-NM', name: 'Wolves-NM', FCode1: 'skill', FParam1: 'Fire Mastery', FMin1: '2', FMax1: '2' },
       ]
     );
-    expect(readSetBonusSources(sets, new Map([['CowName', "Cow King's Steels"]]))).toEqual([
+    expect(
+      readSetBonusSources(
+        sets,
+        new Map([
+          ['CowName', "Cow King's Steels"],
+          ['Wolves-NM', 'Wolves'],
+        ])
+      )
+    ).toEqual([
       { kind: 'setBonus', name: "Cow King's Steels", mods: [{ code: 'oskill', param: 'Teleport', min: 1, max: 1 }], extra: { pieces: 2 } },
       {
         kind: 'setBonus',
@@ -65,18 +74,42 @@ describe('skill grant sources', () => {
         mods: [{ code: 'hit-skill', param: 'Judgement Proc', min: 25, max: 40 }],
         extra: { full: true },
       },
+      // The hireling sets' difficulty rows share the display name: the difficulty is the detail
+      {
+        kind: 'setBonus',
+        name: 'Wolves',
+        detail: 'Nightmare',
+        mods: [{ code: 'skill', param: 'Fire Mastery', min: 2, max: 2 }],
+        extra: { full: true },
+      },
     ]);
   });
 
-  it('keeps affixes on item types a base has, with the kind and the types as detail', () => {
+  it('keeps affixes on item types a base has, each row with its own types as detail', () => {
     const sources = readAffixSources(
       [affix({}), affix({ id: 2, itypes: ['amul', 'rin'] }), affix({ id: 3, name: 'of Summon Aura', itypes: ['mrn0'], rare: false })],
       (code) => ({ amul: 'Amulet', rin: 'Ring' })[code] ?? code,
-      new Set(['amul', 'rin'])
+      new Set(['amul', 'rin']),
+      new Map()
     );
     expect(sources.map((source) => [source.name, source.detail, source.merge])).toEqual([
+      ['of Skill Master', 'Magic / rare suffix · Amulet', true],
       ['of Skill Master', 'Magic / rare suffix · Amulet, Ring', true],
-      ['of Skill Master', 'Magic / rare suffix · Amulet, Ring', true],
+    ]);
+  });
+
+  it('keeps an automagic row only through the auto prefix of an obtainable base, named after the bases when nameless', () => {
+    const automagic = (id: number, name: string, group: number) =>
+      affix({ id, kind: 'a', name, group, itypes: ['amul'], mods: [{ prop: 'hit-skill', param: 'Ice Fangs', min: 5, max: 8 }] });
+    const sources = readAffixSources(
+      [automagic(1, '', 322), automagic(2, '', 40), automagic(3, 'Sharp', 40)],
+      (code) => code,
+      new Set(['amul']),
+      new Map([[40, ['Sorceress Orb', 'Eagle Orb']]])
+    );
+    expect(sources.map((source) => [source.name, source.detail])).toEqual([
+      ['Eagle Orb / Sorceress Orb', 'Automagic · Eagle Orb, Sorceress Orb'],
+      ['Sharp', 'Automagic · Eagle Orb, Sorceress Orb'],
     ]);
   });
 
@@ -131,7 +164,7 @@ describe('skill grant sources', () => {
 
   it('reads the Version 100 hireling rows as mercenary grants named as the Mercenaries page does', () => {
     const hireling = table(
-      ['Hireling', 'Version', 'Difficulty', 'Level', 'HireDesc', 'Skill1', 'Level1', 'Skill2', 'Level2'],
+      ['Hireling', 'Version', 'Difficulty', 'Level', 'HireDesc', 'Skill1', 'Level1', 'LvlPerLvl1', 'Skill2', 'Level2'],
       [
         {
           Hireling: 'Eastern Sorceror',
@@ -141,6 +174,7 @@ describe('skill grant sources', () => {
           HireDesc: 'ltng',
           Skill1: 'Conduit Hireling',
           Level1: '15',
+          LvlPerLvl1: '20',
         },
         {
           Hireling: 'Eastern Sorceror',
@@ -158,7 +192,7 @@ describe('skill grant sources', () => {
         kind: 'mercenary',
         name: 'Eastern Sorcerer',
         mods: [{ code: 'mercenary', param: 'Conduit Hireling', min: 15, max: 15 }],
-        extra: { merc: { type: 'Lightning', difficulty: 'nightmare' } },
+        extra: { merc: { type: 'Lightning', difficulty: 'nightmare', perLevel: 20 } },
         merge: true,
       },
     ]);
@@ -200,11 +234,17 @@ describe('skill grant sources', () => {
       readArchaeologySources(
         toml,
         (stat) => (stat === 989 ? { title: 'Mass Dig', tree: 'Archaeologist' } : null),
-        (code) => (code === 'aa1' ? 'Alien Artefact' : code)
+        (code) => (code === 'aa1' ? { name: 'Alien Artefact', internalName: 'Alien Artefact 1', descKey: 'alienartefact1desc' } : null)
       )
     ).toEqual([
       { kind: 'perk', name: 'Mass Dig', detail: 'Archaeologist', mods: [{ code: 'oskill', param: '1566', min: 1, max: 1 }] },
-      { kind: 'scroll', name: 'Alien Artefact', mods: [{ code: 'scroll', param: '1567', min: 1, max: 1 }] },
+      {
+        kind: 'scroll',
+        name: 'Alien Artefact',
+        detail: 'Alien Artefact 1',
+        descKey: 'alienartefact1desc',
+        mods: [{ code: 'scroll', param: '1567', min: 1, max: 1 }],
+      },
       { kind: 'scroll', name: 'aa2', mods: [{ code: 'scroll', param: '1568', min: 3, max: 3 }] },
     ]);
   });

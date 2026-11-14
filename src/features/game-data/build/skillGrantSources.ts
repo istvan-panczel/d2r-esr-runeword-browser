@@ -23,7 +23,10 @@ export interface GrantSource {
   mods: readonly PropertyMod[];
   /** Set items: partial bonuses (aprop*) */
   partialMods?: readonly PropertyMod[];
-  /** SkillGrantItem.detail (the first source of an item that has one sets it) */
+  /**
+   * SkillGrantItem.detail. Sources of one name with another detail are other items (`grantSourceKey`): the hireling
+   * sets per difficulty, the affix rows per item type list, the five Alien Artefacts
+   */
   detail?: string;
   /** SkillGrantItem.href */
   href?: string;
@@ -36,6 +39,13 @@ export interface GrantSource {
    * sources get theirs from their `mythicaldesc` properties instead
    */
   text?: string[][];
+  /** The source's own description string (misc.txt `spelldescstr` of a skill scroll): the skill's item text */
+  descKey?: string;
+}
+
+/** The item a source belongs to: kind, name and detail */
+export function grantSourceKey(source: Pick<GrantSource, 'kind' | 'name' | 'detail'>): string {
+  return `${source.kind}\t${source.name}\t${source.detail ?? ''}`;
 }
 
 /** Pseudo property codes of the sources that are not item properties (SkillGrant.how) */
@@ -43,6 +53,12 @@ export const MERCENARY_CODE = 'mercenary';
 export const BASIC_CODE = 'basic';
 export const SCROLL_CODE = 'scroll';
 
+/** sets.txt index suffixes of the hireling sets' difficulty rows */
+const SET_DIFFICULTIES: readonly [string, string][] = [
+  ['-NM', 'Nightmare'],
+  ['-N', 'Normal'],
+  ['-H', 'Hell'],
+];
 /** sets.txt rows of the old sets (`<index>_old`): not obtainable */
 const OLD_SET_SUFFIX = '_old';
 
@@ -59,18 +75,21 @@ export function readSetBonusSources(sets: TsvTable, strings: ReadonlyMap<string,
     const index = row.str('index');
     if (index === '' || index.endsWith(OLD_SET_SUFFIX)) continue;
     const name = resolveName(strings, row.str('name'), index);
+    // The hireling sets have one row per difficulty ("Asheara's Iron Wolf Division-NM"), all with the same display name
+    const difficulty = SET_DIFFICULTIES.find(([suffix]) => index.endsWith(suffix))?.[1];
+    const named = difficulty === undefined ? {} : { detail: difficulty };
     for (const pieces of [2, 3, 4, 5]) {
       const mods = ['a', 'b'].flatMap((part) => {
         const n = `${String(pieces)}${part}`;
         return mod(row, `PCode${n}`, `PParam${n}`, `PMin${n}`, `PMax${n}`);
       });
-      if (mods.length > 0) sources.push({ kind: 'setBonus', name, mods, extra: { pieces } });
+      if (mods.length > 0) sources.push({ kind: 'setBonus', name, ...named, mods, extra: { pieces } });
     }
     const full = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => {
       const n = String(i);
       return mod(row, `FCode${n}`, `FParam${n}`, `FMin${n}`, `FMax${n}`);
     });
-    if (full.length > 0) sources.push({ kind: 'setBonus', name, mods: full, extra: { full: true } });
+    if (full.length > 0) sources.push({ kind: 'setBonus', name, ...named, mods: full, extra: { full: true } });
   }
   return sources;
 }
@@ -80,41 +99,35 @@ const AFFIX_TYPES_LISTED = 4;
 const AFFIX_KINDS: Readonly<Record<Affix['kind'], string>> = { p: 'prefix', s: 'suffix', a: 'automagic' };
 
 /**
- * The spawnable affixes of affixes.json (the bundle keeps only `spawnable` rows) on at least one item type a base can
- * have (`realTypes`: ESR's Monster Ring and Morph Charm affixes have no item that drops). One source per row, named as
- * the affix; `detail` = the affix kind and its item types ("Magic suffix · Amulet, Charm").
+ * The spawnable affixes of affixes.json (the bundle keeps only `spawnable` rows), one source per row, named as the affix.
+ * A magic prefix / suffix counts on the item types a base can have (`realTypes`: ESR's Monster Ring and Morph Charm
+ * affixes have no item that drops); `detail` = the kind and the row's own types ("Magic suffix · Amulet, Charm"), so
+ * rows of one name on other types are other items. An automagic row reaches an item only through a base's `auto
+ * prefix` group (`autoBases`: group → the obtainable bases using it), never through its itype: it counts when such a
+ * base exists, its detail names the bases, and a nameless row is named after them (the Commander's Medallion groups
+ * 322 / 323 have no obtainable base and are left out).
  */
 export function readAffixSources(
   affixes: readonly Affix[],
   typeName: (code: string) => string,
-  realTypes: ReadonlySet<string>
+  realTypes: ReadonlySet<string>,
+  autoBases: ReadonlyMap<number, readonly string[]>
 ): GrantSource[] {
-  const types = new Map<string, Set<string>>();
-  const kept = affixes.filter((affix) => affix.itypes.some((code) => realTypes.has(code)));
-  for (const affix of kept) {
-    const key = affixKey(affix);
-    const set = types.get(key) ?? new Set<string>();
-    for (const code of affix.itypes) if (realTypes.has(code)) set.add(typeName(code));
-    types.set(key, set);
-  }
-  return kept.map((affix) => {
-    const kind = AFFIX_KINDS[affix.kind];
-    const label = affix.kind === 'a' ? 'Automagic' : `${affix.rare ? 'Magic / rare' : 'Magic'} ${kind}`;
-    const typeList = [...(types.get(affixKey(affix)) ?? [])].sort((a, b) => a.localeCompare(b, 'en'));
-    return {
-      kind: 'affix',
-      name: affix.name,
-      mods: affix.mods.map((mod) => ({ code: mod.prop, param: mod.param, min: mod.min, max: mod.max })),
-      detail: [label, typeList.length > AFFIX_TYPES_LISTED ? `${String(typeList.length)} item types` : typeList.join(', ')]
-        .filter((part) => part !== '')
-        .join(' · '),
-      merge: true,
-    };
+  const listed = (names: readonly string[], what: string) =>
+    names.length > AFFIX_TYPES_LISTED ? `${String(names.length)} ${what}` : names.join(', ');
+  return affixes.flatMap((affix): GrantSource[] => {
+    const mods = affix.mods.map((mod) => ({ code: mod.prop, param: mod.param, min: mod.min, max: mod.max }));
+    if (affix.kind === 'a') {
+      const bases = [...new Set(autoBases.get(affix.group) ?? [])].sort((a, b) => a.localeCompare(b, 'en'));
+      if (bases.length === 0) return [];
+      const name = affix.name === '' ? bases.join(' / ') : affix.name;
+      return [{ kind: 'affix', name, mods, detail: `Automagic · ${listed(bases, 'bases')}`, merge: true }];
+    }
+    const types = [...new Set(affix.itypes.filter((code) => realTypes.has(code)).map(typeName))].sort((a, b) => a.localeCompare(b, 'en'));
+    if (types.length === 0 || affix.name === '') return [];
+    const label = `${affix.rare ? 'Magic / rare' : 'Magic'} ${AFFIX_KINDS[affix.kind]}`;
+    return [{ kind: 'affix', name: affix.name, mods, detail: `${label} · ${listed(types, 'item types')}`, merge: true }];
   });
-}
-
-function affixKey(affix: Pick<Affix, 'kind' | 'name'>): string {
-  return `${affix.kind}\t${affix.name}`;
 }
 
 /** A cube row's family as the Skills page links it: its label and page */
@@ -130,12 +143,19 @@ const ENHANCE_FAMILIES: readonly { match: RegExp; name: string; tab: string }[] 
   { match: /Corruption/, name: 'Corruption', tab: 'corruption' },
 ];
 
+/**
+ * Cube rows named by their own description: the cube page files them under a family whose label says nothing about the
+ * skill (Rathma's Eternal Skull upgrade, the only source of Raise Kor'nac, is in "Opening map portals")
+ */
+const ROW_NAMED: readonly RegExp[] = [/^Rathma's Eternal Skull Uber Challenge/];
+
 /** The family of a cube row: an enhance tab by description, else the cube page family (`family`); null = not shown */
 export function cubeFamilyOf(description: string, family: { id: string; label: string } | undefined): CubeFamilyRef | null {
   const enhance = ENHANCE_FAMILIES.find((entry) => entry.match.test(description));
   if (enhance !== undefined) return { name: enhance.name, href: `/enhance?tab=${enhance.tab}` };
   if (family === undefined) return null;
-  return { name: family.label, href: `/cube-recipes?family=${encodeURIComponent(family.id)}` };
+  const name = ROW_NAMED.some((match) => match.test(description)) ? description : family.label;
+  return { name, href: `/cube-recipes?family=${encodeURIComponent(family.id)}` };
 }
 
 /** cubemain.txt outputs (enabled rows) as merge sources named after their family */
@@ -243,16 +263,16 @@ export function readMercenarySources(hireling: TsvTable): GrantSource[] {
     const difficulty = level >= 1 ? DIFFICULTIES.at(level - 1) : undefined;
     if (difficulty === undefined) return [];
     const type = HIRE_TYPES[row.str('HireDesc')] ?? row.str('HireDesc');
-    const mods = [1, 2, 3, 4, 5, 6].flatMap((slot) => {
-      if (!row.has(`Skill${String(slot)}`)) return [];
-      const skill = row.str(`Skill${String(slot)}`);
-      const level = row.num(`Level${String(slot)}`);
-      return skill === '' ? [] : [{ code: MERCENARY_CODE, param: skill, min: level, max: level }];
+    const name = hirelingDisplayName(row.str('Hireling'));
+    return [1, 2, 3, 4, 5, 6].flatMap((slot): GrantSource[] => {
+      const n = String(slot);
+      if (!row.has(`Skill${n}`) || row.str(`Skill${n}`) === '') return [];
+      const level = row.num(`Level${n}`);
+      const perLevel = row.has(`LvlPerLvl${n}`) ? row.num(`LvlPerLvl${n}`) : 0;
+      const merc: SkillGrantMercenary = { type, difficulty, ...(perLevel === 0 ? {} : { perLevel }) };
+      const mods = [{ code: MERCENARY_CODE, param: row.str(`Skill${n}`), min: level, max: level }];
+      return [{ kind: 'mercenary', name, mods, extra: { merc }, merge: true }];
     });
-    const merc: SkillGrantMercenary = { type, difficulty };
-    return mods.length === 0
-      ? []
-      : [{ kind: 'mercenary' as const, name: hirelingDisplayName(row.str('Hireling')), mods, extra: { merc }, merge: true as const }];
   });
 }
 
@@ -286,7 +306,7 @@ export function readBasicSources(charstats: TsvTable, skip: ReadonlySet<string>)
 export function readArchaeologySources(
   text: string | null,
   perkOf: (stat: number) => { title: string; tree: string } | null,
-  itemName: (code: string) => string
+  itemOf: (code: string) => { name: string; internalName: string; descKey: string } | null
 ): GrantSource[] {
   if (text === null) return [];
   const { entries } = parseToml(text);
@@ -311,9 +331,13 @@ export function readArchaeologySources(
       const [code = '', id = '', lvl = ''] = entry.split(',').map((part) => part.trim());
       if (code === '' || !/^\d+$/.test(id)) continue;
       const scrollLevel = /^\d+$/.test(lvl) ? Number(lvl) : 1;
+      const item = itemOf(code);
+      // ESR's five Alien Artefacts share one display name: the misc.txt name tells them apart
       sources.push({
         kind: 'scroll',
-        name: itemName(code),
+        name: item?.name ?? code,
+        ...(item === null || item.internalName === item.name ? {} : { detail: item.internalName }),
+        ...(item === null || item.descKey === '' ? {} : { descKey: item.descKey }),
         mods: [{ code: SCROLL_CODE, param: id, min: scrollLevel, max: scrollLevel }],
       });
     }

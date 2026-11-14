@@ -83,5 +83,27 @@ describe('SkillDetailCard with the committed bundles', () => {
     expect(conduit).toContain('Eastern Sorcerer');
     expect(render('Kick')).toContain('Every character has this skill');
     expect(render('Alien Artefact 1')).toContain('(internal name)');
+    expect(render('Kick')).not.toContain('Max 0');
+  });
+
+  it("shows the scrolls' and Redemption's own texts", () => {
+    const artefact = render('Alien Artefact 1');
+    expect(artefact).toContain("From Alien Artefact's description:");
+    expect(artefact).toContain('Freezes all nearby enemies');
+    expect(artefact).toContain('Alien Artefact 1');
+    expect(render('Redemption Buff')).toContain('You gain 10% magic damage on casting a skill');
+    expect(render('Fire Swarm')).toContain("From Djinn Slayer's skill tooltip:");
+  });
+
+  it('opens the explanations of the small marks on click (touch and keyboard reach a button)', () => {
+    render('Alien Artefact 1');
+    const mark = [...container.querySelectorAll('button')].find((button) => button.textContent === '(internal name)');
+    expect(mark).toBeDefined();
+    act(() => {
+      mark?.click();
+    });
+    expect(document.body.textContent).toContain('The game files give this skill no name');
+    render('Marrow Walking');
+    expect([...container.querySelectorAll('button')].some((button) => button.textContent === 'hidden')).toBe(true);
   });
 });

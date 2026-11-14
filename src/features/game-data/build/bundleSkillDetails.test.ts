@@ -490,13 +490,18 @@ describe('buildSkillDetailsBundle: every source kind', () => {
     { skill: 'Shrine B', skilldesc: 'shrine b', reqlevel: '1', maxlvl: '1' },
     { skill: 'Old Proc Defunct', skilldesc: 'kick', reqlevel: '1', maxlvl: '1' },
     { skill: 'Paladin Ascendancy Tier 4', reqlevel: '1', maxlvl: '1' },
+    { skill: 'Redemption Buff', reqlevel: '1', maxlvl: '1' },
+    { skill: 'Artefact Skill', reqlevel: '1', maxlvl: '1' },
+    { skill: 'Zeal Comment Power', reqlevel: '1', maxlvl: '1' },
   ]);
   // Holy Bolt's own formula reads the hidden power
+  // A `*` comment column naming a power is no formula read
   const skillsWithReader = table(
-    [...SKILLS, 'calc1'],
+    [...SKILLS, 'calc1', '*Notes'],
     skills.rows.map((row) => ({
       ...Object.fromEntries(SKILLS.map((column) => [column, row.str(column)])),
       calc1: row.str('skill') === 'Holy Bolt' ? "skill('Holy Bolt Enhancement'.lvl)*5" : '',
+      '*Notes': row.str('skill') === 'Zeal' ? "reads skill('Zeal Comment Power'.lvl) in game" : '',
     }))
   );
   const desc = (skilldesc: string, extra: Record<string, string> = {}) => ({ skilldesc, IconCel: '1', ...extra });
@@ -563,6 +568,8 @@ describe('buildSkillDetailsBundle: every source kind', () => {
     ['HexDuration', '%s: Hex Duration +%d seconds per level'],
     ['BladeNovaCombo', 'Bonuses are doubled\nIf both Blade Nova and Any Finishing Move have 20 levels:'],
     ['boltpowerdesc', 'more damage\nHoly Bolt deals'],
+    ['redemptiondesc', 'You gain 10% magic damage on casting a skill'],
+    ['artefactdesc', 'Usage cooldown: 300 seconds\nFreezes all nearby enemies'],
   ]);
   const items: SkillDetailsInput['items'] = [
     {
@@ -571,6 +578,7 @@ describe('buildSkillDetailsBundle: every source kind', () => {
       mods: [
         { code: 'oskill-hidden', param: 'Holy Bolt Enhancement', min: 1, max: 1 },
         { code: 'oskill-hidden', param: 'Holy Bolt Counter', min: 1, max: 1 },
+        { code: 'oskill-hidden', param: 'Zeal Comment Power', min: 1, max: 1 },
         { code: 'mythicaldesc', param: '7', min: 1, max: 1 },
         { code: 'oskill', param: 'Old Proc Defunct', min: 1, max: 1 },
         { code: 'skill-rand', param: '5', min: 2, max: 3 },
@@ -619,6 +627,21 @@ describe('buildSkillDetailsBundle: every source kind', () => {
       merge: true,
     },
     { kind: 'basic', name: 'Every character', mods: [{ code: 'basic', param: 'Kick', min: 1, max: 1 }] },
+    {
+      kind: 'unique',
+      name: 'Redemption',
+      mods: [
+        { code: 'cast-skill', param: 'Redemption Buff', min: 100, max: 1 },
+        { code: 'mythicaldesc', param: '8', min: 1, max: 1 },
+      ],
+    },
+    {
+      kind: 'scroll',
+      name: 'Alien Artefact',
+      detail: 'Alien Artefact 1',
+      descKey: 'artefactdesc',
+      mods: [{ code: 'scroll', param: 'Artefact Skill', min: 1, max: 1 }],
+    },
   ];
   const groups = new Map([
     [
@@ -633,7 +656,7 @@ describe('buildSkillDetailsBundle: every source kind', () => {
     strings,
     items,
     groups,
-    mythicalKey: (param) => (param === '7' ? 'boltpowerdesc' : null),
+    mythicalKey: (param) => ({ '7': 'boltpowerdesc', '8': 'redemptiondesc' })[param] ?? null,
   });
   const byId = (id: string) => bundle.skills.find((skill) => skill.id === id);
   const grantsOf = (id: string) =>
@@ -644,7 +667,15 @@ describe('buildSkillDetailsBundle: every source kind', () => {
 
   it('lists the mercenary copy, the basic skill and the pool skills; not the hidden power or the DEFUNCT row', () => {
     const classLess = bundle.skills.filter((skill) => skill.cls === null).map((skill) => skill.id);
-    expect(classLess).toEqual(['Holy Bolt Hireling', 'Holy Bolt Weapon Damage', 'Kick', 'Shrine A', 'Shrine B']);
+    expect(classLess).toEqual([
+      'Artefact Skill',
+      'Holy Bolt Hireling',
+      'Holy Bolt Weapon Damage',
+      'Kick',
+      'Redemption Buff',
+      'Shrine A',
+      'Shrine B',
+    ]);
     expect(byId('Holy Bolt Hireling')).toMatchObject({ name: 'Holy Bolt', origin: 'mercenary', variantOf: 'Holy Bolt' });
     expect(byId('Holy Bolt Weapon Damage')).toMatchObject({ variantOf: 'Holy Bolt' });
     expect(byId('Holy Bolt Weapon Damage')?.origin).toBeUndefined();
@@ -690,7 +721,8 @@ describe('buildSkillDetailsBundle: every source kind', () => {
         sources: [{ item: bundle.items.findIndex((item) => item.name === 'Bolter'), text: [['Holy Bolt deals', 'more damage']] }],
       },
     ]);
-    expect(counts).toMatchObject({ skillItemPowers: 1, skillItemPowersUnexplained: 0 });
+    // Zeal Comment Power is a power too, but no formula reads it (only a comment column names it)
+    expect(counts).toMatchObject({ skillItemPowers: 2, skillItemPowersUnexplained: 0 });
   });
 
   it('reads "A, B: bonus" synergy lists (with the shared prefix), type 79 values and class skills first', () => {
@@ -714,6 +746,28 @@ describe('buildSkillDetailsBundle: every source kind', () => {
       ],
     });
     expect(byId('Combat Mastery')?.type).toBe('passive');
+  });
+
+  it("shows a skill scroll's own description and a reviewed mythicaldesc as the item text", () => {
+    const itemIndex = (name: string) => bundle.items.findIndex((item) => item.name === name);
+    expect(byId('Artefact Skill')?.itemText).toEqual([
+      {
+        name: 'Alien Artefact',
+        item: itemIndex('Alien Artefact'),
+        source: 'string',
+        text: ['Freezes all nearby enemies', 'Usage cooldown: 300 seconds'],
+      },
+    ]);
+    expect(bundle.items[itemIndex('Alien Artefact')]).toEqual({ kind: 'scroll', name: 'Alien Artefact', detail: 'Alien Artefact 1' });
+    // ITEM_TEXT_STRINGS: Redemption Buff ← redemptiondesc, found on the granting unique's mythicaldesc
+    expect(byId('Redemption Buff')?.itemText).toEqual([
+      { name: 'Redemption', item: itemIndex('Redemption'), source: 'string', text: ['You gain 10% magic damage on casting a skill'] },
+    ]);
+  });
+
+  it('reads no formula in a comment column', () => {
+    expect(byId('Zeal')?.modifiedBy).toBeUndefined();
+    expect(bundle.powers?.map((power) => power.id)).toEqual(['Holy Bolt Enhancement']);
   });
 
   it('warns about an ascendancy tier row no tier grants', () => {

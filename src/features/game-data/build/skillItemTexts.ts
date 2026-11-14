@@ -14,14 +14,16 @@ export const ITEM_NOTES_FILE = `docs/${ITEM_NOTES_PAGE}`;
 /**
  * skills.txt id → the strings that explain it: a granting item's mythicaldesc text (the item is found by the key), or
  * another text the game shows, named by `label` (Djinn Slayer's attunement skill tooltip, Lilith's Crystallized Tear's
- * misc.txt description). Item tooltip strings are stored bottom-up; `topDown` marks a skill tooltip string.
+ * misc.txt description). Item tooltip strings are stored bottom-up; `skillTooltip` marks the tooltip of a skill the item
+ * gives (skilldesc str long, top-down), shown as "From <item>'s skill tooltip". The skill scrolls' own misc.txt
+ * descriptions (spelldescstr) need no entry: bundleSkillDetails reads them from the scroll sources.
  */
-export const ITEM_TEXT_STRINGS: Readonly<Partial<Record<string, readonly { key: string; label?: string; topDown?: true }[]>>> = {
+export const ITEM_TEXT_STRINGS: Readonly<Partial<Record<string, readonly { key: string; label?: string; skillTooltip?: true }[]>>> = {
   'Blood Empowerment': [{ key: 'rathmaendlesslybleedingspinedesc' }],
   'Celestial Empowerment': [{ key: 'celestialempowermentdesc' }],
   // The Djinn Slayer's attunement skill tooltip (skilldesc str long: top-down, not an item tooltip)
-  'Chain Lightning Djinn': [{ key: 'djinnattunement23', label: 'Djinn Slayer', topDown: true }],
-  'Fire Swarm': [{ key: 'djinnattunement23', label: 'Djinn Slayer', topDown: true }],
+  'Chain Lightning Djinn': [{ key: 'djinnattunement23', label: 'Djinn Slayer', skillTooltip: true }],
+  'Fire Swarm': [{ key: 'djinnattunement23', label: 'Djinn Slayer', skillTooltip: true }],
   'Stormshield Chain Lightning': [{ key: 'stormshielddesc' }],
   'Thor Hammer Chain Lightning': [{ key: 'thorhammerdesc' }],
   'Spell Mastery': [{ key: 'lilithteardesc', label: "Lilith's Crystallized Tear" }],
@@ -34,6 +36,8 @@ export const ITEM_TEXT_STRINGS: Readonly<Partial<Record<string, readonly { key: 
   'Wild Airs of the Elements': [{ key: 'wildairsdesc' }],
   'Word of God': [{ key: 'workofgoddesc' }],
   'Wraithstep Damage': [{ key: 'wraithstepdesc' }],
+  // Redemption's mythicaldesc 1149: the buff it casts on every skill cast
+  'Redemption Buff': [{ key: 'redemptiondesc' }],
 };
 
 /** skills.txt id → the unique whose note on ITEM_NOTES_PAGE explains it */

@@ -350,6 +350,11 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   // Every source that may grant a skill: items, set bonuses, affixes, cube outputs, ascendancies, mercenaries, every
   // character's skills, the archaeology plugin (build/skillGrantSources.ts)
   const realTypes = new Set(types.bundle.types.filter((type) => baseTypes.has(type.code)).flatMap((type) => type.ancestors));
+  // Automagic groups → the obtainable bases whose `auto prefix` uses them (bases.json keeps only spawnable bases)
+  const autoBases = new Map<number, string[]>();
+  for (const base of basesBundle.bases)
+    if (base.autoGroup !== null) autoBases.set(base.autoGroup, [...(autoBases.get(base.autoGroup) ?? []), base.name]);
+  const miscRows = new Map(table('misc').rows.map((row) => [row.str('code'), row]));
   const skillTypeNames = new Map(types.bundle.types.map((type) => [type.code, type.name]));
   const cubeFamilies = new Map<CubeRow, { id: string; label: string }>();
   for (const { family, rows } of assignCubeRows(cubeTables).assigned.values())
@@ -368,7 +373,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
         isRune: (code) => runeCodes.has(code),
       }),
       ...readSetBonusSources(table('sets'), strings),
-      ...readAffixSources(affixes.bundle.affixes, (code) => skillTypeNames.get(code) ?? code, realTypes),
+      ...readAffixSources(affixes.bundle.affixes, (code) => skillTypeNames.get(code) ?? code, realTypes, autoBases),
       ...readCubeSources(cubeTables.cube, (i) => {
         const row = cubeTables.cube.at(i);
         return row === undefined ? null : cubeFamilyOf(row.description, cubeFamilies.get(row));
@@ -379,7 +384,12 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...readArchaeologySources(
         sources.charSheet.archaeology,
         (stat) => perkOfStat(statNameById.get(stat) ?? '', strings),
-        (code) => cubeTables.nameOf(code)
+        (code) => {
+          const row = miscRows.get(code);
+          return row === undefined
+            ? null
+            : { name: cubeTables.nameOf(code), internalName: row.str('name'), descKey: row.str('spelldescstr') };
+        }
       ),
     ],
     groups: statTables.groups,

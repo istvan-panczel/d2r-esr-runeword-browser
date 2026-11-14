@@ -290,8 +290,13 @@ export function grantText(grant: SkillGrant): string {
       return `Level ${level} aura when equipped${condition}`;
     case 'charged':
       return `Level ${level}, ${String(grant.charges ?? 0)} charges${condition}`;
-    case 'mercenary':
-      return `Level ${level}${grant.merc === undefined ? '' : ` · ${grant.merc.type}, ${DIFFICULTY_LABELS[grant.merc.difficulty]}`}`;
+    case 'mercenary': {
+      if (grant.merc === undefined) return `Level ${level}`;
+      const { type, difficulty, perLevel } = grant.merc;
+      // hireling.txt LvlPerLvl is in 32nds of a level per hireling level
+      const growth = perLevel === undefined ? '' : ` · +${String(Math.round((perLevel / 32) * 100) / 100)} per merc level`;
+      return `Level ${level} · ${type}, ${DIFFICULTY_LABELS[difficulty]}${growth}`;
+    }
     case 'basic':
       return 'Every character has this skill';
     case 'scroll':

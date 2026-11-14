@@ -50,7 +50,7 @@ import type { TsvRow, TsvTable } from './tsv.ts';
 import { bottomUp } from '../engine/skillCalc/text.ts';
 import { entryParams } from './stats/propertyGroups.ts';
 import type { PropertyGroupDef } from './stats/tables.ts';
-import { BASIC_CODE, MERCENARY_CODE, SCROLL_CODE, type GrantSource } from './skillGrantSources.ts';
+import { BASIC_CODE, grantSourceKey, MERCENARY_CODE, SCROLL_CODE, type GrantSource } from './skillGrantSources.ts';
 import { ITEM_NOTES_PAGE, ITEM_TEXT_NOTES, ITEM_TEXT_STRINGS, notesAbout } from './skillItemTexts.ts';
 
 export { bottomUp };
@@ -296,15 +296,14 @@ interface PendingGrant {
   merge: boolean;
 }
 
-/** The item a source's grants point at, one per kind and name */
+/** The item a source's grants point at, one per kind, name and detail */
 function itemOf(source: GrantSource, items: Map<string, SkillGrantItem>): SkillGrantItem {
-  const key = `${source.kind}\t${source.name}`;
+  const key = grantSourceKey(source);
   let item = items.get(key);
   if (item === undefined) {
-    item = { kind: source.kind, name: source.name };
+    item = { kind: source.kind, name: source.name, ...(source.detail === undefined ? {} : { detail: source.detail }) };
     items.set(key, item);
   }
-  if (item.detail === undefined && source.detail !== undefined) item.detail = source.detail;
   if (item.href === undefined && source.href !== undefined) item.href = source.href;
   return item;
 }
@@ -443,7 +442,9 @@ export function buildSkillDetailsBundle(input: SkillDetailsInput): SkillDetailsB
   const readers = formulaReaders(input.skills, input.missiles, (id) => listedInfo.has(id));
   const paragraphsOf = (source: GrantSource): string[][] => {
     if (source.text !== undefined) return source.text;
-    const keys = [...source.mods, ...(source.partialMods ?? [])].flatMap((mod) =>
+    // Also the texts inside propertygroups (Opalvein's `opalvein-ed` / `opalvein-spell` carry their mythicaldesc)
+    const mods = expandGroups([...source.mods, ...(source.partialMods ?? [])], input.groups ?? new Map(), []).map(({ mod }) => mod);
+    const keys = mods.flatMap((mod) =>
       mod.code === 'mythicaldesc' && mod.param !== null && mod.max > 0 ? [input.mythicalKey?.(mod.param) ?? null] : []
     );
     return keys.flatMap((key) => {
@@ -458,7 +459,7 @@ export function buildSkillDetailsBundle(input: SkillDetailsInput): SkillDetailsB
   for (const [id, sources] of hiddenSources) {
     if (listed.has(id) || PLUMBING_POWER.test(id)) continue;
     itemPowers++;
-    const texts = sources.map((source) => ({ key: `${source.kind}\t${source.name}`, text: paragraphsOf(source) }));
+    const texts = sources.map((source) => ({ key: grantSourceKey(source), text: paragraphsOf(source) }));
     if (texts.every((entry) => entry.text.length === 0)) unexplainedPowers.push(id);
     const readBy = [...(readers.get(id.toLowerCase()) ?? [])].filter((reader) => reader !== id);
     if (readBy.length === 0) continue;
@@ -529,9 +530,9 @@ export function buildSkillDetailsBundle(input: SkillDetailsInput): SkillDetailsB
     const { detail } = entry;
     const texts: SkillItemText[] = [];
     const sources = input.items.filter((source) =>
-      (grantsBySkill.get(detail.id) ?? []).some((grant) => grant.item === itemKeys.get(`${source.kind}\t${source.name}`))
+      (grantsBySkill.get(detail.id) ?? []).some((grant) => grant.item === itemKeys.get(grantSourceKey(source)))
     );
-    for (const { key, label, topDown } of ITEM_TEXT_STRINGS[detail.id] ?? []) {
+    for (const { key, label, skillTooltip } of ITEM_TEXT_STRINGS[detail.id] ?? []) {
       const text = strings.get(key);
       const source =
         sources.find((candidate) =>
@@ -546,8 +547,19 @@ export function buildSkillDetailsBundle(input: SkillDetailsInput): SkillDetailsB
         );
         continue;
       }
-      const item = source === undefined ? -1 : indexOfKey(`${source.kind}\t${source.name}`);
-      texts.push({ name, ...(item === -1 ? {} : { item }), source: 'string', text: textLines(text, topDown === true) });
+      const item = source === undefined ? -1 : indexOfKey(grantSourceKey(source));
+      texts.push({
+        name,
+        ...(item === -1 ? {} : { item }),
+        source: skillTooltip === true ? 'skill' : 'string',
+        text: textLines(text, skillTooltip === true),
+      });
+    }
+    // A skill scroll's own description (misc.txt spelldescstr): what using it does
+    for (const source of sources) {
+      const text = source.kind === 'scroll' && source.descKey !== undefined ? strings.get(source.descKey) : undefined;
+      if (text !== undefined)
+        texts.push({ name: source.name, item: indexOfKey(grantSourceKey(source)), source: 'string', text: textLines(text) });
     }
     const noteItem = ITEM_TEXT_NOTES[detail.id];
     if (noteItem !== undefined && input.itemNotes !== undefined) {
@@ -560,7 +572,7 @@ export function buildSkillDetailsBundle(input: SkillDetailsInput): SkillDetailsB
       else
         texts.push({
           name: noteItem,
-          item: indexOfKey(`unique\t${noteItem}`),
+          item: indexOfKey(grantSourceKey(source)),
           source: 'docs',
           page: ITEM_NOTES_PAGE,
           text: notesAbout(note, detail.name),
@@ -596,7 +608,7 @@ export function buildSkillDetailsBundle(input: SkillDetailsInput): SkillDetailsB
     bundle: {
       items,
       skills,
-      randomGrants: randomGrants.map(({ source, grant }) => ({ item: indexOfKey(`${source.kind}\t${source.name}`), ...grant })),
+      randomGrants: randomGrants.map(({ source, grant }) => ({ item: indexOfKey(grantSourceKey(source)), ...grant })),
       powers,
     },
     counts: {
@@ -652,7 +664,7 @@ export function expandGroups(
   return out;
 }
 
-/** A string as display lines: bottom-up (item tooltip strings) unless `topDown`, colour codes and blank lines dropped */
+/** A string as display lines: bottom-up (item tooltip strings) unless `topDown` (a skill tooltip), colour codes and blank lines dropped */
 function textLines(text: string, topDown = false): string[] {
   const plain = text.replace(/ÿc./g, '');
   return (topDown ? plain : bottomUp(plain))
@@ -741,7 +753,12 @@ function formulaReaders(skills: TsvTable, missiles: TsvTable | undefined, isList
         readers.set(target, set);
       }
   };
-  const cellsOf = (table: TsvTable, row: TsvRow) => table.columns.map((column) => row.str(column)).filter((cell) => cell.includes("('"));
+  // Not the `*` comment columns: a comment never makes a "Modified by"
+  const cellsOf = (table: TsvTable, row: TsvRow) =>
+    table.columns
+      .filter((column) => !column.startsWith('*'))
+      .map((column) => row.str(column))
+      .filter((cell) => cell.includes("('"));
   for (const row of skills.rows) {
     const id = row.str('skill');
     if (isListed(id)) scan(cellsOf(skills, row), id);
