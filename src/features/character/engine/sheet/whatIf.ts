@@ -16,6 +16,7 @@
  */
 import type { CharSheetSkill } from '@/features/game-data/engine/schema';
 import { affectsOwner } from '@/features/game-data/engine/skillEffects';
+import { BARE_CHARACTER_STATS } from '@/features/game-data/engine/skillCalc/evaluate';
 import { statLines } from '@/features/stash/engine/items/itemText';
 import type { StashStat } from '@/features/stash/parser/types';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
@@ -395,7 +396,7 @@ function skillListOf(data: SheetData): WhatIfSkillOption[] {
   const options: (WhatIfSkillOption & { order: number })[] = [];
   for (const skill of data.bundle.skills) {
     if (whatIfSkillProblem(skill) !== null) continue;
-    const ctx: EvalContext = { charLevel: 1, stats: {}, hardByName: {}, levelByName: {}, unsupported: new Set() };
+    const ctx: EvalContext = { charLevel: 1, stats: BARE_CHARACTER_STATS, hardByName: {}, levelByName: {}, unsupported: new Set() };
     let changesSheet = false;
     let named = false;
     for (const [id, inner] of buffStats(data, skill, LIST_LEVEL, 0, ctx)) {

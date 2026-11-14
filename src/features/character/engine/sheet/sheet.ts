@@ -29,6 +29,7 @@
 import type { CharacterFile, DifficultyIndex } from '../../parser/types';
 import type { CharSheetSkill } from '@/features/game-data/engine/schema';
 import { affectsOwner } from '@/features/game-data/engine/skillEffects';
+import { BARE_CHARACTER_STATS } from '@/features/game-data/engine/skillCalc/evaluate';
 import { statLayerKind } from '@/features/game-data/engine/statLayers';
 import { statLines } from '@/features/stash/engine/items/itemText';
 import { skillLevel as eventSkill } from '@/features/stash/engine/items/textData';
@@ -204,6 +205,12 @@ function statRecord(data: SheetData, total: StatMap, base: StatMap): Record<stri
     const name = data.bundle.statNames.at(id);
     if (name !== undefined && name !== '') record[`${name}${BASE_SUFFIX}`] = [...inner.values()].reduce((a, b) => a + b, 0);
   }
+  // The game starts attackrate / velocitypercent / otheranimrate at 100 on a player (D2MOO PlayerStats.cpp); the sheet's
+  // maps hold only the modifiers, so formulas reading them (Demonhorn's Edge, Shadowdancer, Cranebeak) get the base too
+  for (const [name, start] of Object.entries(BARE_CHARACTER_STATS)) {
+    record[name] = start + (record[name] ?? 0);
+    record[`${name}${BASE_SUFFIX}`] = start + (record[`${name}${BASE_SUFFIX}`] ?? 0);
+  }
   return record;
 }
 
@@ -335,7 +342,7 @@ function compute(
   let form: Form | null = null;
   let buffNotes: string[] = [];
   let converged = false;
-  let ctx: EvalContext = { charLevel: character.level, stats: {}, hardByName: {}, levelByName: {}, unsupported };
+  let ctx: EvalContext = { charLevel: character.level, stats: BARE_CHARACTER_STATS, hardByName: {}, levelByName: {}, unsupported };
   for (let pass = 0; pass < MAX_PASSES && !converged; pass++) {
     const sum: StatMap = new Map();
     for (const contribution of [...fixed, ...dynamic]) mergeInto(sum, contribution.stats);
