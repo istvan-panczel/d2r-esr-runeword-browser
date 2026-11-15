@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.73.1](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.73.0...v1.73.1) (2026-11-15)
+
+### Bug Fixes
+
+* **game-data:** never return a previous file list's state from useGameData ([800a9fc](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/800a9fcf9b766395dcbf503dcacb8674f2d6da94))
+
 ## [1.73.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.72.0...v1.73.0) (2026-11-15)
 
 ### Features
