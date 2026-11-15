@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-14T20:54:47.425Z",
+  "generatedAt": "2026-11-15T00:01:58.779Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -57,6 +57,10 @@
     "skillcalc": {
       "hash": "3df10de20145162f9756dc9c81046aea2e2f914daec11898eb7cb153b86bc70e",
       "bytes": 419151
+    },
+    "skillnotes": {
+      "hash": "c3bc796ac8452c57c60612e8b56fedacc63106324e2dc5d272648485b7b91661",
+      "bytes": 119308
     },
     "crafting": {
       "hash": "1529acb4ff871f73df52abbd842d3f1e9dc840aff5c399c789f3b622321a1f7f",
@@ -256,6 +260,17 @@
     "skillCalcItemEffect": 352,
     "skillCalcRows": 557,
     "skillCalcMissiles": 33,
+    "skillNotes": 150,
+    "skillNotesAuto": 45,
+    "skillNotesAutoDeadSynergy": 15,
+    "skillNotesAutoUnit": 10,
+    "skillNotesAutoSynergyValue": 4,
+    "skillNotesAutoDisplayFormula": 10,
+    "skillNotesAutoComboChance": 1,
+    "skillNotesAutoNoOp": 5,
+    "skillNotesCurated": 105,
+    "skillNotesSkills": 115,
+    "skillNoteQuestions": 91,
     "skillIcons": 331,
     "craftingForgings": 84,
     "craftingStacking": 32,
