@@ -64,7 +64,10 @@ describe('curatedNoteProblems', () => {
 
 describe('the curated notes and questions', () => {
   it('name known files, kinds and questions; every question belongs to a note', () => {
-    const used = new Set([...CURATED_SKILL_NOTES.map((note) => note.question), ...Object.values(AUTO_NOTE_QUESTIONS)]);
+    const used = new Set([
+      ...CURATED_SKILL_NOTES.map((note) => note.question),
+      ...Object.values(AUTO_NOTE_QUESTIONS).flatMap((id) => (id === undefined ? [] : [id])),
+    ]);
     for (const note of CURATED_SKILL_NOTES) {
       expect(SKILL_NOTE_QUESTIONS[note.question], `${note.skill}: ${note.question}`).toBeDefined();
       for (const cell of note.cells) expect(NOTE_FILE_KEYS[cell.file], cell.file).toBeDefined();
