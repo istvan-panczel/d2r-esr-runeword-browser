@@ -50,6 +50,7 @@ const ROUTES_AFTER_NOTES: readonly SitemapEntry[] = [
   { path: 'campaign-map', changefreq: 'monthly', priority: '0.7' },
   { path: 'loot-filters', changefreq: 'monthly', priority: '0.6' },
   { path: 'terror-zones', changefreq: 'monthly', priority: '0.6' },
+  { path: 'help', changefreq: 'weekly', priority: '0.5' },
 ];
 
 /** Note slugs are sorted so the output does not depend on the bundle's note order. */
