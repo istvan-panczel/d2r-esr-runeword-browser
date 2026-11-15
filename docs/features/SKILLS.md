@@ -272,12 +272,16 @@ orphaned file and on a key whose cel is outside its sheet. No vanilla art is nee
 Owner decision 2026-11-14: where ESR's skill text (tooltip, description, the skill information page, an item page)
 and the game data disagree, the card says so with a note "The tooltip says X; the game files give Y", the cells it
 rests on and "Not checked in game yet"; every note belongs to a question for the mod author. No own prose beyond the
-two halves: X quotes the text, Y (a noun phrase, so the sentence reads) names the columns and values. Rule (review of
-2026-11-15): a wrong note is worse than none, so anything not proven from the files (an engine reading, a plugin, an
-unclear unit or total) stays off the card and lives only in the mod-author question list, as a question. `build/bundleSkillNotes.ts` builds
+two halves: X quotes the text, Y (a noun phrase, so the sentence reads) names the columns and values. Owner rule
+2026-11-15: "if something is hard to tell / risky / high chance of not being right, we don't want that". The card shows
+only notes the files prove and no plugin, srvstfunc, sumskill or class-less helper row mechanism overrides; anything
+hedged, convention-based or unsure (radius units, how line function 79 prints a fraction, a calc4 that only a missile
+may read, an engine claim, a hidden line's printout) lives only in the mod-author question list, as a question. The
+"Not checked in game yet" mark stays on every shipped note (none is checked in game); it is not a reason to ship a
+doubtful one. `build/bundleSkillNotes.ts` builds
 `SkillNotesBundle { skills: { [id]: SkillTextNote[] } }` (`{ kind, source: 'auto' | 'curated', says, gives,
 evidence: [{ file, row, column, value }], question }`, skilldetails.json order, automatic notes first). A separate
-bundle (≈ 95 KB / 14 KB gzip) so skillcalc.json stays under its cap.
+bundle (≈ 46 KB / 8 KB gzip) so skillcalc.json stays under its cap.
 
 **Automatic notes** (`build/skillTextChecks.ts`, recomputed at every generation; only the checks that are exact from
 the files):
@@ -295,7 +299,10 @@ Each automatic note has a key `<skill>|<ref>` (`synergy:<id>`, `reads:<id>`, `se
 `radius:<line>`, `line:<line>`, `combo:<condition>`, `division:` / `gate:<row>:<column>`) that `AUTO_NOTE_QUESTIONS`
 maps to its question; `AUTO_NOTE_EXCLUDED` holds the reviewed non-disagreements (Soul Reaper Mastery's Pierce Flesh &
 Bone synergy, read by Reap Souls' bone nova missiles). A new automatic note without a map entry is not reviewed yet: it
-is left out of the bundle with a `skillnotes:` warning.
+is left out of the bundle with a `skillnotes:` warning. `AUTO_QUESTION_ONLY_KINDS` (`unit`: the radius notes rest on
+ESR's usual rng × 2/3, the %d notes on how the game prints line function 79) and `AUTO_NOTE_QUESTION_ONLY` (Call of
+the Wild and Undead Frenzy, whose state a missile may apply with its own length; Death Sentry's radius on the tooltip's
+own scale) keep reviewed automatic notes on the question list only.
 
 What the checks know about the engine (each confirmed in the data):
 
@@ -324,8 +331,8 @@ and a `quote` (a substring of one line of the skill's skilldesc strings or info 
 notes, `docs/unique_*.htm`). The builder leaves out a note whose cells or quote changed, with a `skillnotes:` warning.
 `SKILL_NOTE_QUESTIONS` holds the questions (`Q01`…; a question can cover several notes).
 
-ESR 3.3.04 (manifest `skillNotes*`): 120 card notes on 97 skills; automatic 39 (dead-synergy 11, unit 10,
-synergy-value 4, display-formula 8, combo-chance 1, no-op 5), curated 81; 17 question-only items; 88 questions.
+ESR 3.3.04 (manifest `skillNotes*`): 59 card notes on 48 skills; automatic 26 (dead-synergy 11, synergy-value 4,
+display-formula 5, combo-chance 1, no-op 5), curated 33; 78 question-only items; 88 questions.
 
 **Card**: `components/SkillTextNotes.tsx` (one line in `SkillDetailCard`, under the combo bonuses, above the tabs; not
 in the peek): a dashed box "Tooltip vs game files", per note "The tooltip says “X”; the game files give Y" with two
