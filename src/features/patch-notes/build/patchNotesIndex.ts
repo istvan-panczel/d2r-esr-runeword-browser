@@ -1,5 +1,5 @@
 /**
- * Builds `public/patch-notes/index.json` from the ESR patch-note files, the release tag dates and our report files.
+ * Builds `public/patch-notes/patch-notes.json` from the ESR patch-note files, the release tag dates and our report files.
  * Pure: the fs side is scripts/lib/patchNotesFiles.ts.
  */
 import { compareVersions } from '../../../core/utils/versionUtils.ts';

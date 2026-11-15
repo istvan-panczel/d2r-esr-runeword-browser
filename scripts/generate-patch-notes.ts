@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Writes public/patch-notes/index.json, the Patch Notes page's data: the ESR patch notes (patchnotes/<version>.md in
+ * Writes public/patch-notes/patch-notes.json, the Patch Notes page's data: the ESR patch notes (patchnotes/<version>.md in
  * the clone), release dates from its tags and our reports, which it first copies from owner-notes/ (local, gitignored)
  * into public/patch-notes/reports/. game-data:generate runs it too.
  *
