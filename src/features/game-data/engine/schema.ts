@@ -1259,10 +1259,10 @@ export interface SkillFacts {
   /** `enhanceable` 0: +All Skills does not raise it */
   notAllSkills?: true;
   /**
-   * `ItemTarget` (when an item casts it): 0 / blank = the attacker, 1 = the caster, 2 = a random spot within 20, 3 = a
-   * random nearby corpse, 4 = the attacker, else a previous attacker or its spot (Data Guide); only with an ItemEffect
+   * `ItemTarget` when an item casts it (Data Guide): 1 = the caster, 2 = a random location within a radius of 20, 3 = a
+   * random nearby corpse; 0 / blank and 4 ("the attacker") are left out (for an on-striking proc it reads as yourself)
    */
-  procTarget?: 0 | 1 | 2 | 3 | 4;
+  procTarget?: 1 | 2 | 3;
   /** The summoned monster's name (`summon` → monstats.txt NameStr) */
   summon?: string;
 }
@@ -1665,37 +1665,27 @@ export interface SkillCalcSkill {
 }
 
 /**
- * What a per-level fact is: `cooldown` (localdelay, frames), `duration` (auralencalc, frames), `radius`
- * (aurarangecalc, sub-tiles), `pulse` (an aura's perdelay, frames), `summons` (petmax), `stat` (aurastat / passivestat
- * with its calc), `sumskill` (sumskill1-5 with sumsk1-5calc: a skill the summon gets, at that level), `damage` (the
- * skill row's damage: ca min, cb max), `weapon` (SrcDam, in 128ths)
+ * What a per-level fact is: `cooldown` (localdelay, frames), `pulse` (an aura's perdelay, frames), `summons` (petmax),
+ * `stat` (aurastat / passivestat with its calc, set on the caster), `sumskill` (sumskill1-5 with sumsk1-5calc: a skill
+ * the summon gets, at that level). Durations, radii, weapon damage and damage were removed after the 2026-11-15 review
+ * (uncertain meaning, owner rule)
  */
-export type SkillCalcFactKind = 'cooldown' | 'duration' | 'radius' | 'pulse' | 'summons' | 'stat' | 'sumskill' | 'damage' | 'weapon';
+export type SkillCalcFactKind = 'cooldown' | 'pulse' | 'summons' | 'stat' | 'sumskill';
 
 /** A per-level fact; its key is `fact<position + 1>` (`factKey`) */
 export interface SkillCalcFact {
   kind: SkillCalcFactKind;
-  /** The value's formula (a calc code such as `len` / `ast1`, or the column's formula); `cb`: a damage maximum */
+  /** The value's formula (a calc code such as `pets` / `ast1`, or the column's formula) */
   ca: string;
-  cb?: string;
   /** `stat`: index into SkillCalcBundle.factStats */
   stat?: number;
-  /** `stat`: whom the stat is set on when it is not the caster (the summon, or the target of a skill with only an auratargetstate) */
-  on?: 'summon' | 'target';
-  /** `sumskill`: the skill's name (the skilldesc name, else its skills.txt id); `damage`: the element label */
+  /** `sumskill`: the skill's display name (skilldesc name string) */
   name?: string;
-  /**
-   * `damage`: the skills.txt row the values come from when it is not the skill's own (its missile's `Skill`);
-   * `duration`: `calc2` for a srvstfunc 39 skill (its state lasts calc2 frames, not auralencalc)
-   */
-  from?: string;
-  /** `radius` of a skill function that is no aura or curse: what the range covers is approximate */
-  approx?: true;
   ulvl?: true;
   blvl?: true;
   /**
-   * A reason the fact is not checked in game yet besides its kind's (a formula that reads an unknown name); `factCheck`
-   * gives the full reason the UI shows ("Not checked in game yet")
+   * A reason the fact is not checked in game yet (a formula that reads an unknown name); `factCheck` gives the reason
+   * the UI shows ("Not checked in game yet")
    */
   check?: string;
 }

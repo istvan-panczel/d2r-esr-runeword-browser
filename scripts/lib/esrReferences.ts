@@ -137,7 +137,7 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
     path,
     kind: 'generated',
     follows:
-      'skillcalc.json / skilldetails.json facts (build/skillFacts.ts: SrcDam from a calc column, the element from a calc column, restrict 4); the Skills page "From the game files"',
+      'skilldetails.json facts (build/skillFacts.ts: restrict 4, the weapons of weapon block); the Skills page "From the game files"',
   })),
   ...Object.values(CHAR_SHEET_FILES).map((path): EsrReference => ({
     path,

@@ -1733,9 +1733,7 @@ describe('committed skillcalc bundle', () => {
     expect(withLevelLines.filter((skill) => classIds.has(skill.id))).toHaveLength(classIds.size);
     expect(manifest.counts.skillCalcSkillsWithLevelLines).toBe(withLevelLines.length);
     expect(manifest.counts.skillCalcLines).toBeGreaterThan(2500);
-    // 500 KB since the per-level facts (2026-11-15: 419 → 472 KB, gzip 57 → 63 KB): they read the same rows as the
-    // lines, so a separate lazily loaded file would duplicate those rows and add a second fetch to every card and peek
-    expect(manifest.files.skillcalc?.bytes).toBeLessThan(500_000);
+    expect(manifest.files.skillcalc?.bytes).toBeLessThan(450_000);
   });
 
   it('reproduces the reference values of Fire Ball, with and without synergies', () => {

@@ -7,14 +7,10 @@
  * | kind       | value                                   | shown as                                  |
  * | ---------- | --------------------------------------- | ----------------------------------------- |
  * | `cooldown` | localdelay, frames                      | "Cooldown: 1 s" (25 frames = 1 second)    |
- * | `duration` | auralencalc, frames                     | "Effect duration: 2.2 s"                  |
- * | `radius`   | aurarangecalc, sub-tiles                | "Effect radius: 4 yards" (× 2/3)          |
  * | `pulse`    | perdelay of an aura, frames             | "Pulse interval: 0.4 s"                   |
  * | `summons`  | petmax                                  | "Summon limit: 3"                         |
- * | `stat`     | aurastatcalc / passivecalc              | the stat's item text (itemstatcost descfunc), "Summon: " / "Target: " in front when it is set on them |
+ * | `stat`     | aurastatcalc / passivecalc              | the stat's item text (itemstatcost descfunc) |
  * | `sumskill` | sumsk1-5calc                            | "Summon skill: Dodge, level 4"            |
- * | `damage`   | edmn / edmx or pnma / pxma (ca, cb)      | "Fire Damage: 440-640"                    |
- * | `weapon`   | SrcDam, 128ths                          | "Weapon Damage: 125%"                     |
  */
 import type { SkillCalcFact, SkillCalcFactStat, SkillCalcSkill } from '../schema.ts';
 import { renderStat, statValue, type DescContext } from '../stats/descfunc.ts';
@@ -30,16 +26,6 @@ export const FRAMES_PER_SECOND = 25;
 /** Frames as seconds, one decimal at most */
 export function frameSeconds(frames: number): number {
   return oneDecimal(frames / FRAMES_PER_SECOND);
-}
-
-/** Sub-tiles as yards (× 2/3, as ESR's radius tooltips print `rng*2/3`), one decimal at most */
-export function subtileYards(subtiles: number): number {
-  return oneDecimal((subtiles * 2) / 3);
-}
-
-/** SrcDam (128ths) as a percent, one decimal at most */
-export function srcDamPercent(value: number): number {
-  return oneDecimal((value * 100) / 128);
 }
 
 /** The stat renderer's context: the bundle's strings are resolved already, so the lookups stay empty */
@@ -98,66 +84,32 @@ export function statFactText(stat: SkillCalcFactStat, raw: number): string | nul
   return text;
 }
 
-const STAT_PREFIX: Readonly<Record<NonNullable<SkillCalcFact['on']>, string>> = { summon: 'Summon: ', target: 'Target: ' };
-
 /** The key of a record's fact by its position: `fact1`, `fact2`, … */
 export function factKey(position: number): string {
   return `fact${String(position + 1)}`;
 }
 
-const DURATION_CHECK =
-  "skills.txt auralencalc: how long the skill's state lasts; whether that is on you or on the target depends on the skill's function";
-const CALC2_DURATION_CHECK =
-  'skills.txt calc2 of a srvstfunc 39 skill: how long the caster has its state (Data Guide); what the state does depends on the skill';
-const RADIUS_CHECK = "skills.txt aurarangecalc: the range of the skill's state; what it covers depends on the skill's function";
-const WEAPON_CHECK = 'skills.txt SrcDam: the share of the weapon damage the skill adds; whether its function uses it depends on the skill';
-const ON_CHECK: Readonly<Record<NonNullable<SkillCalcFact['on']>, string>> = {
-  summon: "A skill that summons: its aura and passive stats are read as the summon's",
-  target: "A skill that puts its state on its targets (skills.txt auratargetstate): its aura stats are read as the target's",
-};
-
-/** Why a fact is approximate or not checked in game yet (shown as "Not checked in game yet"); undefined when neither */
+/** Why a fact is not checked in game yet (shown as "Not checked in game yet"); undefined when it is not marked */
 export function factCheck(fact: SkillCalcFact): string | undefined {
-  const reasons: string[] = [];
-  if (fact.kind === 'duration') reasons.push(fact.from === 'calc2' ? CALC2_DURATION_CHECK : DURATION_CHECK);
-  if (fact.kind === 'radius' && fact.approx === true) reasons.push(RADIUS_CHECK);
-  if (fact.kind === 'weapon') reasons.push(WEAPON_CHECK);
-  if (fact.kind === 'damage')
-    reasons.push(
-      `Approximate: ${fact.from === undefined ? "the skill's own skills.txt damage columns" : `the damage columns of skills.txt row "${fact.from}" (its missile's Skill)`}; the missile it fires may scale or replace them`
-    );
-  if (fact.on !== undefined) reasons.push(ON_CHECK[fact.on]);
-  if (fact.check !== undefined) reasons.push(fact.check);
-  return reasons.length === 0 ? undefined : reasons.join('; ');
+  return fact.check;
 }
 
 /** The marked text of a fact for its values; null when it shows nothing */
-function factText(fact: SkillCalcFact, va: number, vb: number | undefined, stats: readonly SkillCalcFactStat[]): string | null {
+function factText(fact: SkillCalcFact, va: number, stats: readonly SkillCalcFactStat[]): string | null {
   const seconds = (label: string) => `${label}: ${markNumber(frameSeconds(va), false)} s`;
   switch (fact.kind) {
     case 'cooldown':
       return seconds('Cooldown');
-    case 'duration':
-      return seconds('Effect duration');
     case 'pulse':
       return seconds('Pulse interval');
-    case 'radius':
-      return `Effect radius: ${markNumber(subtileYards(va), false)} yards`;
     case 'summons':
       return `Summon limit: ${markNumber(va, false)}`;
     case 'sumskill':
       return `Summon skill: ${fact.name ?? '?'}, level ${markNumber(va, false)}`;
-    case 'weapon':
-      return `Weapon Damage: ${markNumber(srcDamPercent(va), false)}%`;
-    case 'damage': {
-      const max = vb ?? va;
-      const value = max === va ? markNumber(va, false) : `${markNumber(va, false)}-${markNumber(max, false)}`;
-      return `${fact.name ?? 'Physical'} Damage: ${value}`;
-    }
     case 'stat': {
       const stat = fact.stat === undefined ? undefined : stats[fact.stat];
       const text = stat === undefined ? null : statFactText(stat, va);
-      return text === null ? null : `${fact.on === undefined ? '' : STAT_PREFIX[fact.on]}${text}`;
+      return text;
     }
   }
 }
@@ -165,15 +117,14 @@ function factText(fact: SkillCalcFact, va: number, vb: number | undefined, stats
 export interface EvaluatedFact {
   result: SkillLineResult;
   reads: CalcReads;
-  /** ca / cb values */
-  raw: [number, number | undefined];
+  /** The ca value */
+  raw: number;
 }
 
 /** Evaluates one fact (`position` in the record: its key) with a run (shared by the facts of a skill at one context) */
 export function evaluateFact(fact: SkillCalcFact, position: number, run: CalcRun, stats: readonly SkillCalcFactStat[]): EvaluatedFact {
   run.resetReads();
   const va = run.formula(fact.ca);
-  const vb = fact.cb === undefined ? undefined : run.formula(fact.cb);
   const reads: CalcReads = {
     ...run.reads,
     stats: new Set(run.reads.stats),
@@ -190,10 +141,10 @@ export function evaluateFact(fact: SkillCalcFact, position: number, run: CalcRun
     readsHardPoints: fact.blvl === true,
     ...(check === undefined ? {} : { check }),
   };
-  const marked = reads.unsupported.size > 0 || reads.random ? null : factText(fact, va, vb, stats);
+  const marked = reads.unsupported.size > 0 || reads.random ? null : factText(fact, va, stats);
   if (marked === null)
-    return { result: { ...base, text: '', values: [], before: '', span: '', after: '', unavailable: true }, reads, raw: [va, vb] };
-  return { result: { ...base, ...splitMarked(marked) }, reads, raw: [va, vb] };
+    return { result: { ...base, text: '', values: [], before: '', span: '', after: '', unavailable: true }, reads, raw: va };
+  return { result: { ...base, ...splitMarked(marked) }, reads, raw: va };
 }
 
 /** The skill's facts for one character state, in the record's order */

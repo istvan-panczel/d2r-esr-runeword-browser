@@ -60,12 +60,10 @@ export const CHAR_SHEET_FILES = {
   resistFloorDisplay: 'd2rloader/patches/esr-resistance-floor-minus-1000-player-display.json',
 } as const;
 /**
- * Loader configs that change what skills.txt columns mean, read by the skill facts (build/skillFacts.ts): SrcDam from a
- * calc column, the element from a calc column, restrict 4, the weapons of weapon block
+ * Loader configs that change what skills.txt columns mean, read by the skill facts (build/skillFacts.ts): restrict 4
+ * and the item procs' ItemUseRestrict, the weapons of weapon block
  */
 export const SKILL_FACT_PLUGIN_FILES = {
-  srcDamCalc: 'd2rloader/config/celestialrayone.skill-srcdam-calc.toml',
-  dynamicEtype: 'd2rloader/config/celestialrayone.dynamic-etype.toml',
   restrictStateBlock: 'd2rloader/config/celestialrayone.restrict-state-block.toml',
   weaponBlockRules: 'd2rloader/config/celestialrayone.weapon-block-rules.toml',
 } as const;
@@ -226,8 +224,6 @@ export function readEsrSources(esrDir: string): EsrSources {
       ascendancies: optional(ESR_ASCENDANCIES_FILE),
     },
     skillFactPlugins: {
-      srcDamCalc: optional(SKILL_FACT_PLUGIN_FILES.srcDamCalc),
-      dynamicEtype: optional(SKILL_FACT_PLUGIN_FILES.dynamicEtype),
       restrictStateBlock: optional(SKILL_FACT_PLUGIN_FILES.restrictStateBlock),
       weaponBlockRules: optional(SKILL_FACT_PLUGIN_FILES.weaponBlockRules),
     },

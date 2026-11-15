@@ -58,17 +58,7 @@ export {
 } from './evaluate.ts';
 export type { CalcReads, Difficulty, SkillCalcContext, SkillCalcSource } from './evaluate.ts';
 export { compileCalc, formatCalc, parseCalc } from './parse.ts';
-export {
-  evaluateFact,
-  evaluateFacts,
-  factCheck,
-  factKey,
-  frameSeconds,
-  FRAMES_PER_SECOND,
-  srcDamPercent,
-  statFactText,
-  subtileYards,
-} from './facts.ts';
+export { evaluateFact, evaluateFacts, factCheck, factKey, frameSeconds, FRAMES_PER_SECOND, statFactText } from './facts.ts';
 export type { EvaluatedFact } from './facts.ts';
 export type { CalcNode, CompiledCalc } from './parse.ts';
 

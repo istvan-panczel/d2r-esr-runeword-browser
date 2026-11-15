@@ -459,7 +459,6 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     monstats: table('monstats'),
     legacyStrings: buildStringTable(sources.legacyStrings).strings,
     itemstatcost: rowTable('itemstatcost'),
-    factPlugins: skillFactPlugins,
   });
   // The fixed "From the game files" facts (build/skillFacts.ts), on every skill
   const staticFacts = buildStaticSkillFacts({
@@ -507,6 +506,8 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     skillCalcFactsHiddenShown: skillCalc.hiddenFacts.shown ?? 0,
     skillCalcFactsHiddenGated: skillCalc.hiddenFacts.gated ?? 0,
     skillCalcFactsHiddenStat: skillCalc.hiddenFacts.stat ?? 0,
+    skillCalcFactsHiddenInputs: skillCalc.hiddenFacts.inputs ?? 0,
+    skillCalcFactsHiddenInternal: skillCalc.hiddenFacts.internal ?? 0,
     skillCalcRows: skillCalc.bundle.rows.length,
     skillCalcMissiles: skillCalc.bundle.missiles.length,
   };

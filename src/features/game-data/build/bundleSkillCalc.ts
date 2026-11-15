@@ -45,6 +45,7 @@ import {
   factKey,
   LINE_TYPES,
   maxSynergyPoints,
+  synergyInputs,
   MAX_LEVEL,
   UNKNOWN_SKILL_ROW,
   UNKNOWN_STAT,
@@ -56,7 +57,7 @@ import { collectFormulaRefs, MISSILE_FORMULA_COLUMNS, SKILL_FORMULA_COLUMNS, typ
 import { compileCalc, type CalcNode } from '../engine/skillCalc/parse.ts';
 import { placeholderCount } from '../engine/skillCalc/text.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
-import { factCandidates, shownByLine, type FactCandidate, type LineSeries, type SkillFactPlugins } from './skillFacts.ts';
+import { factCandidates, isInternalStat, isProcOnly, shownByLine, type FactCandidate, type LineSeries } from './skillFacts.ts';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const numbered = (prefix: string, from: number, to: number) => range(from, to).map((n) => `${prefix}${String(n)}`);
@@ -196,12 +197,10 @@ export interface SkillCalcInput {
    * does not show; the stat facts render with its descfunc columns); without it none
    */
   itemstatcost?: TsvTable;
-  /** What ESR's loader plugins change about the facts' columns (build/skillFacts.ts); default the stock behaviour */
-  factPlugins?: SkillFactPlugins;
 }
 
 /** Why a fact candidate is left out: a line's reason, or `shown` (the tooltip has its values) / `empty` (no text) */
-export type HiddenFactReason = HiddenReason | 'shown' | 'empty';
+export type HiddenFactReason = HiddenReason | 'shown' | 'empty' | 'inputs' | 'internal';
 
 export interface SkillCalcBuildResult {
   bundle: SkillCalcBundle;
@@ -451,10 +450,6 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
   const hiddenLines: SkillCalcBuildResult['hiddenLines'] = [];
   // Per-level facts (build/skillFacts.ts): only with itemstatcost.txt
   const statRows = input.itemstatcost === undefined ? null : new Map(input.itemstatcost.rows.map((row) => [row.str('Stat'), row] as const));
-  const missileRows = new Map<string, TsvRow>();
-  for (const row of input.missiles.rows)
-    if (row.str('Missile') !== '' && !missileRows.has(row.str('Missile'))) missileRows.set(row.str('Missile'), row);
-  const skillTsvIds = new Set(skillTsv.keys());
   const skillName = (id: string): string | null => {
     const desc = descs.get(skillTsv.get(id)?.row.str('skilldesc') ?? '');
     const key = desc?.str('str name') ?? '';
@@ -579,20 +574,12 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     if (statLines > 0) record.hiddenStatLines = statLines;
     if (otherLines > 0) record.hiddenOtherLines = otherLines;
     if (statRows !== null) {
-      const candidates = factCandidates({
-        row: tsv.row,
-        hasLines: record.lines.length > 0,
-        stats: statRows,
-        strings,
-        missiles: missileRows,
-        skillIds: skillTsvIds,
-        skillName,
-        ...(input.factPlugins === undefined ? {} : { plugins: input.factPlugins }),
-      });
+      const candidates = factCandidates({ row: tsv.row, stats: statRows, strings, skillName, procOnly: isProcOnly(detail) });
       const facts = keptFacts(candidates, record, full, synergyPoints, (id) => (id === detail.id ? null : classSkillCap(id)), {
         textId,
         factStat,
         hiddenFacts,
+        internalStat: (name) => isInternalStat(name, statRows),
       });
       if (facts.length > 0) record.facts = facts;
     }
@@ -611,8 +598,9 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     const row = full.skill(record.id);
     if (row === undefined) continue;
     refs.skills.set(row.id, refs.skills.get(row.id) ?? new Set());
-    for (const line of [...record.lines, ...(record.facts ?? [])])
+    for (const line of record.lines)
       for (const text of [line.ca, line.cb]) if (text !== undefined) collectFormulaRefs(full, row, text, refs);
+    for (const fact of record.facts ?? []) collectFormulaRefs(full, row, fact.ca, refs);
     for (const id of [...(record.synergies ?? []), ...(record.unlistedSynergies ?? [])]) {
       const columns = refs.skills.get(id) ?? new Set();
       columns.add('maxlvl');
@@ -716,6 +704,8 @@ function keptFacts(
     textId: (text: string) => number;
     factStat: (stat: SkillCalcFactStat) => number;
     hiddenFacts: Partial<Record<HiddenFactReason, number>>;
+    /** A stat with no item text (a control / attunement / ramp counter) */
+    internalStat: (name: string) => boolean;
   }
 ): SkillCalcFact[] {
   const skip = (reason: HiddenFactReason) => {
@@ -726,7 +716,12 @@ function keptFacts(
   const maxed = LEVELS.map(
     (level) => new CalcRun(source, record.id, defaultContext(record, { level, synergyPoints: maxSynergyPoints(record, source) }))
   );
-  const hints = `${record.id} total maximum`;
+  const inputs = new Set(synergyInputs(record, source).map((input) => input.id));
+  // Words a tooltip line naming the fact may use: "Traps: 3", "Valkyries: 1", "Ticks every 1 second"
+  const hints: Partial<Record<SkillCalcFact['kind'], string>> = {
+    summons: `${record.id} total maximum traps ballistas`,
+    pulse: 'ticks every',
+  };
   const lineSeries: LineSeries[] = shownLines(record).map((line) => {
     const results = runs.map((run) => evaluateLine(line, run).result);
     return { values: results.map((result) => result.values), text: results.at(-1)?.text ?? '' };
@@ -736,16 +731,15 @@ function keptFacts(
   for (const candidate of candidates) {
     const position = kept.length;
     const { fact } = candidate;
-    const stand: SkillCalcLine = {
-      key: factKey(position),
-      type: fact.cb === undefined ? 74 : 75,
-      a: tools.textId(fact.cb === undefined ? '%d' : '%d-%d'),
-      ca: fact.ca,
-      ...(fact.cb === undefined ? {} : { cb: fact.cb }),
-    };
+    const stand: SkillCalcLine = { key: factKey(position), type: 74, a: tools.textId('%d'), ca: fact.ca };
     const classified = classify(stand, record, source, synergies, cap);
     if (classified.hidden !== null) {
       skip(classified.hidden);
+      continue;
+    }
+    // Another class skill the page offers no input for (Raven's Thunderclaws, Concentrate's Berserk): frozen at 0
+    if ((classified.readSkills ?? []).some((id) => !inputs.has(id))) {
+      skip('inputs');
       continue;
     }
     const out: SkillCalcFact = { ...fact };
@@ -756,6 +750,11 @@ function keptFacts(
       skip('empty');
       continue;
     }
+    // A control / attunement / ramp counter (Primal Savagery's skillcontrol4, Djinn Slayer's attunement): the value at 0
+    if (fact.kind === 'stat' && results.some(({ reads }) => [...reads.stats].some((name) => tools.internalStat(name)))) {
+      skip('internal');
+      continue;
+    }
     const zero = (run: CalcRun) => evaluateFact(out, position, run, stats).result.values.every((value) => value === 0);
     if (runs.every(zero) && maxed.every(zero)) {
       skip('gated');
@@ -764,9 +763,9 @@ function keptFacts(
     const texts = results.map(({ result }) => result.text).join('\n');
     const series = {
       display: results.map(({ result }) => (result.unavailable === true ? null : (result.values[0] ?? null))),
-      raw: results.map(({ raw }) => raw[0]),
+      raw: results.map(({ raw }) => raw),
       text: results.at(-1)?.result.text ?? '',
-      ...(fact.kind === 'summons' ? { hints } : {}),
+      ...(hints[fact.kind] === undefined ? {} : { hints: hints[fact.kind] }),
     };
     if (keptTexts.includes(texts) || shownByLine(series, lineSeries)) {
       skip('shown');
@@ -797,7 +796,7 @@ function formulaCells(bundle: SkillCalcBundle): [string, string][] {
       if (typeof text === 'string') cells.push([`missile ${row.id}.${column}`, text]);
     }
   for (const skill of bundle.skills)
-    for (const line of [...skill.lines, ...(skill.facts ?? []).map((fact, i) => ({ ...fact, key: factKey(i) }))])
+    for (const line of [...skill.lines, ...(skill.facts ?? []).map((fact, i) => ({ ...fact, cb: undefined, key: factKey(i) }))])
       for (const text of [line.ca, line.cb]) if (text !== undefined) cells.push([`${skill.id} ${line.key}`, text]);
   return cells;
 }
