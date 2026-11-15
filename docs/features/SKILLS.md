@@ -272,37 +272,60 @@ orphaned file and on a key whose cel is outside its sheet. No vanilla art is nee
 Owner decision 2026-11-14: where ESR's skill text (tooltip, description, the skill information page, an item page)
 and the game data disagree, the card says so with a note "The tooltip says X; the game files give Y", the cells it
 rests on and "Not checked in game yet"; every note belongs to a question for the mod author. No own prose beyond the
-two halves: X quotes the text, Y names the columns and values. `build/bundleSkillNotes.ts` builds
+two halves: X quotes the text, Y (a noun phrase, so the sentence reads) names the columns and values. Rule (review of
+2026-11-15): a wrong note is worse than none, so anything not proven from the files (an engine reading, a plugin, an
+unclear unit or total) stays off the card and lives only in the mod-author question list, as a question. `build/bundleSkillNotes.ts` builds
 `SkillNotesBundle { skills: { [id]: SkillTextNote[] } }` (`{ kind, source: 'auto' | 'curated', says, gives,
 evidence: [{ file, row, column, value }], question }`, skilldetails.json order, automatic notes first). A separate
-bundle (≈ 117 KB / 17 KB gzip) so skillcalc.json stays under its cap.
+bundle (≈ 95 KB / 14 KB gzip) so skillcalc.json stays under its cap.
 
 **Automatic notes** (`build/skillTextChecks.ts`, recomputed at every generation; only the checks that are exact from
 the files):
 
-| Kind              | Check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dead-synergy`    | A listed synergy (class skills) no formula reads: the skill's row, its missiles (srvmissile…, descmissile, the sub-missile chain), the rows its formulas call (`skill('Fire Synergies'.clc1)`) and its summon's skills; every read multiplied by a blank Param (Mirrored Blades `par9`); the skill naming itself without any `blvl` read (Abyss); the own row or own missiles reading the hard points of another class's skill or a class-less row (FotH → Summon Grizzly, Maelstrom → 'Lightning Strike'). A bare-name synergy (Summon Resist) claims nothing |
-| `unit`            | A line function 79 value between 0 and 1 printed with `%d` (Hex durations 10/25); a "yard" line reading `rng` whose value is not `rng` × 2/3, the scale of ESR's other radius lines                                                                                                                                                                                                                                                                                                                                                                            |
-| `synergy-value`   | "+N[%] Noun per [M] Level(s)": 20 hard points in the synergy at skill level 20 with no own hard points (the skill's own multipliers stay out), measured on the shown lines naming the noun ("Duration" also matches "Length"): a value printed as % adds N, a plain value grows by N%, a flat bonus adds N. Summon life lines are skipped                                                                                                                                                                                                                      |
-| `display-formula` | `DISPLAY_CHECKS`, a hand map line → real column (`auralencalc`, `localdelay`, `calc2`, `aurastatcalc*`, `SrcDam`; another row for summons) with a scale, stats and synergy points, compared at levels 1..110                                                                                                                                                                                                                                                                                                                                                   |
-| `combo-chance`    | A combo's "N% chance" against the `randomgenerator > K` of a formula gated like a combo (`>39`, `==20`) naming the combo's skills: N = (1000 − K) / 10                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `no-op`           | A division of two constants that truncates (`16/10`); a comparison or ternary condition whose truth value is the same for every level, hard points and stat, decided by value ranges (`rangeOf`: `lvl` 0..110 since a skill read through another one is at level 0, `blvl` 0..maxlvl, params exact, calcs recursively, stats unbounded)                                                                                                                                                                                                                        |
+| Kind              | Check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dead-synergy`    | A listed synergy (class skills) no formula reads: the skill's row, its missiles (srvmissile…, descmissile, the sub-missile chain), the rows its formulas call (`skill('Fire Synergies'.clc1)`) and its summon's skills, a `sumskillN` naming it counting as a read; every read multiplied by a blank Param (Mirrored Blades `par9`); the skill naming itself without any `blvl` read (Abyss); the own row or own missiles reading the hard points of another class's skill or a class-less row (FotH → Summon Grizzly, Maelstrom → 'Lightning Strike'). A bare-name synergy (Summon Resist) claims nothing |
+| `unit`            | A line function 79 value between 0 and 1 printed with `%d` (Hex durations 10/25); a "yard" line reading `rng` whose value is not `rng` × 2/3, the scale of ESR's other radius lines                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `synergy-value`   | "+N[%] Noun per [M] Level(s)": 20 hard points in the synergy at skill level 20 with no own hard points (the skill's own multipliers stay out), measured on the shown lines naming the noun ("Duration" also matches "Length"): a value printed as % adds N, a plain value grows by N%, a flat bonus adds N. Summon life lines are skipped                                                                                                                                                                                                                                                                  |
+| `display-formula` | `DISPLAY_CHECKS`, a hand map line → real column (`DURATION` = calc2 or auralencalc, `localdelay`, `calc2`, `aurastatcalc*`; another row for summons; a line's `clcN` cells join the evidence) with a scale, stats and synergy points, compared at levels 1..110                                                                                                                                                                                                                                                                                                                                            |
+| `combo-chance`    | A combo's "N% chance" against the `randomgenerator > K` of a formula gated like a combo (`>39`, `==20`) naming the combo's skills: N = (1000 − K) / 10                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `no-op`           | A division of two constants that truncates (`16/10`); a comparison or ternary condition whose truth value is the same for every level, hard points and stat, decided by value ranges (`rangeOf`: `lvl` 0..110 since a skill read through another one is at level 0, `blvl` 0..maxlvl, params exact, calcs recursively, stats unbounded)                                                                                                                                                                                                                                                                    |
 
 Each automatic note has a key `<skill>|<ref>` (`synergy:<id>`, `reads:<id>`, `self:<id>`, `fraction:<line>`,
 `radius:<line>`, `line:<line>`, `combo:<condition>`, `division:` / `gate:<row>:<column>`) that `AUTO_NOTE_QUESTIONS`
 maps to its question; `AUTO_NOTE_EXCLUDED` holds the reviewed non-disagreements (Soul Reaper Mastery's Pierce Flesh &
-Bone synergy, read by Reap Souls' bone nova missiles).
+Bone synergy, read by Reap Souls' bone nova missiles). A new automatic note without a map entry is not reviewed yet: it
+is left out of the bundle with a `skillnotes:` warning.
+
+What the checks know about the engine (each confirmed in the data):
+
+- **State durations**: srvstfunc 39 skills apply their aurastate for **calc2** frames (48 rows in ESR 3.3.04; where
+  auralencalc is set too it equals calc2 on 14 of 20, and the tooltips of Smite, Thunder Strike, Berserk, Psychic Hammer,
+  Blade Nova, Iaigiri and Dragon Talon print clc2 as the duration); the others use auralencalc (`durationColumn`,
+  `DURATION` in `DISPLAY_CHECKS`). Dragon Talon's 5 s (calc2 125) is therefore right, not its auralencalc 100.
+- **Summon skills**: a `sumskillN` column naming the synergy is a read (the Valkyrie gets Penetrate, Critical Strike,
+  Dodge and Sway at `sumskNcalc` = (Valkyrie + Valkyrie Mastery levels) / 5).
+- **Helper rows**: weapon damage can sit on a class-less helper row (Whirlwind Splash / Fire Whirlwind Splash SrcDam 96
+  = 75%); calc4 is often the spawn frequency of a pSrvDoFunc 28 "livecheck" missile (Param1 0 = take the frequency
+  from the skill), so a combo that changes calc4 can gate a debuff bolt (Poison Weapon, Judgement) and a calc4 that no
+  formula reads may still be read by a missile (War Cry, Leap Attack, Blade Warp: questions only).
+- **Plugins** (`d2rloader/config/*.toml`): ESR's loader plugins change behaviour the txt files cannot show:
+  converted-poison.toml (converted weapon poison is damage per frame: Poison Weapon's SrcDam 10 = 195% per second),
+  weapon-block-rules.toml (any class blocks with two claws or a two-handed sword), holy-freeze-damage.toml,
+  bound-demon-scaling.toml, summon-enhancements.toml (Bind Monster's calc2..5 add mods). Before a note stays on the
+  card, the plugins naming its skill are read; `PLUGIN_MENTIONS_REVIEWED` in skillTextNotes.ts lists them and
+  `skillTextNotes.test.ts` fails when a config starts naming a skill with card notes (re-check that skill's notes).
 
 **Curated notes** (`build/skillTextNotes.ts` `CURATED_SKILL_NOTES`): hand-judged combo logic, weapon limits, "every N
 levels" prose, text left behind by a rework, engine claims no column holds, item / info page sentences and the
-calculator's data-bug lines (missing strings, type-74 lines with only a calcb). Each pins its `cells` (value as written)
+calculator's data-bug lines (missing strings, type-74 lines with only a calcb). `card: false` marks the question-only
+items: kept (and pinned) for the mod-author list, not in the bundle. Each pins its `cells` (value as written)
 and a `quote` (a substring of one line of the skill's skilldesc strings or info page text, or of `quoteFile`: patch
 notes, `docs/unique_*.htm`). The builder leaves out a note whose cells or quote changed, with a `skillnotes:` warning.
 `SKILL_NOTE_QUESTIONS` holds the questions (`Q01`…; a question can cover several notes).
 
-ESR 3.3.04 (manifest `skillNotes*`): 150 notes on 115 skills, 91 questions; automatic 45 (dead-synergy 15, unit 10,
-synergy-value 4, display-formula 10, combo-chance 1, no-op 5), curated 105.
+ESR 3.3.04 (manifest `skillNotes*`): 120 card notes on 97 skills; automatic 39 (dead-synergy 11, unit 10,
+synergy-value 4, display-formula 8, combo-chance 1, no-op 5), curated 81; 17 question-only items; 88 questions.
 
 **Card**: `components/SkillTextNotes.tsx` (one line in `SkillDetailCard`, under the combo bonuses, above the tabs; not
 in the peek): a dashed box "Tooltip vs game files", per note "The tooltip says “X”; the game files give Y" with two
@@ -313,8 +336,9 @@ note" and the question id) and `NotCheckedMark` (the reason with the question id
 **After an ESR release** (`/esr-update`, reference.md "Hand-kept data"): `skillTextNotes.test.ts` and the manifest's
 `skillnotes:` warnings show what moved. A curated note whose cell or quote changed is re-read: fixed upstream → delete
 it (and its question when no note is left), else update the pinned values. A new automatic note gets a question (or an
-exclusion with the reason); a vanished one (fixed upstream) loses its map entry. The mod-author question list is
-rebuilt from `SKILL_NOTE_QUESTIONS` and the bundle.
+exclusion with the reason) after a check of the engine rules above and the plugins; a vanished one (fixed upstream)
+loses its map entry. A changed `PLUGIN_MENTIONS_REVIEWED` list means reading the new plugin text for that skill. The
+mod-author question list is rebuilt from `SKILL_NOTE_QUESTIONS`, the bundle and the question-only items.
 
 ## Skill levels
 
