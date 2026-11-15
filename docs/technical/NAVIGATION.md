@@ -141,6 +141,13 @@ of the bundles, unrelated to these URLs.
 
 The page skips the startup loading gate (exact match on `/`, see below), so it renders before the HTM sync finishes.
 
+### Static folders that share a route name
+
+Static data folders under `public/` (`patch-notes/`, `guide/`, `loot-filters/`, `game-data/`) must not contain a file named `index.*`
+(`index.html`, `index.json`, ...). GitHub Pages serves a folder's index file for the folder URL instead of falling back to `404.html`, so
+a fresh load or shared link to the matching route (for example `/patch-notes`) would show that raw file instead of the app. Name data
+files descriptively (`patch-notes/patch-notes.json`). `src/core/router/publicFolders.test.ts` enforces this.
+
 ## App Shell Layout
 
 ```
