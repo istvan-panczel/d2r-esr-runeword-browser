@@ -1743,14 +1743,19 @@ describe('committed skillnotes bundle (tooltip vs game files)', () => {
     expect(auto('Blizzard', 'synergy-value').map((note) => note.says)).toEqual(['Orb of Winter: +6% Cold and Freeze Length per Level']);
     expect(auto('Hailstorm', 'no-op').map((note) => note.question)).toEqual(['Q06']);
     expect(auto('Abyss', 'no-op')).toHaveLength(1);
-    expect(auto('Undead Frenzy', 'display-formula').map((note) => note.gives)).toEqual(["1 second as the state's duration (auralencalc)"]);
+    expect(auto('Cyclone Armor', 'display-formula').map((note) => note.gives)).toEqual([
+      '0 seconds as the cooldown without Rain Passive (localdelay)',
+    ]);
+    // Hard to tell = not on the card (owner rule 2026-11-15): the unit notes and a state a missile may apply with its own
+    // length stay on the question list
+    expect(all.filter((note) => note.kind === 'unit')).toEqual([]);
+    expect(notesOf('Undead Frenzy')).toEqual([]);
     // srvstfunc 39 skills last calc2 frames, as their tooltips say (Dragon Talon 125 = 5 s); the Valkyrie gets its
     // passives through sumskill columns; Fire Swarm's 150% may be a total over its bolts (a question only)
     expect(notesOf('Dragon Talon')).toEqual([]);
     expect(notesOf('Valkyrie').filter((note) => note.kind === 'dead-synergy')).toEqual([]);
     expect(notesOf('Fire Swarm')).toEqual([]);
     expect(manifest.counts.skillNotesQuestionOnly).toBeGreaterThan(0);
-    expect(auto('Hex Bane', 'unit')).toHaveLength(1);
     // Reviewed as not a disagreement (the bone nova missiles read Pierce Flesh and Bone)
     expect(notesOf('Soul Reaper Mastery').filter((note) => note.source === 'auto')).toEqual([]);
   });

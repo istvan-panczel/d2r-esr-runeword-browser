@@ -8,6 +8,10 @@ import { SkillTextNotes } from './SkillTextNotes';
 const notes = JSON.parse(
   readFileSync(resolve(import.meta.dirname, '../../../../public/game-data/skillnotes.json'), 'utf8')
 ) as SkillNotesBundle;
+// A made-up skill with four notes for the fold (ESR's skills have at most three on the card)
+const FOLD_ID = 'Fold test';
+const first = Object.values(notes.skills).flat()[0];
+if (first !== undefined) notes.skills[FOLD_ID] = [1, 2, 3, 4].map((n) => ({ ...first, says: `${first.says} ${String(n)}` }));
 vi.mock('@/features/game-data/engine/browser/loadGameData', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadGameDataFile: () => Promise.resolve(notes),
@@ -51,14 +55,13 @@ describe('SkillTextNotes with the committed skillnotes.json', () => {
   });
 
   it('folds more than three notes behind "Show all"', async () => {
-    const id = Object.entries(notes.skills).find(([, list]) => list.length > 3)?.[0] ?? '';
-    const shown = await render(id);
+    const shown = await render(FOLD_ID);
     expect(shown.querySelectorAll('li')).toHaveLength(3);
     const toggle = [...shown.querySelectorAll('button')].find((button) => button.textContent.startsWith('Show all'));
     act(() => {
       toggle?.click();
     });
-    expect(shown.querySelectorAll('li')).toHaveLength(notes.skills[id]?.length ?? 0);
+    expect(shown.querySelectorAll('li')).toHaveLength(4);
   });
 
   it('renders nothing for a skill without notes', async () => {

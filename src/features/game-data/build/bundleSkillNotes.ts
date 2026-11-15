@@ -8,7 +8,8 @@
  *   cells or quote changed is left out with a warning (the ESR update re-checks it). `card: false` notes (not proven
  *   from the files: an engine reading, a plugin, an unclear unit) only feed the mod-author questions.
  *
- * An automatic note without a question (not reviewed yet) is left out with a warning.
+ * An automatic note without a question (not reviewed yet) is left out with a warning; AUTO_QUESTION_ONLY_KINDS /
+ * AUTO_NOTE_QUESTION_ONLY keep reviewed automatic notes off the card (owner rule 2026-11-15: only what the files prove).
  *
  * Every note needs a question (AUTO_NOTE_QUESTIONS for the automatic ones); a new automatic note without one, an unused
  * question or exclusion, and an unknown skill are warnings too. See docs/features/SKILLS.md ("Tooltip vs game files").
@@ -17,7 +18,9 @@ import type { SkillNoteKind, SkillNotesBundle, SkillTextNote } from '../engine/s
 import { runSkillTextChecks, type SkillTextCheckInput } from './skillTextChecks.ts';
 import {
   AUTO_NOTE_EXCLUDED,
+  AUTO_NOTE_QUESTION_ONLY,
   AUTO_NOTE_QUESTIONS,
+  AUTO_QUESTION_ONLY_KINDS,
   CURATED_SKILL_NOTES,
   SKILL_NOTE_QUESTIONS,
   type CuratedSkillNote,
@@ -31,6 +34,8 @@ export interface SkillNotesInput extends SkillTextCheckInput {
 
 export interface SkillNotesBuildResult {
   bundle: SkillNotesBundle;
+  /** Reviewed notes kept off the card (question only): for the mod-author list, not in the bundle */
+  questionOnly: { skill: string; note: SkillTextNote }[];
   counts: Record<string, number>;
   warnings: string[];
 }
@@ -124,6 +129,7 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
   let auto = 0;
   const autoKinds: Record<string, number> = Object.fromEntries(AUTO_KINDS.map((kind) => [countKey(kind), 0]));
 
+  const questionOnly: SkillNotesBuildResult['questionOnly'] = [];
   const seen = new Set<string>();
   for (const { skill, ref, ...note } of autoNotes) {
     const key = `${skill}|${ref}`;
@@ -140,6 +146,10 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
       continue;
     }
     usedQuestions.add(question);
+    if (AUTO_QUESTION_ONLY_KINDS.includes(note.kind) || AUTO_NOTE_QUESTION_ONLY.includes(key)) {
+      questionOnly.push({ skill, note: { ...note, question } });
+      continue;
+    }
     push(skill, { ...note, question });
     auto++;
     autoKinds[countKey(note.kind)] = (autoKinds[countKey(note.kind)] ?? 0) + 1;
@@ -150,7 +160,6 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
     if (!usedExclusions.has(key)) warnings.push(`skillnotes: the exclusion "${key}" matches no automatic note any more`);
 
   let curated = 0;
-  let questionOnly = 0;
   for (const note of CURATED_SKILL_NOTES) {
     const where = `curated note ${note.skill} (${note.kind}, ${note.question})`;
     if (!known.has(note.skill)) {
@@ -164,18 +173,19 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
     }
     usedQuestions.add(note.question);
     // Not proven from the files: only on the mod-author question list
-    if (note.card === false) {
-      questionOnly++;
-      continue;
-    }
-    push(note.skill, {
+    const entry: SkillTextNote = {
       kind: note.kind,
       source: 'curated',
       says: note.says,
       gives: note.gives,
       evidence: note.cells,
       question: note.question,
-    });
+    };
+    if (note.card === false) {
+      questionOnly.push({ skill: note.skill, note: entry });
+      continue;
+    }
+    push(note.skill, entry);
     curated++;
   }
   for (const id of new Set([...usedQuestions].filter((question) => !(question in SKILL_NOTE_QUESTIONS))))
@@ -191,12 +201,13 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
   }
   return {
     bundle: { skills },
+    questionOnly,
     counts: {
       skillNotes: auto + curated,
       skillNotesAuto: auto,
       ...autoKinds,
       skillNotesCurated: curated,
-      skillNotesQuestionOnly: questionOnly,
+      skillNotesQuestionOnly: questionOnly.length,
       skillNotesSkills: Object.keys(skills).length,
       skillNoteQuestions: usedQuestions.size,
     },

@@ -169,6 +169,18 @@ export const AUTO_NOTE_QUESTIONS: Readonly<Partial<Record<string, string>>> = {
   'Hex Bane|line:desc5': 'Q65',
 };
 
+/**
+ * Automatic notes kept off the card (owner rule 2026-11-15: hard to tell = not shown): every note of these kinds (the
+ * radius and %d unit notes rest on a convention or on how the game prints line function 79) and these keys (a state
+ * that a missile may apply with its own length, a radius on the tooltip's own scale). They stay on the question list.
+ */
+export const AUTO_QUESTION_ONLY_KINDS: readonly SkillNoteKind[] = ['unit'];
+export const AUTO_NOTE_QUESTION_ONLY: readonly string[] = [
+  'Call of the Wild|line:dsc2-1',
+  'Undead Frenzy|line:dsc2-1',
+  'Death Sentry|line:desc2',
+];
+
 /** Automatic notes reviewed as not a disagreement, with the reason */
 export const AUTO_NOTE_EXCLUDED: Readonly<Record<string, string>> = {
   'Soul Reaper Mastery|synergy:Pierce Flesh and Bone':
@@ -400,6 +412,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q38',
+    card: false,
   },
   {
     skill: 'Wisdom of Athulua',
@@ -452,6 +465,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q26',
+    card: false,
   },
   {
     skill: 'Inferno Fury',
@@ -469,6 +483,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q24',
+    card: false,
   },
   {
     skill: 'Dance of Death',
@@ -499,6 +514,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q24',
+    card: false,
   },
   {
     skill: 'Plague Javelin',
@@ -562,6 +578,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q84',
+    card: false,
   },
   {
     skill: 'Scorch',
@@ -590,6 +607,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q18',
+    card: false,
   },
   {
     skill: 'Fire Bolt',
@@ -618,6 +636,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q18',
+    card: false,
   },
   {
     skill: 'Blizzard',
@@ -665,6 +684,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q30',
+    card: false,
   },
   {
     skill: 'Lightning Hydra',
@@ -687,6 +707,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q32',
+    card: false,
   },
   {
     skill: 'Meteor Shower',
@@ -716,6 +737,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q33',
+    card: false,
   },
   {
     skill: 'Elemental Nova',
@@ -748,6 +770,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q31',
+    card: false,
   },
   {
     skill: 'Summon Skeleton King',
@@ -801,6 +824,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q25',
+    card: false,
   },
   {
     skill: 'Confuse',
@@ -829,6 +853,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q25',
+    card: false,
   },
   {
     skill: 'Iron Golem',
@@ -892,6 +917,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q34',
+    card: false,
   },
   {
     skill: 'Hells Gate',
@@ -920,6 +946,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q36',
+    card: false,
   },
   {
     skill: 'Bone Wave',
@@ -956,6 +983,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q25',
+    card: false,
   },
   {
     skill: 'Poison Weapon',
@@ -1031,6 +1059,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q37',
+    card: false,
   },
   {
     skill: 'Blessed Hammer',
@@ -1106,6 +1135,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q12',
+    card: false,
   },
   {
     skill: 'Thorns',
@@ -1128,6 +1158,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q12',
+    card: false,
   },
   {
     skill: 'Prayer',
@@ -1156,6 +1187,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q40',
+    card: false,
   },
   {
     skill: 'Trinity',
@@ -1179,6 +1211,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q41',
+    card: false,
   },
   {
     skill: 'Vengeance',
@@ -1196,6 +1229,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q42',
+    card: false,
   },
   {
     skill: 'Judgement',
@@ -1288,6 +1322,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q43',
+    card: false,
   },
   {
     skill: 'Hatchet Flurry',
@@ -1366,6 +1401,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q45',
+    card: false,
   },
   {
     skill: 'Warpath',
@@ -1382,6 +1418,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q46',
+    card: false,
   },
   {
     skill: 'War Cry',
@@ -1481,6 +1518,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q48',
+    card: false,
   },
   {
     skill: 'Combat Mastery',
@@ -1583,6 +1621,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q51',
+    card: false,
   },
   {
     skill: 'Werebear',
@@ -1605,6 +1644,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q52',
+    card: false,
   },
   {
     skill: 'Shock Wave',
@@ -1621,6 +1661,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q53',
+    card: false,
   },
   {
     skill: 'Feral Rage',
@@ -1649,6 +1690,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q84',
+    card: false,
   },
   {
     skill: 'Maul',
@@ -1683,6 +1725,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q84',
+    card: false,
   },
   {
     skill: 'Blade Nova',
@@ -1800,6 +1843,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q55',
+    card: false,
   },
   {
     skill: 'Weapon Block',
@@ -1852,6 +1896,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q57',
+    card: false,
   },
   {
     skill: 'Shock Web',
@@ -1874,6 +1919,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q25',
+    card: false,
   },
   {
     skill: 'Death Sentry',
@@ -1919,6 +1965,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q38',
+    card: false,
   },
   {
     skill: 'Shadow Master',
@@ -1941,6 +1988,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q38',
+    card: false,
   },
   {
     skill: 'Enhanced Entropy',
@@ -1975,6 +2023,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q25',
+    card: false,
   },
   {
     skill: 'Bind Demon',
@@ -2033,6 +2082,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q61',
+    card: false,
   },
   {
     skill: 'Bind Demon',
@@ -2187,6 +2237,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q68',
+    card: false,
   },
   {
     skill: 'Fire Enhanced Fury',
@@ -2317,6 +2368,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q74',
+    card: false,
   },
   {
     skill: 'Elemental Surge',
@@ -2384,6 +2436,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q76',
+    card: false,
   },
   {
     skill: 'Blood Empowerment',
@@ -2401,6 +2454,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q77',
+    card: false,
   },
   {
     skill: 'Scosglen Resonance',
@@ -2543,6 +2597,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q83',
+    card: false,
   },
   {
     skill: 'Fire Whirlwind',
@@ -2564,6 +2619,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q83',
+    card: false,
   },
   {
     skill: 'Bind Demon',
@@ -2579,6 +2635,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q83',
+    card: false,
   },
   {
     skill: 'Meteor Sentry',
@@ -2618,6 +2675,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q87',
+    card: false,
   },
   {
     skill: 'Overseer Volley',
@@ -2683,9 +2741,7 @@ export const PLUGIN_MENTIONS_REVIEWED: Readonly<Record<string, readonly string[]
   Valkyrie: ['celestialrayone.summon-enhancements.toml', 'celestialrayone.summon-resist-cap.toml'],
   'Lightning Fury': ['celestialrayone.lf-caster-priority.toml'],
   Blizzard: ['celestialrayone.damage-overflow-fix.toml', 'd2rloader.toml'],
-  Terror: ['celestialrayone.ascendancies.toml', 'celestialrayone.terror-zone-density.toml'],
   'Corpse Explosion': ['celestialrayone.trap-owner-credit.toml', 'celestialrayone.whirlwind.toml'],
-  'Raise Skeleton': ['celestialrayone.summon-enhancements.toml'],
   'Blood Golem': ['celestialrayone.summon-enhancements.toml'],
   'Iron Golem': ['celestialrayone.summon-enhancements.toml'],
   'Summon Skeleton King': ['celestialrayone.summon-enhancements.toml'],
@@ -2695,35 +2751,10 @@ export const PLUGIN_MENTIONS_REVIEWED: Readonly<Record<string, readonly string[]
     'celestialrayone.monster-affixes.toml',
     'celestialrayone.summon-enhancements.toml',
   ],
-  'Blessed Aim': ['celestialrayone.monster-affixes.toml', 'celestialrayone.summon-enhancements.toml', 'd2rloader.toml'],
-  Thorns: [
-    'celestialrayone.archaeology.toml',
-    'celestialrayone.blacksmith.toml',
-    'celestialrayone.invincible-state.toml',
-    'celestialrayone.jeweler.toml',
-    'celestialrayone.soft-hit-removal.toml',
-    'celestialrayone.summon-enhancements.toml',
-    'd2rloader.toml',
-  ],
-  Prayer: ['celestialrayone.summon-enhancements.toml'],
-  Frenzy: ['celestialrayone.frenzy-speed.toml'],
-  Whirlwind: [
-    'celestialrayone.armageddon-aura.toml',
-    'celestialrayone.charge-pursuit.toml',
-    'celestialrayone.move-only-skill.toml',
-    'celestialrayone.no-monster-collision.toml',
-    'celestialrayone.sequence-skill-stat.toml',
-    'celestialrayone.weapon-swap-queue.toml',
-    'celestialrayone.whirlwind.toml',
-  ],
   Leap: ['celestialrayone.armageddon-aura.toml', 'celestialrayone.skill-line-merge.toml'],
-  Werebear: ['celestialrayone.weapon-block-rules.toml'],
-  Maul: ['celestialrayone.archaeology.toml'],
   'Cyclone Armor': ['celestialrayone.absorb-all-damage.toml'],
   Hurricane: ['celestialrayone.armageddon-aura.toml'],
   'Death Sentry': ['celestialrayone.trap-owner-credit.toml'],
-  'Shadow Warrior': ['celestialrayone.summon-enhancements.toml'],
-  'Shadow Master': ['celestialrayone.ally-ignore-list.toml', 'celestialrayone.summon-enhancements.toml'],
   'Summon Goatman': ['celestialrayone.summon-enhancements.toml'],
   'Bind Demon': [
     'celestialrayone.bound-baal-ai.toml',
