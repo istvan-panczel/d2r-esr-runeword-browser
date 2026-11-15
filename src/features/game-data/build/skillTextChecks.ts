@@ -1,4 +1,3 @@
-/* eslint-disable -- WIP (feat/skills-notes paused): strict lint fixes pending; remove before merging */
 /**
  * The automatic "tooltip vs game files" notes (skillnotes.json, `source: 'auto'`): build-time checks of ESR's skill
  * tooltips against the formulas they describe. Only checks whose result is exact from the files are here (the
@@ -301,9 +300,15 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
           if (monster?.has(column) === true && monster.str(column) !== '') skillQueue.push(monster.str(column));
         for (const text of input.skills.columns.map((column) => row.str(column))) {
           // Rows whose calcs this row reads (`skill('Fire Synergies'.clc1)`), and missiles (`miss('m'.x)`)
-          for (const [, name, code] of text.matchAll(NAME_READ))
+          for (const match of text.matchAll(NAME_READ)) {
+            const name = match.at(1);
+            const code = match.at(2);
             if (name !== undefined && code !== undefined && !/^b?lvl$/i.test(code)) skillQueue.push(name);
-          for (const [, name] of text.matchAll(/miss\('([^']+)'/gi)) if (name !== undefined) addMissile(name);
+          }
+          for (const match of text.matchAll(/miss\('([^']+)'/gi)) {
+            const name = match.at(1);
+            if (name !== undefined) addMissile(name);
+          }
         }
         continue;
       }
@@ -315,8 +320,11 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
       out.push({ file: FILES.missiles, key: missile, row });
       for (const column of MISSILE_CHAIN_COLUMNS) if (row.has(column)) addMissile(row.str(column));
       for (const text of input.missiles.columns.map((column) => row.str(column)))
-        for (const [, name, code] of text.matchAll(NAME_READ))
+        for (const match of text.matchAll(NAME_READ)) {
+          const name = match.at(1);
+          const code = match.at(2);
           if (name !== undefined && code !== undefined && !/^b?lvl$/i.test(code)) skillQueue.push(name);
+        }
     }
     return out;
   };
@@ -345,18 +353,20 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
     };
     /** The dsc3 line that shows a synergy ("Blade Warp: +15% …") and its skilldesc cells */
     const synergyLine = (name: string, occurrence = 0) => {
-      const line = record.lines.filter(
-        (candidate) => candidate.key.startsWith('dsc3-') && evaluate(candidate, ctx(1)).result.text.startsWith(`${name}:`)
-      )[occurrence];
+      const line = record.lines
+        .filter((candidate) => candidate.key.startsWith('dsc3-') && evaluate(candidate, ctx(1)).result.text.startsWith(`${name}:`))
+        .at(occurrence);
       if (desc === undefined) return null;
       // A line the calculator hides (always 0) is found by its name text
       const n =
         line?.key.slice(5) ??
-        ['1', '2', '3', '4', '5', '6', '7'].filter((slot) =>
-          ['dsc3texta', 'dsc3textb'].some(
-            (column) => desc.has(`${column}${slot}`) && input.strings.get(desc.str(`${column}${slot}`)) === name
+        ['1', '2', '3', '4', '5', '6', '7']
+          .filter((slot) =>
+            ['dsc3texta', 'dsc3textb'].some(
+              (column) => desc.has(`${column}${slot}`) && input.strings.get(desc.str(`${column}${slot}`)) === name
+            )
           )
-        )[occurrence];
+          .at(occurrence);
       if (n === undefined) return null;
       const evidence = ['dsc3texta', 'dsc3textb', 'dsc3calca'].map((column) => cell(FILES.skilldesc, descKey, desc, `${column}${n}`));
       return { line, text: line === undefined ? null : evaluate(line, ctx(1)).result.text, evidence };
@@ -401,16 +411,16 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
         continue;
       }
       // Every read multiplies the points by a Param the reading row leaves blank: the bonus is 0
-      const blank = reads.flatMap(({ row, column, text }) => {
+      const blank = reads.flatMap(({ row, column, text }): ({ row: Row; column: string; text: string; param: string } | null)[] => {
         const pattern = new RegExp(`(?:skill)\\('${escape(target.id)}'\\.b?lvl\\)\\s*\\*\\s*(?:par|pa)(\\d+)`, 'gi');
         const all = [...text.matchAll(new RegExp(`skill\\('${escape(target.id)}'\\.`, 'gi'))].length;
-        const params = [...text.matchAll(pattern)].map((match) => `Param${match[1] ?? ''}`);
+        const params = [...text.matchAll(pattern)].map((match) => `Param${match.at(1) ?? ''}`);
         if (params.length !== all) return [null];
         return params.map((param) => (row.row.has(param) && row.row.str(param) === '' ? { row, column, text, param } : null));
       });
-      if (blank.length > 0 && blank.every((entry) => entry !== null)) {
-        const first = blank[0];
-        if (first === undefined || first === null) continue;
+      const hits = blank.flatMap((entry) => (entry === null ? [] : [entry]));
+      const first = hits.at(0);
+      if (first !== undefined && hits.length === blank.length) {
         add({
           kind: 'dead-synergy',
           ref: `synergy:${target.id}`,
@@ -418,14 +428,10 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
           gives: `+0: ${first.row.key} ${first.column} multiplies ${synergy.name}'s hard points by ${first.param}, which is blank`,
           evidence: [
             ...(shown?.evidence ?? []),
-            ...blank.flatMap((entry) =>
-              entry === null
-                ? []
-                : [
-                    cell(entry.row.file, entry.row.key, entry.row.row, entry.column),
-                    cell(entry.row.file, entry.row.key, entry.row.row, entry.param),
-                  ]
-            ),
+            ...hits.flatMap((entry) => [
+              cell(entry.row.file, entry.row.key, entry.row.row, entry.column),
+              cell(entry.row.file, entry.row.key, entry.row.row, entry.param),
+            ]),
           ],
         });
       }
@@ -443,8 +449,9 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
       for (const row of local)
         for (const column of columnsOf(row)) {
           const text = row.row.str(column);
-          for (const [, name, code] of text.matchAll(NAME_READ)) {
-            if (name === undefined || code?.toLowerCase() !== 'blvl') continue;
+          for (const match of text.matchAll(NAME_READ)) {
+            const name = match.at(1);
+            if (name === undefined || match.at(2)?.toLowerCase() !== 'blvl') continue;
             const target = skillOf(name);
             if (target === undefined || BASE_SKILLS.has(target.id) || /(Passive|Control)$/.test(target.id)) continue;
             const targetClass = classOf.get(target.id) ?? null;
@@ -478,7 +485,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
         add({
           kind: 'unit',
           ref: `fraction:${line.key}`,
-          says: format.replace(/%s/, synergyName(record, line, input.calc.texts) ?? '%s'),
+          says: format.replace(/%s/, synergyName(line, input.calc.texts) ?? '%s'),
           gives: `${String(a)} / ${String(b)} = ${show(a / b)}, printed by a whole-number format (%d): the game may show +0`,
           evidence: slotCells(slot, descKey, desc, ['texta', 'calca', 'calcb']),
         });
@@ -550,7 +557,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
         )
       )
         continue;
-      const best = changed[0];
+      const best = changed.at(0);
       if (best === undefined) continue;
       add({
         kind: 'synergy-value',
@@ -619,7 +626,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
       const comboSkills = combo.skills.flatMap((skill) => (skill.id === undefined ? [] : [skill.id]));
       const ofCombo = rolls.filter(({ column }) => comboSkills.every((id) => new RegExp(`'${escape(id)}'`, 'i').test(own.str(column))));
       if (ofCombo.length === 0 || ofCombo.some(({ roll }) => (1000 - roll) / 10 === percent)) continue;
-      const roll = ofCombo[0];
+      const roll = ofCombo.at(0);
       if (roll === undefined) continue;
       add({
         kind: 'combo-chance',
@@ -684,8 +691,7 @@ function slotCells(slot: { prefix: string; n: string }, key: string, desc: TsvRo
 }
 
 /** The synergy skill name of a dsc3 line (its textb), for a format string with %s */
-function synergyName(record: { lines: readonly SkillCalcLine[] }, line: SkillCalcLine, texts: readonly string[]): string | undefined {
-  void record;
+function synergyName(line: SkillCalcLine, texts: readonly string[]): string | undefined {
   return line.b === undefined ? undefined : texts[line.b];
 }
 
@@ -706,7 +712,8 @@ interface SynergyClaim {
 function synergyClaim(text: string): SynergyClaim | null {
   const match = /^\s*([+-]?\d+(?:\.\d+)?)(%?)\s+(.*?)\s+(?:per|every)\s+(?:(\d+)\s+)?(?:base\s+)?levels?\b/i.exec(text);
   if (match === null) return null;
-  const [, value = '', percent = '', rawNoun = '', per] = match;
+  const [, value = '', percent = '', rawNoun = ''] = match;
+  const per = match.at(4);
   const noun = rawNoun.replace(/^(seconds?|yards?)\s+/i, '').trim();
   if (noun === '' || /\b(level|levels)\b/i.test(noun)) return null;
   return {
@@ -777,7 +784,7 @@ const ANY: Range = { lo: -Infinity, hi: Infinity, variable: true };
 const exact = (value: number): Range => ({ lo: value, hi: value, variable: false });
 const span = (values: readonly number[], variable: boolean): Range =>
   values.some(Number.isNaN) ? ANY : { lo: Math.min(...values), hi: Math.max(...values), variable };
-const SKILL_CODES: Readonly<Record<string, string>> = {
+const SKILL_CODES: Readonly<Partial<Record<string, string>>> = {
   ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`clc${String(i + 1)}`, `calc${String(i + 1)}`])),
   clc0: 'calc10',
   ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`ast${String(i + 1)}`, `aurastatcalc${String(i + 1)}`])),

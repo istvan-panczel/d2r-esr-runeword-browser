@@ -125,7 +125,7 @@ export const SKILL_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
 };
 
 /** Automatic notes (`<skill>|<ref>` of build/skillTextChecks.ts) → question */
-export const AUTO_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
+export const AUTO_NOTE_QUESTIONS: Readonly<Partial<Record<string, string>>> = {
   'Spearstorm|synergy:Maelstrom Cascade': 'Q01',
   'Spearstorm|reads:Lightning Strike': 'Q01',
   'Inferno Fury|synergy:Maelstrom Cascade': 'Q01',
