@@ -74,56 +74,6 @@
           }
         ],
         "question": "Q22"
-      },
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "Can spawn with auras at equipment level 70 and above",
-        "gives": "no column of the skill or its monster that holds the auras or the 70 (summon item logic in the engine)",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Valkyrie",
-            "column": "summon",
-            "value": "valkyrie"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Valkyrie",
-            "column": "srvdofunc",
-            "value": "16"
-          }
-        ],
-        "question": "Q38"
-      }
-    ],
-    "Eagle Eye": [
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "sacrifices attack speed in order to improve aim",
-        "gives": "no attack rating stat: aurastat1..3 are attackrate (the penalty), damagepercent and item_crushingblow",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Eagle Eye",
-            "column": "aurastat1",
-            "value": "attackrate"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Eagle Eye",
-            "column": "aurastat2",
-            "value": "damagepercent"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Eagle Eye",
-            "column": "aurastat3",
-            "value": "item_crushingblow"
-          }
-        ],
-        "question": "Q26"
       }
     ],
     "Spearstorm": [
@@ -168,45 +118,6 @@
           }
         ],
         "question": "Q01"
-      },
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "% Physical Damage Converted to Lightning (fixed line 3)",
-        "gives": "line function 74 on dsc2line3 with no calca (the game prints 0; hidden here); the formula sits in dsc2calca4, which has no line function",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "spearstorm",
-            "column": "dsc2line3",
-            "value": "74"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "spearstorm",
-            "column": "dsc2texta3",
-            "value": "phystolightningdesc"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "spearstorm",
-            "column": "dsc2calca3",
-            "value": ""
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "spearstorm",
-            "column": "dsc2calca4",
-            "value": "min(100,skill('Lightning Strike'.blvl)*5)"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "spearstorm",
-            "column": "dsc2line4",
-            "value": ""
-          }
-        ],
-        "question": "Q84"
       }
     ],
     "Pyre Javelin": [
@@ -274,57 +185,9 @@
           }
         ],
         "question": "Q01"
-      },
-      {
-        "kind": "combo-logic",
-        "source": "curated",
-        "says": "Main projectile generates up to 50% more fire bolts",
-        "gives": "an interval of 4 → 3 with the combo (+33%; calc4 = (((IF + Athulua's Power) > 39) ? 3 : 4) − (Alaziel Passive > 0)), +50% (3 → 2) only with Alaziel Passive too",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Inferno Fury",
-            "column": "calc4",
-            "value": "(((skill('Inferno Fury'.blvl)+skill('Power of Athulua'.blvl))>39)?3:4)-(skill('Alaziel Passive'.lvl)>0)"
-          }
-        ],
-        "question": "Q24"
       }
     ],
     "Plague Javelin": [
-      {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Radius: 2 yards",
-        "gives": "a radius of 6 range units (aurarangecalc): 4 yards on the ×2/3 scale of ESR's other radius lines",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "plague javelin",
-            "column": "desctexta3",
-            "value": "StrSkillRadiusSingular"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "plague javelin",
-            "column": "desccalca3",
-            "value": "rng"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "plague javelin",
-            "column": "desccalcb3",
-            "value": "3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Plague Javelin",
-            "column": "aurarangecalc",
-            "value": "6+lvl/8"
-          }
-        ],
-        "question": "Q25"
-      },
       {
         "kind": "weapon",
         "source": "curated",
@@ -366,35 +229,6 @@
           }
         ],
         "question": "Q82"
-      }
-    ],
-    "Dance of Death": [
-      {
-        "kind": "combo-logic",
-        "source": "curated",
-        "says": "Dance of Death has a 15% chance to deal 4 times more damage instead",
-        "gives": "×3 when only the combo roll hits and ×4 only when the double-damage roll hits too (the multiplier is clc3 + clc5: clc3 1 or 2, clc5 0 or 2)",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Dance of Death",
-            "column": "calc1",
-            "value": "((stat('weaponmastery'.accr)==4)+(stat('weapon_mastery_maiden_spear'.accr)>0))?0:(((stat('weaponmastery'.accr)==5)+(stat('weapon_mastery_maiden_pike'.accr)>0))?(clc3*(1+clc6*(1-min(1,stat('pierce_idx'.accr)-(stat('pierce_idx'.accr)/5)*5)))):(clc3+clc5))"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Dance of Death",
-            "column": "calc3",
-            "value": "1+(stat('randomgenerator'.accr)>(900-lvl*5-skill('Spearstorm'.blvl)*5))"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Dance of Death",
-            "column": "calc5",
-            "value": "clc6*(stat('randomgenerator'.accr)>850)*2"
-          }
-        ],
-        "question": "Q24"
       }
     ],
     "Hailstorm": [
@@ -552,168 +386,6 @@
         "question": "Q21"
       }
     ],
-    "Scorch": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Firestarter duration: 6 seconds",
-        "gives": "8 seconds: the stacks come with aurastate firecontrolprogressive and auralencalc 200 (the 6 is written into the string)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "fire wall",
-            "column": "dsc2texta1",
-            "value": "scorchstacks"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Scorch",
-            "column": "aurastate",
-            "value": "firecontrolprogressive"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Scorch",
-            "column": "auralencalc",
-            "value": "200"
-          }
-        ],
-        "question": "Q18"
-      }
-    ],
-    "Fire Bolt": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Firestarter duration: 6 seconds",
-        "gives": "8 seconds: the stacks come with aurastate firecontrolprogressive and auralencalc 200 (the 6 is written into the string)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "fire bolt",
-            "column": "dsc2texta1",
-            "value": "fireboltstacks"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Fire Bolt",
-            "column": "aurastate",
-            "value": "firecontrolprogressive"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Fire Bolt",
-            "column": "auralencalc",
-            "value": "200"
-          }
-        ],
-        "question": "Q18"
-      }
-    ],
-    "Enchant": [
-      {
-        "kind": "stale",
-        "source": "curated",
-        "says": "attack rating 50% + 15% per level (patch note 3.3)",
-        "gives": "ToHitCalc = lvl*15, which the engine uses instead of ToHit (50): +15% at level 1, +300% at 20",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Enchant",
-            "column": "ToHit",
-            "value": "50"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Enchant",
-            "column": "ToHitCalc",
-            "value": "lvl*15"
-          }
-        ],
-        "question": "Q30"
-      }
-    ],
-    "Meteor Shower": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Fire Bolts Weapon Damage: 15%",
-        "gives": "SrcDam 13 (10%) for the skill and no SrcDamage on the secondary bolt; \"Meteor Weapon Damage: 50%\" matches meteorshowerprimarybolt SrcDamage 64",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "meteor shower",
-            "column": "dsc2calca2",
-            "value": "15"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Meteor Shower",
-            "column": "SrcDam",
-            "value": "13"
-          },
-          {
-            "file": "missiles.txt",
-            "row": "meteorshowerprimarybolt",
-            "column": "SrcDamage",
-            "value": "64"
-          }
-        ],
-        "question": "Q33"
-      }
-    ],
-    "Elemental Nova": [
-      {
-        "kind": "dead-synergy",
-        "source": "curated",
-        "says": "Any Fire / Cold Damage Dealing Skill: +5% per Level",
-        "gives": "Fire Synergies calc2, which counts Elemental Nova's own hard points (+5% per level, fire nova only) and leaves out Meteor Shower, Enchant and Fanatic Swing; Cold Synergies, which counts Monsoon twice (calc2 and calc3) and reads Frost Javelin by .lvl",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Fire Synergies",
-            "column": "calc2",
-            "value": "skill('Scorch'.blvl)+skill('Blaze'.blvl)+skill('Conflagrate'.blvl)+skill('Elemental Nova'.blvl)+skill('Fire Bolt'.blvl)+skill('Fire Ball'.blvl)+skill('Rain of Fire'.blvl)+skill('Firestorm'.blvl)+skill('Volcano'.blvl)+skill('Molten Focus'.blvl)*2"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Cold Synergies",
-            "column": "calc2",
-            "value": "skill('Ice Bolt'.blvl)+skill('Glacial Spike'.blvl)+skill('Blizzard'.blvl)+skill('Permafrost'.blvl)+skill('Orb of Winter'.blvl)+skill('Frost Javelin'.lvl)+skill('Freezing Arrow'.blvl)+skill('Monsoon'.blvl)+skill('Raging Gale'.blvl)"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Cold Synergies",
-            "column": "calc3",
-            "value": "skill('Blades of Ice'.blvl)+skill('Phoenix Strike'.blvl)+skill('Cold Blast'.blvl)+skill('Ice Fangs'.blvl)+skill('Cold Wave'.blvl)+skill('Frozen Blast'.blvl)+skill('Hurricane'.blvl)+skill('Monsoon'.blvl)+skill('Glacial Focus'.blvl)*2"
-          }
-        ],
-        "question": "Q31"
-      }
-    ],
-    "Lightning Hydra": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Max Hydras: 5",
-        "gives": "a constant 5 in the line and petmax 15 (one cast may spawn 3 heads)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "hydra",
-            "column": "dsc2calca2",
-            "value": "5"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Lightning Hydra",
-            "column": "petmax",
-            "value": "15"
-          }
-        ],
-        "question": "Q32"
-      }
-    ],
     "Blizzard": [
       {
         "source": "auto",
@@ -778,64 +450,6 @@
         "question": "Q29"
       }
     ],
-    "Terror": [
-      {
-        "kind": "unit",
-        "source": "curated",
-        "says": "Any Other Curse: +1 yards every 4 levels",
-        "gives": "1 range unit per 4 curse levels in aurarangecalc: 0.67 yard on the ×2/3 scale of the skill's own Radius line",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Terror",
-            "column": "aurarangecalc",
-            "value": "(ln12+skill('Attack'.clc1)-blvl)/4"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "terror",
-            "column": "desccalca2",
-            "value": "rng*2"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "terror",
-            "column": "desccalcb2",
-            "value": "3"
-          }
-        ],
-        "question": "Q25"
-      }
-    ],
-    "Confuse": [
-      {
-        "kind": "unit",
-        "source": "curated",
-        "says": "Any Other Curse: +1 yards every 4 levels",
-        "gives": "1 range unit per 4 curse levels in aurarangecalc: 0.67 yard on the ×2/3 scale of the skill's own Radius line",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Confuse",
-            "column": "aurarangecalc",
-            "value": "(ln12+skill('Attack'.clc1)-blvl)/4"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "confuse",
-            "column": "desccalca2",
-            "value": "rng*2"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "confuse",
-            "column": "desccalcb2",
-            "value": "3"
-          }
-        ],
-        "question": "Q25"
-      }
-    ],
     "Corpse Explosion": [
       {
         "source": "auto",
@@ -863,116 +477,6 @@
           }
         ],
         "question": "Q04"
-      }
-    ],
-    "Soul Reaper Mastery": [
-      {
-        "kind": "dead-synergy",
-        "source": "curated",
-        "says": "Poison Weapon Bonus Duration: +5% per level",
-        "gives": "no ELenSymPerCalc on Poison Weapon; only the item skill Poison Dagger Proc reads Soul Reaper Mastery for its length",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Poison Weapon",
-            "column": "ELenSymPerCalc",
-            "value": ""
-          },
-          {
-            "file": "skills.txt",
-            "row": "Poison Dagger Proc",
-            "column": "ELenSymPerCalc",
-            "value": "skill('Soul Reaper Mastery'.lvl)*skill('Soul Reaper Mastery'.par7)"
-          }
-        ],
-        "question": "Q34"
-      }
-    ],
-    "Bone Wave": [
-      {
-        "kind": "unit",
-        "source": "curated",
-        "says": "Radius: 5 yards",
-        "gives": "calc4, the spawn frequency of the teethnecro livecheck missiles (pSrvDoFunc 28, Param1 0 = the frequency from the skill), not a radius; it drops from 5 to 2 once Bone Mastery has any level",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "teeth",
-            "column": "dsc2calca1",
-            "value": "clc4"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Bone Wave",
-            "column": "calc4",
-            "value": "(skill('Bone Mastery'.lvl)>0)?((min(1,(stat('weaponmastery'.accr)==12)+(stat('weapon_mastery_wretched_scythe'.accr)>0))*clc6)?1:2):((min(1,(stat('weaponmastery'.accr)==12)+(stat('weapon_mastery_wretched_scythe'.accr)>0))*clc6)?3:5)"
-          },
-          {
-            "file": "missiles.txt",
-            "row": "teethnecrodamagelivecheck",
-            "column": "pSrvDoFunc",
-            "value": "28"
-          },
-          {
-            "file": "missiles.txt",
-            "row": "teethnecrodamagelivecheck",
-            "column": "Param1",
-            "value": "0"
-          }
-        ],
-        "question": "Q25"
-      }
-    ],
-    "Hells Gate": [
-      {
-        "kind": "rule",
-        "source": "curated",
-        "says": "Radius: 7 → 9 yards (levels 1 → 20)",
-        "gives": "a radius written as 21 + lvl/3 in skilldesc, while no skills.txt or missile column grows with the level (no aurarangecalc)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "hells gate",
-            "column": "desccalca3",
-            "value": "21+lvl/3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Hells Gate",
-            "column": "aurarangecalc",
-            "value": ""
-          },
-          {
-            "file": "missiles.txt",
-            "row": "hellsgatenecrobolt",
-            "column": "Range",
-            "value": "22"
-          }
-        ],
-        "question": "Q36"
-      }
-    ],
-    "Raise Skeleton": [
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "Has a 50% chance to deal area of effect damage",
-        "gives": "no 50 on the skill, its monster skill (Skeleton Bite) or monprop: perhaps monster AI in the engine",
-        "evidence": [
-          {
-            "file": "monstats.txt",
-            "row": "necroskeleton",
-            "column": "Skill1",
-            "value": "Skeleton Bite"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Skeleton Bite",
-            "column": "calc1",
-            "value": "1+lvl/30"
-          }
-        ],
-        "question": "Q37"
       }
     ],
     "Blood Golem": [
@@ -1045,35 +549,6 @@
         "question": "Q16"
       }
     ],
-    "Undead Frenzy": [
-      {
-        "source": "auto",
-        "kind": "display-formula",
-        "says": "Duration: 3 seconds",
-        "gives": "1 second as the state's duration (auralencalc)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "undead frenzy",
-            "column": "dsc2calca1",
-            "value": "75"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "undead frenzy",
-            "column": "dsc2calcb1",
-            "value": "25"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Undead Frenzy",
-            "column": "auralencalc",
-            "value": "25"
-          }
-        ],
-        "question": "Q18"
-      }
-    ],
     "Summon Skeleton King": [
       {
         "kind": "dead-synergy",
@@ -1126,23 +601,6 @@
         "question": "Q15"
       }
     ],
-    "Vengeance": [
-      {
-        "kind": "rule",
-        "source": "curated",
-        "says": "Release an additional nova for every 25% missing life",
-        "gives": "6 / 3 / 4 / 5 novas as life drops below 75 / 50 / 25% (calc4 = 6 − 3·A + B + C), not one more per 25% missing",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Vengeance",
-            "column": "calc4",
-            "value": "6-3*(200*(stat('hitpoints'.accr)/256)<(150+51*clc5)*(stat('maxhp'.accr)/256))+(200*(stat('hitpoints'.accr)/256)<(100+51*clc5)*(stat('maxhp'.accr)/256))+(200*(stat('hitpoints'.accr)/256)<(50+51*clc5)*(stat('maxhp'.accr)/256))"
-          }
-        ],
-        "question": "Q42"
-      }
-    ],
     "Blessed Hammer": [
       {
         "kind": "rule",
@@ -1183,29 +641,6 @@
         "question": "Q02"
       }
     ],
-    "Trinity": [
-      {
-        "kind": "combo-logic",
-        "source": "curated",
-        "says": "Trinity has a 10% chance to release double the amount of holy bolts",
-        "gives": "one bolt more, not double: the combo subtracts 1 from the bolt interval (calc4 = max(2, 6 − lvl/12) − clc5), 3 → 4 bolts at levels 1–11, 4 → 5 at 20; double only at the level-48+ floor",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Trinity",
-            "column": "calc4",
-            "value": "max(2,6-lvl/12)-clc5"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Trinity",
-            "column": "calc5",
-            "value": "((skill('Trinity'.blvl)+skill('Holy Armor'.blvl))>39)*(stat('randomgenerator'.accr)>900)"
-          }
-        ],
-        "question": "Q41"
-      }
-    ],
     "Sanctuary": [
       {
         "kind": "stale",
@@ -1233,102 +668,6 @@
           }
         ],
         "question": "Q11"
-      },
-      {
-        "kind": "synergy-value",
-        "source": "curated",
-        "says": "Holy Bolt: +1% Magic Resist and Movement Speed Coefficient from DU/D per 2 Levels",
-        "gives": "+1 per 2 levels for the hidden coefficient only; the shown \"% per 1000%\" (calc5 = coefficient / 2) rises 1 per 4 levels",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Sanctuary",
-            "column": "calc5",
-            "value": "(((lvl*70)+4290)/109+skill('Holy Bolt'.blvl)/2+skill('Fist of the Heavens'.blvl)/2+skill('Blessed Hammer'.blvl)/2)/2"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "sanctuary",
-            "column": "dsc3texta2",
-            "value": "magicresistcoefficientsynergy"
-          }
-        ],
-        "question": "Q12"
-      }
-    ],
-    "Blessed Aim": [
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "increases the crushing blow chance and total attack speed",
-        "gives": "attackrate, which the aura's own line calls \"Base Attack Speed\", not total attack speed",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Blessed Aim",
-            "column": "aurastat2",
-            "value": "attackrate"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "blessed aim",
-            "column": "desctexta2",
-            "value": "baseattackspeed"
-          }
-        ],
-        "question": "Q43"
-      }
-    ],
-    "Thorns": [
-      {
-        "kind": "synergy-value",
-        "source": "curated",
-        "says": "Zeal: +1% Physical Damage Coefficient from ATD per 2 Levels",
-        "gives": "+1 per 6 synergy levels for the shown \"Physical Damage Bonus per 100 ATD Stat\" (calc4 = (lvl + synergies/2) / 3)",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Thorns",
-            "column": "calc4",
-            "value": "(lvl+skill('Zeal'.blvl)/2+skill('Smite'.blvl)/2+skill('Crucify'.blvl)/2)/3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Thorns",
-            "column": "aurastatcalc2",
-            "value": "stat('item_attackertakesdamage'.accr)*(lvl+skill('Zeal'.blvl)/2+skill('Smite'.blvl)/2+skill('Crucify'.blvl)/2)/300"
-          }
-        ],
-        "question": "Q12"
-      }
-    ],
-    "Prayer": [
-      {
-        "kind": "synergy-value",
-        "source": "curated",
-        "says": "Holy Bolt: +5 Life Healed Every 2 Seconds",
-        "gives": "par8 × 51 = 255 (≈1 life) per aura tick in aurastatcalc1: +5 per 2 seconds only with a 10-frame tick (perdelay 10)",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Prayer",
-            "column": "aurastatcalc1",
-            "value": "edns+(skill('Holy Bolt'.blvl)+skill('Fist of the Heavens'.blvl)+skill('Redemption'.blvl))*par8*51"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Prayer",
-            "column": "Param8",
-            "value": "5"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Prayer",
-            "column": "perdelay",
-            "value": "10"
-          }
-        ],
-        "question": "Q40"
       }
     ],
     "Redemption": [
@@ -1410,75 +749,6 @@
         "question": "Q17"
       }
     ],
-    "Frenzy": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Mana Cost: 2 at level 1 (+0.5 per level)",
-        "gives": "usmc × 2 in the Mana Cost line, while the 3.3 patch note says 1 + 0.25 per level (mana 4, lvlmana 1, manashift 6)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "frenzy",
-            "column": "dsc2calca2",
-            "value": "usmc*2"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Frenzy",
-            "column": "mana",
-            "value": "4"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Frenzy",
-            "column": "lvlmana",
-            "value": "1"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Frenzy",
-            "column": "manashift",
-            "value": "6"
-          }
-        ],
-        "question": "Q48"
-      }
-    ],
-    "Whirlwind": [
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "Increase the area of effect of Whirlwind's splash damage by 50%",
-        "gives": "no formula that reads Whirlwind and Vigor of the Ancients together, and no splash setting in the d2rloader whirlwind config",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "whirlwind",
-            "column": "dsc3texta6",
-            "value": "whirlwindaoesynergy"
-          }
-        ],
-        "question": "Q45"
-      }
-    ],
-    "Warpath": [
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "grants you a chance to spawn 4 twisters",
-        "gives": "only the spawn chance in the data (calc1 = 100 + 4·lvl, /10 %), no twister count",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Warpath",
-            "column": "calc1",
-            "value": "100+lvl*4"
-          }
-        ],
-        "question": "Q46"
-      }
-    ],
     "Thunder Strike": [
       {
         "source": "auto",
@@ -1523,168 +793,6 @@
           }
         ],
         "question": "Q44"
-      }
-    ],
-    "Call of the Wild": [
-      {
-        "source": "auto",
-        "kind": "display-formula",
-        "says": "Duration: 3 seconds",
-        "gives": "1 second as the buff state's duration (auralencalc)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "call of the wild",
-            "column": "dsc2calca1",
-            "value": "75"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "call of the wild",
-            "column": "dsc2calcb1",
-            "value": "25"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Call of the Wild",
-            "column": "auralencalc",
-            "value": "25"
-          }
-        ],
-        "question": "Q18"
-      }
-    ],
-    "Werebear": [
-      {
-        "kind": "synergy-value",
-        "source": "curated",
-        "says": "Werewolf: +1% Base Run/Walk Speed",
-        "gives": "+1% per Werewolf hard point (aurastatcalc6 = Werewolf blvl × par7), +20% at 20; the text has no \"per Level\"",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Werebear",
-            "column": "aurastatcalc6",
-            "value": "skill('Werewolf'.blvl)*par7"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Werebear",
-            "column": "Param7",
-            "value": "1"
-          }
-        ],
-        "question": "Q52"
-      }
-    ],
-    "Lycanthropy": [
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "improves various stats while in any shapeshifting form",
-        "gives": "a Defense bonus as a plain passive stat (passivestat1 skill_armor_percent) with no form gate: it may apply in human form too",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Lycanthropy",
-            "column": "passivestat1",
-            "value": "skill_armor_percent"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Lycanthropy",
-            "column": "passivecalc1",
-            "value": "6*lvl*(100+blvl*3)/100"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Lycanthropy",
-            "column": "passiveitype",
-            "value": ""
-          }
-        ],
-        "question": "Q51"
-      }
-    ],
-    "Feral Rage": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Up to +N% Physical Damage",
-        "gives": "line function 74 on descline6 with its formula in desccalcb6 and no desccalca6: the game prints 0 (hidden here)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "feral rage",
-            "column": "descline6",
-            "value": "74"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "feral rage",
-            "column": "desccalca6",
-            "value": ""
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "feral rage",
-            "column": "desccalcb6",
-            "value": "par2*clc2*clc3"
-          }
-        ],
-        "question": "Q84"
-      }
-    ],
-    "Maul": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Up to N% Life Steal / Up To N% Base Run/Walk Speed",
-        "gives": "line function 74 on desclines 5 and 6 with their formulas in desccalcb and no desccalca: the game prints 0 (hidden here)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "maul",
-            "column": "descline5",
-            "value": "74"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "maul",
-            "column": "desccalca5",
-            "value": ""
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "maul",
-            "column": "desccalcb5",
-            "value": "par2*clc2*clc3"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "maul",
-            "column": "desccalcb6",
-            "value": "par2*clc2*clc3"
-          }
-        ],
-        "question": "Q84"
-      }
-    ],
-    "Shock Wave": [
-      {
-        "kind": "combo-logic",
-        "source": "curated",
-        "says": "You have a 20% chance to deal 4 times more damage against the main target",
-        "gives": "the 20% roll (randomgenerator > 800), but no 4 in any column: calc4 switches 7 → 1",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Shock Wave",
-            "column": "calc4",
-            "value": "(((skill('Shock Wave'.blvl)+skill('Werebear'.blvl))>39)*(stat('randomgenerator'.accr)>800))?1:7"
-          }
-        ],
-        "question": "Q53"
       }
     ],
     "Cyclone Armor": [
@@ -1749,85 +857,6 @@
           }
         ],
         "question": "Q17"
-      }
-    ],
-    "Flurry of Shurikens": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "(shuriken count line, desc 4)",
-        "gives": "desctexta4 = shurikennumber, a string that exists nowhere: the game may show the key (hidden here)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "flurry of shurikens",
-            "column": "desctexta4",
-            "value": "shurikennumber"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "flurry of shurikens",
-            "column": "desccalca4",
-            "value": "clc1/clc6"
-          }
-        ],
-        "question": "Q83"
-      }
-    ],
-    "Shock Web": [
-      {
-        "kind": "synergy-value",
-        "source": "curated",
-        "says": "Cold Blast: +6% Lightning Damage per Level (only)",
-        "gives": "a Spikes line that adds Cold Blast blvl/3 spikes (16 → 22 at 20), while the skill's own count prgcalc1 = par1 + lvl/par2 does not read Cold Blast",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "shock field",
-            "column": "desccalca3",
-            "value": "par1+lvl/par2+skill('Cold Blast'.blvl)/3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Shock Web",
-            "column": "Param1",
-            "value": "10"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Shock Web",
-            "column": "Param2",
-            "value": "3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Shock Web",
-            "column": "prgcalc1",
-            "value": "par1+lvl/par2"
-          }
-        ],
-        "question": "Q57"
-      },
-      {
-        "kind": "unit",
-        "source": "curated",
-        "says": "Death Sentry: +1 yards every 4 levels",
-        "gives": "+1 range unit (0.67 yard on the ×2/3 scale) per 4 levels in aurarangecalc = 4 + Death Sentry blvl/4",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Shock Web",
-            "column": "aurarangecalc",
-            "value": "4+skill('Death Sentry'.blvl)/4"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "shock field",
-            "column": "dsc3calca3",
-            "value": "1"
-          }
-        ],
-        "question": "Q25"
       }
     ],
     "Shuriken Trap": [
@@ -1897,33 +926,6 @@
     ],
     "Death Sentry": [
       {
-        "source": "auto",
-        "kind": "display-formula",
-        "says": "Radius: 10.3 yards",
-        "gives": "30 range units as mon death sentry's explosion radius with its cap of 30 (aurarangecalc), at level 22 (the line's calca: 31)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "death sentry",
-            "column": "desccalca2",
-            "value": "skill('mon death sentry'.par3) + skill('mon death sentry'.par4) * (lvl - 1)"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "death sentry",
-            "column": "desccalcb2",
-            "value": "3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "mon death sentry",
-            "column": "aurarangecalc",
-            "value": "min(30,ln34)"
-          }
-        ],
-        "question": "Q58"
-      },
-      {
         "kind": "display-formula",
         "source": "curated",
         "says": "Corpse Explosion Damage: N-M% of corpse Life as Fire",
@@ -1943,122 +945,6 @@
           }
         ],
         "question": "Q58"
-      }
-    ],
-    "Cloak of Shadows": [
-      {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Radius: 30 yards",
-        "gives": "a radius of 30 range units (aurarangecalc): 20 yards on the ×2/3 scale of ESR's other radius lines",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "cloak of shadows",
-            "column": "dsc2texta3",
-            "value": "StrSkill18"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "cloak of shadows",
-            "column": "dsc2calca3",
-            "value": "rng"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "cloak of shadows",
-            "column": "dsc2calcb3",
-            "value": ""
-          },
-          {
-            "file": "skills.txt",
-            "row": "Cloak of Shadows",
-            "column": "aurarangecalc",
-            "value": "dm12"
-          }
-        ],
-        "question": "Q25"
-      }
-    ],
-    "Shadow Warrior": [
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "Can spawn with auras at equipment level 85 and above",
-        "gives": "no column that holds the auras or the 85 (srvdofunc 119; calc2 = 30 + 2·lvl/3 is only the equipment level)",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Shadow Warrior",
-            "column": "srvdofunc",
-            "value": "119"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Shadow Warrior",
-            "column": "calc2",
-            "value": "30+2*lvl/3"
-          }
-        ],
-        "question": "Q38"
-      }
-    ],
-    "Shadow Master": [
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "Can spawn with auras at equipment level 85 and above",
-        "gives": "no column that holds the auras or the 85 (srvdofunc 119; calc2 = 30 + 2·lvl/3 is only the equipment level)",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Shadow Master",
-            "column": "srvdofunc",
-            "value": "119"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Shadow Master",
-            "column": "calc2",
-            "value": "30+2*lvl/3"
-          }
-        ],
-        "question": "Q38"
-      }
-    ],
-    "Command Mastery": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Total Damage for Shadows: +16% (level 1)",
-        "gives": "(100 + Command Mastery + 14)% on the shadows (15 at level 1, 34 at 20) and passive_summ_mastery = ln12 (10 + 2 per level) from Command Mastery; the line (15 + lvl) shows neither",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "wake of fire sentry",
-            "column": "desccalca1",
-            "value": "15+lvl"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Shadow Warrior",
-            "column": "aurastatcalc4",
-            "value": "lvl*5*(100+stat('passive_summ_mastery'.accr))*(100+skill('Command Mastery'.lvl)+(skill('Command Mastery'.lvl)>0)*14)/10000"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Command Mastery",
-            "column": "passivestat1",
-            "value": "passive_summ_mastery"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Command Mastery",
-            "column": "passivecalc1",
-            "value": "ln12"
-          }
-        ],
-        "question": "Q55"
       }
     ],
     "Dragon Fury": [
@@ -2163,72 +1049,9 @@
           }
         ],
         "question": "Q59"
-      },
-      {
-        "kind": "engine-claim",
-        "source": "curated",
-        "says": "Target must be below 50% life to be bindable",
-        "gives": "no 50 in any column (Params 25, 25, 100, 40, 8; srvdofunc 158); the description says \"an injured demon\", while the skill is named Bind Monster and 3.2.10 lets it bind non-demons",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Bind Demon",
-            "column": "srvdofunc",
-            "value": "158"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Bind Demon",
-            "column": "Param5",
-            "value": "40"
-          }
-        ],
-        "question": "Q61"
-      },
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Mana Cost: N per second",
-        "gives": "desctexta1 = StrSkillManaCostPerSecond, a string only in strings-legacy: modern graphics may show the key",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "bind demon",
-            "column": "desctexta1",
-            "value": "StrSkillManaCostPerSecond"
-          }
-        ],
-        "question": "Q83"
       }
     ],
     "Hex Bane": [
-      {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Eldritch Blast: Hex Duration +%d seconds per level",
-        "gives": "0.4 (10 / 25) for a whole-number format (%d): the game may show +0",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "hex bane",
-            "column": "dsc3texta2",
-            "value": "SynEnemyHexDuration"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "hex bane",
-            "column": "dsc3calca2",
-            "value": "par9"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "hex bane",
-            "column": "dsc3calcb2",
-            "value": "25"
-          }
-        ],
-        "question": "Q14"
-      },
       {
         "source": "auto",
         "kind": "display-formula",
@@ -2280,64 +1103,6 @@
         "question": "Q66"
       }
     ],
-    "Hex Purge": [
-      {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Eldritch Blast: Hex Duration +%d seconds per level",
-        "gives": "0.2 (5 / 25) for a whole-number format (%d): the game may show +0",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "hex purge",
-            "column": "dsc3texta2",
-            "value": "SynEnemyHexDuration"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "hex purge",
-            "column": "dsc3calca2",
-            "value": "par2"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "hex purge",
-            "column": "dsc3calcb2",
-            "value": "25"
-          }
-        ],
-        "question": "Q14"
-      }
-    ],
-    "Hex Siphon": [
-      {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Eldritch Blast: Hex Duration +%d seconds per level",
-        "gives": "0.2 (5 / 25) for a whole-number format (%d): the game may show +0",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "hex siphon",
-            "column": "dsc3texta2",
-            "value": "SynEnemyHexDuration"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "hex siphon",
-            "column": "dsc3calca2",
-            "value": "par8"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "hex siphon",
-            "column": "dsc3calcb2",
-            "value": "25"
-          }
-        ],
-        "question": "Q14"
-      }
-    ],
     "Mirrored Blades": [
       {
         "source": "auto",
@@ -2381,39 +1146,6 @@
     ],
     "Sigil Lethargy": [
       {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Radius: 4 yards",
-        "gives": "a radius of 4 range units (aurarangecalc): 2.7 yards on the ×2/3 scale of ESR's other radius lines",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "sigil lethargy",
-            "column": "desctexta3",
-            "value": "StrSkill18"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "sigil lethargy",
-            "column": "desccalca3",
-            "value": "rng"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "sigil lethargy",
-            "column": "desccalcb3",
-            "value": "3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Sigil Lethargy",
-            "column": "aurarangecalc",
-            "value": "(lvl >= 20)?8:((lvl>=10)?6:4)"
-          }
-        ],
-        "question": "Q25"
-      },
-      {
         "kind": "display-formula",
         "source": "curated",
         "says": "Enemy Total Defense up to: -20% (level 20)",
@@ -2439,99 +1171,6 @@
           }
         ],
         "question": "Q64"
-      }
-    ],
-    "Sigil Rancor": [
-      {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Radius: 4 yards",
-        "gives": "a radius of 4 range units (aurarangecalc): 2.7 yards on the ×2/3 scale of ESR's other radius lines",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "sigil rancor",
-            "column": "desctexta3",
-            "value": "StrSkill18"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "sigil rancor",
-            "column": "desccalca3",
-            "value": "rng"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "sigil rancor",
-            "column": "desccalcb3",
-            "value": "3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Sigil Rancor",
-            "column": "aurarangecalc",
-            "value": "(lvl >= 20)?8:((lvl>=10)?6:4)"
-          }
-        ],
-        "question": "Q25"
-      }
-    ],
-    "Miasma Chains": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "Average Magic Damage: N-M per second",
-        "gives": "m1nm in a \"per second\" line: a per-frame value with HitShift 4 (0-1 at level 1)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "miasma chains",
-            "column": "desccalca2",
-            "value": "m1nm"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "miasma chains",
-            "column": "desccalcb2",
-            "value": "m1xm"
-          }
-        ],
-        "question": "Q87"
-      }
-    ],
-    "Sigil Death": [
-      {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Radius: 4 yards",
-        "gives": "a radius of 4 range units (aurarangecalc): 2.7 yards on the ×2/3 scale of ESR's other radius lines",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "sigil death",
-            "column": "desctexta3",
-            "value": "StrSkill18"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "sigil death",
-            "column": "desccalca3",
-            "value": "rng"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "sigil death",
-            "column": "desccalcb3",
-            "value": "3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Sigil Death",
-            "column": "aurarangecalc",
-            "value": "(lvl >= 20)?8:((lvl>=10)?6:4)"
-          }
-        ],
-        "question": "Q25"
       }
     ],
     "Abyss": [
@@ -2578,76 +1217,6 @@
         "question": "Q09"
       }
     ],
-    "Apocalypse": [
-      {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Radius: 13 yards",
-        "gives": "a radius of 13 range units (aurarangecalc): 8.7 yards on the ×2/3 scale of ESR's other radius lines",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "apocalypse",
-            "column": "desctexta2",
-            "value": "StrSkill18"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "apocalypse",
-            "column": "desccalca2",
-            "value": "rng"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "apocalypse",
-            "column": "desccalcb2",
-            "value": ""
-          },
-          {
-            "file": "skills.txt",
-            "row": "Apocalypse",
-            "column": "aurarangecalc",
-            "value": "13+lvl/4"
-          }
-        ],
-        "question": "Q25"
-      }
-    ],
-    "Enhanced Entropy": [
-      {
-        "kind": "unit",
-        "source": "curated",
-        "says": "Bonus Abyss Radius: +N Yards / Miasma Radius: N Yards (lvl/4)",
-        "gives": "range units shown as yards: the Abyss radius gains lvl/4 units ×2 (Abyss clc4), the Miasma cloud lvl/4 units",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "enhanced entropy",
-            "column": "desccalca1",
-            "value": "lvl"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "enhanced entropy",
-            "column": "desccalcb1",
-            "value": "4"
-          },
-          {
-            "file": "missiles.txt",
-            "row": "abysscenter",
-            "column": "Radius",
-            "value": "(par3+skill('Enhanced Entropy'.lvl)/4)*skill('Abyss'.clc4)"
-          },
-          {
-            "file": "missiles.txt",
-            "row": "miasmaboltcloud",
-            "column": "Radius",
-            "value": "2+skill('Enhanced Entropy'.lvl)/4"
-          }
-        ],
-        "question": "Q25"
-      }
-    ],
     "Blink Strike": [
       {
         "kind": "rule",
@@ -2663,58 +1232,6 @@
           }
         ],
         "question": "Q70"
-      }
-    ],
-    "Blood Empowerment": [
-      {
-        "kind": "info-page",
-        "source": "curated",
-        "says": "Lasts 3 seconds",
-        "gives": "4 seconds: auralencalc = 100 frames",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Blood Empowerment",
-            "column": "auralencalc",
-            "value": "100"
-          }
-        ],
-        "question": "Q77"
-      }
-    ],
-    "Cloak of Shadows Aura": [
-      {
-        "source": "auto",
-        "kind": "unit",
-        "says": "Radius: 16 yards",
-        "gives": "a radius of 16 range units (aurarangecalc): 10.7 yards on the ×2/3 scale of ESR's other radius lines",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "cloak of shadows",
-            "column": "dsc2texta3",
-            "value": "StrSkill18"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "cloak of shadows",
-            "column": "dsc2calca3",
-            "value": "rng"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "cloak of shadows",
-            "column": "dsc2calcb3",
-            "value": ""
-          },
-          {
-            "file": "skills.txt",
-            "row": "Cloak of Shadows Aura",
-            "column": "aurarangecalc",
-            "value": "15+lvl"
-          }
-        ],
-        "question": "Q25"
       }
     ],
     "Marrow Walking": [
@@ -2738,35 +1255,6 @@
           }
         ],
         "question": "Q79"
-      }
-    ],
-    "Eagle Eye Aura": [
-      {
-        "kind": "dead-synergy",
-        "source": "curated",
-        "says": "greatly increase damage",
-        "gives": "0 damage and crushing blow: Param1–4 are blank on the aura row (the class skill: 180 / 10 / 5 / 1), so only the attack speed penalty applies",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Eagle Eye Aura",
-            "column": "Param1",
-            "value": ""
-          },
-          {
-            "file": "skills.txt",
-            "row": "Eagle Eye Aura",
-            "column": "Param2",
-            "value": ""
-          },
-          {
-            "file": "skills.txt",
-            "row": "Eagle Eye",
-            "column": "Param1",
-            "value": "180"
-          }
-        ],
-        "question": "Q74"
       }
     ],
     "Elemental Surge": [
@@ -2838,52 +1326,6 @@
         "question": "Q69"
       }
     ],
-    "Fire Whirlwind": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "(physical damage line, desc 3)",
-        "gives": "desctexta3 = physicaldamagewhilewwdesc, a string that exists nowhere (hidden here)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "fire whirlwind",
-            "column": "desctexta3",
-            "value": "physicaldamagewhilewwdesc"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "fire whirlwind",
-            "column": "desccalca3",
-            "value": "ast2"
-          }
-        ],
-        "question": "Q83"
-      }
-    ],
-    "Iron Salvo": [
-      {
-        "kind": "display-formula",
-        "source": "curated",
-        "says": "50% Weapon Damage",
-        "gives": "SrcDam 128 (100%); the ironsalvo / ironsalvobolt missiles have no damage share of their own",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "iron salvo",
-            "column": "dsc2calca1",
-            "value": "50"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Iron Salvo",
-            "column": "SrcDam",
-            "value": "128"
-          }
-        ],
-        "question": "Q68"
-      }
-    ],
     "Maelstrom Cascade Proc": [
       {
         "source": "auto",
@@ -2920,29 +1362,6 @@
           }
         ],
         "question": "Q72"
-      }
-    ],
-    "Mythical Decrepify": [
-      {
-        "kind": "info-page",
-        "source": "curated",
-        "says": "It slows as much as regular decrepify and reduces physical resist as much as regular amplify damage",
-        "gives": "Param5 = 40 (Decrepify 75), and a resist of min(35 + lvl/2, 60) (Amplify Damage 30 + lvl/2)",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Mythical Decrepify",
-            "column": "Param5",
-            "value": "40"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Decrepify",
-            "column": "Param5",
-            "value": "75"
-          }
-        ],
-        "question": "Q76"
       }
     ],
     "Permafrost Storm": [
