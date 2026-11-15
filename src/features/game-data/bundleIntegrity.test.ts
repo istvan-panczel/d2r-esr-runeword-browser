@@ -1722,7 +1722,8 @@ describe('committed skillnotes bundle (tooltip vs game files)', () => {
     expect(manifest.counts.skillNotes).toBe(all.length);
     expect(manifest.counts.skillNotesAuto).toBe(all.filter((note) => note.source === 'auto').length);
     expect(manifest.counts.skillNotesCurated).toBe(all.filter((note) => note.source === 'curated').length);
-    expect(manifest.counts.skillNoteQuestions).toBe(new Set(all.map((note) => note.question)).size);
+    // The questions also cover the question-only items (not on the card)
+    expect(manifest.counts.skillNoteQuestions).toBeGreaterThanOrEqual(new Set(all.map((note) => note.question)).size);
   });
 
   it('has no skillnotes warnings (a curated note whose cells or quote changed is re-checked, then updated)', () => {
@@ -1732,17 +1733,23 @@ describe('committed skillnotes bundle (tooltip vs game files)', () => {
   it('finds the exact disagreements of ESR 3.3.04 (automatic)', () => {
     const auto = (id: string, kind: string) => notesOf(id).filter((note) => note.source === 'auto' && note.kind === kind);
     expect(auto('Mirrored Blades', 'dead-synergy').map((note) => note.gives)).toEqual([
-      "+0: Mirrored Blades calc3 multiplies Blade Warp's hard points by Param9, which is blank",
+      "+0, since Mirrored Blades calc3 multiplies Blade Warp's hard points by Param9, which is blank",
     ]);
     expect(auto('Fist of the Heavens', 'dead-synergy').map((note) => note.question)).toEqual(['Q02']);
     expect(auto('Spearstorm', 'dead-synergy')).toHaveLength(2);
     expect(auto('Dragon Fury', 'combo-chance').map((note) => note.gives)).toEqual([
-      'calc4 rolls randomgenerator > 850 (0–1000): a 15% chance',
+      'a 15% chance (calc4 rolls randomgenerator > 850 of 0–1000)',
     ]);
     expect(auto('Blizzard', 'synergy-value').map((note) => note.says)).toEqual(['Orb of Winter: +6% Cold and Freeze Length per Level']);
     expect(auto('Hailstorm', 'no-op').map((note) => note.question)).toEqual(['Q06']);
     expect(auto('Abyss', 'no-op')).toHaveLength(1);
-    expect(auto('Undead Frenzy', 'display-formula').map((note) => note.gives)).toEqual(['the state lasts 1 second']);
+    expect(auto('Undead Frenzy', 'display-formula').map((note) => note.gives)).toEqual(["1 second as the state's duration (auralencalc)"]);
+    // srvstfunc 39 skills last calc2 frames, as their tooltips say (Dragon Talon 125 = 5 s); the Valkyrie gets its
+    // passives through sumskill columns; Fire Swarm's 150% may be a total over its bolts (a question only)
+    expect(notesOf('Dragon Talon')).toEqual([]);
+    expect(notesOf('Valkyrie').filter((note) => note.kind === 'dead-synergy')).toEqual([]);
+    expect(notesOf('Fire Swarm')).toEqual([]);
+    expect(manifest.counts.skillNotesQuestionOnly).toBeGreaterThan(0);
     expect(auto('Hex Bane', 'unit')).toHaveLength(1);
     // Reviewed as not a disagreement (the bone nova missiles read Pierce Flesh and Bone)
     expect(notesOf('Soul Reaper Mastery').filter((note) => note.source === 'auto')).toEqual([]);

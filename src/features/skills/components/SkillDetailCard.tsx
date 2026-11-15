@@ -385,7 +385,7 @@ export function SkillDetailCard({
           pointsOf={comboPoints}
         />
       )}
-      <SkillTextNotes skillId={skill.id} />
+      <SkillTextNotes key={skill.id} skillId={skill.id} />
 
       <Tabs
         value={shownTab}

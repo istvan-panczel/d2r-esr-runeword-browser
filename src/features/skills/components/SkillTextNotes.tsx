@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { SkillTextNote } from '@/features/game-data/engine/schema';
 import { keyed } from '../utils/skills';
 import { useSkillNotes } from '../hooks/useSkillNotes';
@@ -18,13 +18,15 @@ const NOT_CHECKED =
  */
 export function SkillTextNotes({ skillId }: { readonly skillId: string }) {
   const bundle = useSkillNotes();
+  const headingId = useId();
+  // The card keys this block by skill (SkillDetailCard), so the fold starts closed for every skill
   const [expanded, setExpanded] = useState(false);
   const notes = bundle?.skills[skillId] ?? [];
   if (notes.length === 0) return null;
   const shown = expanded ? notes : notes.slice(0, NOTES_SHOWN);
   return (
-    <section aria-labelledby={`skill-notes-${skillId}`} className="space-y-1 rounded-md border border-dashed px-3 py-2 text-xs">
-      <h3 id={`skill-notes-${skillId}`} className="font-medium text-muted-foreground">
+    <section aria-labelledby={headingId} className="space-y-1 rounded-md border border-dashed px-3 py-2 text-xs">
+      <h3 id={headingId} className="font-medium text-muted-foreground">
         Tooltip vs game files
       </h3>
       <ul className="space-y-1.5">

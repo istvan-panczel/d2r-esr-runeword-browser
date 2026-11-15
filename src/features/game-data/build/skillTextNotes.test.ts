@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { resolve } from 'path';
-import type { SkillCalcBundle, SkillDetailsBundle } from '../engine/schema.ts';
+import type { SkillCalcBundle, SkillDetailsBundle, SkillNotesBundle } from '../engine/schema.ts';
 import { buildSkillNotesBundle, curatedNoteProblems, NOTE_FILE_KEYS, normalizeText, skillTextLines } from './bundleSkillNotes.ts';
 import { readEsrSources } from './esrSources.ts';
 import {
   AUTO_NOTE_EXCLUDED,
   AUTO_NOTE_QUESTIONS,
   CURATED_SKILL_NOTES,
+  PLUGIN_MENTIONS_REVIEWED,
   SKILL_NOTE_QUESTIONS,
   type CuratedSkillNote,
 } from './skillTextNotes.ts';
@@ -131,6 +132,26 @@ describe.skipIf(!existsSync(ESR_DIR))('the notes against the ESR clone', () => {
     const keys = new Set(runSkillTextChecks(input).notes.map((note) => `${note.skill}|${note.ref}`));
     expect([...keys].filter((key) => !(key in AUTO_NOTE_QUESTIONS) && !(key in AUTO_NOTE_EXCLUDED))).toEqual([]);
     expect([...Object.keys(AUTO_NOTE_QUESTIONS), ...Object.keys(AUTO_NOTE_EXCLUDED)].filter((key) => !keys.has(key))).toEqual([]);
+  });
+
+  it('names every plugin config that mentions a skill with card notes in the reviewed list (a new one: re-check the notes)', () => {
+    const notes = JSON.parse(readFileSync(resolve(OUTPUT_DIR, 'skillnotes.json'), 'utf8')) as SkillNotesBundle;
+    const dir = resolve(ESR_DIR, 'd2rloader/config');
+    const configs = readdirSync(dir)
+      .filter((file) => file.endsWith('.toml'))
+      .sort()
+      .map((file) => [file, readFileSync(resolve(dir, file), 'utf8').toLowerCase()] as const);
+    const mentions: Record<string, string[]> = {};
+    for (const id of Object.keys(notes.skills)) {
+      const names = [...new Set([id, details.skills.find((skill) => skill.id === id)?.name ?? id].map((name) => name.toLowerCase()))];
+      const files = configs
+        .filter(([, text]) =>
+          names.some((name) => new RegExp(`(^|[^a-z])${name.replace(/[.*+?^${}()|[\]\\']/g, '\\$&')}([^a-z]|$)`).test(text))
+        )
+        .map(([file]) => file);
+      if (files.length > 0) mentions[id] = files;
+    }
+    expect(mentions).toEqual(PLUGIN_MENTIONS_REVIEWED);
   });
 
   it('builds without warnings', () => {

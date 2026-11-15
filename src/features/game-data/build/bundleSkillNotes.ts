@@ -5,7 +5,10 @@
  *
  * - automatic notes (build/skillTextChecks.ts), recomputed from the files at every generation;
  * - curated notes (build/skillTextNotes.ts), whose cells and quoted text are checked against the files: a note whose
- *   cells or quote changed is left out with a warning (the ESR update re-checks it).
+ *   cells or quote changed is left out with a warning (the ESR update re-checks it). `card: false` notes (not proven
+ *   from the files: an engine reading, a plugin, an unclear unit) only feed the mod-author questions.
+ *
+ * An automatic note without a question (not reviewed yet) is left out with a warning.
  *
  * Every note needs a question (AUTO_NOTE_QUESTIONS for the automatic ones); a new automatic note without one, an unused
  * question or exclusion, and an unknown skill are warnings too. See docs/features/SKILLS.md ("Tooltip vs game files").
@@ -131,9 +134,13 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
       continue;
     }
     const question = AUTO_NOTE_QUESTIONS[key];
-    if (question === undefined) warnings.push(`skillnotes: automatic note "${key}" has no mod-author question (build/skillTextNotes.ts)`);
-    else usedQuestions.add(question);
-    push(skill, question === undefined ? note : { ...note, question });
+    // An automatic note nobody has reviewed yet stays off the card (a wrong note is worse than none)
+    if (question === undefined) {
+      warnings.push(`skillnotes: automatic note "${key}" has no mod-author question (build/skillTextNotes.ts): left out until reviewed`);
+      continue;
+    }
+    usedQuestions.add(question);
+    push(skill, { ...note, question });
     auto++;
     autoKinds[countKey(note.kind)] = (autoKinds[countKey(note.kind)] ?? 0) + 1;
   }
@@ -143,6 +150,7 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
     if (!usedExclusions.has(key)) warnings.push(`skillnotes: the exclusion "${key}" matches no automatic note any more`);
 
   let curated = 0;
+  let questionOnly = 0;
   for (const note of CURATED_SKILL_NOTES) {
     const where = `curated note ${note.skill} (${note.kind}, ${note.question})`;
     if (!known.has(note.skill)) {
@@ -155,6 +163,11 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
       continue;
     }
     usedQuestions.add(note.question);
+    // Not proven from the files: only on the mod-author question list
+    if (note.card === false) {
+      questionOnly++;
+      continue;
+    }
     push(note.skill, {
       kind: note.kind,
       source: 'curated',
@@ -183,6 +196,7 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
       skillNotesAuto: auto,
       ...autoKinds,
       skillNotesCurated: curated,
+      skillNotesQuestionOnly: questionOnly,
       skillNotesSkills: Object.keys(skills).length,
       skillNoteQuestions: usedQuestions.size,
     },

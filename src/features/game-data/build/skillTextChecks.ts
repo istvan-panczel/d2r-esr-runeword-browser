@@ -60,6 +60,18 @@ export interface SkillTextCheckInput {
   calc: SkillCalcBundle;
 }
 
+/** DisplayCheck.column: the state's duration column of the row */
+export const DURATION = 'duration';
+
+/**
+ * The column a skill's state lasts for: srvstfunc 39 skills apply their aurastate for calc2 frames (48 rows in ESR
+ * 3.3.04; where auralencalc is set too it equals calc2 on 14 of 20, and the tooltips of Smite, Thunder Strike, Berserk,
+ * Psychic Hammer, Blade Nova, Iaigiri and Dragon Talon print clc2 as the duration); the others use auralencalc
+ */
+export function durationColumn(row: TsvRow): string {
+  return row.has('srvstfunc') && row.str('srvstfunc') === '39' ? 'calc2' : 'auralencalc';
+}
+
 /**
  * A tooltip line that recomputes a value a real column holds. `column` is evaluated in the skill's row (or `row`) at
  * the same level, divided by `scale`; `stats` / `synergyPoints` set the state where both apply (a buff's control
@@ -68,6 +80,7 @@ export interface SkillTextCheckInput {
 export interface DisplayCheck {
   skill: string;
   line: string;
+  /** A skills.txt column, or DURATION: the column the row's state lasts for (`durationColumn`) */
   column: string;
   row?: string;
   scale?: number;
@@ -75,22 +88,23 @@ export interface DisplayCheck {
   synergyPoints?: Readonly<Record<string, number>>;
   value?: number;
   abs?: boolean;
-  /** What the column is, for the note ("the buff's duration (auralencalc)") */
+  /** Compare the line's raw calca (before its own calcb) */
+  raw?: boolean;
+  /** What the column is, a noun phrase for "the game files give <value> as <label> (<column>)" */
   label: string;
   /** The unit after the converted value ("seconds") */
   unit?: string;
 }
 
 export const DISPLAY_CHECKS: readonly DisplayCheck[] = [
-  { skill: 'Call of the Wild', line: 'dsc2-1', column: 'auralencalc', scale: 25, label: 'the buff state lasts', unit: 'seconds' },
-  { skill: 'Undead Frenzy', line: 'dsc2-1', column: 'auralencalc', scale: 25, label: 'the state lasts', unit: 'seconds' },
-  { skill: 'Dragon Talon', line: 'dsc2-1', column: 'auralencalc', scale: 25, label: 'the buff state lasts', unit: 'seconds' },
+  { skill: 'Call of the Wild', line: 'dsc2-1', column: DURATION, scale: 25, label: "the buff state's duration", unit: 'seconds' },
+  { skill: 'Undead Frenzy', line: 'dsc2-1', column: DURATION, scale: 25, label: "the state's duration", unit: 'seconds' },
   {
     skill: 'Cyclone Armor',
     line: 'dsc2-2',
     column: 'localdelay',
     scale: 25,
-    label: 'the cooldown (without Rain Passive) is',
+    label: 'the cooldown without Rain Passive',
     unit: 'seconds',
   },
   {
@@ -98,7 +112,7 @@ export const DISPLAY_CHECKS: readonly DisplayCheck[] = [
     line: 'desc5',
     column: 'calc2',
     stats: { hexbanecontrol: 1 },
-    label: 'the conversion (calc2, capped at 100) is',
+    label: 'the conversion with its cap of 100',
     unit: '%',
   },
   {
@@ -106,10 +120,10 @@ export const DISPLAY_CHECKS: readonly DisplayCheck[] = [
     line: 'desc2',
     column: 'aurarangecalc',
     row: 'mon death sentry',
-    // The line divides the range units by 3 (desccalcb2): compared on its scale
-    scale: 3,
-    label: "the explosion radius (mon death sentry's min(30, …) range units / 3) is",
-    unit: 'yards',
+    // Both sides in range units: the line's calca (it divides by 3 for its yards), the monster skill's min(30, …)
+    raw: true,
+    label: "mon death sentry's explosion radius with its cap of 30",
+    unit: 'range units',
   },
   {
     skill: 'Permafrost',
@@ -117,7 +131,7 @@ export const DISPLAY_CHECKS: readonly DisplayCheck[] = [
     column: 'aurastatcalc2',
     stats: { permafrost: 10 },
     abs: true,
-    label: 'the cold resist stat at 10 stacks is',
+    label: 'the cold resist stat at 10 stacks',
     unit: '%',
   },
   {
@@ -127,25 +141,17 @@ export const DISPLAY_CHECKS: readonly DisplayCheck[] = [
     // maxhp 2500 (raw, in 256ths): hpregen (256ths of life per frame) × 25 frames / maxhp × 100 = the % of life per second
     stats: { maxhp: 2500 },
     synergyPoints: { Vigor: 20 },
-    label: 'the life regeneration (hpregen) is, in % of life per second,',
+    label: 'the life regeneration in % of life per second with 20 points in Vigor',
     unit: '%',
   },
   {
     skill: 'Blood Golem',
     line: 'dsc2-1',
-    column: 'auralencalc',
+    column: DURATION,
     row: 'Life Tap Golem',
     scale: 25,
-    label: "Life Tap Golem's curse lasts",
+    label: "Life Tap Golem's curse duration",
     unit: 'seconds',
-  },
-  {
-    skill: 'Fire Swarm',
-    line: 'dsc2-1',
-    column: 'SrcDam',
-    scale: 1.28,
-    label: 'the weapon damage (SrcDam / 128) is',
-    unit: '%',
   },
 ];
 
@@ -330,11 +336,19 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
   };
   const columnsOf = (row: Row) => (row.file === FILES.skills ? input.skills.columns : input.missiles.columns);
   /** Every formula cell of the rows that names the skill (`skill('X'.…)`), with the code it reads */
+  /**
+   * Every cell of the rows that reads the skill: a formula naming it (`skill('X'.…)`) or a summon skill column giving it
+   * to the summon (`sumskill1` = X, its level from `sumsk1calc`: the Valkyrie's Penetrate)
+   */
   const readsOf = (rows: readonly Row[], name: string) => {
     const pattern = new RegExp(`(?:skill|sklvl|sksrc)\\('${escape(name)}'\\.`, 'i');
     return rows.flatMap((row) =>
       columnsOf(row)
-        .filter((column) => pattern.test(row.row.str(column)))
+        .filter(
+          (column) =>
+            pattern.test(row.row.str(column)) ||
+            (SUMMON_SKILL_COLUMNS.includes(column) && row.row.str(column).toLowerCase() === name.toLowerCase())
+        )
         .map((column) => ({ row, column, text: row.row.str(column) }))
     );
   };
@@ -394,7 +408,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
           kind: 'dead-synergy',
           ref: `self:${target.id}`,
           says,
-          gives: `the tooltip names ${detail.name} itself, and no formula of the skill or its missiles reads its own hard points (blvl)`,
+          gives: `no read of ${detail.name}'s own hard points (blvl) in the skill's or its missiles' formulas, though the tooltip names the skill itself`,
           evidence: shown?.evidence ?? [],
         });
         continue;
@@ -405,13 +419,14 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
           kind: 'dead-synergy',
           ref: `synergy:${target.id}`,
           says,
-          gives: `no formula of ${detail.name} reads ${synergy.name} (its skills.txt row, missiles, helper rows and summon skills)`,
+          gives: `no formula that reads ${synergy.name} (in ${detail.name}'s skills.txt row, its missiles, helper rows and summon skills)`,
           evidence: shown?.evidence ?? [],
         });
         continue;
       }
       // Every read multiplies the points by a Param the reading row leaves blank: the bonus is 0
       const blank = reads.flatMap(({ row, column, text }): ({ row: Row; column: string; text: string; param: string } | null)[] => {
+        if (SUMMON_SKILL_COLUMNS.includes(column)) return [null];
         const pattern = new RegExp(`(?:skill)\\('${escape(target.id)}'\\.b?lvl\\)\\s*\\*\\s*(?:par|pa)(\\d+)`, 'gi');
         const all = [...text.matchAll(new RegExp(`skill\\('${escape(target.id)}'\\.`, 'gi'))].length;
         const params = [...text.matchAll(pattern)].map((match) => `Param${match.at(1) ?? ''}`);
@@ -425,7 +440,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
           kind: 'dead-synergy',
           ref: `synergy:${target.id}`,
           says,
-          gives: `+0: ${first.row.key} ${first.column} multiplies ${synergy.name}'s hard points by ${first.param}, which is blank`,
+          gives: `+0, since ${first.row.key} ${first.column} multiplies ${synergy.name}'s hard points by ${first.param}, which is blank`,
           evidence: [
             ...(shown?.evidence ?? []),
             ...hits.flatMap((entry) => [
@@ -462,9 +477,9 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
               kind: 'dead-synergy',
               ref: `reads:${target.id}`,
               says: listed.length > 0 ? `${detail.name} Receives Bonuses From: ${listed.join(', ')}` : detail.name,
-              gives: `${row.key} ${column} reads the hard points of ${target.id}, ${
+              gives: `a read of the hard points of ${target.id} in ${row.key} ${column}: ${
                 targetClass === null ? 'a skills.txt row without a class (an item skill)' : `a ${classLabel(targetClass)} skill`
-              }: no ${classLabel(ownClass)} has points in it`,
+              }, which no ${classLabel(ownClass)} has points in`,
               evidence: [cell(row.file, row.key, row.row, column)],
             });
           }
@@ -486,7 +501,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
           kind: 'unit',
           ref: `fraction:${line.key}`,
           says: format.replace(/%s/, synergyName(line, input.calc.texts) ?? '%s'),
-          gives: `${String(a)} / ${String(b)} = ${show(a / b)}, printed by a whole-number format (%d): the game may show +0`,
+          gives: `${show(a / b)} (${String(a)} / ${String(b)}) for a whole-number format (%d): the game may show +0`,
           evidence: slotCells(slot, descKey, desc, ['texta', 'calca', 'calcb']),
         });
       }
@@ -505,7 +520,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
         kind: 'unit',
         ref: `radius:${line.key}`,
         says: at.text,
-        gives: `the radius is ${show(rangeAt(level))} range units (aurarangecalc), ${show((rangeAt(level) * 2) / 3)} yards on the ×2/3 scale of ESR's other radius lines`,
+        gives: `a radius of ${show(rangeAt(level))} range units (aurarangecalc): ${show((rangeAt(level) * 2) / 3)} yards on the ×2/3 scale of ESR's other radius lines`,
         evidence: [...slotCells(slot, descKey, desc, ['texta', 'calca', 'calcb']), cell(FILES.skills, detail.id, own, 'aurarangecalc')],
       });
     }
@@ -563,11 +578,11 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
         kind: 'synergy-value',
         ref: `synergy:${target.id}:${shown.line.key}`,
         says: shown.text,
-        gives: `${String(MEASURE_POINTS)} hard points in ${synergy.name} move "${best.before.text}" to "${best.after.text}" at level ${String(MEASURE_LEVEL)}: ${
+        gives: `${
           percentValue(best.before.text, best.from) || !claim.percent
             ? `${signed(best.absolute)} per point`
-            : `${signed(best.absolute)} per point, ${show(best.relative)}% of the value`
-        }`,
+            : `${signed(best.absolute)} per point (${show(best.relative)}% of the value)`
+        }: ${String(MEASURE_POINTS)} hard points in ${synergy.name} move "${best.before.text}" to "${best.after.text}" at level ${String(MEASURE_LEVEL)}`,
         evidence: shown.evidence,
       });
     }
@@ -582,17 +597,18 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
         );
         continue;
       }
+      const column = check.column === DURATION ? durationColumn(columnRow) : check.column;
       const state = (level: number): SkillCalcContext => ({
         ...defaultContext(record, { level, synergyPoints: check.synergyPoints }),
         stats: { ...BARE_CHARACTER_STATS, ...check.stats },
       });
       const shownAt = (level: number) => {
-        const { result } = evaluate(line, state(level));
-        const value = result.values[check.value ?? 0] ?? 0;
+        const { result, raw } = evaluate(line, state(level));
+        const value = check.raw === true ? (raw[0] ?? 0) : (result.values[check.value ?? 0] ?? 0);
         return { text: result.text, value: check.abs === true ? Math.abs(value) : value };
       };
       const realValue = (level: number) => {
-        const text = columnRow.str(check.column);
+        const text = columnRow.str(column);
         return new CalcRun(source, check.row ?? record.id, state(level)).formula(text === '' ? '0' : text) / (check.scale ?? 1);
       };
       const realAt = (level: number) => (check.abs === true ? Math.abs(realValue(level)) : realValue(level));
@@ -600,14 +616,22 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
       if (level === undefined) continue;
       const constant = LEVELS.every((at) => shownAt(at).text === shownAt(1).text && realAt(at) === realAt(1));
       const slot = lineSlot(check.line);
+      // The cells of the calcs the line reads (`clc1` → calc1)
+      const lineCalcs = [line.ca, line.cb].flatMap((text) => {
+        const calc = /^clc(\d)$/.exec(text ?? '')?.at(1);
+        return calc === undefined ? [] : [cell(FILES.skills, detail.id, own, `calc${calc}`)];
+      });
       add({
         kind: 'display-formula',
         ref: `line:${check.line}`,
         says: shownAt(level).text,
-        gives: `${constant ? '' : `at level ${String(level)} `}${check.label} ${withUnit(realValue(level), check.unit)}`,
+        gives: `${withUnit(realValue(level), check.unit)} as ${check.label} (${column})${constant ? '' : `, at level ${String(level)}`}${
+          check.raw === true ? ` (the line's calca: ${show(shownAt(level).value)})` : ''
+        }`,
         evidence: [
           ...slotCells(slot, descKey, desc, ['calca', 'calcb']),
-          cell(FILES.skills, check.row ?? detail.id, columnRow, check.column),
+          ...lineCalcs,
+          cell(FILES.skills, check.row ?? detail.id, columnRow, column),
         ],
       });
     }
@@ -632,7 +656,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
         kind: 'combo-chance',
         ref: `combo:${combo.condition}`,
         says: `${combo.condition}: ${combo.text.join(' ')}`,
-        gives: `${roll.column} rolls randomgenerator > ${String(roll.roll)} (0–1000): a ${show((1000 - roll.roll) / 10)}% chance`,
+        gives: `a ${show((1000 - roll.roll) / 10)}% chance (${roll.column} rolls randomgenerator > ${String(roll.roll)} of 0–1000)`,
         evidence: [cell(FILES.skills, detail.id, own, roll.column)],
       });
     }
@@ -648,7 +672,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
             kind: 'no-op',
             ref: `division:${row.key}:${column}`,
             says: `${row.key} ${column} = ${text}`,
-            gives: `${division} is a constant integer division: ${division} = ${String(Math.trunc(divide(division)))} in the game's integer math`,
+            gives: `${String(Math.trunc(divide(division)))} for ${division}, a division of two constants in the game's integer math`,
             evidence: [cell(row.file, row.key, row.row, column)],
           });
         if (row.file !== FILES.skills) continue;
@@ -659,7 +683,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
             kind: 'no-op',
             ref: `gate:${row.key}:${column}`,
             says: `${row.key} ${column} = ${text}`,
-            gives: `${gate.text} is always ${gate.value === 0 ? 'off (0)' : 'on'}, whatever the levels, hard points and stats it reads`,
+            gives: `a condition that is always ${gate.value === 0 ? 'off (0)' : 'on'} whatever the levels, hard points and stats it reads: ${gate.text}`,
             evidence: [cell(row.file, row.key, row.row, column)],
           });
       }
@@ -817,7 +841,7 @@ const RANGE_DEPTH = 8;
  */
 function rangeOf(node: CalcNode, row: SkillCalcRow, source: SkillCalcSource, depth = 0): Range {
   const param = (n: number) => {
-    const value = row[n < 10 ? `Param${String(n)}` : `Param${String(n)}`];
+    const value = row[`Param${String(n)}`];
     return typeof value === 'number' ? value : 0;
   };
   const maxlvl = (target: SkillCalcRow | undefined) => {
