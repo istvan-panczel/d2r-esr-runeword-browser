@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-15T02:17:08.515Z",
+  "generatedAt": "2026-11-15T02:21:49.973Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -51,8 +51,8 @@
       "bytes": 32008
     },
     "skilldetails": {
-      "hash": "222ae22fcbb69d5f9d07b6a9f4f539af5fcdeb9d76a5e9b291eed97247525ccc",
-      "bytes": 584231
+      "hash": "16654d95410336daf108475bdd5f16340503156d3681f629639e0de2725e5185",
+      "bytes": 584217
     },
     "skillcalc": {
       "hash": "b6d8798253db3f67ad55646f27912ba87a325c337cb9806a2b6be51a88fc6cd3",
