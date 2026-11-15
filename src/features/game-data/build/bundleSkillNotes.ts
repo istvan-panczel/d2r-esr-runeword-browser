@@ -22,6 +22,7 @@ import {
   AUTO_NOTE_QUESTIONS,
   AUTO_QUESTION_ONLY_KINDS,
   CURATED_SKILL_NOTES,
+  NO_OP_MEANINGS,
   SKILL_NOTE_QUESTIONS,
   type CuratedSkillNote,
 } from './skillTextNotes.ts';
@@ -150,7 +151,12 @@ export function buildSkillNotesBundle(input: SkillNotesInput): SkillNotesBuildRe
       questionOnly.push({ skill, note: { ...note, question } });
       continue;
     }
-    push(skill, { ...note, question });
+    const meaning = NO_OP_MEANINGS[key];
+    if (note.kind === 'no-op' && meaning === undefined) {
+      warnings.push(`skillnotes: no-op note "${key}" has no player meaning (NO_OP_MEANINGS): left out until reviewed`);
+      continue;
+    }
+    push(skill, { ...note, question, ...(meaning === undefined ? {} : { gives: `${note.gives}, ${meaning}` }) });
     auto++;
     autoKinds[countKey(note.kind)] = (autoKinds[countKey(note.kind)] ?? 0) + 1;
   }

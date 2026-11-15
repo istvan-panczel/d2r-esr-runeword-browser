@@ -59,6 +59,16 @@ export function SkillTextNotes({ skillId }: { readonly skillId: string }) {
 }
 
 function NoteText({ note }: { readonly note: SkillTextNote }) {
+  // A no-op note is about a formula, not a tooltip line
+  if (note.kind === 'no-op')
+    return (
+      <span>
+        <span className="text-muted-foreground">In the game files, </span>
+        <code className="font-mono text-[0.6875rem] break-all">{note.says}</code>
+        <span className="text-muted-foreground"> gives </span>
+        <span>{note.gives}</span>
+      </span>
+    );
   return (
     <span>
       <span className="text-muted-foreground">The tooltip says </span>

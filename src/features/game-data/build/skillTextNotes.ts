@@ -98,7 +98,7 @@ export const SKILL_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
   Q60: 'Bind Monster: calc2..4 add Extra Strong / Extra Fast / Aura Enchanted at skill levels 5 / 10 / 15 (summon-enhancements.toml), while the tooltip lines use lvl/5, lvl/10 and lvl/20 with strings without a number. When does each line show, and should the aura line be lvl/15?',
   Q61: 'Bind Monster: is "below 50% life" still hard-coded, and can it bind non-demons ("Force an injured demon", while the skill is Bind Monster)?',
   Q62: 'Bind Monster 3.3.04: the note says "~50% less damage"; in skills.txt max and spell damage drop by a third (passivecalc10 /10 → /15, passivecalc11 /50 → /75) and min damage is unchanged, and bound-demon-scaling.toml takes the demons\' damage from a pseudo monstats row. Where is the rest of the reduction?',
-  Q63: 'Summon Goatman "Uses Cleave and Frenzy": Frenzy Goat starts at skill level 5 (sumsk3calc (lvl<5)?0). Intended?',
+  Q63: 'Summon Goatman "Uses Cleave and Frenzy. Gains Berserk at level 10": the skill\'s sumsk3calc gives Frenzy Goat only from level 5 and sumsk1calc Berserk Goat from 10, while the monstats row wargoatman already has Frenzy Goat, Cleave Goat and Berserk Goat at level 1. Which applies?',
   Q64: 'Sigil Lethargy "Enemy Total Defense up to: -10-lvl/2 %" vs aurastatcalc2 −5 − control/20 with control ≤ (9+lvl)×10: one point less at every even level (−19% at 20). Which is intended?',
   Q65: 'Hex Bane conversion line 50+lvl has no min(100, …) of calc2 (the line passes 100% from level 51). Add the cap to the line?',
   Q66: 'Echoing Strike "echoes of your melee weapon" uses itypea1 = weap (any weapon, bows too); Cleave uses mele. Should Echoing Strike be melee only?',
@@ -179,7 +179,20 @@ export const AUTO_NOTE_QUESTION_ONLY: readonly string[] = [
   'Call of the Wild|line:dsc2-1',
   'Undead Frenzy|line:dsc2-1',
   'Death Sentry|line:desc2',
+  'Smite|line:desc5',
 ];
+
+/** What an automatic no-op note means for the player (reviewed per note; appended to its gives) */
+export const NO_OP_MEANINGS: Readonly<Partial<Record<string, string>>> = {
+  'Hailstorm|division:Hailstorm:calc5':
+    "so the combo's area factor (calc5, which aurarangecalc multiplies by) stays 1: the combo never enlarges the area",
+  'Maelstrom Cascade|gate:Maelstrom Cascade:calc4': 'so calc4 is 1 whether the combo triggers or not (calc6 is 1 or 2, never 0)',
+  'Maelstrom Cascade Proc|gate:Maelstrom Cascade Proc:calc4': 'so calc4 is 1 whether the combo triggers or not (calc6 is 1 or 2, never 0)',
+  'Shuriken Trap|gate:Shuriken Trap:calc4':
+    'so calc4 always takes 8 − clc3 (clc2 is the cooldown, at least 25 frames): the 12 − 3·clc3 branch is never used',
+  'Abyss|gate:Abyss:calc4':
+    'so calc4 is always 2, with or without Abyss Passive: the ×5 collapse damage (EDmgSymPerCalc) and the ×2 radius the ascendancy should add apply to every Abyss',
+};
 
 /** Automatic notes reviewed as not a disagreement, with the reason */
 export const AUTO_NOTE_EXCLUDED: Readonly<Record<string, string>> = {
@@ -194,7 +207,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     quote: 'Extra cosmic shards per %d levels, up to level 60',
     says: 'Extra cosmic shards per 15 levels, up to level 60',
     gives:
-      'shards = (24 / calc4) × 2 with calc4 = max(2, 6 − lvl/15): 8 at levels 1–29, 12 at 30, 16 at 45, 24 at 60, and no extra shard at level 15',
+      "the tooltip's shard line, (24 / calc4) × 2 with calc4 = max(2, 6 − lvl/15): 8 at levels 1–29, 12 at 30, 16 at 45, 24 at 60, and no extra shard at level 15",
     cells: [
       {
         file: 'skills.txt',
@@ -348,9 +361,9 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     skill: 'Valkyrie',
     kind: 'display-formula',
     quote: 'Defense: %d',
-    says: 'Defense (twice)',
+    says: 'Defense: N',
     gives:
-      'pst2 as "Defense" on both descline1 and descline4 (3.3 changed descline1 from StrSkill21 / pst1), and pst3 = curse_resistance in the hidden "Damage" line 5',
+      'pst2 on both descline1 and descline4, so the tooltip shows the Defense line twice, and pst3 = curse_resistance in the hidden "Damage" line 5',
     cells: [
       {
         file: 'skilldesc.txt',
@@ -1066,7 +1079,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     kind: 'rule',
     quote: 'One extra hammer per %d levels',
     says: 'One extra hammer per 15 levels',
-    gives: 'one extra hammer per 20 levels: the hammer count is calc1 = 1 + lvl/20 ("Up to 1 hammers" until level 19)',
+    gives: 'the tooltip\'s hammer line, calc1 = 1 + lvl/20: one extra hammer per 20 levels ("Up to 1 hammers" until level 19)',
     cells: [
       {
         file: 'skilldesc.txt',
@@ -1763,7 +1776,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     kind: 'stale',
     quote: 'Receives Bonuses From:',
     says: 'Ricochet Receives Bonuses From:',
-    gives: "Ricochet's name in the header of Shuriken Trap's tooltip (dsc3textb1 = Skillname393, copied from the shuriken row)",
+    gives: "Ricochet's name in the header of Shuriken Trap's tooltip (dsc3textb1 = Skillname393)",
     cells: [
       {
         file: 'skilldesc.txt',
@@ -1780,7 +1793,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     quote: 'The trap releases an additional wave of shurikens',
     says: 'The trap releases an additional wave of shurikens',
     gives:
-      'a combo that changes 16/clc4, which 3.3 labels "Max shurikens"; "Shuriken waves" is calc1 = 5 + lvl/2 and does not read the combo (3.2.24 had the labels the other way round)',
+      'a combo that changes 16/clc4, which the tooltip labels "Max shurikens"; "Shuriken waves" is calc1 = 5 + lvl/2 and does not read the combo',
     cells: [
       {
         file: 'skilldesc.txt',
@@ -2139,8 +2152,21 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         column: 'sumsk1calc',
         value: '(lvl<10)?0:(lvl/2)',
       },
+      {
+        file: 'monstats.txt',
+        row: 'wargoatman',
+        column: 'Skill1',
+        value: 'Frenzy Goat',
+      },
+      {
+        file: 'monstats.txt',
+        row: 'wargoatman',
+        column: 'Skill3',
+        value: 'Berserk Goat',
+      },
     ],
     question: 'Q63',
+    card: false,
   },
   {
     skill: 'Sigil Lethargy',
@@ -2245,7 +2271,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     quote: 'One extra hit per %d levels',
     says: 'One extra hit per 15 levels',
     gives:
-      'one extra hit per 5 levels (calc1 = 3 + lvl/5 + Feral Rage blvl/10; the skill\'s own "%d hits" line follows it); Primal Savagery only in ToHitCalc',
+      'the skill\'s own "%d hits" line, calc1 = 3 + lvl/5 + Feral Rage blvl/10: one extra hit per 5 levels; Primal Savagery is read only by ToHitCalc',
     cells: [
       {
         file: 'skills.txt',
@@ -2267,7 +2293,8 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     kind: 'rule',
     quote: 'Extra hit every 10 levels, up to level 40',
     says: 'Extra hit every 10 levels, up to level 40',
-    gives: '2 / 3 / 4 / 5 hits at levels 1 / 10 / 20 / 30, then 10 at 40+ (hits = 9/clc4 + 1 with calc4 = max(1, 5 − lvl/10))',
+    gives:
+      "the tooltip's hits line, 9/clc4 + 1 with calc4 = max(1, 5 − lvl/10): 2 / 3 / 4 / 5 hits at levels 1 / 10 / 20 / 30, then 10 at 40+",
     cells: [
       {
         file: 'skills.txt',
@@ -2283,8 +2310,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     kind: 'rule',
     quote: 'One additional branch every 25 levels',
     says: 'One additional branch every 25 levels',
-    gives:
-      '1 branch at levels 1–6, 2 at 7–13, 4 at 14–27, 8 from 28 (branches = 8/clc4 with calc4 = max(1, 8/(1+lvl/7))); "100%%" is printed literally in a description',
+    gives: "the tooltip's branch line, 8/clc4 with calc4 = max(1, 8/(1+lvl/7)): 1 branch at levels 1–6, 2 at 7–13, 4 at 14–27, 8 from 28",
     cells: [
       {
         file: 'skills.txt',
@@ -2336,6 +2362,18 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         row: 'Energy Shield',
         column: 'calc5',
         value: 'max(20,(70-clc4/10))',
+      },
+      {
+        file: 'skills.txt',
+        row: 'Energy Shield Aura',
+        column: 'Param3',
+        value: '',
+      },
+      {
+        file: 'skills.txt',
+        row: 'Energy Shield Aura',
+        column: 'Param4',
+        value: '',
       },
     ],
     question: 'Q73',
@@ -2530,7 +2568,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     skill: 'Warshrike',
     kind: 'display-formula',
     quote: 'Cooldown cannot be reduced by any means',
-    says: 'Cooldown (dsc2 line 2)',
+    says: 'Cooldown: N seconds',
     gives: 'calc6, which is blank (0; hidden here), in the Cooldown line, while localdelay gives a 5-second cooldown',
     cells: [
       {
@@ -2745,7 +2783,6 @@ export const PLUGIN_MENTIONS_REVIEWED: Readonly<Record<string, readonly string[]
   'Blood Golem': ['celestialrayone.summon-enhancements.toml'],
   'Iron Golem': ['celestialrayone.summon-enhancements.toml'],
   'Summon Skeleton King': ['celestialrayone.summon-enhancements.toml'],
-  Smite: ['celestialrayone.charge-impact.toml', 'celestialrayone.damage-overflow-fix.toml', 'celestialrayone.smite-multihit.toml'],
   Sanctuary: [
     'celestialrayone.immunity-dot-clear.toml',
     'celestialrayone.monster-affixes.toml',
@@ -2755,7 +2792,6 @@ export const PLUGIN_MENTIONS_REVIEWED: Readonly<Record<string, readonly string[]
   'Cyclone Armor': ['celestialrayone.absorb-all-damage.toml'],
   Hurricane: ['celestialrayone.armageddon-aura.toml'],
   'Death Sentry': ['celestialrayone.trap-owner-credit.toml'],
-  'Summon Goatman': ['celestialrayone.summon-enhancements.toml'],
   'Bind Demon': [
     'celestialrayone.bound-baal-ai.toml',
     'celestialrayone.bound-demon-scaling.toml',

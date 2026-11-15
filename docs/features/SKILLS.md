@@ -302,7 +302,10 @@ Bone synergy, read by Reap Souls' bone nova missiles). A new automatic note with
 is left out of the bundle with a `skillnotes:` warning. `AUTO_QUESTION_ONLY_KINDS` (`unit`: the radius notes rest on
 ESR's usual rng × 2/3, the %d notes on how the game prints line function 79) and `AUTO_NOTE_QUESTION_ONLY` (Call of
 the Wild and Undead Frenzy, whose state a missile may apply with its own length; Death Sentry's radius on the tooltip's
-own scale) keep reviewed automatic notes on the question list only.
+own scale; Smite's regen line, whose % per second rests on the hpregen unit) keep reviewed automatic notes on the
+question list only. A `no-op` note is about a formula, not a tooltip line: the card reads "In the game files, `<row>
+<column> = <formula>` gives …", and `NO_OP_MEANINGS` (reviewed per note) adds what it means for the player; a no-op note
+without one is left out with a warning.
 
 What the checks know about the engine (each confirmed in the data):
 
@@ -331,8 +334,8 @@ and a `quote` (a substring of one line of the skill's skilldesc strings or info 
 notes, `docs/unique_*.htm`). The builder leaves out a note whose cells or quote changed, with a `skillnotes:` warning.
 `SKILL_NOTE_QUESTIONS` holds the questions (`Q01`…; a question can cover several notes).
 
-ESR 3.3.04 (manifest `skillNotes*`): 59 card notes on 48 skills; automatic 26 (dead-synergy 11, synergy-value 4,
-display-formula 5, combo-chance 1, no-op 5), curated 33; 78 question-only items; 88 questions.
+ESR 3.3.04 (manifest `skillNotes*`): 57 card notes on 46 skills; automatic 25 (dead-synergy 11, synergy-value 4,
+display-formula 4, combo-chance 1, no-op 5), curated 32; 80 question-only items; 88 questions.
 
 **Card**: `components/SkillTextNotes.tsx` (one line in `SkillDetailCard`, under the combo bonuses, above the tabs; not
 in the peek): a dashed box "Tooltip vs game files", per note "The tooltip says “X”; the game files give Y" with two

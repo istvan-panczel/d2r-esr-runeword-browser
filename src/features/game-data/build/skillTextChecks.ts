@@ -363,7 +363,8 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
     const ctx = (level: number, extra: Partial<SkillCalcContext> = {}) => ({ ...defaultContext(record, { level }), ...extra });
     const evaluate = (line: SkillCalcLine, context: SkillCalcContext) => evaluateLine(line, new CalcRun(source, record.id, context));
     const add = (note: Omit<AutoSkillNote, 'skill' | 'source'>) => {
-      notes.push({ skill: detail.id, source: 'auto', ...note });
+      // A multi-line tooltip string reads as one line in the note
+      notes.push({ skill: detail.id, source: 'auto', ...note, says: note.says.replace(/\s*\n\s*/g, ' ') });
     };
     /** The dsc3 line that shows a synergy ("Blade Warp: +15% …") and its skilldesc cells */
     const synergyLine = (name: string, occurrence = 0) => {
