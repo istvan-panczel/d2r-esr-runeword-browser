@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Settings, Sun, Moon, ExternalLink, Menu, BookOpen } from 'lucide-react';
+import { Settings, Sun, Moon, ExternalLink, Menu, BookOpen, MessageCircleQuestionMark } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -114,6 +114,8 @@ export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const entries = getNavEntries(isSupabaseEnabled);
+  // Plain links that the desktop row shows as an icon in the right cluster (Help with the app)
+  const iconLinks = entries.flatMap((entry) => (entry.kind === 'link' && entry.desktop === 'icon' ? [entry.item] : []));
   const activeGroupKeys = entries.filter((e): e is NavGroup => e.kind === 'group' && isNavGroupActive(pathname, e)).map((g) => g.key);
 
   const handleThemeToggle = () => {
@@ -153,6 +155,7 @@ export function Header() {
             <NavigationMenuList className="justify-start">
               {entries.map((entry) => {
                 if (entry.kind === 'group') return <DesktopGroup key={entry.key} group={entry} pathname={pathname} />;
+                if (entry.desktop === 'icon') return null;
                 const active = isNavItemActive(pathname, entry.item);
                 return (
                   <NavigationMenuItem key={entry.item.key}>
@@ -172,6 +175,24 @@ export function Header() {
 
           <div className="flex shrink-0 items-center gap-1">
             <GlobalSearch />
+            {iconLinks.map((item) => {
+              const active = isNavItemActive(pathname, item);
+              return (
+                <Button
+                  key={item.key}
+                  variant="ghost"
+                  size="icon"
+                  className={cn('hidden @desktop-nav/header:inline-flex', active && TAB_ACTIVE)}
+                  asChild
+                  aria-label={item.label}
+                  title={item.label}
+                >
+                  <Link to={item.to} aria-current={active ? 'page' : undefined}>
+                    <MessageCircleQuestionMark className="size-5" />
+                  </Link>
+                </Button>
+              );
+            })}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -203,6 +224,14 @@ export function Header() {
                     </a>
                   </DropdownMenuItem>
                 ))}
+                {/* The desktop row's GitHub icon gave its place to the help icon (the row's width budget) */}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className={DROPDOWN_LINK_CLASS}>
+                    Source on GitHub
+                    <ExternalLink className="size-3" />
+                  </a>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <PageWidthMenu />
@@ -210,7 +239,14 @@ export function Header() {
               {theme === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />}
             </Button>
             {/* GitHub and the sign-in control live in the sheet when a phone row has no room for them. */}
-            <Button variant="ghost" size="icon" className="hidden @md/header:inline-flex" asChild aria-label="View source on GitHub">
+            {/* On the desktop nav row the GitHub link is in the ESR links menu: the help icon took its place */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hidden @md/header:inline-flex @desktop-nav/header:hidden"
+              asChild
+              aria-label="View source on GitHub"
+            >
               <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
                 <GitHubIcon className="size-5" />
               </a>

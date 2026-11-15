@@ -182,6 +182,8 @@ export interface NavItem {
   readonly description: string;
   /** Active only on its own path, not on its child paths (an overview whose sibling pages live under it). */
   readonly exact?: boolean;
+  /** More words the global search finds the page by (its label always counts) */
+  readonly keywords?: readonly string[];
 }
 
 /** A page chip on a home section card. */
@@ -207,6 +209,11 @@ export interface NavLinkEntry {
   readonly requiresSupabase?: boolean;
   /** The chips of the link's home card when it should offer more than the page itself (the first one is the item). */
   readonly homeLinks?: readonly HomeLink[];
+  /**
+   * `icon`: on the desktop nav row an icon button in the right cluster instead of a text link (the row has no room for a
+   * ninth text entry, docs/technical/NAVIGATION.md); the hamburger sheet, the home cards and the search list it as usual
+   */
+  readonly desktop?: 'icon';
 }
 
 export type NavEntry = NavGroup | NavLinkEntry;
@@ -375,6 +382,17 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
   {
     kind: 'link',
     item: { key: 'loot-filters', to: '/loot-filters', label: 'Loot Filters', description: 'Build, test and share loot filters' },
+  },
+  {
+    kind: 'link',
+    item: {
+      key: 'help',
+      to: '/help',
+      label: 'Help with the app',
+      description: 'What is not confirmed in game yet: check it and tell us on Discord',
+      keywords: ['open questions', 'in-game checks', 'confirm', 'report', 'contribute', 'unconfirmed'],
+    },
+    desktop: 'icon',
   },
 ];
 

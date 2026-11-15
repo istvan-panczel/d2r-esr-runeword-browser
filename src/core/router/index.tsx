@@ -79,6 +79,11 @@ const MercenariesScreen = lazy(async () => {
   return { default: module.MercenariesScreen };
 });
 
+const HelpScreen = lazy(async () => {
+  const module = await import('@/features/help');
+  return { default: module.HelpScreen };
+});
+
 const PatchNotesScreen = lazy(async () => {
   const module = await import('@/features/patch-notes');
   return { default: module.PatchNotesScreen };
@@ -287,6 +292,7 @@ export const router = createBrowserRouter(
         { path: 'weapon-masteries', element: routeElement(WeaponMasteriesScreen) },
         { path: 'mercenaries', element: routeElement(MercenariesScreen) },
         { path: 'kill-ledger', element: routeElement(KillLedgerScreen) },
+        { path: 'help', element: routeElement(HelpScreen) },
         { path: 'patch-notes', element: routeElement(PatchNotesScreen) },
         { path: 'patch-notes/:version', element: routeElement(PatchNotesScreen) },
         { path: 'elixirs', element: routeElement(ElixirsScreen) },

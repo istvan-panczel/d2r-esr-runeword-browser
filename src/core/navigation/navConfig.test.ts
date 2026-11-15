@@ -79,7 +79,13 @@ describe('navConfig', () => {
       'Guide',
       'Builds',
       'Loot Filters',
+      'Help with the app',
     ]);
+  });
+
+  it('shows Help with the app as an icon on the desktop row, a plain link elsewhere', () => {
+    const icons = NAV_ENTRIES.flatMap((entry) => (entry.kind === 'link' && entry.desktop === 'icon' ? [entry.item.to] : []));
+    expect(icons).toEqual(['/help']);
   });
 
   describe('getActiveNavGroup', () => {

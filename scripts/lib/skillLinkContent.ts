@@ -1,5 +1,6 @@
 /**
- * The hand-written `skill:` links of the content files (content/modifiers/*.md, content/guide/notes/*.md; see
+ * The hand-written `skill:` links of the content files (content/modifiers/*.md, content/guide/notes/*.md,
+ * content/help/*.md; see
  * src/features/skills/utils/skillTargets.ts): every target must name a skilldetails.json skill. generate-game-data.ts
  * stores the problems as manifest warnings (an ESR release that renames a skill shows up there); the guide generator
  * fails on them; skillLinkContent.test.ts checks the committed files.
@@ -17,13 +18,17 @@ import { REPO_ROOT } from './esrClone.ts';
 /** The content files that may hold `skill:` links, relative to the repository */
 export function skillLinkFiles(root: string = REPO_ROOT): string[] {
   const notes = join(root, 'content', 'guide', 'notes');
+  const help = join(root, 'content', 'help');
+  const markdownIn = (dir: string) =>
+    readdirSync(dir)
+      .filter((file) => file.endsWith('.md'))
+      .sort()
+      .map((file) => join(dir, file));
   return [
     join(root, 'content', 'modifiers', 'modifiers.md'),
     join(root, 'content', 'modifiers', 'open-questions.md'),
-    ...readdirSync(notes)
-      .filter((file) => file.endsWith('.md'))
-      .sort()
-      .map((file) => join(notes, file)),
+    ...markdownIn(notes),
+    ...markdownIn(help),
   ].map((file) => relative(root, file));
 }
 
