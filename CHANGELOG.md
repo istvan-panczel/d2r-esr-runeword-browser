@@ -2,6 +2,112 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.73.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.72.0...v1.73.0) (2026-11-15)
+
+### Features
+
+* **character:** let the Gear tab's item card grow with the page width ([1946aab](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1946aab5e997f6d92e96c3f69376bf8ee544e175))
+* **game-data:** element id of each charsheet skill (item_elemskill param) ([38a85fc](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/38a85fc94b8968a112c9e7a106082acdd3e1b676))
+* **game-data:** skill facts from the game files (fixed and per-level) ([ae35a13](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/ae35a13526bb4109bc0d065dd17f10f4116e1d7e))
+* **game-data:** skillquestions.json for the help page (questions, question-only notes, hidden lines) ([70ce003](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/70ce003d4279b4e42b545a8b01d9365bc411957f))
+* **help:** Help with the app page (/help) with the open in-game checks and data questions ([b361f43](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/b361f43f0a7b9f17784ea9980b4ac4c44185fc67))
+* **skill-calc:** D2R code table, unknown names, summon life and in-game check flags ([bc6e361](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/bc6e3611ba8677f4293384cb93696251e4dfa736))
+* **skills:** curated skill text notes and mod-author questions; interval-based constant gates ([1a1ce45](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1a1ce4533428b2f1fe88d0eb3158b28cb8897539))
+* **skills:** every obtainable skill in skilldetails.json, with all grant kinds ([bca7f75](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/bca7f75a89f9b6aa567317fa5259df2cdc97482c))
+* **skills:** exact skills for Darien's Glory and cube skill lines; pinned fixture counts ([dc0fde8](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/dc0fde85fea280af7dd719fce81cb68b1705cf95))
+* **skills:** label 110 as the game's skill level cap, one constant for it ([e3d009a](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/e3d009afadabf3f5a1224ecc4c786528605ec43f))
+* **skills:** label Hell summon life, keyboard-reachable check reason, marks on grant values ([4470dc4](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4470dc47f41747df77f0ae242008e67a6f844820))
+* **skills:** mark calculator lines not checked in game yet; +skills on other skills' levels ([f59014f](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/f59014f0dabbdcd810e1de979eca18c474c43ec5))
+* **skills:** show the facts from the game files on the card and in the peek ([c78598e](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c78598e5b7d83cc77c14bb1d3344736e8c8d8da1))
+* **skills:** show the new grant kinds, random skills, item powers and item texts ([6b08f19](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/6b08f1900409b9898f9d5486982c4314be39dfe3))
+* **skills:** size the trees to their content and let the detail card take the rest of the row ([791af31](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/791af316f47422f46bce9dbe647331adbf645ddd))
+* **skills:** skill peek on more surfaces with exact ids and levels ([1f2c4ef](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1f2c4efd97456bc42c4adca72207d6d7be037c2c))
+* **skills:** skill: links in guide notes and modifiers content ([8d7c00f](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8d7c00fbde24400c8d30599eaf429f82a044d0bc))
+* **skills:** skillnotes.json, tooltip vs game files notes (automatic checks + curated notes) ([541316e](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/541316e9256ab3c14363b00ca9bd5e8f34e49897))
+* **skills:** Tooltip vs game files block on the skill card ([7059665](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7059665e1926ad699700e5bcab67c35b9f97aaa0))
+* **skills:** WIP automatic tooltip vs game files checks (skillTextChecks) ([9b64496](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/9b644966d6dcf59603637fc5f6aea743339efc98))
+
+### Bug Fixes
+
+* **character:** mark inferred skill levels, verify +all skills on oskills ([7e97be4](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7e97be4192745788ad2dd555a2e740cb8c4f27d7))
+* **character:** skill formulas read the speed stats from the base 100 ([a360d64](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/a360d644a1bce5b78fee84556091526c24f1552d))
+* **character:** skill levels as the engine adds them up ([04e9780](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/04e97804347227eb38ffe1a574bc4f8eb3b91087))
+* **game-data:** drop the range fact and three doubtful facts (round-2 review) ([139cb7e](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/139cb7e1508ed4c8ed4f9169067c5631fee346d1))
+* **game-data:** hide the uncertain calculator lines (summon life, strings-legacy, unknown names) ([c45e9bb](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c45e9bb55fd785992a1cd8bebf3c65eed6b5e3d9))
+* **game-data:** keep only the skill facts whose meaning is certain (review 2026-11-15) ([1b871a9](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1b871a90d1c4b9de9bd2945f3b2c82e458eb752b))
+* **game-data:** read ESR's loader plugins for the skill facts ([9180ea5](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/9180ea5986484251cd1636b72d120b03f41281e9))
+* **game-data:** read the aura stats of a skill that puts its state on its targets as the target's ([310fb07](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/310fb0729416f85594bbade749dbceab6d9089dc))
+* **game-data:** skilldetails fallback lines print line functions 3-6 like the calculator ([3a830f1](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/3a830f1e58b748966aafd004aac5569702d536c9))
+* **help:** review round: neutral question wording, clean mechanics question, one tab per item, tab row and counts ([457ae2e](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/457ae2e1e40ad7aa3964ab9b19cdad70efc92042)), references [#id](https://github.com/istvan-panczel/d2r-esr-runeword-browser/issues/id)
+* **mercenaries:** link the hirelings' own Conduit and Whirlpool copies ([871d593](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/871d593e8b3eb7c7e91f5b12311412085102a84c))
+* **patch-notes:** rename index.json so GitHub Pages stops serving it for /patch-notes ([7351b1f](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7351b1f2be7027c2d6877005b0a585d821356f6f))
+* **skills:** keep unproven skill notes off the card (review) ([7a8ca84](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7a8ca845ea966520d062bf5d66297b2fba4f353f))
+* **skills:** label a copy's shared description, readable fact labels, short id suffixes ([f6edfc9](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/f6edfc9e25d70ded45f656b0118807227b90797d))
+* **skills:** mastery sentence links on the About tab are tab stops ([4220b3c](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4220b3cd6021e9e726c526e7456c3ab1b136caaa))
+* **skills:** no range row; peek joins item text lines ending in a number or %, shows each headline once ([eef1e40](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/eef1e40cf8981c370f32954f57adc51ed8943fb0))
+* **skills:** obtainable automagic sources, scroll and Redemption texts, review fixes ([8226d80](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8226d809ba29d31e343fdd3a13e2661eb92f8502))
+* **skills:** only notes the files prove on the card (owner rule) ([f3b13af](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/f3b13af84ebc6526f498de7faf730bd4cfb3d137))
+* **skills:** peek sentence skips headings and keeps item text lines apart, mana per second, clearer fact labels ([b76f41d](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/b76f41def3413a65a3899bf917f3c81a5e229ea1))
+* **skills:** peek values use the shown skill's hard points; review follow-ups ([8c8ecf9](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8c8ecf9b110df191f4144a70a45aa50547be8566))
+* **skills:** Plague Javelin's hidden-line note is a question only ([204f400](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/204f400404bdd4bf127edc97732b5025c9fa2dee))
+* **skills:** skill notes round 2: no-op frame, proven wording only ([c1ec59d](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c1ec59de22cc8058e4c36a508f0cfcc53540064e))
+
+### Documentation
+
+* content-sized skill trees and Gear columns, the detail side column rule ([2f5ba57](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/2f5ba5700c3d18a064d7dfdd5749a95c3fc2d5de))
+* **help:** feature doc, navigation, README, esr-update step; /help in the sitemap ([751655c](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/751655c9d5b86bc2da24496fbc9bbd0d6b82e6d7))
+* **skills:** automagic, per-row affix items, scroll texts, merc growth and sizes in bytes ([e115d80](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/e115d80eab81b2e749f308e11e79ce917bc58c1d))
+* **skills:** bring SKILLS.md up to date after the skills scope round ([9507a12](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/9507a12d17520f7cfc9ed695a2e00bc112119d4e))
+* **skills:** calculator codes, unknown names, summon life, in-game check flags ([1cf72f3](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1cf72f36cb6a226424a838afb26a4a75dd7a691e))
+* **skills:** engine and plugin rules of the skill notes; question-only items ([73f5b14](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/73f5b145128beacbff46eda4a1bc1a6169527478))
+* **skills:** facts from the game files (fields, columns, units, reliability, in-game checks) ([4262ef3](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4262ef339d2bfdf0f76527256f542c6e8c7ce82c))
+* **skills:** final fact counts and sizes ([9aad820](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/9aad820d616b0b2c6a27fa0619a7680402b7be62))
+* **skills:** hard points, keyboard rule and skill:id: links ([26b4e7b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/26b4e7bc05300d0469626472e2ba788fd6b8f672))
+* **skills:** review fixes (difficulty label, mark popover, unknown names, speed stats caveat) ([55efea4](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/55efea4393dd776c900ace52b2325e184ef7a14e))
+* **skills:** round-2 removals, item text joining, headline dedupe, final counts ([7efcf9d](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7efcf9d219999f07b90952e862c486d778ebfb5f))
+* **skills:** skill peek surfaces, exact skills, named skills and skill: links ([5fce8a0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5fce8a0a7e8bb77629501b610ecfa6d8bb7651aa))
+* **skills:** skill scope, grant kinds, item powers and item texts in SKILLS.md ([d9da937](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/d9da937ca5d16ca2a55bce040860066d7b9f5506))
+* **skills:** the loader plugins the skill facts read or were checked against ([a5400fb](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/a5400fb4078ae2b41ed173dcd9a9285665bc4255))
+* **skills:** the owner's proven-only rule for the skill notes ([c44721c](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c44721c23b312cb0e2c0086990d838c301b7bcf8))
+* **skills:** the reviewed facts, what was removed and why, the plugins read as rules ([4261d3a](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4261d3a62fd54f5019b72451d44bef37bc59fab9))
+* **skills:** the uncertain reason, D2MOO's hireling skill level formula, updated pins and checks ([b620dbe](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/b620dbe46b00634561fbea2934e7ba1499be9d52))
+* **skills:** tooltip vs game files notes; esr-update re-check step ([55b6d93](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/55b6d938176f12b69944b0f86837d4f0d88f7958))
+
+### Chores
+
+* **esr-update:** cover the skills data in esr:review and the skill ([4b58345](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4b583458add78ac38b186c337935061bcce495f1))
+* **game-data:** regenerate bundles (Darien's Glory hints, cube outputSkills) ([1b107f5](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1b107f5ea16fd8597907daacc3b8a6ae0a9f4fdd))
+* **game-data:** regenerate bundles (enhance skills map, set-wide skill hints, cube skill bonus lines) ([83b3171](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/83b3171f2f384e860dcb6635c5d38fe067ba9a9b))
+* **game-data:** regenerate bundles (skillnotes.json after the review) ([96eb9bd](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/96eb9bdf7dc74c03e18194a4bb78165c0952426e))
+* **game-data:** regenerate bundles (skillnotes.json question ids) ([1cd5f8b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1cd5f8b9426f2fe1f6bf9e6765430f8471f579cd))
+* **game-data:** regenerate bundles (skillnotes.json round 2) ([ecba0ed](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/ecba0ed95aac9cbd413fa928b71a6a4d2bf6e2fc))
+* **game-data:** regenerate bundles (skillnotes.json, proven notes only) ([1f64c40](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1f64c402a5b3319114374899936f049ed2333190))
+* **game-data:** regenerate bundles (skillnotes.json) ([cb3a4b0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/cb3a4b0b5887ec6aeedd0b7bd3187d698ed92b40))
+* **game-data:** regenerate cube.json (outputSkillLines) ([f52730d](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/f52730d34eba89f15a5e9dc6fe587b9614038659))
+* **game-data:** regenerate mercenaries and skilldetails for the hireling skill copies ([faf8621](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/faf8621081530db2233b87caf2d93143d40e6d6f))
+* **game-data:** regenerate skillcalc and charsheet bundles ([77fb1cb](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/77fb1cb22f10979f1631e1e37416dafeb407f17a))
+* **game-data:** regenerate skillcalc for the target stat facts ([fb94bbf](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/fb94bbf02832bb06a73bed14af6401adbe36d19c))
+* **game-data:** regenerate skillcalc without the uncertain lines ([8dc6e5a](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8dc6e5aff47ad4e982506f448c4b4c5fd8f3a0f3))
+* **game-data:** regenerate skilldetails / skillcalc for the full skill scope ([e8533f4](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/e8533f4ec548aec0fc677500a966a6c5f3419001))
+* **game-data:** regenerate skilldetails and skillcalc for the plugin-aware facts ([051eec3](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/051eec3065d66541c87ba248516235ee34bce436))
+* **game-data:** regenerate skilldetails and skillcalc for the reviewed facts ([2f98dff](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/2f98dff935a123f55398925435712030379b6bcf))
+* **game-data:** regenerate skilldetails and skillcalc for the round-2 facts ([0a77e15](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/0a77e15628285fc247f98ba03d2ae16ac72c61f4))
+* **game-data:** regenerate skilldetails and skillcalc with the skill facts ([72ab5f9](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/72ab5f97fa169011f48638dca418f2ea68203b7a))
+* **game-data:** regenerate skilldetails for the skill scope review fixes ([e5c9785](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/e5c97853b81ee6f3ecf0c33644a04b9640af81ac))
+* **game-data:** regenerate skilldetails without the bare "to Strength" line ([290aa31](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/290aa31f3580d515bcf733f00dbfed48e5e6c23b))
+* **game-data:** regenerate skillnotes without the Plague Javelin card note ([793e800](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/793e8005170562be7bb3ea1d9ffb763b84e611a9))
+* **guide:** regenerate the guide bundle (skill: links) ([a35604c](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/a35604cfd5f359736a1d5590d7d014f1776c0828))
+
+### Refactoring
+
+* **game-data:** name the cube rows' split skill lines outputSkillLines ([170d12d](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/170d12d6ba4b066747e0a0b9f38be08c445f4ccd))
+* **skills:** number the mod-author questions without a gap ([ed89bec](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/ed89becca3a0dbc755a21776233bfe22436c139b))
+
+### Tests
+
+* **skills:** pin the curated skill notes against the ESR clone; skillnotes.json integrity ([4ef399c](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4ef399c2da166360a4a1384ff3a570fcd85783c4))
+* **skills:** pin the skill facts and the richer peek ([5f5eaad](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5f5eaaddf4d37b0904065b60cb48da21f9f41135))
+
 ## [1.72.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.71.0...v1.72.0) (2026-11-14)
 
 ### Features
