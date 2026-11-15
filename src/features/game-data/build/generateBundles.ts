@@ -408,14 +408,19 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   const skillInfo =
     skillInfoPage === null
       ? null
-      : applySkillInfoPage(skillDetails.bundle.skills, skillInfoPage, new Set(table('skills').rows.map((row) => row.str('skill'))));
+      : applySkillInfoPage(
+          skillDetails.bundle.skills,
+          skillInfoPage,
+          new Set(table('skills').rows.map((row) => row.str('skill'))),
+          skillDetails.bundle.items
+        );
   const skillInfoWarnings = skillInfo?.warnings ?? ['skilldetails: docs/skill_information.htm missing in the ESR clone'];
   // --- mercenaries.json ---
   const mercenaries = buildMercenariesBundle({
     hireling: table('hireling'),
     page: skillInfoPage?.mercenaries ?? [],
-    // The hirelings' own copies (Conduit Hireling) share the class skill's name: the page's "Conduit" is the class skill
-    skills: skillDetails.bundle.skills.filter((skill) => skill.origin !== 'mercenary'),
+    // hireling.txt names the hirelings' own copies by id (Conduit Hireling): the slots link those, not the class skill
+    skills: skillDetails.bundle.skills,
   });
   // --- end mercenaries.json ---
   // --- masteries.json ---

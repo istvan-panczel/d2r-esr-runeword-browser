@@ -8,8 +8,10 @@
  *   row names one. `*SubType` is not usable (every Barbarian row says "1hs").
  * - A row is one level band; a page row that covers all three difficulties merges the difficulties' rows by level, since
  *   the file repeats the same band with another Gold. Anything else that differs at the same level is a warning.
- * - Skill names go through createNameResolver (class skills first). The page's list is compared with the file's by
- *   resolved id: a difference is a warning.
+ * - Skill names go through createNameResolver (class skills first). hireling.txt names a hireling's own copy of a
+ *   class skill by its id ("Conduit Hireling", origin `mercenary`), so the slot is that copy, whose formulas the game
+ *   uses. The page's list is compared with the file's by resolved id, a copy counting as its class skill (the page
+ *   writes "Conduit"): a difference is a warning.
  * See docs/features/MERCENARIES.md.
  */
 import type {
@@ -105,6 +107,12 @@ export function buildMercenariesBundle({ hireling, page, skills }: MercenariesIn
   const warnings: string[] = [];
   const resolveAll = createNameResolver(skills);
   const resolve = (name: string): SkillDetail | undefined => resolveAll(name, true).at(0);
+  const byId = new Map(skills.map((skill) => [skill.id, skill]));
+  // A hireling copy (Conduit Hireling) stands for the class skill the page names (Conduit)
+  const pageId = (id: string): string => {
+    const detail = byId.get(id);
+    return detail?.origin === 'mercenary' && detail.variantOf !== undefined ? detail.variantOf : id;
+  };
   const rows = hireling.rows.filter((row) => row.num('Version') === VERSION);
   if (rows.length === 0) warnings.push(`mercenaries: hireling.txt has no Version ${String(VERSION)} rows`);
   const used = new Set<TsvRow>();
@@ -134,7 +142,7 @@ export function buildMercenariesBundle({ hireling, page, skills }: MercenariesIn
     for (const row of matched) used.add(row);
 
     const variant = buildVariant(entry.subtype, difficulty, where, matched, resolve, warnings);
-    comparePage(entry, variant, resolve, warnings);
+    comparePage(entry, variant, resolve, pageId, warnings);
 
     let group = hirelings.find((known) => known.name === entry.hireling);
     if (group === undefined) {
@@ -237,15 +245,16 @@ function buildOffers(rows: readonly TsvRow[], where: string, warnings: string[])
   });
 }
 
-/** Warns when the page's skill list and the file's differ (by resolved id, in any order) */
+/** Warns when the page's skill list and the file's differ (by resolved id, `pageId` for the file's, in any order) */
 function comparePage(
   entry: MercenaryRow,
   variant: MercenaryVariant,
   resolve: (name: string) => SkillDetail | undefined,
+  pageId: (id: string) => string,
   warnings: string[]
 ): void {
   const where = `${entry.hireling} ${entry.subtype}`;
-  const fileIds = new Set(variant.skills.map((skill) => skill.id));
+  const fileIds = new Set(variant.skills.map((skill) => pageId(skill.id)));
   const pageIds = new Set<string>();
   for (const name of entry.skills) {
     const detail = resolve(name);

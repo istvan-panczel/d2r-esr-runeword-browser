@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { indexSkillCalc } from '@/features/game-data/engine/skillCalc';
-import type { SkillCalcBundle, SkillDetail, SkillDetailsBundle } from '@/features/game-data/engine/schema';
+import type { MercenariesBundle, SkillCalcBundle, SkillDetail, SkillDetailsBundle } from '@/features/game-data/engine/schema';
 import { itemTextParagraphs, peekHeadlines, peekMana, peekSentence, PEEK_VALUES } from './skillPeekValues';
 import { namedSkillRef, skillRefHardPoints, type SkillRef } from './skillRefs';
 
@@ -59,6 +59,26 @@ describe('the peek’s hard points', () => {
       'Max Mana: +62%',
       'Max Stamina: +62%',
     ]);
+  });
+
+  it('the Mercenaries page peeks the hireling’s own copy of a skill, not the class skill of that name', () => {
+    const mercenaries = JSON.parse(
+      readFileSync(resolve(__dirname, '../../../../public/game-data/mercenaries.json'), 'utf-8')
+    ) as MercenariesBundle;
+    const slot = (type: string, name: string) =>
+      mercenaries.hirelings
+        .find((hireling) => hireling.name === 'Eastern Sorcerer')
+        ?.types.find((entry) => entry.name === type)
+        ?.variants.flatMap((variant) => variant.skills)
+        .find((skill) => skill.name === name);
+    // hireling.txt gives the Cold sorcerer "Whirlpool Hireling": aurastatcalc1 -lvl/2, not the Druid skill's -10-lvl/2
+    const whirlpool = slot('Cold', 'Whirlpool');
+    expect(whirlpool?.id).toBe('Whirlpool Hireling');
+    const top = Math.max(...(whirlpool?.levels ?? []));
+    expect(top).toBe(28);
+    expect(peek(namedSkillRef('Whirlpool Hireling', top, top), top)).toContain('Enemy Cold Resist: -14%');
+    expect(peek(namedSkillRef('Whirlpool', top, top), top)).toContain('Enemy Cold Resist: -24%');
+    expect(slot('Lightning', 'Conduit')?.id).toBe('Conduit Hireling');
   });
 });
 

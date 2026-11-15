@@ -62,8 +62,8 @@ and name; same-name rows such as the 20 Ember of Creation variants, or the tiers
   a movement mode; Attack is no charstats skill and stays out), `mercenary` (a row only hireling.txt grants: Conduit
   Hireling, Whirlpool Hireling).
 - **variantOf**: a class-less entry that shares its skilldesc row (name, icon, texts) with a class skill: the mercenary
-  copies and the item copies (Conduit Proc, Holy Bolt Weapon Damage, Shout Aura, …; 23 in ESR 3.3.04). mercenaries.json
-  is built without the mercenary copies, so the Mercenaries page keeps showing the class skill for the page's "Conduit".
+  copies and the item copies (Conduit Proc, Holy Bolt Weapon Damage, Shout Aura, …; 23 in ESR 3.3.04). hireling.txt names
+  the mercenary copies by id, so the Mercenaries page links them (their own formulas), not the class skill.
 - **Scalars**: `reqLevel` (`reqlevel`), `maxLevel` (`maxlvl`), `reqSkills` (`reqskill1..3`), `type` (`aura` column = 1 →
   aura, else `passive` = 1 → passive; a row with both flags is a passive when only its passive columns are filled:
   Combat Mastery's passivestat1-2 are its damage and attack speed, so it is a passive, `skillType`), `element` (`EType` as a label: fire → Fire, ltng → Lightning, …), `mana`
@@ -237,12 +237,12 @@ https://easternsunresurrected.com/skill_information.htm, also tracked by `esr:di
   Lightning / Magic Spike Nova → "… Enhanced Spike Nova", Non-Elemental Spike Nova → Spike Nova, Trophy of Skills →
   Trophy of All Skills, and the Barbarian Offensive hireling's "Ancients' Presence" → Shout of the Ancients, which is
   what hireling.txt lists in that slot). Mercenary names prefer the class skills: a hireling's Conduit, Whirlpool and
-  Shout are shown as the class skills, never the item skills "Conduit Proc", "Whirlpool Proc" and "Shout Aura" of the
-  same name. For Conduit and Whirlpool the class skill stands in for the hireling's own copy (hireling.txt "Conduit
-  Hireling" / "Whirlpool Hireling", separate skills.txt rows that are not in the bundle);
-  item skills match when no class skill has the name (Fire / Cold / Lightning Damage Aura).
-- Only skills in skilldetails.json can carry the fields (the mercenary copies Conduit / Whirlpool Hireling share the
-  class skill's name, so a Mercenaries row's "Conduit" resolves to the class skill, which gets the entry). A name that resolves to nothing is a manifest warning
+  Shout resolve to the class skills, never the item skills "Conduit Proc", "Whirlpool Proc" and "Shout Aura" of the
+  same name; item skills match when no class skill has the name (Fire / Cold / Lightning Damage Aura). Then, when
+  hireling.txt gives that hireling its own copy of the class skill (a `mercenary` grant of "Conduit Hireling" /
+  "Whirlpool Hireling" from the item of the hireling's name, `hirelingCopy`), the entry goes on the copy, whose formulas
+  the game uses: the "Used by mercenaries" line is on the Conduit Hireling card, not on the Sorceress card.
+- Only skills in skilldetails.json can carry the fields. A name that resolves to nothing is a manifest warning
   (`skilldetails: skill_information.htm Oskills "<heading>" names "<name>": no such skill`, or `…: a skills.txt
 skill not in skilldetails.json` when no item grants it); a missing table, an empty row, a skill described by two
   entries and a missing file are warnings too.

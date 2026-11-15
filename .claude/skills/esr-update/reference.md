@@ -232,8 +232,9 @@ the owner's OK.
   its slug (check `content/guide` for `page:/specializations` links).
 - **Mercenaries** (`docs/skill_information.htm`, `excel/hireling.txt`): mercenaries.json joins the page's Mercenaries
   table (variants, names) to the Version 100 rows (`build/bundleMercenaries.ts`). Hand-kept: `HIRE_DESC` (page type
-  label → `HireDesc`), `FILE_HIRELING` ("Sorcerer" / "Sorceror"), `SUSPECT_DEXTERITY`, the aliases `conduit hireling` /
-  `whirlpool hireling` in `NAME_ALIASES`, and in the page's `mercenariesView.ts` `VANILLA_WEAPONS` and `HIRELING_SETS`.
+  label → `HireDesc`), `FILE_HIRELING` ("Sorcerer" / "Sorceror"), `SUSPECT_DEXTERITY`, and in the page's `mercenariesView.ts` `VANILLA_WEAPONS` and `HIRELING_SETS`.
+  A slot hireling.txt names `<Skill> Hireling` is the hireling's own copy (`origin: 'mercenary'`, own formulas) and the
+  slot links it, not the class skill (Conduit / Whirlpool Hireling, pinned in `skillPeekValues.test.ts`).
   `mercenaries:` warnings: "only on the page / only in hireling.txt" → a genuine difference, a question for the mod
   author; "unknown type label", "no hireling.txt row", "is on no row of the page", "matches no skill" → a rename to
   follow; "differs between difficulties" → the file stopped repeating a band's stats, so the merge in `buildVariant`
