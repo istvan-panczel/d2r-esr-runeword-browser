@@ -1,5 +1,5 @@
 /**
- * Writes or checks public/patch-notes/: index.json (the ESR patch notes from the clone's patchnotes/ folder, release
+ * Writes or checks public/patch-notes/: patch-notes.json (the ESR patch notes from the clone's patchnotes/ folder, release
  * dates from its tags, our reports) and reports/ (copied from owner-notes/ when that local, gitignored folder exists).
  * Used by generate-game-data.ts and generate-patch-notes.ts. See docs/features/PATCH-NOTES.md.
  */
@@ -12,7 +12,7 @@ import type { PatchNotesIndex } from '../../src/features/patch-notes/engine/sche
 import { ESR_REPO_URL, git, REPO_ROOT } from './esrClone.ts';
 
 export const PATCH_NOTES_DIR = join(REPO_ROOT, 'public', 'patch-notes');
-const INDEX_PATH = join(PATCH_NOTES_DIR, 'index.json');
+const INDEX_PATH = join(PATCH_NOTES_DIR, 'patch-notes.json');
 const REPORTS_DIR = join(PATCH_NOTES_DIR, 'reports');
 const OWNER_NOTES_DIR = join(REPO_ROOT, 'owner-notes');
 const SOURCE_URL_BASE = `${ESR_REPO_URL.replace(/\.git$/, '')}/blob/main/patchnotes/`;
@@ -73,7 +73,7 @@ function listReports(): string[] {
     .map((name) => `reports/${name}`);
 }
 
-/** Writes index.json (`check`: compares it, and copies nothing); false on a stale file with `check`. */
+/** Writes patch-notes.json (`check`: compares it, and copies nothing); false on a stale file with `check`. */
 export function updatePatchNotes(esrDir: string, check: boolean): boolean {
   const copied = check ? [] : importOwnerNotes();
   const { index, warnings } = buildPatchNotesIndex({
@@ -91,7 +91,7 @@ export function updatePatchNotes(esrDir: string, check: boolean): boolean {
 
   if (check) {
     if (!existsSync(INDEX_PATH) || readFileSync(INDEX_PATH, 'utf8') !== text) {
-      console.error('Stale public/patch-notes/index.json. Run npm run patch-notes:generate.');
+      console.error('Stale public/patch-notes/patch-notes.json. Run npm run patch-notes:generate.');
       return false;
     }
     console.log('Patch notes are up to date.');
@@ -99,6 +99,6 @@ export function updatePatchNotes(esrDir: string, check: boolean): boolean {
   }
   mkdirSync(PATCH_NOTES_DIR, { recursive: true });
   writeFileSync(INDEX_PATH, text, 'utf8');
-  console.log(`Written public/patch-notes/index.json (${(Buffer.byteLength(text, 'utf8') / 1024).toFixed(1)} KB)`);
+  console.log(`Written public/patch-notes/patch-notes.json (${(Buffer.byteLength(text, 'utf8') / 1024).toFixed(1)} KB)`);
   return true;
 }

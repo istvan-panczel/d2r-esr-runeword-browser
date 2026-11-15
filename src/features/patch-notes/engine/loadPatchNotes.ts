@@ -1,5 +1,5 @@
 /**
- * Browser loader for `public/patch-notes/index.json` (written by `npm run patch-notes:generate`).
+ * Browser loader for `public/patch-notes/patch-notes.json` (written by `npm run patch-notes:generate`).
  * Always revalidated (`cache: 'no-cache'`): the index has no content hash in its URL. One cached promise per page
  * lifetime; a failed request clears it so a retry refetches.
  */
@@ -13,7 +13,7 @@ export function patchNotesFileUrl(path: string): string {
 }
 
 async function fetchIndex(): Promise<PatchNotesIndex> {
-  const url = patchNotesFileUrl('index.json');
+  const url = patchNotesFileUrl('patch-notes.json');
   const response = await fetch(url, { cache: 'no-cache' });
   if (!response.ok) throw new Error(`Failed to load ${url}: ${String(response.status)} ${response.statusText}`);
   const data = (await response.json()) as PatchNotesIndex;

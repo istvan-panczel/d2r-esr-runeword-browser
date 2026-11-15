@@ -24,9 +24,9 @@ against it.
 ## Data
 
 `public/patch-notes/`, written by `npm run patch-notes:generate` (also run by `game-data:generate`; `game-data:check`
-checks `index.json`):
+checks `patch-notes.json`):
 
-- `index.json` (`PatchNotesIndex`, `src/features/patch-notes/engine/schema.ts`): releases newest first, each with its
+- `patch-notes.json` (`PatchNotesIndex`, `src/features/patch-notes/engine/schema.ts`): releases newest first, each with its
   date (the ESR release tag's date; a release without a tag has none, and a date stays once known because shallow
   clones only fetch the newest tags), the GitHub URL of its markdown file, the notes parsed into blocks
   (`patchNoteMarkdown.ts`: bold-only lines are headings, `*` bullets nest by indent, `**bold**` runs, escapes; the

@@ -15,7 +15,7 @@ describe('publishedReportPath', () => {
     const path = publishedReportPath('3.3.04', 'check', 'pdf');
     expect(path).toBe('reports/3.3.04-patch-note-check.pdf');
     expect(publishedReportVersion(path)).toBe('3.3.04');
-    expect(publishedReportVersion('index.json')).toBeNull();
+    expect(publishedReportVersion('patch-notes.json')).toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * Shape of `public/patch-notes/index.json`, written by `npm run patch-notes:generate` (also run by game-data:generate).
+ * Shape of `public/patch-notes/patch-notes.json`, written by `npm run patch-notes:generate` (also run by game-data:generate).
  *
  * Plain TS with no DOM or `@/` imports: the Node generator imports it too.
  */
