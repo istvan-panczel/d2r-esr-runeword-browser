@@ -115,13 +115,13 @@ export const SKILL_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
   Q82: 'Death Walk / Wraithstep "gain synergy bonus damage from magic spells": EDmgSymPerCalc multiplies Magic Synergies by par8, which is blank. Should Param8 be set?',
   Q83: "Warshrike's Cooldown line prints calc6, which is blank, while localdelay gives 5 s. Point the line at localdelay?",
   Q84: 'Long Shot (skill information page): "up to 200% more total damage at maximum range"; longshot DmgCalc1 = 100 + fnum·5·… with Range 20 gives about 200% total (+100%). Which reading is meant?',
-  Q86: 'Plague Javelin descmissile1 = plaguejavsplash, which missiles.txt does not have (the tooltip shows 0-0). Should it be plaguejavnormalsplash?',
-  Q87: 'Missing strings: shurikennumber (Flurry of Shurikens desc4) and physicaldamagewhilewwdesc (Fire Whirlwind desc3) exist nowhere; StrSkillManaCostPerSecond (Bind Monster) is only in strings-legacy. Add them?',
-  Q88: 'Lines that always print 0: Feral Rage desc6 and Maul desc5 / desc6 are line function 74 with the formula in desccalcb (74 prints calca); Spearstorm dsc2line3 has no calc. Move the formulas to calca?',
-  Q89: "Hatchet Flurry calc1 / calc3 read skill('Lumberjack Passive'.lvl), which is no skills.txt row: the engine reads row 0 (Attack, level 1), so the axes get a permanent +2. Which row was meant?",
-  Q90: "Meteor Sentry's average fire line divides by 25 (m1eo*25*3*(mael+100)/25/256) where vanilla's Meteor-style lines divide by 100: 4× higher. Intended?",
-  Q91: 'Miasma Chains "Average Magic Damage … per second" shows m1nm (per frame with HitShift 4: 0-1 at level 1). Should the line convert to per second?',
-  Q92: "Overseer Volley's Lightning line uses me3o, which the original engine maps to descmissile2 (coldbolt). Writing miss('overseervolleylightbolt'.edns) would avoid relying on that code. Change it?",
+  Q85: 'Plague Javelin descmissile1 = plaguejavsplash, which missiles.txt does not have (the tooltip shows 0-0). Should it be plaguejavnormalsplash?',
+  Q86: 'Missing strings: shurikennumber (Flurry of Shurikens desc4) and physicaldamagewhilewwdesc (Fire Whirlwind desc3) exist nowhere; StrSkillManaCostPerSecond (Bind Monster) is only in strings-legacy. Add them?',
+  Q87: 'Lines that always print 0: Feral Rage desc6 and Maul desc5 / desc6 are line function 74 with the formula in desccalcb (74 prints calca); Spearstorm dsc2line3 has no calc. Move the formulas to calca?',
+  Q88: "Hatchet Flurry calc1 / calc3 read skill('Lumberjack Passive'.lvl), which is no skills.txt row: the engine reads row 0 (Attack, level 1), so the axes get a permanent +2. Which row was meant?",
+  Q89: "Meteor Sentry's average fire line divides by 25 (m1eo*25*3*(mael+100)/25/256) where vanilla's Meteor-style lines divide by 100: 4× higher. Intended?",
+  Q90: 'Miasma Chains "Average Magic Damage … per second" shows m1nm (per frame with HitShift 4: 0-1 at level 1). Should the line convert to per second?',
+  Q91: "Overseer Volley's Lightning line uses me3o, which the original engine maps to descmissile2 (coldbolt). Writing miss('overseervolleylightbolt'.edns) would avoid relying on that code. Change it?",
 };
 
 /** Automatic notes (`<skill>|<ref>` of build/skillTextChecks.ts) → question */
@@ -524,7 +524,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: 'm1en',
       },
     ],
-    question: 'Q86',
+    question: 'Q85',
   },
   {
     skill: 'Spearstorm',
@@ -551,7 +551,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: '',
       },
     ],
-    question: 'Q88',
+    question: 'Q87',
   },
   {
     skill: 'Scorch',
@@ -1372,7 +1372,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: "2+lvl/10+skill('Phantom Hatchets'.blvl)/10+(skill('Lumberjack Passive'.lvl)>0)*2",
       },
     ],
-    question: 'Q89',
+    question: 'Q88',
   },
   {
     skill: 'Leap',
@@ -1754,7 +1754,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: 'par2*clc2*clc3',
       },
     ],
-    question: 'Q88',
+    question: 'Q87',
   },
   {
     skill: 'Maul',
@@ -1788,7 +1788,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: 'par2*clc2*clc3',
       },
     ],
-    question: 'Q88',
+    question: 'Q87',
   },
   {
     skill: 'Blade Nova',
@@ -2682,7 +2682,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: 'clc1/clc6',
       },
     ],
-    question: 'Q87',
+    question: 'Q86',
   },
   {
     skill: 'Fire Whirlwind',
@@ -2703,7 +2703,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: 'ast2',
       },
     ],
-    question: 'Q87',
+    question: 'Q86',
   },
   {
     skill: 'Bind Demon',
@@ -2718,7 +2718,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: 'StrSkillManaCostPerSecond',
       },
     ],
-    question: 'Q87',
+    question: 'Q86',
   },
   {
     skill: 'Meteor Sentry',
@@ -2734,7 +2734,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: 'm1eo*25*3*(mael+100)/25/256',
       },
     ],
-    question: 'Q90',
+    question: 'Q89',
   },
   {
     skill: 'Miasma Chains',
@@ -2756,7 +2756,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: 'm1xm',
       },
     ],
-    question: 'Q91',
+    question: 'Q90',
   },
   {
     skill: 'Overseer Volley',
@@ -2785,6 +2785,6 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         value: 'overseervolleylightbolt',
       },
     ],
-    question: 'Q92',
+    question: 'Q91',
   },
 ];
