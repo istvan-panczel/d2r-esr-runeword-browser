@@ -11,10 +11,11 @@ export type GameDataState<F extends GameDataFile> =
   | { readonly status: 'ready'; readonly data: LoadedBundles<F>; readonly error: null; readonly retry: () => void }
   | { readonly status: 'error'; readonly data: null; readonly error: unknown; readonly retry: () => void };
 
+/** The settled state of one `filesKey` (the key it belongs to, so a state left from another file list is never returned) */
 type LoadState<F extends GameDataFile> =
   | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly data: LoadedBundles<F> }
-  | { readonly status: 'error'; readonly error: unknown };
+  | { readonly status: 'ready'; readonly key: string; readonly data: LoadedBundles<F> }
+  | { readonly status: 'error'; readonly key: string; readonly error: unknown };
 
 /** The files of a `files.join(',')` key; an empty key is no files (not one file named "") */
 export function filesFromKey<F extends GameDataFile>(key: string): F[] {
@@ -36,11 +37,11 @@ export function useGameData<F extends GameDataFile>(files: readonly F[]): GameDa
     const list = filesFromKey<F>(filesKey);
     Promise.all(list.map(async (file) => [file, await loadGameDataFile(file)] as const)).then(
       (entries) => {
-        if (!cancelled) setState({ status: 'ready', data: Object.fromEntries(entries) as LoadedBundles<F> });
+        if (!cancelled) setState({ status: 'ready', key: filesKey, data: Object.fromEntries(entries) as LoadedBundles<F> });
       },
       (error: unknown) => {
         console.error('Failed to load game data:', error);
-        if (!cancelled) setState({ status: 'error', error });
+        if (!cancelled) setState({ status: 'error', key: filesKey, error });
       }
     );
     return () => {
@@ -53,12 +54,16 @@ export function useGameData<F extends GameDataFile>(files: readonly F[]): GameDa
     setAttempt((value) => value + 1);
   };
 
-  switch (state.status) {
+  // After `files` changes, the state still holds the previous list's result until the effect above settles: report it
+  // as loading, never as the new list's data (the /help tabs switch between [] and two files and read the old `{}`)
+  const settled = state.status === 'loading' || state.key === filesKey ? state : ({ status: 'loading' } as const);
+
+  switch (settled.status) {
     case 'loading':
       return { status: 'loading', data: null, error: null, retry };
     case 'ready':
-      return { status: 'ready', data: state.data, error: null, retry };
+      return { status: 'ready', data: settled.data, error: null, retry };
     case 'error':
-      return { status: 'error', data: null, error: state.error, retry };
+      return { status: 'error', data: null, error: settled.error, retry };
   }
 }
