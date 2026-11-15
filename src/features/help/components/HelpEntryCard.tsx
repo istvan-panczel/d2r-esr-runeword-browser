@@ -1,9 +1,45 @@
+import { useState } from 'react';
+import { Check, Link as LinkIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { SkillNameLink } from '@/features/skills/components/SkillLink';
 import { useSkillRefIndex } from '@/features/skills/hooks/useSkillRefIndex';
 import { cn } from '@/lib/utils';
 import type { HelpEntry } from '../engine/helpEntries';
 import { HelpRichText } from './HelpRichText';
+
+/** Copies the item's own link (the page on its tab, `#<id>`), so a Discord report can point at it */
+function CopyItemLink({ id, title }: { readonly id: string; readonly title: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('search');
+    url.hash = id;
+    navigator.clipboard.writeText(url.toString()).then(
+      () => {
+        setCopied(true);
+        window.setTimeout(() => {
+          setCopied(false);
+        }, 2000);
+      },
+      (error: unknown) => {
+        console.error('Failed to copy link:', error);
+        toast.error('Could not copy the link to the clipboard');
+      }
+    );
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      className="rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      aria-label={copied ? 'Link copied' : `Copy a link to "${title}"`}
+      title={copied ? 'Link copied' : 'Copy a link to this item'}
+    >
+      {copied ? <Check className="size-3.5" aria-hidden /> : <LinkIcon className="size-3.5" aria-hidden />}
+    </button>
+  );
+}
 
 const STATUS_CLASS = {
   open: 'border-amber-500/50 text-amber-700 dark:text-amber-300',
@@ -14,7 +50,10 @@ const STATUS_CLASS = {
 export function HelpEntryCard({ entry }: { readonly entry: HelpEntry }) {
   const skillIndex = useSkillRefIndex();
   return (
-    <article id={entry.id} className="scroll-mt-20 space-y-2 rounded-lg border bg-card p-3 text-sm shadow-sm sm:p-4">
+    <article
+      id={entry.id}
+      className="scroll-mt-20 space-y-2 rounded-lg border bg-card target:ring-2 target:ring-primary p-3 text-sm shadow-sm sm:p-4"
+    >
       <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <h3 className="min-w-0 font-semibold break-words">{entry.title}</h3>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -22,6 +61,7 @@ export function HelpEntryCard({ entry }: { readonly entry: HelpEntry }) {
           <Badge variant="outline" className={cn('capitalize', STATUS_CLASS[entry.status])}>
             {entry.status}
           </Badge>
+          <CopyItemLink id={entry.id} title={entry.title} />
         </div>
       </header>
       {(entry.skillsLine !== undefined || (entry.skillIds?.length ?? 0) > 0) && (

@@ -195,8 +195,6 @@ ESR saves through D2RLoader's "extended" save format (`[d2rcore.save_format] mod
 
 ## Open questions (verify in game)
 
-- `06j` (Bul-Kathos' Wedding Band): its Wild Card recipe has `numinputs` 4 for 2 coupons + 4 Wild Cards (a build
-  warning, `suspect` in stash.json, never "Ready with Wild Cards"); the recipe may not work.
 - Materials-tab counts: the page uses `stackSize`. Where it differs from x + 16 · y (fixture: Heart `hrt` 211 vs 210,
   Sol `sol` 74 vs 73, `ddd` 136 vs 133, `rvl` 96 vs 87) `stackSize` is always the larger; check which one the game shows
   (only matters for coupons kept in the materials tab, none in the fixture).

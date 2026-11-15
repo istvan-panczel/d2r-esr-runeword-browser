@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { SkillDetailsBundle, SkillQuestionsBundle } from '@/features/game-data/engine/schema';
 import { createSkillTargets, skillLinkTargets } from '@/features/skills/utils/skillTargets';
+import { DISCORD_URL, NAV_ENTRIES } from '@/core/navigation/navConfig';
 import { helpItems, parseHelpContent } from './helpContent';
 import { HELP_TABS } from './helpTabs';
 
@@ -18,29 +19,43 @@ const openQuestions = readFileSync(resolve(ROOT, 'content/modifiers/open-questio
 
 /**
  * What must never reach the public page: private notes and their paths, save file names, personal names and handles
- * (the mod author is "CelestialRay"), contact details and internal wording
+ * (the mod author is "CelestialRay"), contact details and internal wording. Case-insensitive.
  */
-const PRIVATE_MARKERS: readonly (string | RegExp)[] = [
-  'owner-notes',
-  'owner decision',
-  'owner rule',
-  'ask the owner',
-  'the owner',
-  '.d2s',
-  '.d2rl',
-  'Bogdan',
-  '@',
-  '/Users/',
-  'scratchpad',
-  'Claude',
-  /\b(SpinToWin|Javazon|ZealoProcadin|PhysMagicBowazo|EleBowazon|Dudu|Trapsin|Wawa|Soso|Mefi)\b/,
-  /\bSully\b/,
-  /https?:\/\/(?!discord\.com\/invite\/)/,
+const PRIVATE_MARKERS: readonly RegExp[] = [
+  /owner-notes/i,
+  /\bowner\b/i,
+  /\.d2s\b/i,
+  /\.d2rl\b/i,
+  /\bbogdan\b/i,
+  /\b(mefi|istvan|panczel)\b/i,
+  /\bsully\b/i,
+  // The test characters of the save fixtures
+  /\b(spintowin|javazon|zealoprocadin|physmagicbowazo|elebowazon|dudu|trapsin|wawa|soso)\b/i,
+  /\bclaude\b/i,
+  /\borchestrator\b/i,
+  // "agent" as in an AI agent; the Agent of the Light aura and the loot filter agent pack are names
+  /\b(sub)?agents?\b(?! of the light| pack)/i,
+  // A Discord handle (name#1234)
+  /\b[\w.]{2,32}#\d{4}\b/,
+  /\/users\//i,
+  /scratchpad/i,
 ];
+/** Content may not hold an e-mail or @handle, nor link anywhere but the Discord invite */
+const CONTENT_MARKERS: readonly RegExp[] = [...PRIVATE_MARKERS, /@/, /https?:\/\/(?!discord\.com\/invite\/)/i];
 
-function markersIn(text: string): string[] {
-  return PRIVATE_MARKERS.filter((marker) => (typeof marker === 'string' ? text.includes(marker) : marker.test(text))).map(String);
+function markersIn(text: string, markers: readonly RegExp[] = CONTENT_MARKERS): string[] {
+  return markers.filter((marker) => marker.test(text)).map(String);
 }
+
+/** The page's own static strings (components, intros, the menu entry), imports left out (`@/` paths) */
+const HELP_SOURCES = readdirSync(resolve(ROOT, 'src/features/help'), { recursive: true, encoding: 'utf8' })
+  .filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.'))
+  .sort();
+const sourceText = (file: string) =>
+  readFileSync(resolve(ROOT, 'src/features/help', file), 'utf8')
+    .split('\n')
+    .filter((line) => !/^\s*(import|export \{)/.test(line) && !/^\s*\*?\s*(\/\/|\/\*|\*)/.test(line))
+    .join('\n');
 
 describe('content/help', () => {
   it('has one file per content tab and nothing else', () => {
@@ -76,13 +91,38 @@ describe('content/help', () => {
     expect(markersIn(text)).toEqual([]);
   });
 
+  it.each(HELP_SOURCES)('the page source %s holds nothing private in its strings', (file) => {
+    expect(markersIn(sourceText(file), PRIVATE_MARKERS)).toEqual([]);
+  });
+
+  it('holds nothing private in the menu entry', () => {
+    const entry = NAV_ENTRIES.find((candidate) => candidate.kind === 'link' && candidate.item.to === '/help');
+    expect(entry).toBeDefined();
+    expect(markersIn(JSON.stringify(entry))).toEqual([]);
+  });
+
   it('catches the private markers (sanity check of the scrub test)', () => {
-    expect(markersIn('see owner-notes/x.md')).not.toEqual([]);
-    expect(markersIn('upload Javazon.d2s')).not.toEqual([]);
-    expect(markersIn('thanks @someone')).not.toEqual([]);
-    expect(markersIn('per the owner decision')).not.toEqual([]);
-    expect(markersIn('ask Bogdan')).not.toEqual([]);
-    expect(markersIn('An Amazon with Call to Arms on weapon set II')).toEqual([]);
+    for (const text of [
+      'see owner-notes/x.md',
+      'upload javazon.d2s',
+      'thanks @someone',
+      'Owner request',
+      'ask bogdan',
+      'by MEFI',
+      'Istvan said',
+      'the orchestrator',
+      'a review agent found',
+      'ping someone#1234',
+      'see https://example.com',
+    ])
+      expect(markersIn(text), text).not.toEqual([]);
+    for (const text of [
+      'An Amazon with Call to Arms on weapon set II',
+      'Agent of the Light aura',
+      'the loot filter agent pack',
+      `post in ${DISCORD_URL}`,
+    ])
+      expect(markersIn(text), text).toEqual([]);
   });
 
   it('names only skills the generated bundle knows', () => {

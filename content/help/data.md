@@ -9,7 +9,7 @@ Places where ESR's game files look inconsistent or leave something open. They ar
 id: data-soul-tide
 status: open
 skills: [Soul Tide](skill:id:Soul Tide)
-question: Soul Tide's second aura stat is `hpgeren`, which is not a stat of the game; was `hpregen` meant? As written, its Blood Magic life drain cannot apply.
+question: Soul Tide's second aura stat is `hpgeren`, which itemstatcost.txt does not have; was `hpregen` meant? The files show no stat behind its Blood Magic life drain: does the drain work in game?
 look: Does Soul Tide drain life in game?
 details: skills.txt Soul Tide `aurastat2` = `hpgeren`.
 
@@ -56,20 +56,14 @@ look: Does the Lance Guard buff ever appear when you are hit?
 
 id: data-ember-of-creation
 status: open
-question: One variant of Ember of Creation has "oskill Axe Swarm", but there is no skill of that name (only its missiles and texts). Was it renamed or removed? As it stands the item gives no skill.
+question: One variant of Ember of Creation has "oskill Axe Swarm", but skills.txt has no skill of that name (only its missiles and texts). Was it renamed or removed, and does that variant give a skill in game?
 look: Does that Ember of Creation show an Axe Swarm skill?
-
-### Stance Dancer tier 4 aura row
-
-id: data-stance-dancer-aura
-status: open
-question: "Stance Dancer Ascendancy Tier 4" is the only tier 4 aura row the ascendancy config does not grant (every other ascendancy has one on tier 4). Missing on purpose?
 
 ### Hidden powers without any text
 
 id: data-powers-without-text
 status: open
-question: Six hidden item powers have no text anywhere: Corruption Debuff, Dark Knight Dread Passive, Fire Whirlwind Fire Trails and Fire Whirlwind Splash (Hellslayer), Stormseeker Lightning and Wolfhowl Aura. What do they do, and should the items say so?
+question: Four hidden item powers have no text anywhere: Corruption Debuff, Fire Whirlwind Fire Trails and Fire Whirlwind Splash (Hellslayer) and Wolfhowl Aura. What do they do, and should the items say so? (Dark Knight's Dread and Storm Seeker's hidden powers are on the Ascendancies & endgame tab.)
 
 ### Fortune: Time Lapse at 0%
 

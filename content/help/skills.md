@@ -34,7 +34,7 @@ skills: [Hatchet Flurry](skill:id:Hatchet Flurry)
 setup: Levels 1 and 10.
 look: The number of axes in the tooltip.
 app: Hidden. 4 axes at level 1 (5 at level 10) would mean the game reads the Attack skill in place of a missing skill; 2 would mean it reads nothing.
-details: The formula reads `skill('Lumberjack Passive'.lvl)`, a name skills.txt does not have. Also a question on the Game data questions tab.
+details: The formula reads `skill('Lumberjack Passive'.lvl)`, a name skills.txt does not have. Also question Q85 on the Skill text vs game files tab.
 
 ### Bind Demon: the mana line
 

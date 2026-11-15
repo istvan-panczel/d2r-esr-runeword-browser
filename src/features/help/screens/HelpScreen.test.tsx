@@ -18,6 +18,7 @@ const loaded: string[] = [];
 
 vi.mock('@/features/game-data/engine/browser/loadGameData', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  loadManifest: () => Promise.resolve(read('manifest')),
   loadGameDataFile: (file: string) => {
     loaded.push(file);
     // skilldetails.json (the skill names of the links) stays unloaded: links render as plain text
@@ -101,9 +102,26 @@ describe('HelpScreen', () => {
     ]);
   });
 
-  it('loads no skill bundle on a hand-written tab', async () => {
+  it('loads no skill bundle on a hand-written tab, yet counts every tab (the skill tabs from the manifest)', async () => {
     await renderAt(helpTabUrl('loot-filter'));
     expect(loaded.filter((file) => file === 'skillnotes' || file === 'skillquestions')).toEqual([]);
+    const label = (id: string) => container.querySelector(`#help-tab-${id}`)?.textContent ?? '';
+    const notes = BUNDLES.skillnotes as SkillNotesBundle;
+    const questions = BUNDLES.skillquestions as SkillQuestionsBundle;
+    expect(label('skill-text')).toContain(`, ${String(Object.values(notes.skills).flat().length + questions.questionOnly.length)} items`);
+    expect(label('skills')).toMatch(/^Skill tooltips, \d+ items\d+$/);
+  });
+
+  it('counts the skill tooltips the same before and after its bundles load', async () => {
+    await renderAt(helpTabUrl('loot-filter'));
+    const before = container.querySelector('#help-tab-skills')?.textContent;
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await renderAt('/help');
+    expect(container.querySelector('#help-tab-skills')?.textContent).toBe(before);
+    expect(cards().length).toBe(Number(/, (\d+) items/.exec(before ?? '')?.[1]));
   });
 
   it('searches across the tabs and counts the matches per tab', async () => {

@@ -20,11 +20,16 @@ PageShell "Help with the app"                       meta: what it is, Discord
   Skill facts (`facts`), Skill text vs game files (`skill-text`), My Character (`character`), Items & sources
   (`items`), Mechanics (`mechanics`), Loot filter (`loot-filter`), Ascendancies & endgame (`endgame`), Game data
   questions (`data`), Stash & other (`other`). The tab row is the My Character pattern (`SUBTAB_*`, roving tabindex,
-  arrow keys / Home / End); a switch pushes a history entry, typing in the search replaces it.
+  arrow keys / Home / End); a switch pushes a history entry, typing in the search replaces it. The row wraps from `md`
+  up; on phones it scrolls sideways with a fade on the right edge while tabs are hidden there. Each tab's accessible name
+  carries its count ("Skill facts, 43 items"). The counts are there from the start: the two skill tabs take their totals
+  from the manifest (`skillNotes`, `skillQuestionsQuestionOnly`, `skillQuestionsHiddenLines`) until their bundles load.
 - **Item card** (`components/HelpEntryCard.tsx`): title, a status badge (open / partly answered) with an optional note
   ("Shown on the skill card", "Not shown in the app", "In-game test"), the skills it is about (`SkillNameLink` with the
   skill peek, exact skilldetails.json ids), the fields (Setup, What to look for, Question, The app shows, Known so far)
-  and a folded "Details for data folks" (`<details>`: game file columns and cells, the question id).
+  and a folded "Details for data folks" (`<details>`: game file columns and cells, the question id). A small link
+  button copies the item's own URL (its tab and `#<id>`, without the search), so a Discord report can point at it; the
+  page scrolls to the `#<id>` card once the tab has rendered it, and the card gets a ring (`:target`).
 - **Search** (`engine/helpEntries.ts`, `filterHelpView`): every word or "quoted phrase" in the item's text (title,
   fields, details, skill ids); each tab button shows its number of matches, the panel the current tab's.
 - **Loading**: the hand-written lists ship in the page chunk (`?raw`, small). skillnotes.json and skillquestions.json load
@@ -92,8 +97,12 @@ author is "CelestialRay"), no Discord user names, no e-mail, no private file pat
 mod's data ("The tooltip says X; the game files give Y: which one is right in game?"). Questions the mod author answered
 are not listed (or are "partly answered" with what is known). `helpContent.test.ts` fails on a parse error, a duplicate
 id, a skill link that is not an exact skilldetails.json id, a content file without a tab (or a tab without a file) and
-on private markers in the content, in skillquestions.json and in open-questions.md (`owner-notes`, "owner decision",
-`.d2s`, a personal name, `@`, local paths, the test characters' names, links other than the Discord invite).
+on private markers (case-insensitive) in the content, in skillquestions.json, in open-questions.md, in the page's own
+source strings (`src/features/help`, imports and comments left out) and in the menu entry: `owner-notes`, "owner",
+`.d2s` / `.d2rl`, personal names, the test characters' names, "orchestrator", "agent" (not "Agent of the Light" or the
+loot filter agent pack), Discord-style `name#1234` handles and local paths; the content also no `@` and no link other
+than the Discord invite. Each item appears on one tab only (a related one is named in a line: "… are on the
+Ascendancies & endgame tab").
 
 ## Tests
 
@@ -122,5 +131,5 @@ the text) and delete the item.
 | Mechanics                | 18 (from open-questions.md)                        |
 | Loot filter              | 17                                                 |
 | Ascendancies & endgame   | 15                                                 |
-| Game data questions      | 19                                                 |
+| Game data questions      | 18                                                 |
 | Stash & other            | 8                                                  |

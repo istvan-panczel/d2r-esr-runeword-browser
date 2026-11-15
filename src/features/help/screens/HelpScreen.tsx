@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { PageShell } from '@/components/PageShell';
 import { ToolbarCard } from '@/components/ToolbarCard';
@@ -5,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { GameDataError } from '@/features/game-data/components/GameDataError';
 import { GameDataLoading } from '@/features/game-data/components/GameDataLoading';
 import { useGameData } from '@/features/game-data/hooks/useGameData';
+import { useManifest } from '@/features/game-data/hooks/useManifest';
 import { useSkillRefIndex } from '@/features/skills/hooks/useSkillRefIndex';
 import { HELP_CONTENT } from '../content';
 import { MECHANICS_QUESTIONS } from '../mechanicsContent';
@@ -39,6 +42,7 @@ export function HelpScreen() {
   const needsSkillData = searching || SKILL_DATA_TABS.includes(tab);
   const skillData = useGameData(needsSkillData ? SKILL_FILES : NO_FILES);
   const skillIndex = useSkillRefIndex();
+  const manifest = useManifest();
   const nameOf = (id: string) => skillIndex?.byId.get(id)?.name ?? id;
   const loaded = skillData.status === 'ready' && needsSkillData ? skillData.data : null;
 
@@ -62,12 +66,32 @@ export function HelpScreen() {
     }
   };
 
+  // The skill tabs' totals come from the manifest until their bundles load (the same numbers), so every tab shows its
+  // count from the start; a search counts once the bundles are in
   const counts: Partial<Record<HelpTab, number>> = {};
   for (const item of HELP_TABS) {
+    if (loaded === null && SKILL_DATA_TABS.includes(item.id)) {
+      if (searching || manifest === null) continue;
+      const total = (key: string) => manifest.counts[key] ?? 0;
+      counts[item.id] =
+        item.id === 'skills'
+          ? countHelpEntries(contentTabView(HELP_CONTENT.skills)) + total('skillQuestionsHiddenLines')
+          : total('skillNotes') + total('skillQuestionsQuestionOnly');
+      continue;
+    }
     const view = viewOf(item.id);
     if (view !== null) counts[item.id] = countHelpEntries(filterHelpView(view, search));
   }
   const view = viewOf(tab);
+  const viewReady = view !== null;
+
+  // An item link (`#<id>`, the cards' copy-link button) scrolls to its card once the tab has rendered it
+  const { hash } = useLocation();
+  useEffect(() => {
+    const id = decodeURIComponent(hash.slice(1));
+    if (id === '' || !viewReady) return;
+    document.getElementById(id)?.scrollIntoView({ block: 'start' });
+  }, [hash, viewReady]);
 
   return (
     <PageShell

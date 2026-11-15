@@ -17,7 +17,7 @@ details: treasureclassex.txt `Primordial Soulstone`: `stat('ascendancy_tier_4_co
 id: end-stance-dancer-tier-four
 status: open
 question: The old tier 4 recipe also added the hidden aura "Stance Dancer Ascendancy Tier 4"; the new ascendancy config no longer grants it, while the official page still promises +25% to all stance bonuses. Which one is right in game?
-details: `celestialrayone.ascendancies.toml` tier4 has strength, dexterity and energy percent only; skills.txt row "Stance Dancer Ascendancy Tier 4" exists, no ascendancy grants it.
+details: `celestialrayone.ascendancies.toml` tier4 has strength, dexterity and energy percent only; the skills.txt row "Stance Dancer Ascendancy Tier 4" exists, and it is the only tier 4 aura row no ascendancy grants (every other ascendancy has one on tier 4).
 
 ### Soul Warden and Mana Warden poison resist
 

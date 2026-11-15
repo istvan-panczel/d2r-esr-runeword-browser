@@ -43,10 +43,11 @@ export function withHelpTab(params: URLSearchParams, tab: HelpTab): URLSearchPar
   return next;
 }
 
-/** The params with the search set (empty removes it) */
+/** The params with the search set (an empty search removes it) */
 export function withHelpSearch(params: URLSearchParams, search: string): URLSearchParams {
   const next = new URLSearchParams(params);
-  if (search.trim() === '') next.delete(HELP_SEARCH_PARAM);
+  // Only an empty box drops the param: a leading space stays while typing
+  if (search === '') next.delete(HELP_SEARCH_PARAM);
   else next.set(HELP_SEARCH_PARAM, search);
   return next;
 }
