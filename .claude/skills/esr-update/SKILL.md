@@ -84,7 +84,7 @@ Apply what the findings call for; reference.md says how for each kind. Do not co
 7. Ascendancy orb table (`src/features/ascendancies/data/orbLocations.ts`, hand-maintained, checked in game): when
    `orbLocations.test.ts` fails or the release diff touches the orbs (misc.txt u11–u15), their superuniques or those
    areas, propose the fix and ask the owner to re-check the spots in game; keep `content/guide/notes/ascendancies.md` in step.
-8. Hand-kept data (`refs.followed`, `mapbosses.page`, new `masteries:` / `areas:` / `crafting:` warnings): official
+8. Hand-kept data (`refs.followed`, `mapbosses.page`, new `masteries:` / `areas:` / `crafting:` / `skillnotes:` warnings): official
    pages and launcher configs the app keeps hand-written copies of (map boss page figures and fight notes, weapon
    mastery group rules, cube section notes, modifier prose) changed, or the files moved away from them. Edit the data
    files and `content/`; propose generator constants (`GROUP_RULES`, `HIDDEN_MOD_LABELS`, `CUBE_SECTIONS`,
