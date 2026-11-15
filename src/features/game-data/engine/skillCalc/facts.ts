@@ -111,7 +111,7 @@ const RADIUS_CHECK = "skills.txt aurarangecalc: the range of the skill's state; 
 const WEAPON_CHECK = 'skills.txt SrcDam: the share of the weapon damage the skill adds; whether its function uses it depends on the skill';
 const ON_CHECK: Readonly<Record<NonNullable<SkillCalcFact['on']>, string>> = {
   summon: "A skill that summons: its aura and passive stats are read as the summon's",
-  target: "A skill with a target state and no state of its own: its aura stats are read as the target's",
+  target: "A skill that puts its state on its targets (skills.txt auratargetstate): its aura stats are read as the target's",
 };
 
 /** Why a fact is approximate or not checked in game yet (shown as "Not checked in game yet"); undefined when neither */

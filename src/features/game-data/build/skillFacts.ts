@@ -265,8 +265,16 @@ export function factCandidates(input: FactCandidateInput): FactCandidate[] {
   const srcDam = Number(text(row, 'SrcDam') || '0');
   if (srcDam > 0 && WEAPON_RANGES.has(text(row, 'range'))) out.push({ fact: { kind: 'weapon', ca: String(srcDam) } });
   // Stats it sets
+  // Whose the aura stats are: a summon's; a target's when the skill (no aura) puts its only state on the targets, or the
+  // same state on both (Fire Claws, Judgement, the curses); else the caster's (an aura's: the units in its radius)
+  const targetState = text(row, 'auratargetstate');
+  const ownState = text(row, 'aurastate');
   const on: SkillCalcFact['on'] =
-    text(row, 'summon') !== '' ? 'summon' : text(row, 'auratargetstate') !== '' && text(row, 'aurastate') === '' ? 'target' : undefined;
+    text(row, 'summon') !== ''
+      ? 'summon'
+      : !set(row, 'aura') && targetState !== '' && (ownState === '' || ownState === targetState)
+        ? 'target'
+        : undefined;
   const statSlots = [
     ...range(1, 6).map((n) => ({ stat: `aurastat${String(n)}`, code: `ast${String(n)}`, aura: true })),
     ...range(1, 14).map((n) => ({ stat: `passivestat${String(n)}`, code: n < 10 ? `pst${String(n)}` : `ps${String(n)}`, aura: false })),
