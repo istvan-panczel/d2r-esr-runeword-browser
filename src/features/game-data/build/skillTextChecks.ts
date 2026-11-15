@@ -107,8 +107,10 @@ export const DISPLAY_CHECKS: readonly DisplayCheck[] = [
     line: 'desc2',
     column: 'aurarangecalc',
     row: 'mon death sentry',
-    label: 'the explosion radius (capped at 30 range units) is',
-    unit: 'range units',
+    // The line divides the range units by 3 (desccalcb2): compared on its scale
+    scale: 3,
+    label: "the explosion radius (mon death sentry's min(30, …) range units / 3) is",
+    unit: 'yards',
   },
   {
     skill: 'Permafrost',
@@ -227,6 +229,13 @@ const cell = (file: string, key: string, row: TsvRow, column: string): SkillNote
 /** A number as the tooltip would read it (one decimal at most) */
 function show(value: number): string {
   return String(Math.round(value * 10) / 10);
+}
+
+/** "1 second", "8 seconds", "100%" */
+function withUnit(value: number, unit: string | undefined): string {
+  if (unit === undefined) return show(value);
+  if (unit === '%') return `${show(value)}%`;
+  return `${show(value)} ${show(value) === '1' ? unit.replace(/s$/, '') : unit}`;
 }
 
 const signed = (value: number) => `${value >= 0 ? '+' : ''}${show(value)}`;
@@ -363,9 +372,23 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
     for (const { synergy, occurrence } of synergies) {
       const target = skillOf(synergy.id ?? synergy.name);
       // A bare name (Summon Resist on the summons) claims no bonus
-      if (target === undefined || target.id === detail.id || /(Passive|Control)$/.test(target.id) || (synergy.text ?? '') === '') continue;
+      if (target === undefined || /(Passive|Control)$/.test(target.id) || (synergy.text ?? '') === '') continue;
       const shown = synergyLine(synergy.name, occurrence);
       const says = shown?.text ?? `${synergy.name}: ${synergy.text ?? ''}`;
+      if (target.id === detail.id) {
+        // The skill names itself: its own hard points (`blvl`) must be read somewhere
+        const self = new RegExp(`(?<![.\\w])blvl\\b|skill\\('${escape(target.id)}'\\.b?lvl\\)`, 'i');
+        const local = rows.filter((row) => row.key === detail.id || row.file === FILES.missiles);
+        if (local.some((row) => columnsOf(row).some((column) => self.test(row.row.str(column))))) continue;
+        add({
+          kind: 'dead-synergy',
+          ref: `self:${target.id}`,
+          says,
+          gives: `the tooltip names ${detail.name} itself, and no formula of the skill or its missiles reads its own hard points (blvl)`,
+          evidence: shown?.evidence ?? [],
+        });
+        continue;
+      }
       const reads = readsOf(rows, target.id);
       if (reads.length === 0) {
         add({
@@ -561,11 +584,11 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
         const value = result.values[check.value ?? 0] ?? 0;
         return { text: result.text, value: check.abs === true ? Math.abs(value) : value };
       };
-      const realAt = (level: number) => {
+      const realValue = (level: number) => {
         const text = columnRow.str(check.column);
-        const value = new CalcRun(source, check.row ?? record.id, state(level)).formula(text === '' ? '0' : text) / (check.scale ?? 1);
-        return check.abs === true ? Math.abs(value) : value;
+        return new CalcRun(source, check.row ?? record.id, state(level)).formula(text === '' ? '0' : text) / (check.scale ?? 1);
       };
+      const realAt = (level: number) => (check.abs === true ? Math.abs(realValue(level)) : realValue(level));
       const level = LEVELS.find((at) => Math.abs(shownAt(at).value - realAt(at)) > 0.051);
       if (level === undefined) continue;
       const constant = LEVELS.every((at) => shownAt(at).text === shownAt(1).text && realAt(at) === realAt(1));
@@ -574,7 +597,7 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
         kind: 'display-formula',
         ref: `line:${check.line}`,
         says: shownAt(level).text,
-        gives: `${constant ? '' : `at level ${String(level)} `}${check.label} ${show(realAt(level))}${check.unit === undefined ? '' : check.unit === '%' ? '%' : ` ${check.unit}`}`,
+        gives: `${constant ? '' : `at level ${String(level)} `}${check.label} ${withUnit(realValue(level), check.unit)}`,
         evidence: [
           ...slotCells(slot, descKey, desc, ['calca', 'calcb']),
           cell(FILES.skills, check.row ?? detail.id, columnRow, check.column),
@@ -622,17 +645,14 @@ export function runSkillTextChecks(input: SkillTextCheckInput): { notes: AutoSki
             evidence: [cell(row.file, row.key, row.row, column)],
           });
         if (row.file !== FILES.skills) continue;
-        const runText = (sub: string, context: SkillCalcContext) => {
-          const calcRun = new CalcRun(source, record.id, context);
-          const value = calcRun.formula(sub);
-          return { value, skills: [...calcRun.reads.skills], stats: [...calcRun.reads.stats] };
-        };
-        for (const gate of constantGates(node, runText, record))
+        const calcRow = source.skill(row.key);
+        if (calcRow === undefined) continue;
+        for (const gate of constantGates(node, calcRow, source))
           add({
             kind: 'no-op',
             ref: `gate:${row.key}:${column}`,
             says: `${row.key} ${column} = ${text}`,
-            gives: `${gate.text} is always ${gate.value === 0 ? 'off (0)' : String(gate.value)}, whatever the skills, levels and stats it reads`,
+            gives: `${gate.text} is always ${gate.value === 0 ? 'off (0)' : 'on'}, whatever the levels, hard points and stats it reads`,
             evidence: [cell(row.file, row.key, row.row, column)],
           });
       }
@@ -745,23 +765,183 @@ function truncatingDivisions(node: CalcNode): string[] {
 
 const COMPARISONS = new Set(['<', '>', '<=', '>=', '==', '!=']);
 
+/** A value range: what a formula can give over every level, hard points and stat */
+interface Range {
+  lo: number;
+  hi: number;
+  /** It depends on something that varies (level, hard points, another skill, a stat), not only on constants */
+  variable: boolean;
+}
+
+const ANY: Range = { lo: -Infinity, hi: Infinity, variable: true };
+const exact = (value: number): Range => ({ lo: value, hi: value, variable: false });
+const span = (values: readonly number[], variable: boolean): Range =>
+  values.some(Number.isNaN) ? ANY : { lo: Math.min(...values), hi: Math.max(...values), variable };
+const SKILL_CODES: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`clc${String(i + 1)}`, `calc${String(i + 1)}`])),
+  clc0: 'calc10',
+  ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`ast${String(i + 1)}`, `aurastatcalc${String(i + 1)}`])),
+  ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`pst${String(i + 1)}`, `passivecalc${String(i + 1)}`])),
+  ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`ps${String(i + 10)}`, `passivecalc${String(i + 10)}`])),
+  len: 'auralencalc',
+  rng: 'aurarangecalc',
+  pets: 'petmax',
+  skpt: 'skpoints',
+};
+const PARAM_PAIRS: Readonly<Record<string, readonly [number, number]>> = {
+  '12': [1, 2],
+  '34': [3, 4],
+  '56': [5, 6],
+  '78': [7, 8],
+  '91': [9, 10],
+  '21': [11, 12],
+  '43': [13, 14],
+  '65': [15, 16],
+  '87': [17, 18],
+  '92': [19, 20],
+};
+/** Recursion depth of calc reads in the range evaluation */
+const RANGE_DEPTH = 8;
+
 /**
- * Comparisons and ternary conditions of a skills.txt formula that have one value in every state although they read
- * skills, stats or calcs: Abyss's `(1+skill('Abyss Passive'.lvl)>0)` (`+` binds first: always 1), Maelstrom Cascade's
- * `clc6?…` on a calc that is 1 or 2 (a condition counts by its truth value). States: levels 1 / 20 / 110, the skills it
- * reads at 0 and 20 hard points (levels 0 / 1 / 20 for the ascendancy and control rows), the stats it reads at 0 and
- * 1000.
+ * The range a skills.txt formula can take over skill levels 1..110, every number of hard points and every stat (stats
+ * and other skills' calcs are unbounded): a sound over-approximation of the game's integer math. Codes and the
+ * skill() hard points / levels of other rows are bounded by their columns.
  */
-function constantGates(
-  node: CalcNode,
-  run: (text: string, context: SkillCalcContext) => { value: number; skills: string[]; stats: string[] },
-  record: Parameters<typeof defaultContext>[0]
-): { text: string; value: number }[] {
-  const candidates: { node: CalcNode; truth: boolean }[] = [];
+function rangeOf(node: CalcNode, row: SkillCalcRow, source: SkillCalcSource, depth = 0): Range {
+  const param = (n: number) => {
+    const value = row[n < 10 ? `Param${String(n)}` : `Param${String(n)}`];
+    return typeof value === 'number' ? value : 0;
+  };
+  const maxlvl = (target: SkillCalcRow | undefined) => {
+    const value = target?.maxlvl;
+    return typeof value === 'number' && value > 0 ? value : MEASURE_POINTS;
+  };
+  switch (node.kind) {
+    case 'num':
+      return exact(node.value);
+    case 'neg': {
+      const arg = rangeOf(node.arg, row, source, depth);
+      return { lo: -arg.hi, hi: -arg.lo, variable: arg.variable };
+    }
+    case 'code': {
+      const code = node.code.slice(0, 4);
+      // A skill another one reads while the character lacks it is evaluated at level 0 (the engine)
+      if (code === 'lvl') return { lo: 0, hi: MAX_LEVEL, variable: true };
+      if (code === 'ulvl') return { lo: 1, hi: MAX_LEVEL, variable: true };
+      if (code === 'blvl') return { lo: 0, hi: maxlvl(row), variable: true };
+      const par = /^(?:par|pa)(\d+)$/.exec(node.code);
+      if (par?.[1] !== undefined) return exact(param(Number(par[1])));
+      const pair = /^(ln|dm)(\d\d)$/.exec(code);
+      if (pair?.[2] !== undefined) {
+        const [p, q] = PARAM_PAIRS[pair[2]] ?? [0, 0];
+        const a = param(p);
+        const b = param(q);
+        return pair[1] === 'ln' ? span([a, a + (MAX_LEVEL - 1) * b], b !== 0) : span([a, b], a !== b);
+      }
+      const column = SKILL_CODES[code];
+      if (column === undefined || depth >= RANGE_DEPTH) return ANY;
+      const cellValue = row[column];
+      if (typeof cellValue === 'number') return exact(cellValue);
+      if (cellValue === undefined || cellValue === '') return exact(0);
+      return rangeOf(parseCalc(cellValue), row, source, depth + 1);
+    }
+    case 'bin': {
+      const left = rangeOf(node.left, row, source, depth);
+      const right = rangeOf(node.right, row, source, depth);
+      const variable = left.variable || right.variable;
+      const truth = (value: boolean | null): Range => (value === null ? { lo: 0, hi: 1, variable } : { ...exact(Number(value)), variable });
+      switch (node.op) {
+        case '+':
+          return span([left.lo + right.lo, left.hi + right.hi], variable);
+        case '-':
+          return span([left.lo - right.hi, left.hi - right.lo], variable);
+        case '*': {
+          if ((left.lo === 0 && left.hi === 0) || (right.lo === 0 && right.hi === 0)) return { ...exact(0), variable };
+          return span([left.lo * right.lo, left.lo * right.hi, left.hi * right.lo, left.hi * right.hi], variable);
+        }
+        case '/': {
+          if (right.lo <= 0 && right.hi >= 0) return { ...ANY, variable };
+          const quotients = [left.lo / right.lo, left.lo / right.hi, left.hi / right.lo, left.hi / right.hi];
+          return span([Math.trunc(Math.min(...quotients)), Math.trunc(Math.max(...quotients))], variable);
+        }
+        case '<':
+          return truth(left.hi < right.lo ? true : left.lo >= right.hi ? false : null);
+        case '>':
+          return truth(left.lo > right.hi ? true : left.hi <= right.lo ? false : null);
+        case '<=':
+          return truth(left.hi <= right.lo ? true : left.lo > right.hi ? false : null);
+        case '>=':
+          return truth(left.lo >= right.hi ? true : left.hi < right.lo ? false : null);
+        case '==':
+          return truth(
+            left.lo === left.hi && right.lo === right.hi && left.lo === right.lo
+              ? true
+              : left.hi < right.lo || left.lo > right.hi
+                ? false
+                : null
+          );
+        case '!=':
+          return truth(
+            left.lo === left.hi && right.lo === right.hi && left.lo === right.lo
+              ? false
+              : left.hi < right.lo || left.lo > right.hi
+                ? true
+                : null
+          );
+        default:
+          return left.variable || right.variable || !Number.isFinite(left.lo) ? ANY : exact(left.lo ** right.lo);
+      }
+    }
+    case 'ternary': {
+      const cond = rangeOf(node.cond, row, source, depth);
+      const then = rangeOf(node.then, row, source, depth);
+      const otherwise = rangeOf(node.else, row, source, depth);
+      if (cond.lo > 0 || cond.hi < 0) return { ...then, variable: then.variable || cond.variable };
+      if (cond.lo === 0 && cond.hi === 0) return { ...otherwise, variable: otherwise.variable || cond.variable };
+      return span([then.lo, then.hi, otherwise.lo, otherwise.hi], true);
+    }
+    case 'call': {
+      const args = node.args.map((arg) => rangeOf(arg, row, source, depth));
+      const variable = args.some((arg) => arg.variable);
+      if (node.name === 'min' || node.name === 'max') {
+        const pick = node.name === 'min' ? Math.min : Math.max;
+        return { lo: pick(...args.map((arg) => arg.lo)), hi: pick(...args.map((arg) => arg.hi)), variable };
+      }
+      const link = node.args[0]?.kind === 'link' ? node.args[0].link : undefined;
+      if (node.name === 'skill' && link !== undefined) {
+        const field = (link.fields[0] ?? '').toLowerCase();
+        if (field === 'blvl') return { lo: 0, hi: maxlvl(source.skill(link.name)), variable: true };
+        if (field === 'lvl') return { lo: 0, hi: MAX_LEVEL, variable: true };
+      }
+      return ANY;
+    }
+    default:
+      return ANY;
+  }
+}
+
+/**
+ * Comparisons and ternary conditions of a skills.txt formula whose truth value is the same for every level, hard
+ * points and stat although they read something that varies: Abyss's `(1+skill('Abyss Passive'.lvl)>0)` (`+` binds
+ * first: always 1), Maelstrom Cascade's `clc6?…` on a calc that is 1 or 2. Decided by value ranges (`rangeOf`), so a
+ * reported gate is constant for sure; the outermost one of a formula part is reported.
+ */
+function constantGates(node: CalcNode, row: SkillCalcRow, source: SkillCalcSource): { text: string; value: number }[] {
+  const out: { text: string; value: number }[] = [];
+  const check = (candidate: CalcNode): boolean => {
+    const range = rangeOf(candidate, row, source);
+    if (!range.variable) return false;
+    const on = range.lo > 0 || range.hi < 0;
+    const off = range.lo === 0 && range.hi === 0;
+    if (!on && !off) return false;
+    out.push({ text: formatCalc(candidate), value: off ? 0 : 1 });
+    return true;
+  };
   const walk = (current: CalcNode): void => {
     switch (current.kind) {
       case 'bin':
-        if (COMPARISONS.has(current.op)) candidates.push({ node: current, truth: false });
+        if (COMPARISONS.has(current.op) && check(current)) return;
         walk(current.left);
         walk(current.right);
         return;
@@ -769,7 +949,11 @@ function constantGates(
         walk(current.arg);
         return;
       case 'ternary':
-        if (current.cond.kind !== 'bin' || !COMPARISONS.has(current.cond.op)) candidates.push({ node: current.cond, truth: true });
+        if (!(current.cond.kind === 'bin' && COMPARISONS.has(current.cond.op)) && check(current.cond)) {
+          walk(current.then);
+          walk(current.else);
+          return;
+        }
         walk(current.cond);
         walk(current.then);
         walk(current.else);
@@ -782,38 +966,5 @@ function constantGates(
     }
   };
   walk(node);
-  const out: { text: string; value: number }[] = [];
-  for (const candidate of candidates) {
-    const text = formatCalc(candidate.node);
-    const first = run(text, defaultContext(record, { level: 20 }));
-    if (first.skills.length === 0 && first.stats.length === 0) continue;
-    const gate = (name: string) => /(Passive|Control)$/.test(name);
-    // The constants it compares with (and their neighbours) are probe values too: `stat('weaponmastery'.accr)==2`
-    const literals = [...text.matchAll(/(?<![a-z0-9'])(\d+)(?![a-z0-9'])/gi)].map(([, n]) => Number(n));
-    const probes = [...new Set([0, 1, MEASURE_POINTS, 1000, ...literals.flatMap((n) => [n - 1, n, n + 1])])].filter((n) => n >= 0);
-    const values = new Set<number>();
-    const add = (context: SkillCalcContext) => {
-      const value = run(text, context).value;
-      values.add(candidate.truth ? Number(value !== 0) : value);
-    };
-    for (const level of [1, 20, 110]) {
-      const base = defaultContext(record, { level });
-      add(base);
-      for (const probe of probes) {
-        const skills = (points: (name: string) => number | undefined) =>
-          Object.fromEntries(first.skills.flatMap((name) => (points(name) === undefined ? [] : [[name, points(name)]])));
-        const hard = skills((name) => (gate(name) ? undefined : Math.min(probe, MAX_LEVEL)));
-        const levels = skills((name) => Math.min(probe, MAX_LEVEL));
-        const stats = { ...base.stats, ...Object.fromEntries(first.stats.map((stat) => [stat, probe])) };
-        add({ ...base, skillHardPoints: hard, skillLevels: levels });
-        add({ ...base, stats });
-        add({ ...base, skillHardPoints: hard, skillLevels: levels, stats });
-        for (const stat of first.stats) add({ ...base, stats: { ...base.stats, [stat]: probe } });
-      }
-    }
-    if (values.size !== 1) continue;
-    const [value = 0] = values;
-    out.push({ text, value });
-  }
   return out;
 }
