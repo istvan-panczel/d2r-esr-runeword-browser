@@ -134,6 +134,11 @@ PageShell            one centred width + the title row
   `LIST_CARD_CLASS` (same file) is the card; a Materials group or a cube family is one card with a
   `LIST_CARD_HEADER_CLASS` header (title, count, links) and its sub-blocks (Gem, Rune…, a recipe shape) as
   `LIST_CARD_SUBHEAD_CLASS` bands above their rows; an Enhance outcome list is a card on its own.
+- **Detail side columns** (a fixed-size picker or grid on the left, the selected thing's details on the right) give
+  the fixed-size side about its natural width and the details the rest, never a fixed detail width: the skill trees
+  (`SkillTreesLayout`: `minmax(0,51rem)` / `minmax(0,56rem)` from `@8xl/page`, card `minmax(22rem,1fr)`) and the My
+  Character Gear tab (`minmax(32rem,2fr)` gear, `minmax(0,3fr)` item card). A detail card that can get very wide is its
+  own size container (`@container/skillcard`) and lays lists out in columns, keeping prose at `max-w-3xl`.
 - Screens that set their own frame: the home page (`max-w-5xl`), the guide note (`max-w-2xl`, `lg:max-w-7xl` in every
   mode: a reading column plus the graph aside), the guide overview (`max-w-2xl`, from `lg` the setting via
   `PAGE_WIDE_LG_CLASS`) and the build detail with the player sidebar (Standard: breaks out of the container to a 1920 px
