@@ -325,7 +325,7 @@
             "value": ""
           }
         ],
-        "question": "Q88"
+        "question": "Q87"
       }
     ],
     "Pyre Javelin": [
@@ -484,7 +484,7 @@
             "value": "m1en"
           }
         ],
-        "question": "Q86"
+        "question": "Q85"
       }
     ],
     "Dance of Death": [
@@ -1737,7 +1737,7 @@
             "value": "2+lvl/10+skill('Phantom Hatchets'.blvl)/10+(skill('Lumberjack Passive'.lvl)>0)*2"
           }
         ],
-        "question": "Q89"
+        "question": "Q88"
       }
     ],
     "Frenzy": [
@@ -2073,7 +2073,7 @@
             "value": "par2*clc2*clc3"
           }
         ],
-        "question": "Q88"
+        "question": "Q87"
       }
     ],
     "Maul": [
@@ -2108,7 +2108,7 @@
             "value": "par2*clc2*clc3"
           }
         ],
-        "question": "Q88"
+        "question": "Q87"
       }
     ],
     "Rabies": [
@@ -2235,7 +2235,7 @@
             "value": "clc1/clc6"
           }
         ],
-        "question": "Q87"
+        "question": "Q86"
       }
     ],
     "Shock Web": [
@@ -2373,7 +2373,7 @@
             "value": "m1eo*25*3*(mael+100)/25/256"
           }
         ],
-        "question": "Q90"
+        "question": "Q89"
       }
     ],
     "Death Sentry": [
@@ -2826,7 +2826,7 @@
             "value": "StrSkillManaCostPerSecond"
           }
         ],
-        "question": "Q87"
+        "question": "Q86"
       }
     ],
     "Hex Bane": [
@@ -3164,7 +3164,7 @@
             "value": "m1xm"
           }
         ],
-        "question": "Q91"
+        "question": "Q90"
       }
     ],
     "Sigil Death": [
@@ -3576,7 +3576,7 @@
             "value": "ast2"
           }
         ],
-        "question": "Q87"
+        "question": "Q86"
       }
     ],
     "Iron Salvo": [
@@ -3712,7 +3712,7 @@
             "value": "overseervolleylightbolt"
           }
         ],
-        "question": "Q92"
+        "question": "Q91"
       }
     ],
     "Permafrost Storm": [
