@@ -200,11 +200,11 @@ Counts (manifest, ESR 3.3.04): `skillDetails` 497, `skillDetailsItemSkills` 212 
 `skillDetailsBasic` 3, `skillDetailsMercenary` 2, `skillDetailsInternalNames` 6, `skillDetailsWithGrants` 485,
 `skillDetailsWithSynergies` 235, `skillComboBonuses` 65, `skillDetailsWithoutDescription` 112 (mostly item skills: ESR's
 surges, masteries, trophies; 63 get the skill information page's text, see below, 28 an `itemText`),
-`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 359 (the others are passives and proc-only skills without fixed facts), `skillDetailsModifiedBy` 138, `skillGrantItems` 1430, `skillGrants` 4454
+`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 357 (the others are passives and proc-only skills without fixed facts), `skillDetailsModifiedBy` 138, `skillGrantItems` 1430, `skillGrants` 4454
 (`skillGrantsSetBonus` 91, `skillGrantsAffix` 426, `skillGrantsCube` 552, `skillGrantsAscendancy` 27,
 `skillGrantsMercenary` 138, `skillGrantsPool` 36, `skillGrantsHidden` 5), `skillGrantsRandom` 21, `skillItemPowers` 402,
 `skillItemPowersRead` 56, `skillItemPowersUnexplained` 6, `skillIcons` 331. Before 2026-11-14: 468 skills, 1194 items,
-3170 grants. Size: 586,070 bytes, 85,435 bytes gzip -6 (559,042 / 83,056 before the facts, 2026-11-15; 430,397 /
+3170 grants. Size: 584,231 bytes, 85,256 bytes gzip -6 (559,042 / 83,056 before the facts, 2026-11-15; 430,397 /
 66,928 bytes before 2026-11-14: mostly the grants of the new kinds and the items list; not split: the peek index loads
 it once on idle, and a split would be a peek-only slice of id / name / cls / grantedBy).
 
@@ -398,7 +398,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   and the itemstatcost.txt rows their stat facts render with (see "Facts from the game files"). Their formulas are
   part of the row cut (`collectFormulaRefs`), the self-check and the formula warnings like the lines'.
 
-Size: 432,067 bytes, 58,363 bytes gzip -6 (419,151 / 56,860 before the facts, 2026-11-15; within the 450,000
+Size: 431,738 bytes, 58,323 bytes gzip -6 (419,151 / 56,860 before the facts, 2026-11-15; within the 450,000
 `bundleIntegrity` cap).
 
 A self-check at build time evaluates the shown lines again from the cut rows and warns
@@ -638,7 +638,6 @@ trap limit, faster cast rate), the same convention as every calculator line.
 | ------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | `speed`            | `anim`, `seqtrans`                                       | Speed: Cast rate (FCR) · Attack speed (IAS) [, throw / kick / sequence] · Cast rate (FCR), sequence · Special animation, with the official Frame Table link (`FRAME_TABLE_URL`) | 302    |
 | `weapon`           | `itypea1-3`, `etypea1-2` (not), `itypeb1-3` (other hand) | Weapon: Melee Weapon / Polearm or Knife · not Missile Potion; Other hand (types.json names)                                                                                     | 101    |
-| `range`            | `range`                                                  | Attacks with: A melee weapon (h2h) / A ranged weapon (rng) / A melee or ranged weapon (both), the Data Guide's meaning                                                          | 110    |
 | `inTown`           | `InTown`                                                 | Usable in town (an aura: Active in town): Yes / No                                                                                                                              | 344    |
 | `forms`            | `restrict`, `State1-3`, states.txt `restrict`            | Forms: Not in Werewolf, Werebear, Elemental Form (`human`, restrict 0) / Any form (1) / Only in Werebear (2) / Ends the form (3) / not while (4, see the plugins)               | 302    |
 | `button`           | `leftskill`, `rightskill`                                | Mouse button: Right only / Left only                                                                                                                                            | 5      |
@@ -649,16 +648,18 @@ trap limit, faster cast rate), the same convention as every calculator line.
 | `summon`           | `summon` → monstats.txt `NameStr` (not pettype `none`)   | Summons: Valkyrie                                                                                                                                                               | 31     |
 | `procTarget`       | `ItemTarget` 1-3 (with an ItemEffect or a proc grant)    | Items tab: "Item procs target: You (the caster)" (1) / A random location within a radius of 20 (2) / A random nearby corpse (3)                                                 | 42     |
 
-ESR 3.3.04, of 497 skills; 359 have at least one (the others: passives, and skills only item procs cast, have none
+ESR 3.3.04, of 497 skills; 357 have at least one (the others: passives, and skills only item procs cast, have none
 and say "No other fixed facts in skills.txt."). Left out on purpose:
 
-- **Passives**: speed, town, forms, range. **Auras**: speed and forms (restrict-state-block.toml: "Auras and passives
+- **Passives**: speed, town, forms. **Auras**: speed and forms (restrict-state-block.toml: "Auras and passives
   are never blocked: the game classifies them as an aura or a passive before it reads the restrict column").
 - **Skills only item procs cast** (class-less, every grant a chance to cast, `isProcOnly`): speed, town, button,
-  interrupt, weapon and range (whether an item-triggered cast checks them is not known), forms unless `ItemUseRestrict`
+  interrupt and weapon (whether an item-triggered cast checks them is not known), forms unless `ItemUseRestrict`
   = 1 (none sets it).
 - **Hireling copies** (`origin: 'mercenary'`): speed, town, forms, button, interrupt (a monster plays `monanim`; town
   and shapeshift are player rules).
+- skills.txt `range` (h2h / rng / both): the Data Guide says "requires a melee / ranged weapon", but traps, Conduit,
+  Kick, Find Treasure and the wereform attacks show it is not that in game (round-2 review 2026-11-15).
 - `ItemTarget` 0 / blank and 4 ("the attacker"): for an on-striking proc it reads as yourself. Bone Wall / Bone
   Prison's `summon` (pettype `none`, "an evil force" is a placeholder). Not `UseAttackRate` (it only updates the attack
   speed after the skill). A form is named by the skill whose `aurastate` the state is (wolf → Werewolf).
@@ -670,16 +671,16 @@ character level and "All levels":
 
 | Kind       | Columns                                                           | Unit                       | Shown as                                   | Facts / skills |
 | ---------- | ----------------------------------------------------------------- | -------------------------- | ------------------------------------------ | -------------- |
-| `stat`     | `aurastat1-6` / `aurastatcalc`, `passivestat1-14` / `passivecalc` | the stat's units, ValShift | the item text: "+60% to Fire Spell Damage" | 94 / 29        |
+| `stat`     | `aurastat1-6` / `aurastatcalc`, `passivestat1-14` / `passivecalc` | the stat's units, ValShift | the item text: "+60% to Fire Spell Damage" | 93 / 28        |
 | `cooldown` | `localdelay`                                                      | frames / 25 → s            | Cooldown: 1 s                              | 13 / 13        |
-| `pulse`    | `perdelay` of an active aura / periodic skill                     | frames / 25 → s            | Pulse interval: 0.4 s                      | 31 / 31        |
+| `pulse`    | `perdelay` of an active aura / periodic skill                     | frames / 25 → s            | Pulse interval: 0.4 s                      | 29 / 29        |
 | `summons`  | `petmax` (`pets`)                                                 | count                      | Summon limit: 1                            | 7 / 7          |
 | `sumskill` | `sumskill1-5` at `sumsk1-5calc`, on a skill with `summon`         | skill level                | Summon skill: Dodge, level 4               | 64 / 22        |
 
-ESR 3.3.04: 209 facts on 98 skills (28 of the 112 skills without tooltip lines: the masteries, the Headhunter buffs,
-the shrines, …), 46 stats in `factStats`. The record stores `{ kind, ca, stat?, name?, ulvl?, blvl?, check? }`; the key
+ESR 3.3.04: 206 facts on 95 skills (28 of the 112 skills without tooltip lines: the masteries, the Headhunter buffs,
+the shrines, …), 45 stats in `factStats`. The record stores `{ kind, ca, stat?, name?, ulvl?, blvl?, check? }`; the key
 is `fact<position>` (`factKey`). `localdelay`, `perdelay` and `sumsk1calc..sumsk5calc` are in `SKILL_FORMULA_COLUMNS`
-(formula columns without a calc code). Size: skillcalc.json 432,067 bytes, 58,363 gzip (the 450,000 cap holds again).
+(formula columns without a calc code). Size: skillcalc.json 431,738 bytes, 58,323 gzip (the 450,000 cap holds again).
 
 Which candidates are kept (`factCandidates` in skillFacts.ts, `keptFacts` in bundleSkillCalc.ts):
 
@@ -704,12 +705,13 @@ Which candidates are kept (`factCandidates` in skillFacts.ts, `keptFacts` in bun
   with a target state (`auratargetstate`) or of an offensive aura (srvdofunc 66 / 81, aura-zero-results.toml), not on a
   charge / stack skill (srvstfunc 56: Maul, Feral Rage), not of ESR's bookkeeping caster states `pierce` /
   `skilldamagestate` ("100% Chance to Pierce Enemies" for 1.4 s), not the reviewed uncertain ones (`UNCERTAIN`: Warm
-  Up's stacking buff, Cleansing, whose tooltip prints 100 minus the stat). Not the control and bookkeeping stats
+  Up's stacking buff, Cleansing, whose tooltip prints 100 minus the stat, Cyclone Armor's +1% mana regen from the
+  formula's non-enhanced branch, a stand-in). Not the control and bookkeeping stats
   (`*control*`, `exclusiveskill*`, `progressive_*`, `generictotalmultiplier`, `randomgenerator`,
   `skill_concentration`), a stat without a descfunc / string or with a descfunc that needs a param, nor the poison /
   bleed damage and length stats (per frame in 256ths). ValShift is applied, op 2 / 4 / 5 stats show per level.
 - **Pulse**: not of a passive aura (Wild Airs, Wyrm Wrap Chain Lightning: srvdofunc 124, what perdelay drives is
-  unclear). **Summon limit**: not the hydras' (SorDoHydra, srvdofunc 144, reads no petmax: the tooltip's "Max Hydras"),
+  unclear), not Consume's or Eldritch Blast's (Warlock skill functions the Data Guide does not describe; `UNCERTAIN`). **Summon limit**: not the hydras' (SorDoHydra, srvdofunc 144, reads no petmax: the tooltip's "Max Hydras"),
   not a proc's or Bloodraven Charge Raven's (250, a technical cap). **Summon skill**: only on a skill with `summon`
   (Consume, Hex Purge, Hex Siphon, Sigil Death cast subskills), only by a display name (no `sentry lightning`,
   `HydraMissile`).
@@ -906,8 +908,10 @@ skill information page, else the granting item's text, `itemText`; `firstSentenc
 vary (`PEEK_VALUES`, as in "Granted by": mana left out, no synergies, character level 110; a skill whose tooltip has
 none falls back to its per-level facts: Fire Mastery "+60% to Fire Spell Damage"; a proc without either, such as Fire
 Surge, shows no value) and "Open in Skills →". The sentence skips a heading line ("Charge-up Skill", "Finishing
-Move": no full stop, three words at most) and joins an item text's lines like the description (a line in lower case
-continues the one above, any other starts a new sentence). A channelled skill's mana reads "Mana 9 per second at
+Move": no full stop, three words at most) and joins an item text's lines (`itemTextParagraphs`: a line continues onto
+the next when the next starts in lower case or when it ends in a number or %, "Each Stack of Underworld Empowerment
+grants 5%" / "Poison, Magic …"; any other line starts a new sentence, so "… when you pick them up" / "This effect
+stacks …" do not run together). A headline text shows once (Valkyrie's tooltip has its Defense line twice). A channelled skill's mana reads "Mana 9 per second at
 L20". No combo bonus (owner decision). Owner 2026-11-14: "richer
 but compact". A click (or a second tap on the same name) opens `/skills?skill=<id>&lvl=<N>` (`lvl` omitted at 20). The
 values are picked like "Granted by"'s (`headlineKeys`: damage lines first).
