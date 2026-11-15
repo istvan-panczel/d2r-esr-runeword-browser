@@ -398,7 +398,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   and the itemstatcost.txt rows their stat facts render with (see "Facts from the game files"). Their formulas are
   part of the row cut (`collectFormulaRefs`), the self-check and the formula warnings like the lines'.
 
-Size: 439,887 bytes, 59,655 bytes gzip -6 (419,151 / 56,860 before the facts, 2026-11-15; within the 450,000
+Size: 432,067 bytes, 58,363 bytes gzip -6 (419,151 / 56,860 before the facts, 2026-11-15; within the 450,000
 `bundleIntegrity` cap).
 
 A self-check at build time evaluates the shown lines again from the cut rows and warns
@@ -674,12 +674,12 @@ character level and "All levels":
 | `cooldown` | `localdelay`                                                      | frames / 25 → s            | Cooldown: 1 s                              | 13 / 13        |
 | `pulse`    | `perdelay` of an active aura / periodic skill                     | frames / 25 → s            | Pulse interval: 0.4 s                      | 31 / 31        |
 | `summons`  | `petmax` (`pets`)                                                 | count                      | Summon limit: 1                            | 7 / 7          |
-| `sumskill` | `sumskill1-5` at `sumsk1-5calc`, on a skill with `summon`         | skill level                | Summon skill: Dodge, level 4               | 65 / 22        |
+| `sumskill` | `sumskill1-5` at `sumsk1-5calc`, on a skill with `summon`         | skill level                | Summon skill: Dodge, level 4               | 64 / 22        |
 
-ESR 3.3.04: 210 facts on 98 skills (28 of the 112 skills without tooltip lines: the masteries, the Headhunter buffs,
+ESR 3.3.04: 209 facts on 98 skills (28 of the 112 skills without tooltip lines: the masteries, the Headhunter buffs,
 the shrines, …), 46 stats in `factStats`. The record stores `{ kind, ca, stat?, name?, ulvl?, blvl?, check? }`; the key
 is `fact<position>` (`factKey`). `localdelay`, `perdelay` and `sumsk1calc..sumsk5calc` are in `SKILL_FORMULA_COLUMNS`
-(formula columns without a calc code). Size: skillcalc.json 439,887 bytes, 59,655 gzip (the 450,000 cap holds again).
+(formula columns without a calc code). Size: skillcalc.json 432,067 bytes, 58,363 gzip (the 450,000 cap holds again).
 
 Which candidates are kept (`factCandidates` in skillFacts.ts, `keptFacts` in bundleSkillCalc.ts):
 
