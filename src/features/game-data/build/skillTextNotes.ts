@@ -551,6 +551,8 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q82',
+    // The calculator hides the line (descmissile m1en): what the game prints for the missing missile is not proven
+    card: false,
   },
   {
     skill: 'Spearstorm',

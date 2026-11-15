@@ -338,8 +338,8 @@ and a `quote` (a substring of one line of the skill's skilldesc strings or info 
 notes, `docs/unique_*.htm`). The builder leaves out a note whose cells or quote changed, with a `skillnotes:` warning.
 `SKILL_NOTE_QUESTIONS` holds the questions (`Q01`…; a question can cover several notes).
 
-ESR 3.3.04 (manifest `skillNotes*`): 57 card notes on 46 skills; automatic 25 (dead-synergy 11, synergy-value 4,
-display-formula 4, combo-chance 1, no-op 5), curated 32; 80 question-only items; 88 questions.
+ESR 3.3.04 (manifest `skillNotes*`): 56 card notes on 46 skills; automatic 25 (dead-synergy 11, synergy-value 4,
+display-formula 4, combo-chance 1, no-op 5), curated 31; 81 question-only items; 88 questions.
 
 **Card**: `components/SkillTextNotes.tsx` (one line in `SkillDetailCard`, under the combo bonuses, above the tabs; not
 in the peek): a dashed box "Tooltip vs game files", per note "The tooltip says “X”; the game files give Y" with two
