@@ -5,7 +5,7 @@
         "kind": "rule",
         "source": "curated",
         "says": "Extra cosmic shards per 15 levels, up to level 60",
-        "gives": "shards = (24 / calc4) × 2 with calc4 = max(2, 6 − lvl/15): 8 at levels 1–29, 12 at 30, 16 at 45, 24 at 60, and no extra shard at level 15",
+        "gives": "the tooltip's shard line, (24 / calc4) × 2 with calc4 = max(2, 6 − lvl/15): 8 at levels 1–29, 12 at 30, 16 at 45, 24 at 60, and no extra shard at level 15",
         "evidence": [
           {
             "file": "skills.txt",
@@ -33,8 +33,8 @@
       {
         "kind": "display-formula",
         "source": "curated",
-        "says": "Defense (twice)",
-        "gives": "pst2 as \"Defense\" on both descline1 and descline4 (3.3 changed descline1 from StrSkill21 / pst1), and pst3 = curse_resistance in the hidden \"Damage\" line 5",
+        "says": "Defense: N",
+        "gives": "pst2 on both descline1 and descline4, so the tooltip shows the Defense line twice, and pst3 = curse_resistance in the hidden \"Damage\" line 5",
         "evidence": [
           {
             "file": "skilldesc.txt",
@@ -278,7 +278,7 @@
         "source": "auto",
         "kind": "no-op",
         "says": "Hailstorm calc5 = clc6?(16/10):1",
-        "gives": "1 for 16/10, a division of two constants in the game's integer math",
+        "gives": "1 for 16/10, a division of two constants in the game's integer math, so the combo's area factor (calc5, which aurarangecalc multiplies by) stays 1: the combo never enlarges the area",
         "evidence": [
           {
             "file": "skills.txt",
@@ -318,7 +318,7 @@
         "source": "auto",
         "kind": "no-op",
         "says": "Maelstrom Cascade calc4 = clc6?1:4",
-        "gives": "a condition that is always on whatever the levels, hard points and stats it reads: clc6",
+        "gives": "a condition that is always on whatever the levels, hard points and stats it reads: clc6, so calc4 is 1 whether the combo triggers or not (calc6 is 1 or 2, never 0)",
         "evidence": [
           {
             "file": "skills.txt",
@@ -572,41 +572,12 @@
         "question": "Q05"
       }
     ],
-    "Smite": [
-      {
-        "source": "auto",
-        "kind": "display-formula",
-        "says": "Life Regen while Smiting: +10%",
-        "gives": "5% as the life regeneration in % of life per second with 20 points in Vigor (aurastatcalc3)",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "smite",
-            "column": "desccalca5",
-            "value": "skill('Vigor'.blvl)/2"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "smite",
-            "column": "desccalcb5",
-            "value": ""
-          },
-          {
-            "file": "skills.txt",
-            "row": "Smite",
-            "column": "aurastatcalc3",
-            "value": "stat('maxhp'.accr)*skill('Vigor'.blvl)/10000"
-          }
-        ],
-        "question": "Q15"
-      }
-    ],
     "Blessed Hammer": [
       {
         "kind": "rule",
         "source": "curated",
         "says": "One extra hammer per 15 levels",
-        "gives": "one extra hammer per 20 levels: the hammer count is calc1 = 1 + lvl/20 (\"Up to 1 hammers\" until level 19)",
+        "gives": "the tooltip's hammer line, calc1 = 1 + lvl/20: one extra hammer per 20 levels (\"Up to 1 hammers\" until level 19)",
         "evidence": [
           {
             "file": "skilldesc.txt",
@@ -864,7 +835,7 @@
         "source": "auto",
         "kind": "no-op",
         "says": "Shuriken Trap calc4 = (clc2<=3)?(12-3*clc3):(8-clc3)",
-        "gives": "a condition that is always off (0) whatever the levels, hard points and stats it reads: (clc2 <= 3)",
+        "gives": "a condition that is always off (0) whatever the levels, hard points and stats it reads: (clc2 <= 3), so calc4 always takes 8 − clc3 (clc2 is the cooldown, at least 25 frames): the 12 − 3·clc3 branch is never used",
         "evidence": [
           {
             "file": "skills.txt",
@@ -879,7 +850,7 @@
         "kind": "stale",
         "source": "curated",
         "says": "Ricochet Receives Bonuses From:",
-        "gives": "Ricochet's name in the header of Shuriken Trap's tooltip (dsc3textb1 = Skillname393, copied from the shuriken row)",
+        "gives": "Ricochet's name in the header of Shuriken Trap's tooltip (dsc3textb1 = Skillname393)",
         "evidence": [
           {
             "file": "skilldesc.txt",
@@ -894,7 +865,7 @@
         "kind": "stale",
         "source": "curated",
         "says": "The trap releases an additional wave of shurikens",
-        "gives": "a combo that changes 16/clc4, which 3.3 labels \"Max shurikens\"; \"Shuriken waves\" is calc1 = 5 + lvl/2 and does not read the combo (3.2.24 had the labels the other way round)",
+        "gives": "a combo that changes 16/clc4, which the tooltip labels \"Max shurikens\"; \"Shuriken waves\" is calc1 = 5 + lvl/2 and does not read the combo",
         "evidence": [
           {
             "file": "skilldesc.txt",
@@ -993,35 +964,6 @@
         "question": "Q08"
       }
     ],
-    "Summon Goatman": [
-      {
-        "kind": "rule",
-        "source": "curated",
-        "says": "Uses Cleave and Frenzy. Gains Berserk at level 10",
-        "gives": "Frenzy Goat only from skill level 5 (sumsk3calc = (lvl<5)?0:(lvl/2)); Berserk at 10 matches",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Summon Goatman",
-            "column": "sumskill3",
-            "value": "Frenzy Goat"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Summon Goatman",
-            "column": "sumsk3calc",
-            "value": "(lvl<5)?0:(lvl/2)"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Summon Goatman",
-            "column": "sumsk1calc",
-            "value": "(lvl<10)?0:(lvl/2)"
-          }
-        ],
-        "question": "Q63"
-      }
-    ],
     "Bind Demon": [
       {
         "source": "auto",
@@ -1055,7 +997,7 @@
       {
         "source": "auto",
         "kind": "display-formula",
-        "says": "Eldritch Attack Skills Physical\nto Magic Conversion: 101%",
+        "says": "Eldritch Attack Skills Physical to Magic Conversion: 101%",
         "gives": "100% as the conversion with its cap of 100 (calc2), at level 51",
         "evidence": [
           {
@@ -1205,7 +1147,7 @@
         "source": "auto",
         "kind": "no-op",
         "says": "Abyss calc4 = (1+skill('Abyss Passive'.lvl)>0)*2",
-        "gives": "a condition that is always on whatever the levels, hard points and stats it reads: ((1 + skill('Abyss Passive'.lvl)) > 0)",
+        "gives": "a condition that is always on whatever the levels, hard points and stats it reads: ((1 + skill('Abyss Passive'.lvl)) > 0), so calc4 is always 2, with or without Abyss Passive: the ×5 collapse damage (EDmgSymPerCalc) and the ×2 radius the ascendancy should add apply to every Abyss",
         "evidence": [
           {
             "file": "skills.txt",
@@ -1222,7 +1164,7 @@
         "kind": "rule",
         "source": "curated",
         "says": "Extra hit every 10 levels, up to level 40",
-        "gives": "2 / 3 / 4 / 5 hits at levels 1 / 10 / 20 / 30, then 10 at 40+ (hits = 9/clc4 + 1 with calc4 = max(1, 5 − lvl/10))",
+        "gives": "the tooltip's hits line, 9/clc4 + 1 with calc4 = max(1, 5 − lvl/10): 2 / 3 / 4 / 5 hits at levels 1 / 10 / 20 / 30, then 10 at 40+",
         "evidence": [
           {
             "file": "skills.txt",
@@ -1298,6 +1240,18 @@
             "row": "Energy Shield",
             "column": "calc5",
             "value": "max(20,(70-clc4/10))"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Energy Shield Aura",
+            "column": "Param3",
+            "value": ""
+          },
+          {
+            "file": "skills.txt",
+            "row": "Energy Shield Aura",
+            "column": "Param4",
+            "value": ""
           }
         ],
         "question": "Q73"
@@ -1308,7 +1262,7 @@
         "kind": "rule",
         "source": "curated",
         "says": "One extra hit per 15 levels",
-        "gives": "one extra hit per 5 levels (calc1 = 3 + lvl/5 + Feral Rage blvl/10; the skill's own \"%d hits\" line follows it); Primal Savagery only in ToHitCalc",
+        "gives": "the skill's own \"%d hits\" line, calc1 = 3 + lvl/5 + Feral Rage blvl/10: one extra hit per 5 levels; Primal Savagery is read only by ToHitCalc",
         "evidence": [
           {
             "file": "skills.txt",
@@ -1331,7 +1285,7 @@
         "source": "auto",
         "kind": "no-op",
         "says": "Maelstrom Cascade Proc calc4 = clc6?1:4",
-        "gives": "a condition that is always on whatever the levels, hard points and stats it reads: clc6",
+        "gives": "a condition that is always on whatever the levels, hard points and stats it reads: clc6, so calc4 is 1 whether the combo triggers or not (calc6 is 1 or 2, never 0)",
         "evidence": [
           {
             "file": "skills.txt",
@@ -1369,7 +1323,7 @@
         "kind": "rule",
         "source": "curated",
         "says": "One additional branch every 25 levels",
-        "gives": "1 branch at levels 1–6, 2 at 7–13, 4 at 14–27, 8 from 28 (branches = 8/clc4 with calc4 = max(1, 8/(1+lvl/7))); \"100%%\" is printed literally in a description",
+        "gives": "the tooltip's branch line, 8/clc4 with calc4 = max(1, 8/(1+lvl/7)): 1 branch at levels 1–6, 2 at 7–13, 4 at 14–27, 8 from 28",
         "evidence": [
           {
             "file": "skills.txt",
@@ -1408,7 +1362,7 @@
       {
         "kind": "display-formula",
         "source": "curated",
-        "says": "Cooldown (dsc2 line 2)",
+        "says": "Cooldown: N seconds",
         "gives": "calc6, which is blank (0; hidden here), in the Cooldown line, while localdelay gives a 5-second cooldown",
         "evidence": [
           {

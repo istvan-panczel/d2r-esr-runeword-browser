@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-15T00:49:03.869Z",
+  "generatedAt": "2026-11-15T01:01:13.712Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -59,8 +59,8 @@
       "bytes": 419151
     },
     "skillnotes": {
-      "hash": "66e17f76ba8eb8670353ee4b9eda7f344dde2bdded81be600acf18440742dc31",
-      "bytes": 47226
+      "hash": "776f0df2ad484d30e358802b56c14d7a6fda808778908110a4499346279b5938",
+      "bytes": 46308
     },
     "crafting": {
       "hash": "1529acb4ff871f73df52abbd842d3f1e9dc840aff5c399c789f3b622321a1f7f",
@@ -260,17 +260,17 @@
     "skillCalcItemEffect": 352,
     "skillCalcRows": 557,
     "skillCalcMissiles": 33,
-    "skillNotes": 59,
-    "skillNotesAuto": 26,
+    "skillNotes": 57,
+    "skillNotesAuto": 25,
     "skillNotesAutoDeadSynergy": 11,
     "skillNotesAutoUnit": 0,
     "skillNotesAutoSynergyValue": 4,
-    "skillNotesAutoDisplayFormula": 5,
+    "skillNotesAutoDisplayFormula": 4,
     "skillNotesAutoComboChance": 1,
     "skillNotesAutoNoOp": 5,
-    "skillNotesCurated": 33,
-    "skillNotesQuestionOnly": 78,
-    "skillNotesSkills": 48,
+    "skillNotesCurated": 32,
+    "skillNotesQuestionOnly": 80,
+    "skillNotesSkills": 46,
     "skillNoteQuestions": 88,
     "skillIcons": 331,
     "craftingForgings": 84,
