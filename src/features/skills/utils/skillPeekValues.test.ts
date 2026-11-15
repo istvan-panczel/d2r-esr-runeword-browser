@@ -70,22 +70,22 @@ describe('the peek content (richer but compact)', () => {
       'Radius: 5.3 yards',
       'Enemy Fire Resist: -20%',
     ]);
-    expect(peek({ id: 'Warm Up', kind: 'chance', level: [20, 20] }, 20)).toHaveLength(4);
+    expect(peek({ id: 'Battle Orders', kind: 'chance', level: [10, 10] }, 10)).toHaveLength(4);
   });
 
-  it('falls back to the per-level facts for a skill without tooltip lines', () => {
+  it('falls back to the per-level facts for a skill without tooltip lines, nothing uncertain', () => {
     expect(peek({ id: 'Fire Mastery', kind: 'plus', level: [20, 20] }, 20)).toEqual(['+60% to Fire Spell Damage']);
-    const record = calc.record('Fire Surge');
-    if (record === undefined) throw new Error('no Fire Surge');
-    const [surge] = peekHeadlines(record, calc, 20, 0);
-    expect(surge?.text).toBe('Fire Damage: 440-640');
-    expect(surge?.check).toMatch(/^Approximate/);
+    // The approximate damage facts are gone: the proc's peek shows no value
+    expect(peek({ id: 'Fire Surge', kind: 'chance', level: [20, 20] }, 20)).toEqual([]);
   });
 
-  it("reads the mana cost from the calculator's Mana Cost line", () => {
+  it("reads the mana cost from the calculator's Mana Cost line, per second for a channelled skill", () => {
     const record = calc.record('Fire Ball');
     if (record === undefined) throw new Error('no Fire Ball');
-    expect(peekMana(record, calc, 20, undefined)).toBe(14.5);
+    expect(peekMana(record, calc, 20, undefined)).toEqual({ value: 14.5, perSecond: false });
+    const bind = calc.record('Bind Demon');
+    if (bind === undefined) throw new Error('no Bind Demon');
+    expect(peekMana(bind, calc, 20, undefined)).toEqual({ value: 9, perSecond: true });
     const mastery = calc.record('Fire Mastery');
     if (mastery === undefined) throw new Error('no Fire Mastery');
     expect(peekMana(mastery, calc, 20, undefined)).toBeNull();
@@ -98,5 +98,13 @@ describe('the peek content (richer but compact)', () => {
       'Blizzard Cannon is a special attack that launches a fast missile which deals 150% weapon damage as Cold Damage and can hit for multiple times.'
     );
     expect(peekSentence(detail('Fire Mastery'))).toBeNull();
+  });
+
+  it('skips a heading line and keeps item text lines apart', () => {
+    // "Charge-up Skill" is the description's first line
+    expect(peekSentence(detail('Fists of Fire'))).not.toBe('Charge-up Skill');
+    expect(peekSentence(detail('Celestial Empowerment'))).toBe(
+      "You have a small chance to summon Light's Fiery Beacons on the battlefield on hitting an enemy that grant 15% Total Physical Attack Damage and 15% Maximum Life when you pick them up"
+    );
   });
 });

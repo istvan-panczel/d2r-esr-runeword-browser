@@ -29,19 +29,18 @@ export const SPEED_SHORT: Readonly<Record<SkillSpeed, string>> = {
   sequence: 'Sequence',
 };
 
-/** skills.txt ItemTarget as the Data Guide describes it */
+/** skills.txt ItemTarget as the Data Guide describes it (only the codes whose meaning is unambiguous are in the bundle) */
 export const PROC_TARGETS: Readonly<Record<NonNullable<SkillFacts['procTarget']>, string>> = {
-  0: 'The attacker',
-  1: 'The caster',
-  2: 'A random spot within a radius of 20',
+  1: 'You (the caster)',
+  2: 'A random location within a radius of 20',
   3: 'A random nearby corpse',
-  4: "The attacker, else a previous attacker or that attacker's spot",
 };
 
+/** skills.txt range as the Data Guide describes it: the weapon the skill needs */
 const RANGE_LABELS: Readonly<Record<NonNullable<SkillFacts['range']>, string>> = {
-  melee: 'Melee',
-  ranged: 'Ranged',
-  both: 'Melee or ranged',
+  melee: 'A melee weapon',
+  ranged: 'A ranged weapon',
+  both: 'A melee or ranged weapon',
 };
 
 function formsText(forms: SkillForms, restricted: readonly string[]): string {
@@ -72,7 +71,7 @@ export function factRows(skill: Pick<SkillDetail, 'facts' | 'type'>, restrictedF
     rows.push({ label: 'Weapon', value: parts.join(' · ') });
     if (other !== undefined) rows.push({ label: 'Other hand', value: other.join(' or ') });
   }
-  if (facts.range !== undefined) rows.push({ label: 'Range', value: RANGE_LABELS[facts.range] });
+  if (facts.range !== undefined) rows.push({ label: 'Attacks with', value: RANGE_LABELS[facts.range] });
   if (facts.inTown !== undefined)
     rows.push({ label: skill.type === 'aura' ? 'Active in town' : 'Usable in town', value: yes(facts.inTown) });
   if (facts.forms !== undefined) rows.push({ label: 'Forms', value: formsText(facts.forms, restrictedForms) });
@@ -86,6 +85,12 @@ export function factRows(skill: Pick<SkillDetail, 'facts' | 'type'>, restrictedF
   return rows;
 }
 
+/** A mana cost: per cast, or per second (a channelled skill: "Mana Cost: 9 per second") */
+export interface PeekMana {
+  readonly value: number;
+  readonly perSecond: boolean;
+}
+
 /** One decimal at most (14.5, 5) */
 function oneDecimal(value: number): number {
   return Math.round(value * 10) / 10;
@@ -95,10 +100,10 @@ function oneDecimal(value: number): number {
  * The skill's mana cost at a level from skilldetails.json `mana` ([cost at level 1, per extra level]); null without a
  * cost. The calculator's "Mana Cost" line wins where it is shown (it also applies the calc-modified costs).
  */
-export function manaAtLevel(mana: SkillDetail['mana'], level: number): number | null {
+export function manaAtLevel(mana: SkillDetail['mana'], level: number): PeekMana | null {
   if (mana === undefined) return null;
   const [base, perLevel] = mana;
-  return oneDecimal(base + (Math.max(1, level) - 1) * perLevel);
+  return { value: oneDecimal(base + (Math.max(1, level) - 1) * perLevel), perSecond: false };
 }
 
 /**
@@ -107,14 +112,16 @@ export function manaAtLevel(mana: SkillDetail['mana'], level: number): number | 
  */
 export function peekFactsLine(
   skill: Pick<SkillDetail, 'element' | 'facts' | 'type'>,
-  options: { readonly level: number; readonly mana: number | null; readonly proc: boolean }
+  options: { readonly level: number; readonly mana: PeekMana | null; readonly proc: boolean }
 ): string {
   const speed = skill.facts?.speed;
   return [
     skill.element ?? null,
     skill.type === 'aura' ? 'Aura' : skill.type === 'passive' ? 'Passive' : null,
     speed === undefined || options.proc ? null : SPEED_SHORT[speed],
-    options.mana === null || options.proc ? null : `Mana ${String(options.mana)} at L${String(options.level)}`,
+    options.mana === null || options.proc
+      ? null
+      : `Mana ${String(options.mana.value)}${options.mana.perSecond ? ' per second' : ''} at L${String(options.level)}`,
   ]
     .filter((part) => part !== null)
     .join(' · ');

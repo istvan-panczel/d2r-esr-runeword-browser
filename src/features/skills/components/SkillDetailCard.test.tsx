@@ -96,7 +96,8 @@ describe('SkillDetailCard with the committed bundles', () => {
   });
 
   it('lists the fixed facts from the game files first in About, and the proc target in Items', () => {
-    expect(render('Fire Ball')).toContain('Item procs target:');
+    expect(render('Teleport')).toContain('Item procs target: A random location within a radius of 20');
+    render('Fire Ball');
     const about = [...container.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === 'About');
     act(() => {
       about?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));

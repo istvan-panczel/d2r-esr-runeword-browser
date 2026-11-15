@@ -30,14 +30,15 @@ function facts(id: string, levels: readonly number[], options: Omit<SkillCalcOpt
 }
 
 describe('the fixed facts (skilldetails.json `facts`)', () => {
-  it('every skill has a facts entry or is a passive whose tooltip shows everything', () => {
-    for (const entry of details.skills) if (entry.facts === undefined) expect(entry.type, entry.id).toBe('passive');
+  it('lists the forms a human skill is not usable in', () => {
     expect(restricted).toEqual(['Werewolf', 'Werebear', 'Elemental Form']);
   });
 
-  it('Fire Ball: cast rate, not in town, not shapeshifted, procs target the attacker', () => {
+  it('Fire Ball: cast rate, not in town, not shapeshifted; no ambiguous proc target', () => {
     expect(rows('Fire Ball')).toEqual(['Speed: Cast rate (FCR)', 'Usable in town: No', 'Forms: Not in Werewolf, Werebear, Elemental Form']);
-    expect(skill('Fire Ball').facts?.procTarget).toBe(4);
+    // ItemTarget 4 ("the attacker") reads as yourself for an on-striking proc: left out
+    expect(skill('Fire Ball').facts?.procTarget).toBeUndefined();
+    expect(skill('Teleport').facts?.procTarget).toBe(2);
   });
 
   it('Whirlwind: an attack speed sequence with a melee weapon that hits do not interrupt', () => {
@@ -60,8 +61,9 @@ describe('the fixed facts (skilldetails.json `facts`)', () => {
     ]);
   });
 
-  it('Fanaticism: an aura active in town in any form, no speed', () => {
-    expect(rows('Fanaticism')).toEqual(['Active in town: Yes', 'Forms: Any form']);
+  it('auras: active in town, no forms (restrict-state-block.toml: auras and passives are never blocked)', () => {
+    expect(rows('Fanaticism')).toEqual(['Active in town: Yes']);
+    expect(rows('Holy Shock')).toEqual(['Active in town: Yes']);
   });
 
   it('Fire Mastery: a passive without fixed facts', () => {
@@ -71,20 +73,22 @@ describe('the fixed facts (skilldetails.json `facts`)', () => {
   it('the new entries: basic, mercenary copy, set proc, ascendancy tier 5, item proc', () => {
     expect(rows('Kick')).toEqual([
       'Speed: Attack speed (IAS), kick',
-      'Range: Melee',
+      'Attacks with: A melee weapon',
       'Usable in town: No',
       'Forms: Any form',
       'Interrupted by hits: No',
       '+All Skills: Not raised',
     ]);
-    expect(rows('Conduit Hireling')).toContain('Speed: Cast rate (FCR), sequence');
-    // Only item procs cast these: no speed, town or button rules, and no forms (procs follow restrict only with
-    // ItemUseRestrict 1: Data Guide, restrict-state-block.toml)
-    expect(rows('Judgement Proc')).toEqual(['Weapon: Melee Weapon', 'Range: Melee']);
-    expect(rows('Annihilation')).toEqual(['Weapon: Missile Weapon', 'Range: Ranged']);
-    expect(rows('Fire Surge')).toEqual(['Range: Melee']);
+    // A hireling plays monanim, and town / shapeshift rules are the player's
+    expect(rows('Conduit Hireling')).toEqual(['Attacks with: A ranged weapon']);
+    // Only item procs cast these: whether such a cast checks the weapon, the town or the forms is not known
+    expect(rows('Judgement Proc')).toEqual([]);
+    expect(rows('Annihilation')).toEqual([]);
+    expect(rows('Fire Surge')).toEqual([]);
     expect(rows('Maul')).toContain('Forms: Only in Werebear');
     expect(rows('Bind Demon')).toContain('Mouse button: Right only');
+    // Bone Wall's pettype none "an evil force" is a placeholder, no summon
+    expect(skill('Bone Wall').facts?.summon).toBeUndefined();
   });
 });
 
@@ -92,26 +96,18 @@ describe("ESR's loader plugins", () => {
   it('weapon-block-rules decides the weapons of Weapon Block: no Hand to Hand weapon fact', () => {
     expect(skill('Weapon Block').facts?.weapon).toBeUndefined();
   });
-
-  it('a srvstfunc 39 skill lasts calc2, an offensive aura (srvdofunc 66) sets its stats on the targets', () => {
-    expect(facts('Zeal', [20])).toContainEqual(['Effect duration: 15 s']);
-    const zeal = calc.record('Zeal');
-    expect(zeal?.facts?.find((fact) => fact.kind === 'duration')?.from).toBe('calc2');
-    expect(facts('Cold Pierce Aura', [20])).toContainEqual(['Target: Cold Resist -20%']);
-  });
 });
 
 describe('the per-level facts (skillcalc.json `facts`)', () => {
   const levels = [1, 20, 110];
 
-  it('Fire Ball: the state duration, not the radius or resist the tooltip shows', () => {
-    expect(facts('Fire Ball', levels)).toEqual([['Effect duration: 2 s', 'Effect duration: 2.2 s', 'Effect duration: 2.9 s']]);
-    const record = calc.record('Fire Ball');
-    if (record === undefined) throw new Error('no Fire Ball');
-    expect(factResults(record, calc, { level: 20 })[0]?.check).toMatch(/auralencalc/);
+  it('only the certain kinds are left', () => {
+    const kinds = new Set(calc.bundle.skills.flatMap((record) => (record.facts ?? []).map((fact) => fact.kind)));
+    expect([...kinds].sort()).toEqual(['cooldown', 'pulse', 'stat', 'summons', 'sumskill']);
   });
 
-  it('Whirlwind: no control stats and nothing the tooltip shows', () => {
+  it('Fire Ball and Whirlwind: nothing the tooltip does not show', () => {
+    expect(facts('Fire Ball', levels)).toEqual([]);
     expect(facts('Whirlwind', levels)).toEqual([]);
   });
 
@@ -132,8 +128,10 @@ describe('the per-level facts (skillcalc.json `facts`)', () => {
     ]);
   });
 
-  it('Fanaticism: the pulse; radius and aura stats are in the tooltip', () => {
+  it('Fanaticism: the pulse; the pulses the tooltip shows ("Ticks every") are left out', () => {
     expect(facts('Fanaticism', levels)).toEqual([['Pulse interval: 0.4 s', 'Pulse interval: 0.4 s', 'Pulse interval: 0.4 s']]);
+    expect(facts('Holy Fire', levels)).toEqual([]);
+    expect(facts('Righteous Fire', levels)).toEqual([]);
   });
 
   it('Fire Mastery: its stat with the official text', () => {
@@ -142,27 +140,31 @@ describe('the per-level facts (skillcalc.json `facts`)', () => {
     ]);
   });
 
-  it('the cooldowns the tooltip does not show', () => {
+  it('the cooldowns the tooltip does not show (a bare character: item cooldown stats at 0)', () => {
     expect(facts('Werewolf', [20])).toEqual([['Cooldown: 1 s']]);
     expect(facts('Hurricane', [20])).toEqual([['Cooldown: 3 s']]);
-    expect(facts('Travel to the Underworld', [20])).toContainEqual(['Cooldown: 15 s']);
+    expect(facts('Travel to the Underworld', [20])).toEqual([['Cooldown: 15 s']]);
   });
 
-  it('the damage of a tooltip-less proc is approximate', () => {
-    expect(facts('Fire Surge', levels)).toEqual([['Fire Damage: 20-30', 'Fire Damage: 440-640', 'Fire Damage: 3140-4240']]);
-    const record = calc.record('Fire Surge');
-    if (record === undefined) throw new Error('no Fire Surge');
-    expect(factResults(record, calc, { level: 20 })[0]?.check).toMatch(/^Approximate/);
-  });
-
-  it("the new entries' stats: set proc, ascendancy tier 5 (on the target)", () => {
-    expect(facts('Judgement Proc', [20]).slice(0, 3)).toEqual([
-      ['Target: Fire Resist -30%'],
-      ['Target: Cold Resist -30%'],
-      ['Target: Lightning Resist -30%'],
-    ]);
-    expect(facts('Annihilation', [20])).toContainEqual(['Target: Physical Resist: -25%']);
-    expect(facts('Iaigiri', [20])).toEqual([['Weapon Damage: 125%']]);
+  it('leaves out what is wrong or uncertain (review 2026-11-15)', () => {
+    // Summons: the hydras read no petmax; the traps' limit is the tooltip's "Traps: N"
+    expect(facts('Lightning Hydra', levels)).toEqual([]);
+    expect(facts('Death Sentry', levels)).toEqual([]);
+    // Subskills of skills that summon nothing; another class skill the page has no input for (Thunderclaws)
+    expect(
+      facts('Consume', levels)
+        .flat()
+        .some((text) => text.startsWith('Summon skill'))
+    ).toBe(false);
+    expect(facts('Raven', [20])).toEqual([['Summon skill: Raven, level 20']]);
+    // Bind Demon's passivestats are the bound demon's (bound-demon-scaling.toml); Maul's are per charge
+    expect(facts('Bind Demon', [20])).toEqual([['Summon limit: 1']]);
+    expect(facts('Maul', levels)).toEqual([]);
+    // Target-side stats, durations, radii, weapon damage and the approximate damage are gone
+    expect(facts('Judgement Proc', levels)).toEqual([]);
+    expect(facts('Fire Surge', levels)).toEqual([]);
+    expect(facts('Iaigiri', levels)).toEqual([]);
+    expect(facts('Cleansing', [20])).toEqual([['Pulse interval: 0.4 s']]);
   });
 
   it('stores each stat it renders once, with its resolved strings', () => {
@@ -172,20 +174,33 @@ describe('the per-level facts (skillcalc.json `facts`)', () => {
     // Control stats borrow other stats' strings: never a fact
     expect(stats.some((stat) => /control/i.test(stat.stat))).toBe(false);
   });
+
+  it('names a summon skill by its display name only', () => {
+    const names = calc.bundle.skills.flatMap((record) =>
+      (record.facts ?? []).flatMap((fact) => (fact.name === undefined ? [] : [fact.name]))
+    );
+    expect(names).not.toContain('sentry lightning');
+    expect(names).not.toContain('HydraMissile');
+  });
 });
 
 describe("the peek's facts line", () => {
   it('element · speed · mana at the level', () => {
-    expect(peekFactsLine(skill('Fire Ball'), { level: 20, mana: 14.5, proc: false })).toBe('Fire · Cast (FCR) · Mana 14.5 at L20');
+    expect(peekFactsLine(skill('Fire Ball'), { level: 20, mana: { value: 14.5, perSecond: false }, proc: false })).toBe(
+      'Fire · Cast (FCR) · Mana 14.5 at L20'
+    );
+    expect(peekFactsLine(skill('Bind Demon'), { level: 20, mana: { value: 9, perSecond: true }, proc: false })).toBe(
+      'Sequence · Mana 9 per second at L20'
+    );
     expect(peekFactsLine(skill('Fanaticism'), { level: 20, mana: null, proc: false })).toBe('Aura');
   });
 
   it('an item proc spends no mana and shows no speed', () => {
-    expect(peekFactsLine(skill('Fire Ball'), { level: 20, mana: 14.5, proc: true })).toBe('Fire');
+    expect(peekFactsLine(skill('Fire Ball'), { level: 20, mana: { value: 14.5, perSecond: false }, proc: true })).toBe('Fire');
   });
 
   it("skilldetails.json's mana per level", () => {
-    expect(manaAtLevel(skill('Fire Ball').mana, 20)).toBe(14.5);
+    expect(manaAtLevel(skill('Fire Ball').mana, 20)).toEqual({ value: 14.5, perSecond: false });
     expect(manaAtLevel(undefined, 20)).toBeNull();
   });
 });

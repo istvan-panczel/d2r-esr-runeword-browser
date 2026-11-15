@@ -72,12 +72,15 @@ describe('SkillDetailCard: the per-level facts in the Values tab', () => {
     expect(text).not.toContain('No values at this level.');
   });
 
-  it('lists the facts under the tooltip lines (Fire Ball), with the not-checked mark', async () => {
-    const text = await render('Fire Ball');
-    expect(text).toContain('Fire Damage');
+  it('lists the facts under the tooltip lines (Fanaticism)', async () => {
+    const text = await render('Fanaticism');
+    expect(text).toContain('Base Attack Speed');
     expect(text).toContain('From the game files (not in the tooltip)');
-    expect(text).toContain('Effect duration');
-    expect(text.indexOf('Fire Damage')).toBeLessThan(text.indexOf('From the game files (not in the tooltip)'));
-    expect(text).toContain('Not checked in game yet');
+    expect(text).toContain('Pulse interval');
+    expect(text.indexOf('Base Attack Speed')).toBeLessThan(text.indexOf('From the game files (not in the tooltip)'));
+  });
+
+  it('shows no facts block when every value is in the tooltip (Fire Ball)', async () => {
+    expect(await render('Fire Ball')).not.toContain('From the game files (not in the tooltip)');
   });
 });
