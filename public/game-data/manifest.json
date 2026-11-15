@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-15T00:33:37.376Z",
+  "generatedAt": "2026-11-15T01:06:54.604Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -51,12 +51,12 @@
       "bytes": 32008
     },
     "skilldetails": {
-      "hash": "be59e939286d363cfc0118c35f84a8cf82caf2d173bb6b582f8a8bfb71d9618d",
-      "bytes": 593957
+      "hash": "874a44236585ee8f06335cdb11608c4fcd46cca62d93a1a71eb9c4c176c8d834",
+      "bytes": 586070
     },
     "skillcalc": {
-      "hash": "e47e50ce5c55c75d7b4d348849f74ef0395fdb97ca490ee4bb22b8d07ad8ef67",
-      "bytes": 474301
+      "hash": "f5dcddc873590ab453b2d8b04cd6b353eebc0363f1cac1e5310de5dd5e8d53f8",
+      "bytes": 439887
     },
     "crafting": {
       "hash": "1529acb4ff871f73df52abbd842d3f1e9dc840aff5c399c789f3b622321a1f7f",
@@ -205,7 +205,7 @@
     "skillDetailsMercenary": 2,
     "skillDetailsBasic": 3,
     "skillDetailsWithItemText": 28,
-    "skillDetailsWithFacts": 457,
+    "skillDetailsWithFacts": 359,
     "skillDetailsModifiedBy": 138,
     "skillDetailsWithGrants": 485,
     "skillDetailsWithSynergies": 235,
@@ -255,13 +255,15 @@
     "skillCalcHardPointSkills": 30,
     "skillCalcSynergyInputs": 634,
     "skillCalcItemEffect": 352,
-    "skillCalcFactSkills": 271,
-    "skillCalcFacts": 582,
-    "skillCalcFactStats": 59,
-    "skillCalcFactsHiddenShown": 724,
-    "skillCalcFactsHiddenGated": 428,
-    "skillCalcFactsHiddenStat": 16,
-    "skillCalcRows": 559,
+    "skillCalcFactSkills": 98,
+    "skillCalcFacts": 210,
+    "skillCalcFactStats": 46,
+    "skillCalcFactsHiddenShown": 281,
+    "skillCalcFactsHiddenGated": 49,
+    "skillCalcFactsHiddenStat": 12,
+    "skillCalcFactsHiddenInputs": 21,
+    "skillCalcFactsHiddenInternal": 9,
+    "skillCalcRows": 558,
     "skillCalcMissiles": 33,
     "skillIcons": 331,
     "craftingForgings": 84,
