@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-15T01:38:44.139Z",
+  "generatedAt": "2026-11-15T02:12:51.163Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -51,7 +51,7 @@
       "bytes": 32008
     },
     "skilldetails": {
-      "hash": "391cac8a9419a3d72a10465792746433f05ce2bafcd15688c3faa1d2276406a8",
+      "hash": "222ae22fcbb69d5f9d07b6a9f4f539af5fcdeb9d76a5e9b291eed97247525ccc",
       "bytes": 584231
     },
     "skillcalc": {
@@ -103,8 +103,8 @@
       "bytes": 29939
     },
     "mercenaries": {
-      "hash": "7d0542c32a9d9e2c0b2150426b3c658d12d8f11cc84f652c353fe0556e2f83ee",
-      "bytes": 17007
+      "hash": "ad2468bf0deb5a37b1050977ec1ce6d85fe114b0d75c2b44b925321dc7b0f862",
+      "bytes": 17031
     },
     "killledger": {
       "hash": "5be264339603c343ecaf632b667dbea9a12d0cc99fdb13956b04425fca5b36a7",
