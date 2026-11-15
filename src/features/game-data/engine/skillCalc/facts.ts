@@ -107,6 +107,8 @@ export function factKey(position: number): string {
 
 const DURATION_CHECK =
   "skills.txt auralencalc: how long the skill's state lasts; whether that is on you or on the target depends on the skill's function";
+const CALC2_DURATION_CHECK =
+  'skills.txt calc2 of a srvstfunc 39 skill: how long the caster has its state (Data Guide); what the state does depends on the skill';
 const RADIUS_CHECK = "skills.txt aurarangecalc: the range of the skill's state; what it covers depends on the skill's function";
 const WEAPON_CHECK = 'skills.txt SrcDam: the share of the weapon damage the skill adds; whether its function uses it depends on the skill';
 const ON_CHECK: Readonly<Record<NonNullable<SkillCalcFact['on']>, string>> = {
@@ -117,7 +119,7 @@ const ON_CHECK: Readonly<Record<NonNullable<SkillCalcFact['on']>, string>> = {
 /** Why a fact is approximate or not checked in game yet (shown as "Not checked in game yet"); undefined when neither */
 export function factCheck(fact: SkillCalcFact): string | undefined {
   const reasons: string[] = [];
-  if (fact.kind === 'duration') reasons.push(DURATION_CHECK);
+  if (fact.kind === 'duration') reasons.push(fact.from === 'calc2' ? CALC2_DURATION_CHECK : DURATION_CHECK);
   if (fact.kind === 'radius' && fact.approx === true) reasons.push(RADIUS_CHECK);
   if (fact.kind === 'weapon') reasons.push(WEAPON_CHECK);
   if (fact.kind === 'damage')

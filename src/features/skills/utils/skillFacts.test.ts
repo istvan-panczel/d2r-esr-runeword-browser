@@ -78,12 +78,26 @@ describe('the fixed facts (skilldetails.json `facts`)', () => {
       '+All Skills: Not raised',
     ]);
     expect(rows('Conduit Hireling')).toContain('Speed: Cast rate (FCR), sequence');
-    // Only item procs cast these: no speed, town or button rules
-    expect(rows('Judgement Proc')).toEqual(['Weapon: Melee Weapon', 'Range: Melee', 'Forms: Not in Werewolf, Werebear, Elemental Form']);
-    expect(rows('Annihilation')).toEqual(['Weapon: Missile Weapon', 'Range: Ranged', 'Forms: Not in Werewolf, Werebear, Elemental Form']);
-    expect(rows('Fire Surge')).toEqual(['Range: Melee', 'Forms: Not in Werewolf, Werebear, Elemental Form']);
+    // Only item procs cast these: no speed, town or button rules, and no forms (procs follow restrict only with
+    // ItemUseRestrict 1: Data Guide, restrict-state-block.toml)
+    expect(rows('Judgement Proc')).toEqual(['Weapon: Melee Weapon', 'Range: Melee']);
+    expect(rows('Annihilation')).toEqual(['Weapon: Missile Weapon', 'Range: Ranged']);
+    expect(rows('Fire Surge')).toEqual(['Range: Melee']);
     expect(rows('Maul')).toContain('Forms: Only in Werebear');
     expect(rows('Bind Demon')).toContain('Mouse button: Right only');
+  });
+});
+
+describe("ESR's loader plugins", () => {
+  it('weapon-block-rules decides the weapons of Weapon Block: no Hand to Hand weapon fact', () => {
+    expect(skill('Weapon Block').facts?.weapon).toBeUndefined();
+  });
+
+  it('a srvstfunc 39 skill lasts calc2, an offensive aura (srvdofunc 66) sets its stats on the targets', () => {
+    expect(facts('Zeal', [20])).toContainEqual(['Effect duration: 15 s']);
+    const zeal = calc.record('Zeal');
+    expect(zeal?.facts?.find((fact) => fact.kind === 'duration')?.from).toBe('calc2');
+    expect(facts('Cold Pierce Aura', [20])).toContainEqual(['Target: Cold Resist -20%']);
   });
 });
 

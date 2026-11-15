@@ -56,7 +56,7 @@ import { collectFormulaRefs, MISSILE_FORMULA_COLUMNS, SKILL_FORMULA_COLUMNS, typ
 import { compileCalc, type CalcNode } from '../engine/skillCalc/parse.ts';
 import { placeholderCount } from '../engine/skillCalc/text.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
-import { factCandidates, shownByLine, type FactCandidate, type LineSeries } from './skillFacts.ts';
+import { factCandidates, shownByLine, type FactCandidate, type LineSeries, type SkillFactPlugins } from './skillFacts.ts';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const numbered = (prefix: string, from: number, to: number) => range(from, to).map((n) => `${prefix}${String(n)}`);
@@ -196,6 +196,8 @@ export interface SkillCalcInput {
    * does not show; the stat facts render with its descfunc columns); without it none
    */
   itemstatcost?: TsvTable;
+  /** What ESR's loader plugins change about the facts' columns (build/skillFacts.ts); default the stock behaviour */
+  factPlugins?: SkillFactPlugins;
 }
 
 /** Why a fact candidate is left out: a line's reason, or `shown` (the tooltip has its values) / `empty` (no text) */
@@ -585,6 +587,7 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
         missiles: missileRows,
         skillIds: skillTsvIds,
         skillName,
+        ...(input.factPlugins === undefined ? {} : { plugins: input.factPlugins }),
       });
       const facts = keptFacts(candidates, record, full, synergyPoints, (id) => (id === detail.id ? null : classSkillCap(id)), {
         textId,

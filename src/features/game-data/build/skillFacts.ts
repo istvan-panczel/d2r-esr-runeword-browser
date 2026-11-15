@@ -28,7 +28,53 @@ import type {
   SkillSpeed,
 } from '../engine/schema.ts';
 import { ELEMENT_LABELS } from './bundleSkillDetails.ts';
+import type { SkillFactPlugin } from './esrSources.ts';
+import { parseToml } from './toml.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
+
+/**
+ * What ESR's loader plugins change about the skills.txt columns the facts read (d2rloader/config, esrSources.ts
+ * SKILL_FACT_PLUGIN_FILES); a missing file or `enabled = false` is the stock behaviour
+ */
+export interface SkillFactPlugins {
+  /** skill-srcdam-calc: the calc column (1-10) whose formula, when above 0, is the skill's SrcDam (clamped to 255) */
+  srcDamColumn: number | null;
+  /** dynamic-etype: the calc column whose formula can change the skill's element per cast (tooltips keep EType) */
+  etypeColumn: number | null;
+  /** restrict-state-block: restrict 4 = not while one of the State1-3 states is on */
+  restrictBlock: boolean;
+  /** weapon-block-rules: the plugin decides which weapons let passive_weaponblock roll (claw pairs, swords) */
+  weaponBlockRules: boolean;
+}
+
+export const STOCK_SKILL_FACT_PLUGINS: SkillFactPlugins = {
+  srcDamColumn: null,
+  etypeColumn: null,
+  restrictBlock: false,
+  weaponBlockRules: false,
+};
+
+export function readSkillFactPlugins(texts: Readonly<Record<SkillFactPlugin, string | null>>): SkillFactPlugins {
+  const read = (text: string | null) =>
+    new Map([...(text === null ? [] : parseToml(text).entries.values())].map((entry) => [entry.path, entry.value]));
+  const column = (text: string | null, section: string) => {
+    const values = read(text);
+    const value = values.get(`${section}.calc_column`);
+    return text !== null && values.get(`${section}.enabled`) !== false && typeof value === 'number' && value >= 1 && value <= 10
+      ? value
+      : null;
+  };
+  const on = (text: string | null, path: string) => text !== null && read(text).get(path) !== false;
+  return {
+    srcDamColumn: column(texts.srcDamCalc, 'srcdam'),
+    etypeColumn: column(texts.dynamicEtype, 'dynamic_etype'),
+    restrictBlock: on(texts.restrictStateBlock, 'restrict_state_block.enabled'),
+    weaponBlockRules: on(texts.weaponBlockRules, 'enabled'),
+  };
+}
+
+/** The calc code of a calc column (calc10 is `clc0`) */
+const calcCode = (column: number) => `clc${String(column % 10)}`;
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -80,6 +126,7 @@ export interface StaticFactsInput {
   details: SkillDetailsBundle;
   /** An itemtypes.txt code's name (types.json) */
   typeName: (code: string) => string;
+  plugins?: SkillFactPlugins;
 }
 
 export interface StaticFactsResult {
@@ -111,6 +158,7 @@ export function buildStaticSkillFacts(input: StaticFactsInput): StaticFactsResul
   const types = (row: TsvRow, columns: readonly string[]) =>
     columns.map((column) => text(row, column)).flatMap((code) => (code === '' ? [] : [input.typeName(code)]));
 
+  const plugins = input.plugins ?? STOCK_SKILL_FACT_PLUGINS;
   const facts = new Map<string, SkillFacts>();
   for (const detail of input.details.skills) {
     const row = rows.get(detail.id);
@@ -128,16 +176,22 @@ export function buildStaticSkillFacts(input: StaticFactsInput): StaticFactsResul
     const allowed = types(row, ['itypea1', 'itypea2', 'itypea3']);
     const excluded = types(row, ['etypea1', 'etypea2']);
     const other = types(row, ['itypeb1', 'itypeb2', 'itypeb3']);
-    if (allowed.length > 0 || excluded.length > 0)
+    // weapon-block-rules decides the weapons of passive_weaponblock (claw pairs or swords, any class): not the columns
+    const weaponBlock =
+      plugins.weaponBlockRules && range(1, 14).some((n) => text(row, `passivestat${String(n)}`) === 'passive_weaponblock');
+    if ((allowed.length > 0 || excluded.length > 0) && !weaponBlock)
       out.weapon = { allowed, ...(excluded.length > 0 ? { excluded } : {}), ...(other.length > 0 ? { other } : {}) };
+    // A passive makes no attack of its own: its range column says nothing
     const weaponRange = RANGES[text(row, 'range')];
-    if (weaponRange !== undefined) out.range = weaponRange;
+    if (weaponRange !== undefined && !passive) out.range = weaponRange;
     if (!passive && !procOnly) out.inTown = set(row, 'InTown');
-    if (!passive)
+    // Item procs follow the shapeshift rule only with ItemUseRestrict 1 (Data Guide; restrict-state-block.toml)
+    if (!passive && (!procOnly || set(row, 'ItemUseRestrict')))
       out.forms = formsOf(
         text(row, 'restrict'),
         [1, 2, 3].map((n) => text(row, `State${String(n)}`)),
-        formName
+        formName,
+        plugins.restrictBlock
       );
     if (active && !procOnly) {
       const left = set(row, 'leftskill');
@@ -169,10 +223,11 @@ export function buildStaticSkillFacts(input: StaticFactsInput): StaticFactsResul
   return { facts, restrictedForms: restricted, warnings };
 }
 
-function formsOf(restrict: string, states: readonly string[], formName: (state: string) => string): SkillForms {
+function formsOf(restrict: string, states: readonly string[], formName: (state: string) => string, restrictBlock: boolean): SkillForms {
   if (restrict === '1') return 'any';
   if (restrict === '2') return { only: states.filter((state) => state !== '').map(formName) };
   if (restrict === '3') return 'ends';
+  if (restrict === '4' && restrictBlock) return { notWhile: states.filter((state) => state !== '').map(formName) };
   return 'human';
 }
 
@@ -192,6 +247,10 @@ const PER_LEVEL_OPS: ReadonlySet<number> = new Set([2, 4, 5]);
 const STATE_LIFETIME_FUNC = '124';
 /** srvdofunc of the chain lightnings: aurarangecalc is the range to find the next target */
 const CHAIN_FUNC = '26';
+/** srvstfunc whose state lasts calc2 frames (Data Guide: "Use calc2 to control the duration for how long the caster unit has the state") */
+const BERSERK_START_FUNC = '39';
+/** Aura srvdofuncs that put their aurastat stats on the targets (celestialrayone.aura-zero-results.toml: 66 and 81) */
+const TARGET_AURA_FUNCS: ReadonlySet<string> = new Set(['66', '81']);
 /** srvdofunc of auras and curses: aurarangecalc is the effect's radius */
 const RADIUS_FUNCS: ReadonlySet<string> = new Set(['30', '65', '66']);
 /** The missile columns whose missile the skill fires (the first one with a `Skill` decides the damage row) */
@@ -210,6 +269,7 @@ export interface FactCandidateInput {
   skillIds: ReadonlySet<string>;
   /** A skills.txt row's display name (its skilldesc name string), null when it has none */
   skillName: (id: string) => string | null;
+  plugins?: SkillFactPlugins;
 }
 
 export interface FactCandidate {
@@ -262,8 +322,23 @@ export function factCandidates(input: FactCandidateInput): FactCandidate[] {
   // Damage of a skill without tooltip lines: its own row, or the row its missile's Skill column names
   if (!input.hasLines) out.push(...damageCandidates(input));
   // Weapon damage of a skill that attacks with the weapon (Werewolf's SrcDam 128 is no hit of its own)
+  // skill-srcdam-calc: a formula in its calc column, when above 0, replaces SrcDam (clamped to 255)
+  const plugins = input.plugins ?? STOCK_SKILL_FACT_PLUGINS;
   const srcDam = Number(text(row, 'SrcDam') || '0');
-  if (srcDam > 0 && WEAPON_RANGES.has(text(row, 'range'))) out.push({ fact: { kind: 'weapon', ca: String(srcDam) } });
+  const srcDamCalc = plugins.srcDamColumn === null ? '' : formulaOf(row, `calc${String(plugins.srcDamColumn)}`);
+  if (WEAPON_RANGES.has(text(row, 'range')) && (srcDam > 0 || srcDamCalc !== '')) {
+    if (srcDamCalc === '' || plugins.srcDamColumn === null) out.push({ fact: { kind: 'weapon', ca: String(srcDam) } });
+    else {
+      const code = calcCode(plugins.srcDamColumn);
+      out.push({
+        fact: {
+          kind: 'weapon',
+          ca: `(${code}>0)?min(${code},255):${String(srcDam)}`,
+          check: `ESR's skill-srcdam-calc plugin: calc${String(plugins.srcDamColumn)}, when above 0, replaces SrcDam (at most 255)`,
+        },
+      });
+    }
+  }
   // Stats it sets
   // Whose the aura stats are: a summon's; a target's when the skill (no aura) puts its only state on the targets, or the
   // same state on both (Fire Claws, Judgement, the curses); else the caster's (an aura's: the units in its radius)
@@ -272,7 +347,8 @@ export function factCandidates(input: FactCandidateInput): FactCandidate[] {
   const on: SkillCalcFact['on'] =
     text(row, 'summon') !== ''
       ? 'summon'
-      : !set(row, 'aura') && targetState !== '' && (ownState === '' || ownState === targetState)
+      : (!set(row, 'aura') && targetState !== '' && (ownState === '' || ownState === targetState)) ||
+          (set(row, 'aura') && TARGET_AURA_FUNCS.has(doFunc))
         ? 'target'
         : undefined;
   const statSlots = [
@@ -290,7 +366,10 @@ export function factCandidates(input: FactCandidateInput): FactCandidate[] {
     out.push({ fact: { kind: 'stat', ca: slot.code, ...(target === undefined ? {} : { on: target }) }, stat });
   }
   if (formulaOf(row, 'localdelay') !== '') out.push({ fact: { kind: 'cooldown', ca: formulaOf(row, 'localdelay') } });
-  if (formulaOf(row, 'auralencalc') !== '' && doFunc !== STATE_LIFETIME_FUNC) out.push({ fact: { kind: 'duration', ca: 'len' } });
+  // srvstfunc 39 (BarStartBerserk in the Data Guide): calc2 is how long the caster has the state, not auralencalc
+  if (text(row, 'srvstfunc') === BERSERK_START_FUNC) {
+    if (formulaOf(row, 'calc2') !== '' && ownState !== '') out.push({ fact: { kind: 'duration', ca: 'clc2', from: 'calc2' } });
+  } else if (formulaOf(row, 'auralencalc') !== '' && doFunc !== STATE_LIFETIME_FUNC) out.push({ fact: { kind: 'duration', ca: 'len' } });
   if (formulaOf(row, 'aurarangecalc') !== '' && doFunc !== STATE_LIFETIME_FUNC && doFunc !== CHAIN_FUNC)
     out.push({ fact: { kind: 'radius', ca: 'rng', ...(RADIUS_FUNCS.has(doFunc) ? {} : { approx: true as const }) } });
   if (formulaOf(row, 'perdelay') !== '' && (set(row, 'aura') || set(row, 'periodic')))
@@ -317,7 +396,13 @@ function damageCandidates(input: FactCandidateInput): FactCandidate[] {
     break;
   }
   const code = (name: string) => (from === own ? name : `sklvl('${from}'.lvl.${name})`);
-  const extra = from === own ? {} : { from };
+  // dynamic-etype: a formula in its calc column can turn the element into another one per cast
+  const plugins = input.plugins ?? STOCK_SKILL_FACT_PLUGINS;
+  const dynamic = plugins.etypeColumn !== null && formulaOf(row, `calc${String(plugins.etypeColumn)}`) !== '';
+  const extra = {
+    ...(from === own ? {} : { from }),
+    ...(dynamic ? { check: `ESR's dynamic-etype plugin: calc${String(plugins.etypeColumn)} can change the element per cast` } : {}),
+  };
   const element = text(row, 'EType');
   const out: FactCandidate[] = [];
   // Poison needs the per-frame / length conversion of the engine: left out

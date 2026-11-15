@@ -70,7 +70,7 @@ import {
 } from './skillGrantSources.ts';
 import { readItemNotes } from './skillItemTexts.ts';
 import { buildSkillCalcBundle } from './bundleSkillCalc.ts';
-import { buildStaticSkillFacts } from './skillFacts.ts';
+import { buildStaticSkillFacts, readSkillFactPlugins } from './skillFacts.ts';
 import { applySkillInfoPage, parseSkillInfoPage } from './skillInfoPage.ts';
 import { buildCraftingBundle } from './bundleCrafting.ts';
 import { buildSourcesBundle } from './bundleSources.ts';
@@ -448,6 +448,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   // --- end elixirs.json ---
 
   // --- skillcalc.json ---
+  const skillFactPlugins = readSkillFactPlugins(sources.skillFactPlugins);
   const skillCalc = buildSkillCalcBundle({
     skills: table('skills'),
     skilldesc: table('skilldesc'),
@@ -458,6 +459,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     monstats: table('monstats'),
     legacyStrings: buildStringTable(sources.legacyStrings).strings,
     itemstatcost: rowTable('itemstatcost'),
+    factPlugins: skillFactPlugins,
   });
   // The fixed "From the game files" facts (build/skillFacts.ts), on every skill
   const staticFacts = buildStaticSkillFacts({
@@ -467,6 +469,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     strings,
     details: skillDetails.bundle,
     typeName: (code) => skillTypeNames.get(code) ?? code,
+    plugins: skillFactPlugins,
   });
   for (const skill of skillDetails.bundle.skills) {
     const facts = staticFacts.facts.get(skill.id);

@@ -48,6 +48,7 @@ function formsText(forms: SkillForms, restricted: readonly string[]): string {
   if (forms === 'any') return 'Any form';
   if (forms === 'ends') return 'Ends the form';
   if (forms === 'human') return restricted.length === 0 ? 'Not in a restricted form' : `Not in ${restricted.join(', ')}`;
+  if ('notWhile' in forms) return `Any form, not while ${forms.notWhile.join(', ')}`;
   return `Only in ${forms.only.join(', ')}`;
 }
 

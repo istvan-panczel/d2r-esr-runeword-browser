@@ -1225,9 +1225,10 @@ export type SkillSpeed = 'cast' | 'attack' | 'throw' | 'kick' | 'special' | 'seq
 /**
  * skills.txt `restrict` with `State1-3`, forms named by the skill whose `aurastate` the state is: `human` = restrict 0
  * (not usable in the restricted forms, SkillDetailsBundle.restrictedForms: Werewolf, Werebear, Elemental Form), `any` =
- * 1, `only` = 2 (only in the State1-3 forms), `ends` = 3 (usable, ends the form)
+ * 1, `only` = 2 (only in the State1-3 forms), `ends` = 3 (usable, ends the form), `notWhile` = 4 (ESR's
+ * restrict-state-block plugin: not while one of the State1-3 states is on, else usable in any form)
  */
-export type SkillForms = 'human' | 'any' | 'ends' | { only: string[] };
+export type SkillForms = 'human' | 'any' | 'ends' | { only: string[] } | { notWhile: string[] };
 
 /**
  * Fixed facts of a skill from skills.txt (the "From the game files" list of the Skills page's About tab). Defaults are
@@ -1236,13 +1237,16 @@ export type SkillForms = 'human' | 'any' | 'ends' | { only: string[] };
 export interface SkillFacts {
   /** The speed stat of its animation; omitted for passives, auras and skills only item procs cast */
   speed?: SkillSpeed;
-  /** itypea1-3 (allowed), etypea1-2 (excluded), itypeb1-3 (the other hand) as item type names */
+  /**
+   * itypea1-3 (allowed), etypea1-2 (excluded), itypeb1-3 (the other hand) as item type names; omitted for weapon block
+   * (passive_weaponblock) while ESR's weapon-block-rules plugin decides its weapons
+   */
   weapon?: { allowed: string[]; excluded?: string[]; other?: string[] };
-  /** skills.txt `range`: h2h (melee weapon), rng (ranged weapon), both; omitted for none / loc */
+  /** skills.txt `range`: h2h (melee weapon), rng (ranged weapon), both; omitted for none / loc and passives */
   range?: 'melee' | 'ranged' | 'both';
   /** `InTown`: usable in town (an aura: active in town); omitted for passives and skills only item procs cast */
   inTown?: boolean;
-  /** Shapeshift rule; omitted for passives */
+  /** Shapeshift rule; omitted for passives and for skills only item procs cast unless ItemUseRestrict = 1 */
   forms?: SkillForms;
   /** `leftskill` 0: right mouse button only; `rightskill` 0: left only */
   button?: 'left' | 'right';
@@ -1680,7 +1684,10 @@ export interface SkillCalcFact {
   on?: 'summon' | 'target';
   /** `sumskill`: the skill's name (the skilldesc name, else its skills.txt id); `damage`: the element label */
   name?: string;
-  /** `damage`: the skills.txt row the values come from when it is not the skill's own (its missile's `Skill`) */
+  /**
+   * `damage`: the skills.txt row the values come from when it is not the skill's own (its missile's `Skill`);
+   * `duration`: `calc2` for a srvstfunc 39 skill (its state lasts calc2 frames, not auralencalc)
+   */
   from?: string;
   /** `radius` of a skill function that is no aura or curse: what the range covers is approximate */
   approx?: true;

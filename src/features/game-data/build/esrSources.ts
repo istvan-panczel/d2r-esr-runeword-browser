@@ -59,6 +59,17 @@ export const CHAR_SHEET_FILES = {
   charmInventory: 'd2rloader/config/charm-inv.toml',
   resistFloorDisplay: 'd2rloader/patches/esr-resistance-floor-minus-1000-player-display.json',
 } as const;
+/**
+ * Loader configs that change what skills.txt columns mean, read by the skill facts (build/skillFacts.ts): SrcDam from a
+ * calc column, the element from a calc column, restrict 4, the weapons of weapon block
+ */
+export const SKILL_FACT_PLUGIN_FILES = {
+  srcDamCalc: 'd2rloader/config/celestialrayone.skill-srcdam-calc.toml',
+  dynamicEtype: 'd2rloader/config/celestialrayone.dynamic-etype.toml',
+  restrictStateBlock: 'd2rloader/config/celestialrayone.restrict-state-block.toml',
+  weaponBlockRules: 'd2rloader/config/celestialrayone.weapon-block-rules.toml',
+} as const;
+export type SkillFactPlugin = keyof typeof SKILL_FACT_PLUGIN_FILES;
 export const modifierConfigFile = (name: EsrModifierConfig) => `d2rloader/config/celestialrayone.${name}.toml`;
 export const modifierPatchFile = (name: EsrModifierPatch) => `d2rloader/patches/${name}.json`;
 
@@ -127,6 +138,8 @@ export interface EsrSources {
   legacyStrings: StringsFile[];
   /** Launcher plugin configs (raw text; null when the file is missing) */
   plugins: { bossSetUniqueDrop: string | null; superiorAffixes: string | null; alchemy: string | null; ascendancies: string | null };
+  /** SKILL_FACT_PLUGIN_FILES (raw text; null when the file is missing) */
+  skillFactPlugins: Record<SkillFactPlugin, string | null>;
   /** Plugin configs and memory patches of modifiers.json by name (raw text; null when the file is missing) */
   modifierConfigs: Record<EsrModifierConfig, string | null>;
   modifierPatches: Record<EsrModifierPatch, string | null>;
@@ -211,6 +224,12 @@ export function readEsrSources(esrDir: string): EsrSources {
       superiorAffixes: optional(ESR_SUPERIOR_AFFIXES_FILE),
       alchemy: optional(ESR_ALCHEMY_FILE),
       ascendancies: optional(ESR_ASCENDANCIES_FILE),
+    },
+    skillFactPlugins: {
+      srcDamCalc: optional(SKILL_FACT_PLUGIN_FILES.srcDamCalc),
+      dynamicEtype: optional(SKILL_FACT_PLUGIN_FILES.dynamicEtype),
+      restrictStateBlock: optional(SKILL_FACT_PLUGIN_FILES.restrictStateBlock),
+      weaponBlockRules: optional(SKILL_FACT_PLUGIN_FILES.weaponBlockRules),
     },
     modifierConfigs,
     modifierPatches,
