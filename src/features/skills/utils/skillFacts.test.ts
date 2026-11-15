@@ -73,14 +73,15 @@ describe('the fixed facts (skilldetails.json `facts`)', () => {
   it('the new entries: basic, mercenary copy, set proc, ascendancy tier 5, item proc', () => {
     expect(rows('Kick')).toEqual([
       'Speed: Attack speed (IAS), kick',
-      'Attacks with: A melee weapon',
       'Usable in town: No',
       'Forms: Any form',
       'Interrupted by hits: No',
       '+All Skills: Not raised',
     ]);
     // A hireling plays monanim, and town / shapeshift rules are the player's
-    expect(rows('Conduit Hireling')).toEqual(['Attacks with: A ranged weapon']);
+    expect(rows('Conduit Hireling')).toEqual([]);
+    // skills.txt range (h2h / rng) is not "needs a melee / ranged weapon" in game (traps, Conduit, Kick): never shown
+    expect(details.skills.some((entry) => entry.facts !== undefined && 'range' in entry.facts)).toBe(false);
     // Only item procs cast these: whether such a cast checks the weapon, the town or the forms is not known
     expect(rows('Judgement Proc')).toEqual([]);
     expect(rows('Annihilation')).toEqual([]);
@@ -165,6 +166,10 @@ describe('the per-level facts (skillcalc.json `facts`)', () => {
     expect(facts('Fire Surge', levels)).toEqual([]);
     expect(facts('Iaigiri', levels)).toEqual([]);
     expect(facts('Cleansing', [20])).toEqual([['Pulse interval: 0.4 s']]);
+    // Round 2: a stand-in value and two Warlock functions the Data Guide does not describe
+    expect(facts('Cyclone Armor', levels)).toEqual([]);
+    expect(facts('Consume', levels)).toEqual([]);
+    expect(facts('Eldritch Blast', levels)).toEqual([]);
   });
 
   it('stores each stat it renders once, with its resolved strings', () => {

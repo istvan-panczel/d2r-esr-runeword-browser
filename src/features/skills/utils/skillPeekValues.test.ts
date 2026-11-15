@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { indexSkillCalc } from '@/features/game-data/engine/skillCalc';
 import type { SkillCalcBundle, SkillDetail, SkillDetailsBundle } from '@/features/game-data/engine/schema';
-import { peekHeadlines, peekMana, peekSentence, PEEK_VALUES } from './skillPeekValues';
+import { itemTextParagraphs, peekHeadlines, peekMana, peekSentence, PEEK_VALUES } from './skillPeekValues';
 import { namedSkillRef, skillRefHardPoints, type SkillRef } from './skillRefs';
 
 const calc = indexSkillCalc(
@@ -99,6 +99,22 @@ describe('the peek content (richer but compact)', () => {
       'Blizzard Cannon is a special attack that launches a fast missile which deals 150% weapon damage as Cold Damage and can hit for multiple times.'
     );
     expect(peekSentence(detail('Fire Mastery'))).toBeNull();
+  });
+
+  it('shows each headline text once (Valkyrie has its Defense line twice)', () => {
+    const texts = peek({ id: 'Valkyrie', kind: 'mention', level: [1, 1] }, 20);
+    expect(texts.filter((text) => text.startsWith('Defense'))).toEqual(['Defense: 5664']);
+    expect(new Set(texts).size).toBe(texts.length);
+  });
+
+  it('joins an item text line that ends in a number or % onto the next', () => {
+    expect(itemTextParagraphs(['Each Stack of X grants 5%', 'Poison Damage for 2 seconds', 'Maximum Stacks: 40'])).toEqual([
+      'Each Stack of X grants 5% Poison Damage for 2 seconds',
+      'Maximum Stacks: 40',
+    ]);
+    expect(peekSentence(detail('Underworld Empowerment'))).toBe(
+      'Each Stack of Underworld Empowerment grants 5% Poison, Magic and Physical Spell Damage for 2 seconds'
+    );
   });
 
   it('skips a heading line and keeps item text lines apart', () => {

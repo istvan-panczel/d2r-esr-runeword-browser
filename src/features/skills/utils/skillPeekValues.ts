@@ -28,10 +28,16 @@ export function peekHeadlines(
   hardPoints: number | undefined
 ): HeadlineEntry[] {
   const options = hardPoints === undefined ? {} : { hardPoints };
-  const keys = headlineKeys(skillTable(record, index, QUICK_LEVELS, options), PEEK_VALUES);
-  if (keys.length > 0) return headlineEntries(evaluateSkill(record, index, defaultContext(record, { ...options, level })), keys);
-  const factKeys = headlineKeys(factTable(record, index, QUICK_LEVELS, options), PEEK_VALUES);
-  return factKeys.length === 0 ? [] : headlineEntries(factResults(record, index, { ...options, level }), factKeys);
+  // Valkyrie's tooltip has its Defense line twice: one headline per text
+  const unique = (entries: readonly HeadlineEntry[]) =>
+    entries.filter((entry, i) => entries.findIndex((other) => other.text === entry.text) === i);
+  const keys = headlineKeys(skillTable(record, index, QUICK_LEVELS, options), PEEK_VALUES * 2);
+  if (keys.length > 0)
+    return unique(headlineEntries(evaluateSkill(record, index, defaultContext(record, { ...options, level })), keys)).slice(0, PEEK_VALUES);
+  const factKeys = headlineKeys(factTable(record, index, QUICK_LEVELS, options), PEEK_VALUES * 2);
+  return factKeys.length === 0
+    ? []
+    : unique(headlineEntries(factResults(record, index, { ...options, level }), factKeys)).slice(0, PEEK_VALUES);
 }
 
 /**
@@ -61,10 +67,28 @@ export function peekSentence(skill: Pick<SkillDetail, 'description' | 'infoPage'
   if (description !== undefined) return firstSentence(description);
   const info = skill.infoPage?.text.at(0);
   if (info !== undefined) return firstSentence(info);
-  // An item text's lines are joined into sentences like the description (a line in lower case continues the one
-  // above; any other line starts a new sentence), so lines without full stops do not run together
-  const item = descriptionParagraphs(skill.itemText?.at(0)?.text ?? [])
+  const item = itemTextParagraphs(skill.itemText?.at(0)?.text ?? [])
     .at(0)
     ?.trim();
   return item === undefined || item === '' ? null : firstSentence(item);
+}
+
+/**
+ * An item text's lines as paragraphs: a line continues onto the next when the next starts in lower case, or when it
+ * ends in a number or % without a sentence end ("Each Stack of Underworld Empowerment grants 5%" / "Poison, Magic and
+ * Physical Spell Damage …"); any other line starts a new paragraph, so lines without full stops ("… when you pick them
+ * up" / "This effect stacks …") do not run together
+ */
+export function itemTextParagraphs(lines: readonly string[]): string[] {
+  const paragraphs: string[] = [];
+  let open = false;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line === '') continue;
+    const last = paragraphs.length - 1;
+    if (last >= 0 && (open || /^[a-z]/.test(line))) paragraphs[last] = `${paragraphs[last] ?? ''} ${line}`;
+    else paragraphs.push(line);
+    open = /[\d%]$/.test(line);
+  }
+  return paragraphs;
 }

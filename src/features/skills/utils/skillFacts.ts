@@ -36,13 +36,6 @@ export const PROC_TARGETS: Readonly<Record<NonNullable<SkillFacts['procTarget']>
   3: 'A random nearby corpse',
 };
 
-/** skills.txt range as the Data Guide describes it: the weapon the skill needs */
-const RANGE_LABELS: Readonly<Record<NonNullable<SkillFacts['range']>, string>> = {
-  melee: 'A melee weapon',
-  ranged: 'A ranged weapon',
-  both: 'A melee or ranged weapon',
-};
-
 function formsText(forms: SkillForms, restricted: readonly string[]): string {
   if (forms === 'any') return 'Any form';
   if (forms === 'ends') return 'Ends the form';
@@ -71,7 +64,6 @@ export function factRows(skill: Pick<SkillDetail, 'facts' | 'type'>, restrictedF
     rows.push({ label: 'Weapon', value: parts.join(' · ') });
     if (other !== undefined) rows.push({ label: 'Other hand', value: other.join(' or ') });
   }
-  if (facts.range !== undefined) rows.push({ label: 'Attacks with', value: RANGE_LABELS[facts.range] });
   if (facts.inTown !== undefined)
     rows.push({ label: skill.type === 'aura' ? 'Active in town' : 'Usable in town', value: yes(facts.inTown) });
   if (facts.forms !== undefined) rows.push({ label: 'Forms', value: formsText(facts.forms, restrictedForms) });
