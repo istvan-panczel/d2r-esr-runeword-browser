@@ -28,6 +28,7 @@ import {
   type SetsBundle,
   type SkillCalcBundle,
   type SkillDetailsBundle,
+  type SkillNotesBundle,
   type SkillsBundle,
   type SourcesBundle,
   type KillLedgerBundle,
@@ -54,6 +55,7 @@ export interface GameDataBundles {
   skills: SkillsBundle;
   skilldetails: SkillDetailsBundle;
   skillcalc: SkillCalcBundle;
+  skillnotes: SkillNotesBundle;
   crafting: CraftingBundle;
   tiers: TiersBundle;
   areas: AreasBundle;

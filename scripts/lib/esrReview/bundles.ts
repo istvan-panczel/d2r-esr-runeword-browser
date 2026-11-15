@@ -224,6 +224,8 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
     missiles: byField('id'),
     texts: VALUES,
   },
+  // tooltip vs game files notes per skill: a changed map is new / fixed disagreements (re-check the mod-author questions)
+  'skillnotes.json': { skills: MAP },
   'skills.json': { maxLevel: VALUE, classes: byField('code') },
   // specialisations: a changed perk text, plugin setting, cube / drop link or page difference changes the perk cards
   'specializations.json': {

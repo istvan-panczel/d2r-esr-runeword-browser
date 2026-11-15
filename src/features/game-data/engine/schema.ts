@@ -27,6 +27,7 @@ export type GameDataFile =
   | 'skills'
   | 'skilldetails'
   | 'skillcalc'
+  | 'skillnotes'
   | 'crafting'
   | 'tiers'
   | 'areas'
@@ -1611,6 +1612,62 @@ export interface SkillCalcBundle {
   texts: string[];
   /** `stat('x')` names in the formulas that itemstatcost.txt does not have: the game reads stat 0 (strength) */
   unknownStats?: string[];
+}
+
+// --- skillnotes.json -----------------------------------------------------------------------------------------------
+
+/**
+ * What a "tooltip vs game files" note is about. Automatic (build/skillTextChecks.ts): `dead-synergy` (a listed synergy
+ * no formula reads, a reading formula multiplied by a blank Param, a formula reading hard points nobody can have),
+ * `unit` (a fraction printed by a whole-number format, a radius in range units shown as yards), `synergy-value` (the
+ * synergy's number vs the change it makes), `display-formula` (the tooltip line recomputes a value that a real column
+ * holds), `combo-chance` (N% vs the `randomgenerator` roll), `no-op` (integer division of constants, a gate that is
+ * always on). Curated (build/skillTextNotes.ts): `combo-logic`, `weapon`, `rule` ("every N levels" prose), `stale`
+ * (text left behind by a rework), `engine-claim` (no column holds it), `info-page` (ESR's skill information page), and
+ * the curated forms of the automatic kinds.
+ */
+export type SkillNoteKind =
+  | 'dead-synergy'
+  | 'unit'
+  | 'synergy-value'
+  | 'display-formula'
+  | 'combo-chance'
+  | 'no-op'
+  | 'combo-logic'
+  | 'weapon'
+  | 'rule'
+  | 'stale'
+  | 'engine-claim'
+  | 'info-page';
+
+/** One game-file cell a note rests on */
+export interface SkillNoteEvidence {
+  /** `skills.txt`, `skilldesc.txt`, `missiles.txt`, `states.txt`, `itemtypes.txt`, `monstats.txt` */
+  file: string;
+  /** The row's key (`skill`, `skilldesc`, `Missile`, `state`, `Code`, `Id` column) */
+  row: string;
+  column: string;
+  /** The cell as written ('' = blank) */
+  value: string;
+}
+
+/** "The tooltip says X; the game files give Y": a disagreement between ESR's text and its data, not checked in game */
+export interface SkillTextNote {
+  kind: SkillNoteKind;
+  /** `auto`: found by a build-time check; `curated`: hand-judged (build/skillTextNotes.ts) */
+  source: 'auto' | 'curated';
+  /** What the tooltip (or the description / info page) says, quoted */
+  says: string;
+  /** What the game files give */
+  gives: string;
+  evidence: SkillNoteEvidence[];
+  /** The mod-author question this note is part of (`Q12`) */
+  question?: string;
+}
+
+/** skillnotes.json: the notes per skilldetails.json skill id (skills without notes are left out), loaded with the card */
+export interface SkillNotesBundle {
+  skills: Record<string, SkillTextNote[]>;
 }
 
 // --- crafting.json ------------------------------------------------------------------------------------------------

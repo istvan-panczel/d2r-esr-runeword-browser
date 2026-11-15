@@ -1,0 +1,1437 @@
+{
+  "skills": {
+    "Magic Arrow": [
+      {
+        "kind": "rule",
+        "source": "curated",
+        "says": "Extra cosmic shards per 15 levels, up to level 60",
+        "gives": "the tooltip's shard line, (24 / calc4) × 2 with calc4 = max(2, 6 − lvl/15): 8 at levels 1–29, 12 at 30, 16 at 45, 24 at 60, and no extra shard at level 15",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Magic Arrow",
+            "column": "calc4",
+            "value": "clc6?29:max(2,6-lvl/15)"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "magic arrow",
+            "column": "desccalca4",
+            "value": "(24/clc4)*2"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "magic arrow",
+            "column": "dsc2calca2",
+            "value": "15"
+          }
+        ],
+        "question": "Q19"
+      }
+    ],
+    "Valkyrie": [
+      {
+        "kind": "display-formula",
+        "source": "curated",
+        "says": "Defense: N",
+        "gives": "pst2 on both descline1 and descline4, so the tooltip shows the Defense line twice, and pst3 = curse_resistance in the hidden \"Damage\" line 5",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "valkyrie",
+            "column": "desctexta1",
+            "value": "StrSkillDefense"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "valkyrie",
+            "column": "desccalca1",
+            "value": "pst2"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "valkyrie",
+            "column": "desctexta4",
+            "value": "StrSkillDefense"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "valkyrie",
+            "column": "desccalca4",
+            "value": "pst2"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "valkyrie",
+            "column": "desccalca5",
+            "value": "pst3"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Valkyrie",
+            "column": "passivestat3",
+            "value": "curse_resistance"
+          }
+        ],
+        "question": "Q22"
+      }
+    ],
+    "Spearstorm": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Maelstrom Cascade: +5% Physical Damage Converted to Lightning Damage per Level",
+        "gives": "no formula that reads Maelstrom Cascade (in Spearstorm's skills.txt row, its missiles, helper rows and summon skills)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "spearstorm",
+            "column": "dsc3texta2",
+            "value": "phystolightning"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "spearstorm",
+            "column": "dsc3textb2",
+            "value": "maelstromcascade1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "spearstorm",
+            "column": "dsc3calca2",
+            "value": "5"
+          }
+        ],
+        "question": "Q01"
+      },
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Spearstorm Receives Bonuses From: Maelstrom Cascade, Dance of Death, Fend",
+        "gives": "a read of the hard points of Lightning Strike in spearstormbolt DmgCalc1: a skills.txt row without a class (an item skill), which no Amazon has points in",
+        "evidence": [
+          {
+            "file": "missiles.txt",
+            "row": "spearstormbolt",
+            "column": "DmgCalc1",
+            "value": "min(100,skill('Lightning Strike'.blvl)*5)"
+          }
+        ],
+        "question": "Q01"
+      }
+    ],
+    "Pyre Javelin": [
+      {
+        "kind": "weapon",
+        "source": "curated",
+        "says": "Requires a javelin",
+        "gives": "itypea1 = thro (every throwing weapon: also throwing knives, throwing axes and shuriken); Splintering Javelin, Inferno Fury, Hailstorm and Maelstrom Cascade use jave",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Pyre Javelin",
+            "column": "itypea1",
+            "value": "thro"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Inferno Fury",
+            "column": "itypea1",
+            "value": "jave"
+          }
+        ],
+        "question": "Q20"
+      }
+    ],
+    "Inferno Fury": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Maelstrom Cascade: +15% Attack Rating per Level",
+        "gives": "no formula that reads Maelstrom Cascade (in Inferno Fury's skills.txt row, its missiles, helper rows and summon skills)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "inferno fury",
+            "column": "dsc3texta3",
+            "value": "AttRateplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "inferno fury",
+            "column": "dsc3textb3",
+            "value": "maelstromcascade1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "inferno fury",
+            "column": "dsc3calca3",
+            "value": "par8"
+          }
+        ],
+        "question": "Q01"
+      },
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Inferno Fury Receives Bonuses From: Hailstorm, Maelstrom Cascade",
+        "gives": "a read of the hard points of Lightning Strike in Inferno Fury ToHitCalc: a skills.txt row without a class (an item skill), which no Amazon has points in",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Inferno Fury",
+            "column": "ToHitCalc",
+            "value": "10*lvl+skill('Lightning Strike'.blvl)*par8"
+          }
+        ],
+        "question": "Q01"
+      }
+    ],
+    "Plague Javelin": [
+      {
+        "kind": "weapon",
+        "source": "curated",
+        "says": "Requires a javelin",
+        "gives": "itypea1 = thro (every throwing weapon: also throwing knives, throwing axes and shuriken); Splintering Javelin, Inferno Fury, Hailstorm and Maelstrom Cascade use jave",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Plague Javelin",
+            "column": "itypea1",
+            "value": "thro"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Inferno Fury",
+            "column": "itypea1",
+            "value": "jave"
+          }
+        ],
+        "question": "Q20"
+      },
+      {
+        "kind": "dead-synergy",
+        "source": "curated",
+        "says": "Instant Poison Damage: 0-0",
+        "gives": "descmissile1 = plaguejavsplash, a missile missiles.txt does not have (plaguejavnormalsplash exists): nothing for the line to show",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "plague javelin",
+            "column": "descmissile1",
+            "value": "plaguejavsplash"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "plague javelin",
+            "column": "desccalca5",
+            "value": "m1en"
+          }
+        ],
+        "question": "Q82"
+      }
+    ],
+    "Hailstorm": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Maelstrom Cascade: +15% Attack Rating per Level",
+        "gives": "no formula that reads Maelstrom Cascade (in Hailstorm's skills.txt row, its missiles, helper rows and summon skills)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "hailstorm",
+            "column": "dsc3texta3",
+            "value": "AttRateplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "hailstorm",
+            "column": "dsc3textb3",
+            "value": "maelstromcascade1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "hailstorm",
+            "column": "dsc3calca3",
+            "value": "par8"
+          }
+        ],
+        "question": "Q01"
+      },
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Hailstorm Receives Bonuses From: Inferno Fury, Maelstrom Cascade",
+        "gives": "a read of the hard points of Lightning Strike in Hailstorm ToHitCalc: a skills.txt row without a class (an item skill), which no Amazon has points in",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Hailstorm",
+            "column": "ToHitCalc",
+            "value": "10*lvl+skill('Lightning Strike'.blvl)*par8"
+          }
+        ],
+        "question": "Q01"
+      },
+      {
+        "source": "auto",
+        "kind": "no-op",
+        "says": "Hailstorm calc5 = clc6?(16/10):1",
+        "gives": "1 for 16/10, a division of two constants in the game's integer math, so the combo's area factor (calc5, which aurarangecalc multiplies by) stays 1: the combo never enlarges the area",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Hailstorm",
+            "column": "calc5",
+            "value": "clc6?(16/10):1"
+          }
+        ],
+        "question": "Q06"
+      }
+    ],
+    "Frost Javelin": [
+      {
+        "kind": "weapon",
+        "source": "curated",
+        "says": "Requires a javelin",
+        "gives": "itypea1 = thro (every throwing weapon: also throwing knives, throwing axes and shuriken); Splintering Javelin, Inferno Fury, Hailstorm and Maelstrom Cascade use jave",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Frost Javelin",
+            "column": "itypea1",
+            "value": "thro"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Inferno Fury",
+            "column": "itypea1",
+            "value": "jave"
+          }
+        ],
+        "question": "Q20"
+      }
+    ],
+    "Maelstrom Cascade": [
+      {
+        "source": "auto",
+        "kind": "no-op",
+        "says": "Maelstrom Cascade calc4 = clc6?1:4",
+        "gives": "a condition that is always on whatever the levels, hard points and stats it reads: clc6, so calc4 is 1 whether the combo triggers or not (calc6 is 1 or 2, never 0)",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Maelstrom Cascade",
+            "column": "calc4",
+            "value": "clc6?1:4"
+          }
+        ],
+        "question": "Q10"
+      }
+    ],
+    "Lightning Fury": [
+      {
+        "kind": "weapon",
+        "source": "curated",
+        "says": "Requires a javelin",
+        "gives": "itypea1 = thro (every throwing weapon: also throwing knives, throwing axes and shuriken); Splintering Javelin, Inferno Fury, Hailstorm and Maelstrom Cascade use jave",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Lightning Fury",
+            "column": "itypea1",
+            "value": "thro"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Inferno Fury",
+            "column": "itypea1",
+            "value": "jave"
+          }
+        ],
+        "question": "Q20"
+      },
+      {
+        "kind": "display-formula",
+        "source": "curated",
+        "says": "Attack Rating: +1%",
+        "gives": "calc1, the Final Hunt / javelin mastery damage multiplier (1 to 3), in that line; the skill has no ToHitCalc",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "lightning fury",
+            "column": "desctexta3",
+            "value": "StrSkill22"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "lightning fury",
+            "column": "desccalca3",
+            "value": "clc1"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Lightning Fury",
+            "column": "calc1",
+            "value": "(((((stat('hitpoints'.accr)*3)<stat('maxhp'.accr))*(skill('Athulua Final Hunt Passive'.lvl)>0))?2:1)*(((stat('pierce_idx'.accr)/3*3)==stat('pierce_idx'.accr))?(((stat('weaponmastery'.accr)==6)+(stat('weapon_mastery_maiden_javelin'.accr)>0))?3:1):1))"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Lightning Fury",
+            "column": "ToHitCalc",
+            "value": ""
+          }
+        ],
+        "question": "Q21"
+      }
+    ],
+    "Blizzard": [
+      {
+        "source": "auto",
+        "kind": "synergy-value",
+        "says": "Orb of Winter: +6% Cold and Freeze Length per Level",
+        "gives": "+0.2 per point (5% of the value): 20 hard points in Orb of Winter move \"Cold and Freeze Length: 4.8 seconds\" to \"Cold and Freeze Length: 9.6 seconds\" at level 20",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "blizzard",
+            "column": "dsc3texta5",
+            "value": "coldandfreezelengthplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "blizzard",
+            "column": "dsc3textb5",
+            "value": "orbofwinter1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "blizzard",
+            "column": "dsc3calca5",
+            "value": "par8"
+          }
+        ],
+        "question": "Q27"
+      }
+    ],
+    "Permafrost": [
+      {
+        "source": "auto",
+        "kind": "display-formula",
+        "says": "Enemy Cold Resist up to: -20%",
+        "gives": "-15% as the cold resist stat at 10 stacks (aurastatcalc2), at level 1",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "permafrost",
+            "column": "desccalca2",
+            "value": "clc1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "permafrost",
+            "column": "desccalcb2",
+            "value": ""
+          },
+          {
+            "file": "skills.txt",
+            "row": "Permafrost",
+            "column": "calc1",
+            "value": "(lvl+29)*10/15"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Permafrost",
+            "column": "aurastatcalc2",
+            "value": "-min(10,stat('permafrost'.accr))*(lvl+14)/10"
+          }
+        ],
+        "question": "Q29"
+      }
+    ],
+    "Corpse Explosion": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Bone Armor: +1% Maximum Damage per Level",
+        "gives": "no formula that reads Bone Armor (in Corpse Explosion's skills.txt row, its missiles, helper rows and summon skills)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "corpse explosion",
+            "column": "dsc3texta4",
+            "value": "corpseexplosionmagicsynergy"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "corpse explosion",
+            "column": "dsc3textb4",
+            "value": "skillname68"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "corpse explosion",
+            "column": "dsc3calca4",
+            "value": "par8"
+          }
+        ],
+        "question": "Q04"
+      }
+    ],
+    "Blood Golem": [
+      {
+        "source": "auto",
+        "kind": "display-formula",
+        "says": "Duration: 4.2 seconds",
+        "gives": "4 seconds as Life Tap Golem's curse duration (auralencalc), at level 1",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "bloodgolem",
+            "column": "dsc2calca1",
+            "value": "100+lvl*5"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "bloodgolem",
+            "column": "dsc2calcb1",
+            "value": "25"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Life Tap Golem",
+            "column": "auralencalc",
+            "value": "ln34"
+          }
+        ],
+        "question": "Q18"
+      }
+    ],
+    "Iron Golem": [
+      {
+        "kind": "display-formula",
+        "source": "curated",
+        "says": "Damage Returned per Element: 14 (all three golems at 20)",
+        "gives": "pst4 = irongolemthornscontrol in that line, a bit mask of the golems at 20 hard points (2 + 4 + 8); the damage value is passivestat5 (pnma)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "irongolem",
+            "column": "dsc2calca1",
+            "value": "pst4"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Iron Golem",
+            "column": "passivestat4",
+            "value": "irongolemthornscontrol"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Iron Golem",
+            "column": "passivecalc4",
+            "value": "(skill('Clay Golem'.blvl)>19)*2+(skill('Blood Golem'.blvl)>19)*4+(skill('Fire Golem'.blvl)>19)*8"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Iron Golem",
+            "column": "passivestat5",
+            "value": "irongolemthornscontrolvalue"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Iron Golem",
+            "column": "passivecalc5",
+            "value": "pnma"
+          }
+        ],
+        "question": "Q16"
+      }
+    ],
+    "Summon Skeleton King": [
+      {
+        "kind": "dead-synergy",
+        "source": "curated",
+        "says": "Skeleton, Magi: +2% Life per Level",
+        "gives": "calc1 (life) reading Raise Skeletal Mage + Summon Skeleton King's own hard points, while damage, attack rating and defense read Raise Skeleton + Raise Skeletal Mage",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Summon Skeleton King",
+            "column": "calc1",
+            "value": "(100+lvl*20)*(100+(skill('Raise Skeletal Mage'.blvl)+skill('Summon Skeleton King'.blvl))*par8)/100*(100+stat('passive_summ_life'.accr))/100*(100+200*(skill('Arm of King Leoric Passive'.lvl)>0))/100-100"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Summon Skeleton King",
+            "column": "DmgSymPerCalc",
+            "value": "(100+(skill('Raise Skeleton'.blvl)+skill('Raise Skeletal Mage'.blvl))*par6)*(100+stat('passive_summ_mastery'.accr))/100*(100+200*(skill('Arm of King Leoric Passive'.lvl)>0))/100-100"
+          }
+        ],
+        "question": "Q05"
+      }
+    ],
+    "Blessed Hammer": [
+      {
+        "kind": "rule",
+        "source": "curated",
+        "says": "One extra hammer per 15 levels",
+        "gives": "the tooltip's hammer line, calc1 = 1 + lvl/20: one extra hammer per 20 levels (\"Up to 1 hammers\" until level 19)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "blessed hammer",
+            "column": "dsc2calca1",
+            "value": "15"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Blessed Hammer",
+            "column": "calc1",
+            "value": "1+lvl/20"
+          }
+        ],
+        "question": "Q17"
+      }
+    ],
+    "Fist of the Heavens": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Fist of the Heavens Receives Bonuses From: Holy Bolt, Blessed Hammer, Summon Holy Defender",
+        "gives": "a read of the hard points of Summon Grizzly in Fist of the Heavens EDmgSymPerCalc: a Druid skill, which no Paladin has points in",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Fist of the Heavens",
+            "column": "EDmgSymPerCalc",
+            "value": "((100+(skill('Holy Bolt'.blvl)+skill('Summon Grizzly'.blvl)+skill('Blessed Hammer'.blvl))*par8)*(100+stat('passive_mag2_mastery'.accr))/100*(100+clc5)/100*(100+skill('Attack'.clc3))/100*(100+(skill('Heaven Light Passive'.lvl)>0)*200)/100)-100"
+          }
+        ],
+        "question": "Q02"
+      }
+    ],
+    "Sanctuary": [
+      {
+        "kind": "stale",
+        "source": "curated",
+        "says": "per 1000% Damage to Undead/Demons: Enemy Magic Resist & Movement Speed",
+        "gives": "the new ((lvl*70)+4290)/109 coefficient only for the magic resist (calc1 / calc5); movement speed (aurastatcalc1) still uses lvl + …: −0.5% per 1000% at level 1 instead of −20%",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Sanctuary",
+            "column": "calc1",
+            "value": "-5-((((lvl*70)+4290)/109+skill('Holy Bolt'.blvl)/2+skill('Fist of the Heavens'.blvl)/2+skill('Blessed Hammer'.blvl)/2)*(stat('item_demondamage_percent'.accr)+stat('item_undeaddamage_percent'.accr)))/2000"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Sanctuary",
+            "column": "calc5",
+            "value": "(((lvl*70)+4290)/109+skill('Holy Bolt'.blvl)/2+skill('Fist of the Heavens'.blvl)/2+skill('Blessed Hammer'.blvl)/2)/2"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Sanctuary",
+            "column": "aurastatcalc1",
+            "value": "-5-((lvl+skill('Holy Bolt'.blvl)/2+skill('Fist of the Heavens'.blvl)/2+skill('Blessed Hammer'.blvl)/2)*(stat('item_demondamage_percent'.accr)+stat('item_undeaddamage_percent'.accr)))/2000"
+          }
+        ],
+        "question": "Q11"
+      }
+    ],
+    "Redemption": [
+      {
+        "source": "auto",
+        "kind": "synergy-value",
+        "says": "Prayer: +10% Life Recovered per Level",
+        "gives": "+10 per point (4.5% of the value): 20 hard points in Prayer move \"Life Recovered: 220\" to \"Life Recovered: 420\" at level 20",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "redemption",
+            "column": "dsc3texta2",
+            "value": "liferecoveredsynergy"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "redemption",
+            "column": "dsc3textb2",
+            "value": "skillname99"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "redemption",
+            "column": "dsc3calca2",
+            "value": "par8"
+          }
+        ],
+        "question": "Q39"
+      },
+      {
+        "source": "auto",
+        "kind": "synergy-value",
+        "says": "Meditation: +10% Mana Recovered per Level",
+        "gives": "+10 per point (4.5% of the value): 20 hard points in Meditation move \"Mana Recovered: 220\" to \"Mana Recovered: 420\" at level 20",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "redemption",
+            "column": "dsc3texta3",
+            "value": "manarecoveredsynergy"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "redemption",
+            "column": "dsc3textb3",
+            "value": "skillname120"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "redemption",
+            "column": "dsc3calca3",
+            "value": "par7"
+          }
+        ],
+        "question": "Q39"
+      }
+    ],
+    "Hatchet Flurry": [
+      {
+        "kind": "rule",
+        "source": "curated",
+        "says": "One additional main axe every 15 levels",
+        "gives": "one main axe per 10 levels: the axe count is 2 + lvl/10 (calc1 / calc3), as the Phantom Hatchets line says",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "hatchet flurry",
+            "column": "dsc2texta2",
+            "value": "whirlwindaxeincrease"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Hatchet Flurry",
+            "column": "calc1",
+            "value": "2+lvl/10+skill('Phantom Hatchets'.blvl)/10+(skill('Lumberjack Passive'.lvl)>0)*2"
+          }
+        ],
+        "question": "Q17"
+      }
+    ],
+    "Thunder Strike": [
+      {
+        "source": "auto",
+        "kind": "synergy-value",
+        "says": "Plasma Rain: +0.5 Seconds Duration per Level",
+        "gives": "+0.2 per point: 20 hard points in Plasma Rain move \"Duration: 2 seconds\" to \"Duration: 6 seconds\" at level 20",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "axe mastery",
+            "column": "dsc3texta3",
+            "value": "SecDurplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "axe mastery",
+            "column": "dsc3textb3",
+            "value": "plasmarain1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "axe mastery",
+            "column": "dsc3calca3",
+            "value": "par7"
+          }
+        ],
+        "question": "Q13"
+      }
+    ],
+    "Leap": [
+      {
+        "kind": "stale",
+        "source": "curated",
+        "says": "Leap Attack Receives Bonuses From:",
+        "gives": "Leap Attack's name in the header of Leap's own tooltip (dsc3textb1 = skillname143; Leap is skillname132)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "leap",
+            "column": "dsc3textb1",
+            "value": "skillname143"
+          }
+        ],
+        "question": "Q44"
+      }
+    ],
+    "Cyclone Armor": [
+      {
+        "source": "auto",
+        "kind": "display-formula",
+        "says": "Cooldown: 10 seconds",
+        "gives": "0 seconds as the cooldown without Rain Passive (localdelay)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "cyclone armor",
+            "column": "dsc2calca2",
+            "value": "clc6"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "cyclone armor",
+            "column": "dsc2calcb2",
+            "value": "25"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Cyclone Armor",
+            "column": "calc6",
+            "value": "max(50,(250*100-250*stat('item_skill_cooldown'.accr))/100)"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Cyclone Armor",
+            "column": "localdelay",
+            "value": "(stat('no_cooldown'.accr)>0)?0:(clc1?clc6:0)"
+          }
+        ],
+        "question": "Q50"
+      }
+    ],
+    "Hurricane": [
+      {
+        "kind": "rule",
+        "source": "curated",
+        "says": "+0.6 Yard per 3 Base Points",
+        "gives": "+1 range unit (0.67 yard) per 4 levels of any kind (+skills count) in aurarangecalc = Param5 + lvl/4, not per 3 base points",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "hurricane",
+            "column": "dsc2texta2",
+            "value": "StrSkill245"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Hurricane",
+            "column": "aurarangecalc",
+            "value": "par5+lvl/4"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Hurricane",
+            "column": "Param5",
+            "value": "8"
+          }
+        ],
+        "question": "Q17"
+      }
+    ],
+    "Shuriken Trap": [
+      {
+        "source": "auto",
+        "kind": "no-op",
+        "says": "Shuriken Trap calc4 = (clc2<=3)?(12-3*clc3):(8-clc3)",
+        "gives": "a condition that is always off (0) whatever the levels, hard points and stats it reads: (clc2 <= 3), so calc4 always takes 8 − clc3 (clc2 is the cooldown, at least 25 frames): the 12 − 3·clc3 branch is never used",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Shuriken Trap",
+            "column": "calc4",
+            "value": "(clc2<=3)?(12-3*clc3):(8-clc3)"
+          }
+        ],
+        "question": "Q54"
+      },
+      {
+        "kind": "stale",
+        "source": "curated",
+        "says": "Ricochet Receives Bonuses From:",
+        "gives": "Ricochet's name in the header of Shuriken Trap's tooltip (dsc3textb1 = Skillname393)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "shuriken trap",
+            "column": "dsc3textb1",
+            "value": "Skillname393"
+          }
+        ],
+        "question": "Q44"
+      },
+      {
+        "kind": "stale",
+        "source": "curated",
+        "says": "The trap releases an additional wave of shurikens",
+        "gives": "a combo that changes 16/clc4, which the tooltip labels \"Max shurikens\"; \"Shuriken waves\" is calc1 = 5 + lvl/2 and does not read the combo",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "shuriken trap",
+            "column": "desctexta4",
+            "value": "shurikentrapshurikens"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "shuriken trap",
+            "column": "desccalca4",
+            "value": "16/clc4"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "shuriken trap",
+            "column": "desccalcb4",
+            "value": "clc1"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Shuriken Trap",
+            "column": "calc4",
+            "value": "(clc2<=3)?(12-3*clc3):(8-clc3)"
+          }
+        ],
+        "question": "Q54"
+      }
+    ],
+    "Death Sentry": [
+      {
+        "kind": "display-formula",
+        "source": "curated",
+        "says": "Corpse Explosion Damage: N-M% of corpse Life as Fire",
+        "gives": "a cap of 1000 on the skill's calc1 / calc2 and of 400 on the monster skill that explodes (mon death sentry): they differ only with high fire mastery",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Death Sentry",
+            "column": "calc1",
+            "value": "min(((40+lvl/2)*(100+stat('passive_fire_mastery'.accr))/100),1000)"
+          },
+          {
+            "file": "skills.txt",
+            "row": "mon death sentry",
+            "column": "calc1",
+            "value": "min(((par1+lvl/2)*(100+stat('passive_fire_mastery'.accr))/100),400)"
+          }
+        ],
+        "question": "Q58"
+      }
+    ],
+    "Dragon Fury": [
+      {
+        "source": "auto",
+        "kind": "combo-chance",
+        "says": "If both Dragon Fury and Dragon Talon have 20 levels: You have a 25% chance to release two flurries of shurikens",
+        "gives": "a 15% chance (calc4 rolls randomgenerator > 850 of 0–1000)",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Dragon Fury",
+            "column": "calc4",
+            "value": "(((skill('Dragon Fury'.blvl)+skill('Dragon Talon'.blvl))>39)*(stat('randomgenerator'.accr)>850))?1:2"
+          }
+        ],
+        "question": "Q07"
+      }
+    ],
+    "Blade Nova": [
+      {
+        "kind": "combo-logic",
+        "source": "curated",
+        "says": "If both Blade Nova and Any Finishing Move have 20 levels: duration reduced to 1 second, but bonuses are doubled",
+        "gives": "a condition that fires with Dragon Tail or Iaigiri alone (calc4 = ((Dragon Tail==20)+(Iaigiri==20)+(Dragon Talon==20)*(Blade Nova==20))>0), and the doubling (1+clc5) from calc5, the Blade Nova + Dragon Blade combo",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Blade Nova",
+            "column": "calc4",
+            "value": "((skill('Dragon Tail'.blvl)==20)+(skill('Iaigiri'.blvl)==20)+(skill('Dragon Talon'.blvl)==20)*(skill('Blade Nova'.blvl)==20))>0"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Blade Nova",
+            "column": "calc5",
+            "value": "(skill('Blade Nova'.blvl)+skill('Dragon Blade'.blvl))>39"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Blade Nova",
+            "column": "aurastatcalc1",
+            "value": "(stat('blade_nova_max_res'.accr)>0)?(((1+clc5)*(10+lvl/2+skill('Iaigiri'.blvl)/2)*(stat('blade_nova_max_res'.accr)+10))/10):((1+clc5)*(10+lvl/2+skill('Iaigiri'.blvl)/2))"
+          }
+        ],
+        "question": "Q08"
+      }
+    ],
+    "Bind Demon": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Death Mark: +0% Chance to Bind Demon per level",
+        "gives": "no formula that reads Death Mark (in Bind Monster's skills.txt row, its missiles, helper rows and summon skills)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "bind demon",
+            "column": "dsc3texta2",
+            "value": "SynChanceToBindPerLevel"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "bind demon",
+            "column": "dsc3textb2",
+            "value": "DeathMarkName"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "bind demon",
+            "column": "dsc3calca2",
+            "value": "par8"
+          }
+        ],
+        "question": "Q59"
+      }
+    ],
+    "Hex Bane": [
+      {
+        "source": "auto",
+        "kind": "display-formula",
+        "says": "Eldritch Attack Skills Physical to Magic Conversion: 101%",
+        "gives": "100% as the conversion with its cap of 100 (calc2), at level 51",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "hex bane",
+            "column": "desccalca5",
+            "value": "50+lvl"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "hex bane",
+            "column": "desccalcb5",
+            "value": ""
+          },
+          {
+            "file": "skills.txt",
+            "row": "Hex Bane",
+            "column": "calc2",
+            "value": "(stat('hexbanecontrol'.accr)>0)?(min(100,(50+lvl))):0"
+          }
+        ],
+        "question": "Q65"
+      }
+    ],
+    "Echoing Strike": [
+      {
+        "kind": "weapon",
+        "source": "curated",
+        "says": "Create echoes of your melee weapon",
+        "gives": "itypea1 = weap with requiresweapon: any weapon, bows included; Cleave is the one with mele",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Echoing Strike",
+            "column": "itypea1",
+            "value": "weap"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Cleave",
+            "column": "itypea1",
+            "value": "mele"
+          }
+        ],
+        "question": "Q66"
+      }
+    ],
+    "Mirrored Blades": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Blade Warp: +15% Attack Speed per Level",
+        "gives": "+0, since Mirrored Blades calc3 multiplies Blade Warp's hard points by Param9, which is blank",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "mirrored blades",
+            "column": "dsc3texta4",
+            "value": "AttSpeedplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "mirrored blades",
+            "column": "dsc3textb4",
+            "value": "BladeWarpName"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "mirrored blades",
+            "column": "dsc3calca4",
+            "value": "par8"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Mirrored Blades",
+            "column": "calc3",
+            "value": "ln34+skill('Blade Warp'.blvl)*par9"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Mirrored Blades",
+            "column": "Param9",
+            "value": ""
+          }
+        ],
+        "question": "Q03"
+      }
+    ],
+    "Sigil Lethargy": [
+      {
+        "kind": "display-formula",
+        "source": "curated",
+        "says": "Enemy Total Defense up to: -20% (level 20)",
+        "gives": "−19% at level 20 (aurastatcalc2 = −5 − control/20, the control at most (9+lvl)×10), one point less than the line at every even level",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "sigil lethargy",
+            "column": "desccalca5",
+            "value": "-10-lvl/2"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Sigil Lethargy",
+            "column": "aurastatcalc2",
+            "value": "-5-stat('sigillethargyskillcontrol'.accr)/20"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Sigil Lethargy",
+            "column": "aurastatcalc1",
+            "value": "min(((9+lvl)*10),(stat('sigillethargyskillcontrol'.accr)+2))"
+          }
+        ],
+        "question": "Q64"
+      }
+    ],
+    "Abyss": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Abyss: +6% Magic Damage per Level",
+        "gives": "no read of Abyss's own hard points (blvl) in the skill's or its missiles' formulas, though the tooltip names the skill itself",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "abyss",
+            "column": "dsc3texta4",
+            "value": "Magdplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "abyss",
+            "column": "dsc3textb4",
+            "value": "AbyssName"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "abyss",
+            "column": "dsc3calca4",
+            "value": "par8"
+          }
+        ],
+        "question": "Q09"
+      },
+      {
+        "source": "auto",
+        "kind": "no-op",
+        "says": "Abyss calc4 = (1+skill('Abyss Passive'.lvl)>0)*2",
+        "gives": "a condition that is always on whatever the levels, hard points and stats it reads: ((1 + skill('Abyss Passive'.lvl)) > 0), so calc4 is always 2, with or without Abyss Passive: the ×5 collapse damage (EDmgSymPerCalc) and the ×2 radius the ascendancy should add apply to every Abyss",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Abyss",
+            "column": "calc4",
+            "value": "(1+skill('Abyss Passive'.lvl)>0)*2"
+          }
+        ],
+        "question": "Q09"
+      }
+    ],
+    "Blink Strike": [
+      {
+        "kind": "rule",
+        "source": "curated",
+        "says": "Extra hit every 10 levels, up to level 40",
+        "gives": "the tooltip's hits line, 9/clc4 + 1 with calc4 = max(1, 5 − lvl/10): 2 / 3 / 4 / 5 hits at levels 1 / 10 / 20 / 30, then 10 at 40+",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Blink Strike",
+            "column": "calc4",
+            "value": "max(1,5-lvl/10)"
+          }
+        ],
+        "question": "Q70"
+      }
+    ],
+    "Marrow Walking": [
+      {
+        "kind": "dead-synergy",
+        "source": "curated",
+        "says": "gain synergy bonus damage from magic spells",
+        "gives": "no magic synergy bonus: EDmgSymPerCalc multiplies skill('Magic Synergies'.clc1) by par8, and Param8 is blank",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Marrow Walking",
+            "column": "EDmgSymPerCalc",
+            "value": "((100+skill('Magic Synergies'.clc1)*par8)*(100+stat('passive_mag2_mastery'.accr))/100*(100+skill('Attack'.clc3))/100)-100"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Marrow Walking",
+            "column": "Param8",
+            "value": ""
+          }
+        ],
+        "question": "Q79"
+      }
+    ],
+    "Elemental Surge": [
+      {
+        "kind": "display-formula",
+        "source": "curated",
+        "says": "Cold Damage: N-M",
+        "gives": "StrSkill6 \"Cold Damage\" for the line, while EType is not cold",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "elemental surge",
+            "column": "desctexta2",
+            "value": "StrSkill6"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Elemental Surge",
+            "column": "EType",
+            "value": "fire"
+          }
+        ],
+        "question": "Q75"
+      }
+    ],
+    "Energy Shield Aura": [
+      {
+        "kind": "rule",
+        "source": "curated",
+        "says": "down to a minimum of 20%",
+        "gives": "a floor of 25% (the aura row's calc5 = max(25, 75 − clc4/10); the class skill: 20 / 70), and 0 bonus mana (Param3 / Param4 blank)",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Energy Shield Aura",
+            "column": "calc5",
+            "value": "max(25,(75-clc4/10))"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Energy Shield",
+            "column": "calc5",
+            "value": "max(20,(70-clc4/10))"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Energy Shield Aura",
+            "column": "Param3",
+            "value": ""
+          },
+          {
+            "file": "skills.txt",
+            "row": "Energy Shield Aura",
+            "column": "Param4",
+            "value": ""
+          }
+        ],
+        "question": "Q73"
+      }
+    ],
+    "Fire Enhanced Fury": [
+      {
+        "kind": "rule",
+        "source": "curated",
+        "says": "One extra hit per 15 levels",
+        "gives": "the skill's own \"%d hits\" line, calc1 = 3 + lvl/5 + Feral Rage blvl/10: one extra hit per 5 levels; Primal Savagery is read only by ToHitCalc",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Fire Enhanced Fury",
+            "column": "calc1",
+            "value": "3+lvl/5+skill('Feral Rage'.blvl)/10"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "fire enhanced fury",
+            "column": "dsc2calca3",
+            "value": "15"
+          }
+        ],
+        "question": "Q69"
+      }
+    ],
+    "Maelstrom Cascade Proc": [
+      {
+        "source": "auto",
+        "kind": "no-op",
+        "says": "Maelstrom Cascade Proc calc4 = clc6?1:4",
+        "gives": "a condition that is always on whatever the levels, hard points and stats it reads: clc6, so calc4 is 1 whether the combo triggers or not (calc6 is 1 or 2, never 0)",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Maelstrom Cascade Proc",
+            "column": "calc4",
+            "value": "clc6?1:4"
+          }
+        ],
+        "question": "Q10"
+      },
+      {
+        "kind": "display-formula",
+        "source": "curated",
+        "says": "up to a maximum of 12 javelins per second",
+        "gives": "25 in the proc's \"Javelins per Second\" line (25/clc1 with the proc row's calc1 = 1); the class row uses max(2, 15 − clc2)",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Maelstrom Cascade Proc",
+            "column": "calc1",
+            "value": "1"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Maelstrom Cascade",
+            "column": "calc1",
+            "value": "max(2,15-clc2)"
+          }
+        ],
+        "question": "Q72"
+      }
+    ],
+    "Permafrost Storm": [
+      {
+        "kind": "rule",
+        "source": "curated",
+        "says": "One additional branch every 25 levels",
+        "gives": "the tooltip's branch line, 8/clc4 with calc4 = max(1, 8/(1+lvl/7)): 1 branch at levels 1–6, 2 at 7–13, 4 at 14–27, 8 from 28",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Permafrost Storm",
+            "column": "calc4",
+            "value": "max(1,8/(1+lvl/7))"
+          }
+        ],
+        "question": "Q71"
+      }
+    ],
+    "Scosglen Resonance": [
+      {
+        "kind": "info-page",
+        "source": "curated",
+        "says": "you also gain 5% spell damage of that element per level",
+        "gives": "pierce stats for the fire and cold phases (passive_fire_pierce / passive_cold_pierce), not spell damage; only the wind phase sets a mastery (passive_wind_mastery = lvl×5)",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Scosglen Resonance",
+            "column": "aurastat1",
+            "value": "scosglenresonance"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Scosglen Resonance",
+            "column": "aurastat2",
+            "value": "passive_fire_pierce"
+          }
+        ],
+        "question": "Q78"
+      }
+    ],
+    "Warshrike": [
+      {
+        "kind": "display-formula",
+        "source": "curated",
+        "says": "Cooldown: N seconds",
+        "gives": "calc6, which is blank (0; hidden here), in the Cooldown line, while localdelay gives a 5-second cooldown",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "warshrike",
+            "column": "dsc2calca2",
+            "value": "clc6"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Warshrike",
+            "column": "calc6",
+            "value": ""
+          },
+          {
+            "file": "skills.txt",
+            "row": "Warshrike",
+            "column": "localdelay",
+            "value": "(stat('no_cooldown'.accr)>0)?0:125"
+          }
+        ],
+        "question": "Q80"
+      }
+    ],
+    "Word of God": [
+      {
+        "kind": "display-formula",
+        "source": "curated",
+        "says": "Cold Damage: N-M",
+        "gives": "StrSkill6 \"Cold Damage\" for the line, while EType is not cold",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "word of god",
+            "column": "desctexta2",
+            "value": "StrSkill6"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Word of God",
+            "column": "EType",
+            "value": "mag"
+          }
+        ],
+        "question": "Q75"
+      }
+    ],
+    "Wraithstep Damage": [
+      {
+        "kind": "dead-synergy",
+        "source": "curated",
+        "says": "gain synergy bonus damage from magic spells",
+        "gives": "no magic synergy bonus: EDmgSymPerCalc multiplies skill('Magic Synergies'.clc1) by par8, and Param8 is blank",
+        "evidence": [
+          {
+            "file": "skills.txt",
+            "row": "Wraithstep Damage",
+            "column": "EDmgSymPerCalc",
+            "value": "((100+skill('Magic Synergies'.clc1)*par8)*(100+stat('passive_mag2_mastery'.accr))/100*(100+skill('Attack'.clc3))/100)-100"
+          },
+          {
+            "file": "skills.txt",
+            "row": "Wraithstep Damage",
+            "column": "Param8",
+            "value": ""
+          }
+        ],
+        "question": "Q79"
+      }
+    ]
+  }
+}

@@ -46,6 +46,7 @@ import {
   type SetsBundle,
   type SkillCalcBundle,
   type SkillDetailsBundle,
+  type SkillNotesBundle,
   type SkillsBundle,
   type SourcesBundle,
   type SpecializationsBundle,
@@ -79,6 +80,7 @@ const setsText = readText('sets');
 const skillsText = readText('skills');
 const skillDetailsText = readText('skilldetails');
 const skillCalcText = readText('skillcalc');
+const skillNotesText = readText('skillnotes');
 const craftingText = readText('crafting');
 const tiersText = readText('tiers');
 const areasText = readText('areas');
@@ -109,6 +111,7 @@ const { sets } = JSON.parse(setsText) as SetsBundle;
 const skills = JSON.parse(skillsText) as SkillsBundle;
 const skillDetails = JSON.parse(skillDetailsText) as SkillDetailsBundle;
 const skillCalc = JSON.parse(skillCalcText) as SkillCalcBundle;
+const skillNotes = JSON.parse(skillNotesText) as SkillNotesBundle;
 const crafting = JSON.parse(craftingText) as CraftingBundle;
 const { codes: tierCodes } = JSON.parse(tiersText) as TiersBundle;
 const { areas } = JSON.parse(areasText) as AreasBundle;
@@ -142,6 +145,7 @@ describe('committed game-data bundles', () => {
       ['skills', skillsText],
       ['skilldetails', skillDetailsText],
       ['skillcalc', skillCalcText],
+      ['skillnotes', skillNotesText],
       ['crafting', craftingText],
       ['tiers', tiersText],
       ['areas', areasText],
@@ -1508,6 +1512,7 @@ describe.skipIf(!existsSync(ESR_DIR))('game data generated from the ESR clone', 
     expect(serializeBundle(generated.skills)).toBe(skillsText);
     expect(serializeBundle(generated.skilldetails)).toBe(skillDetailsText);
     expect(serializeBundle(generated.skillcalc)).toBe(skillCalcText);
+    expect(serializeBundle(generated.skillnotes)).toBe(skillNotesText);
     expect(serializeBundle(generated.crafting)).toBe(craftingText);
     expect(serializeBundle(generated.tiers)).toBe(tiersText);
     expect(serializeBundle(generated.areas)).toBe(areasText);
@@ -1693,6 +1698,66 @@ describe('committed areas bundle', () => {
     expect(entries).toHaveLength(zones.size);
     expect(new Set(entries.map((area) => area.mapItem)).size).toBe(entries.length);
     expect(manifest.counts.areasWithMapItem).toBe(entries.length);
+  });
+});
+
+// --- skillnotes.json ----------------------------------------------------------------------------------------------
+
+describe('committed skillnotes bundle (tooltip vs game files)', () => {
+  const notesOf = (id: string) => skillNotes.skills[id] ?? [];
+  const all = Object.values(skillNotes.skills).flat();
+
+  it('is small, keyed by skilldetails.json skills in their order, and every note has a question and cells', () => {
+    expect(manifest.files.skillnotes?.bytes).toBeLessThan(150_000);
+    const order = skillDetails.skills.map((skill) => skill.id);
+    const keys = Object.keys(skillNotes.skills);
+    expect(keys.every((id) => order.includes(id))).toBe(true);
+    expect(keys).toEqual([...keys].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+    for (const note of all) {
+      expect(note.question, note.says).toMatch(/^Q\d\d$/);
+      expect(note.says.length).toBeGreaterThan(0);
+      expect(note.gives.length).toBeGreaterThan(0);
+    }
+    expect(all.filter((note) => note.source === 'curated').every((note) => note.evidence.length > 0)).toBe(true);
+    expect(manifest.counts.skillNotes).toBe(all.length);
+    expect(manifest.counts.skillNotesAuto).toBe(all.filter((note) => note.source === 'auto').length);
+    expect(manifest.counts.skillNotesCurated).toBe(all.filter((note) => note.source === 'curated').length);
+    // The questions also cover the question-only items (not on the card)
+    expect(manifest.counts.skillNoteQuestions).toBeGreaterThanOrEqual(new Set(all.map((note) => note.question)).size);
+  });
+
+  it('has no skillnotes warnings (a curated note whose cells or quote changed is re-checked, then updated)', () => {
+    expect(manifest.warnings.filter((warning) => warning.startsWith('skillnotes:'))).toEqual([]);
+  });
+
+  it('finds the exact disagreements of ESR 3.3.04 (automatic)', () => {
+    const auto = (id: string, kind: string) => notesOf(id).filter((note) => note.source === 'auto' && note.kind === kind);
+    expect(auto('Mirrored Blades', 'dead-synergy').map((note) => note.gives)).toEqual([
+      "+0, since Mirrored Blades calc3 multiplies Blade Warp's hard points by Param9, which is blank",
+    ]);
+    expect(auto('Fist of the Heavens', 'dead-synergy').map((note) => note.question)).toEqual(['Q02']);
+    expect(auto('Spearstorm', 'dead-synergy')).toHaveLength(2);
+    expect(auto('Dragon Fury', 'combo-chance').map((note) => note.gives)).toEqual([
+      'a 15% chance (calc4 rolls randomgenerator > 850 of 0–1000)',
+    ]);
+    expect(auto('Blizzard', 'synergy-value').map((note) => note.says)).toEqual(['Orb of Winter: +6% Cold and Freeze Length per Level']);
+    expect(auto('Hailstorm', 'no-op').map((note) => note.question)).toEqual(['Q06']);
+    expect(auto('Abyss', 'no-op')).toHaveLength(1);
+    expect(auto('Cyclone Armor', 'display-formula').map((note) => note.gives)).toEqual([
+      '0 seconds as the cooldown without Rain Passive (localdelay)',
+    ]);
+    // Hard to tell = not on the card (owner rule 2026-11-15): the unit notes and a state a missile may apply with its own
+    // length stay on the question list
+    expect(all.filter((note) => note.kind === 'unit')).toEqual([]);
+    expect(notesOf('Undead Frenzy')).toEqual([]);
+    // srvstfunc 39 skills last calc2 frames, as their tooltips say (Dragon Talon 125 = 5 s); the Valkyrie gets its
+    // passives through sumskill columns; Fire Swarm's 150% may be a total over its bolts (a question only)
+    expect(notesOf('Dragon Talon')).toEqual([]);
+    expect(notesOf('Valkyrie').filter((note) => note.kind === 'dead-synergy')).toEqual([]);
+    expect(notesOf('Fire Swarm')).toEqual([]);
+    expect(manifest.counts.skillNotesQuestionOnly).toBeGreaterThan(0);
+    // Reviewed as not a disagreement (the bone nova missiles read Pierce Flesh and Bone)
+    expect(notesOf('Soul Reaper Mastery').filter((note) => note.source === 'auto')).toEqual([]);
   });
 });
 

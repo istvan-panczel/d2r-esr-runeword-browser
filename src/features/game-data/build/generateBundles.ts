@@ -18,6 +18,7 @@ import type {
   SetsBundle,
   SkillCalcBundle,
   SkillDetailsBundle,
+  SkillNotesBundle,
   SkillsBundle,
   SourcesBundle,
   SpecializationsBundle,
@@ -70,6 +71,7 @@ import {
 } from './skillGrantSources.ts';
 import { readItemNotes } from './skillItemTexts.ts';
 import { buildSkillCalcBundle } from './bundleSkillCalc.ts';
+import { buildSkillNotesBundle } from './bundleSkillNotes.ts';
 import { applySkillInfoPage, parseSkillInfoPage } from './skillInfoPage.ts';
 import { buildCraftingBundle } from './bundleCrafting.ts';
 import { buildSourcesBundle } from './bundleSources.ts';
@@ -103,6 +105,8 @@ export interface GeneratedBundles {
   skilldetails: SkillDetailsBundle;
   // skillcalc.json
   skillcalc: SkillCalcBundle;
+  // skillnotes.json
+  skillnotes: SkillNotesBundle;
   crafting: CraftingBundle;
   tiers: TiersBundle;
   // areas.json
@@ -487,6 +491,19 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   };
   // --- end skillcalc.json ---
 
+  // --- skillnotes.json ---
+  const skillNotes = buildSkillNotesBundle({
+    skills: table('skills'),
+    skilldesc: table('skilldesc'),
+    missiles: table('missiles'),
+    monstats: table('monstats'),
+    strings,
+    details: skillDetails.bundle,
+    calc: skillCalc.bundle,
+    tables: { 'states.txt': table('states'), 'itemtypes.txt': table('itemtypes') },
+  });
+  // --- end skillnotes.json ---
+
   const skillDetailCount = (pick: (skill: SkillDetailsBundle['skills'][number]) => boolean) =>
     skillDetails.bundle.skills.filter(pick).length;
 
@@ -771,6 +788,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     skills: skills.bundle,
     skilldetails: skillDetails.bundle,
     skillcalc: skillCalc.bundle,
+    skillnotes: skillNotes.bundle,
     crafting: crafting.bundle,
     tiers: tiers.bundle,
     areas: areas.bundle,
@@ -880,6 +898,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...skillGrantCounts(skillDetails.bundle),
       ...skillDetails.counts,
       ...skillCalcCounts,
+      ...skillNotes.counts,
       skillIcons: new Set(skillDetails.bundle.skills.flatMap((skill) => (skill.icon === undefined ? [] : [skill.icon]))).size,
       craftingForgings: crafting.bundle.forgings.length,
       craftingStacking: crafting.bundle.stacking.length,
@@ -964,6 +983,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...skillDetails.warnings,
       ...skillInfoWarnings,
       ...skillCalc.warnings,
+      ...skillNotes.warnings,
       ...crafting.warnings,
       ...tiers.warnings,
       ...areas.warnings,

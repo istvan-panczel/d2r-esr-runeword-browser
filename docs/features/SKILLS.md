@@ -23,13 +23,14 @@ skilldetails.json `lines` stay the formula-free fixed lines (see "Text").
 
 ## Data
 
-Three bundles under `public/game-data/` (see [Game Data](./GAME-DATA.md)):
+Four bundles under `public/game-data/` (see [Game Data](./GAME-DATA.md)):
 
 | File                | Built by                          | Used for                                                                                                                                     |
 | ------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `skills.json`       | `build/bundleSkills.ts`           | Tree layout (tabs, row / column), also the builds feature                                                                                    |
 | `skilldetails.json` | `build/bundleSkillDetails.ts`     | Details per skill and the granting items (also builds)                                                                                       |
 | `skillcalc.json`    | `build/bundleSkillCalc.ts`        | Per-level values: line definitions, formulas, the rows they read                                                                             |
+| `skillnotes.json`   | `build/bundleSkillNotes.ts`       | "Tooltip vs game files" notes per skill, lazily loaded by the detail card (see below)                                                        |
 | `icons/skills/*`    | `scripts/generate-skill-icons.ts` | 64 px WebP cels cropped from the mod's HD skill icon sheets (the same script crops the specialisation perk icons, `icons/specializations/*`) |
 
 The details are a sibling bundle so `skills.json` (the trees, level cap and names the builds model validates against)
@@ -265,6 +266,89 @@ what the game files reference.
 ESR 3.3.04: 331 files, 451,184 bytes). The key names the file, so there is no separate index; the manifest count
 `skillIcons` is the number of keys. `--check` (part of `npm run game-data:check`) fails on a changed, missing or
 orphaned file and on a key whose cel is outside its sheet. No vanilla art is needed.
+
+### Tooltip vs game files (skillnotes.json)
+
+Owner decision 2026-11-14: where ESR's skill text (tooltip, description, the skill information page, an item page)
+and the game data disagree, the card says so with a note "The tooltip says X; the game files give Y", the cells it
+rests on and "Not checked in game yet"; every note belongs to a question for the mod author. No own prose beyond the
+two halves: X quotes the text, Y (a noun phrase, so the sentence reads) names the columns and values. Owner rule
+2026-11-15: "if something is hard to tell / risky / high chance of not being right, we don't want that". The card shows
+only notes the files prove and no plugin, srvstfunc, sumskill or class-less helper row mechanism overrides; anything
+hedged, convention-based or unsure (radius units, how line function 79 prints a fraction, a calc4 that only a missile
+may read, an engine claim, a hidden line's printout) lives only in the mod-author question list, as a question. The
+"Not checked in game yet" mark stays on every shipped note (none is checked in game); it is not a reason to ship a
+doubtful one. `build/bundleSkillNotes.ts` builds
+`SkillNotesBundle { skills: { [id]: SkillTextNote[] } }` (`{ kind, source: 'auto' | 'curated', says, gives,
+evidence: [{ file, row, column, value }], question }`, skilldetails.json order, automatic notes first). A separate
+bundle (≈ 46 KB / 8 KB gzip) so skillcalc.json stays under its cap.
+
+**Automatic notes** (`build/skillTextChecks.ts`, recomputed at every generation; only the checks that are exact from
+the files):
+
+| Kind              | Check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dead-synergy`    | A listed synergy (class skills) no formula reads: the skill's row, its missiles (srvmissile…, descmissile, the sub-missile chain), the rows its formulas call (`skill('Fire Synergies'.clc1)`) and its summon's skills, a `sumskillN` naming it counting as a read; every read multiplied by a blank Param (Mirrored Blades `par9`); the skill naming itself without any `blvl` read (Abyss); the own row or own missiles reading the hard points of another class's skill or a class-less row (FotH → Summon Grizzly, Maelstrom → 'Lightning Strike'). A bare-name synergy (Summon Resist) claims nothing |
+| `unit`            | A line function 79 value between 0 and 1 printed with `%d` (Hex durations 10/25); a "yard" line reading `rng` whose value is not `rng` × 2/3, the scale of ESR's other radius lines                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `synergy-value`   | "+N[%] Noun per [M] Level(s)": 20 hard points in the synergy at skill level 20 with no own hard points (the skill's own multipliers stay out), measured on the shown lines naming the noun ("Duration" also matches "Length"): a value printed as % adds N, a plain value grows by N%, a flat bonus adds N. Summon life lines are skipped                                                                                                                                                                                                                                                                  |
+| `display-formula` | `DISPLAY_CHECKS`, a hand map line → real column (`DURATION` = calc2 or auralencalc, `localdelay`, `calc2`, `aurastatcalc*`; another row for summons; a line's `clcN` cells join the evidence) with a scale, stats and synergy points, compared at levels 1..110                                                                                                                                                                                                                                                                                                                                            |
+| `combo-chance`    | A combo's "N% chance" against the `randomgenerator > K` of a formula gated like a combo (`>39`, `==20`) naming the combo's skills: N = (1000 − K) / 10                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `no-op`           | A division of two constants that truncates (`16/10`); a comparison or ternary condition whose truth value is the same for every level, hard points and stat, decided by value ranges (`rangeOf`: `lvl` 0..110 since a skill read through another one is at level 0, `blvl` 0..maxlvl, params exact, calcs recursively, stats unbounded)                                                                                                                                                                                                                                                                    |
+
+Each automatic note has a key `<skill>|<ref>` (`synergy:<id>`, `reads:<id>`, `self:<id>`, `fraction:<line>`,
+`radius:<line>`, `line:<line>`, `combo:<condition>`, `division:` / `gate:<row>:<column>`) that `AUTO_NOTE_QUESTIONS`
+maps to its question; `AUTO_NOTE_EXCLUDED` holds the reviewed non-disagreements (Soul Reaper Mastery's Pierce Flesh &
+Bone synergy, read by Reap Souls' bone nova missiles). A new automatic note without a map entry is not reviewed yet: it
+is left out of the bundle with a `skillnotes:` warning. `AUTO_QUESTION_ONLY_KINDS` (`unit`: the radius notes rest on
+ESR's usual rng × 2/3, the %d notes on how the game prints line function 79) and `AUTO_NOTE_QUESTION_ONLY` (Call of
+the Wild and Undead Frenzy, whose state a missile may apply with its own length; Death Sentry's radius on the tooltip's
+own scale; Smite's regen line, whose % per second rests on the hpregen unit) keep reviewed automatic notes on the
+question list only. A `no-op` note is about a formula, not a tooltip line: the card reads "In the game files, `<row>
+<column> = <formula>` gives …", and `NO_OP_MEANINGS` (reviewed per note) adds what it means for the player; a no-op note
+without one is left out with a warning.
+
+What the checks know about the engine (each confirmed in the data):
+
+- **State durations**: srvstfunc 39 skills apply their aurastate for **calc2** frames (48 rows in ESR 3.3.04; where
+  auralencalc is set too it equals calc2 on 14 of 20, and the tooltips of Smite, Thunder Strike, Berserk, Psychic Hammer,
+  Blade Nova, Iaigiri and Dragon Talon print clc2 as the duration); the others use auralencalc (`durationColumn`,
+  `DURATION` in `DISPLAY_CHECKS`). Dragon Talon's 5 s (calc2 125) is therefore right, not its auralencalc 100.
+- **Summon skills**: a `sumskillN` column naming the synergy is a read (the Valkyrie gets Penetrate, Critical Strike,
+  Dodge and Sway at `sumskNcalc` = (Valkyrie + Valkyrie Mastery levels) / 5).
+- **Helper rows**: weapon damage can sit on a class-less helper row (Whirlwind Splash / Fire Whirlwind Splash SrcDam 96
+  = 75%); calc4 is often the spawn frequency of a pSrvDoFunc 28 "livecheck" missile (Param1 0 = take the frequency
+  from the skill), so a combo that changes calc4 can gate a debuff bolt (Poison Weapon, Judgement) and a calc4 that no
+  formula reads may still be read by a missile (War Cry, Leap Attack, Blade Warp: questions only).
+- **Plugins** (`d2rloader/config/*.toml`): ESR's loader plugins change behaviour the txt files cannot show:
+  converted-poison.toml (converted weapon poison is damage per frame: Poison Weapon's SrcDam 10 = 195% per second),
+  weapon-block-rules.toml (any class blocks with two claws or a two-handed sword), holy-freeze-damage.toml,
+  bound-demon-scaling.toml, summon-enhancements.toml (Bind Monster's calc2..5 add mods). Before a note stays on the
+  card, the plugins naming its skill are read; `PLUGIN_MENTIONS_REVIEWED` in skillTextNotes.ts lists them and
+  `skillTextNotes.test.ts` fails when a config starts naming a skill with card notes (re-check that skill's notes).
+
+**Curated notes** (`build/skillTextNotes.ts` `CURATED_SKILL_NOTES`): hand-judged combo logic, weapon limits, "every N
+levels" prose, text left behind by a rework, engine claims no column holds, item / info page sentences and the
+calculator's data-bug lines (missing strings, type-74 lines with only a calcb). `card: false` marks the question-only
+items: kept (and pinned) for the mod-author list, not in the bundle. Each pins its `cells` (value as written)
+and a `quote` (a substring of one line of the skill's skilldesc strings or info page text, or of `quoteFile`: patch
+notes, `docs/unique_*.htm`). The builder leaves out a note whose cells or quote changed, with a `skillnotes:` warning.
+`SKILL_NOTE_QUESTIONS` holds the questions (`Q01`…; a question can cover several notes).
+
+ESR 3.3.04 (manifest `skillNotes*`): 57 card notes on 46 skills; automatic 25 (dead-synergy 11, synergy-value 4,
+display-formula 4, combo-chance 1, no-op 5), curated 32; 80 question-only items; 88 questions.
+
+**Card**: `components/SkillTextNotes.tsx` (one line in `SkillDetailCard`, under the combo bonuses, above the tabs; not
+in the peek): a dashed box "Tooltip vs game files", per note "The tooltip says “X”; the game files give Y" with two
+small buttons, **Cells** (a popover: file · row · column: value, "Found by a check of the game files" / "Hand-checked
+note" and the question id) and `NotCheckedMark` (the reason with the question id); more than three notes fold behind
+"Show all N". `hooks/useSkillNotes.ts` loads the bundle with the first card; nothing shows while it loads.
+
+**After an ESR release** (`/esr-update`, reference.md "Hand-kept data"): `skillTextNotes.test.ts` and the manifest's
+`skillnotes:` warnings show what moved. A curated note whose cell or quote changed is re-read: fixed upstream → delete
+it (and its question when no note is left), else update the pinned values. A new automatic note gets a question (or an
+exclusion with the reason) after a check of the engine rules above and the plugins; a vanished one (fixed upstream)
+loses its map entry. A changed `PLUGIN_MENTIONS_REVIEWED` list means reading the new plugin text for that skill. The
+mod-author question list is rebuilt from `SKILL_NOTE_QUESTIONS`, the bundle and the question-only items.
 
 ## Skill levels
 
@@ -838,6 +922,9 @@ src/features/game-data/build/skillGrantSources.ts    the other grant sources: se
 src/features/game-data/build/skillItemTexts.ts       itemText: the reviewed string keys / docs notes per skill, the unique_mythicals.htm notes reader
 src/features/game-data/build/skillInfoPage.ts        ESR skill information page: parse, heading expansion, names → infoPage / mercenaries
 src/features/game-data/build/bundleSkillCalc.ts      skillcalc.json builder: line classification, row cutting, self-check
+src/features/game-data/build/bundleSkillNotes.ts     skillnotes.json: automatic + curated notes, cell / quote validation, question map
+src/features/game-data/build/skillTextChecks.ts      the automatic tooltip vs game files checks (DISPLAY_CHECKS, value ranges)
+src/features/game-data/build/skillTextNotes.ts       curated notes, the mod-author questions, AUTO_NOTE_QUESTIONS / AUTO_NOTE_EXCLUDED
 src/features/game-data/engine/skillCalc/             calculator: parse.ts, evaluate.ts, lines.ts, text.ts, index.ts
 src/features/game-data/build/skillIcons.ts           sheet listing, icon keys, cel crop
 scripts/generate-skill-icons.ts                      CLI: crop + WebP + --check
@@ -852,6 +939,7 @@ src/features/skills/
   components/SkillComboBonuses.tsx the amber combo bonus box (card only, not the peek: owner 2026-11-07; a build's active / not active line)
   utils/comboBonuses.ts            comboSegments (condition around the skill names), comboStatus (a build's hard points)
   components/SkillLevelValues.tsx  the Values tab: level bar, character level, synergies slot, values list, All levels dialog
+  components/SkillTextNotes.tsx    the "Tooltip vs game files" box above the tabs (skillnotes.json, hooks/useSkillNotes.ts)
   components/NotCheckedMark.tsx    the muted "Not checked in game yet" button of a line with a `check` (reason in a popover)
   components/LevelInput.tsx        compact integer input and the − / + LevelStepper (levels, synergy points, +skills from gear)
   components/SkillIcon.tsx         icon <img> with a reserved square
@@ -897,7 +985,9 @@ the fixed-line order; skillcalc.json < 450,000 bytes; the skill information page
 Fanaticism ← Desert Mercenary Comb - Nightmare, Conduit not Conduit Proc, no unmatched names),
 `features/skills/utils/skills.test.ts` (incl. the `lvl` / `clvl` / `syn` URL state), `skillLevels.test.ts` and
 `skillRefs.test.ts` (templates on real lines with the committed skilldetails.json, ambiguity rules on a small bundle,
-peek texts / levels / URLs, the attribute round trip, the class names against skills.json).
+peek texts / levels / URLs, the attribute round trip, the class names against skills.json); `build/skillTextNotes.test.ts`
+(every curated note's cells and quote against the clone, quote files, the question map) and the skillnotes.json block of
+`bundleIntegrity.test.ts` (order, counts, no warnings, the pinned 3.3.04 disagreements); `components/SkillTextNotes.test.tsx`.
 
 ## Known gaps
 

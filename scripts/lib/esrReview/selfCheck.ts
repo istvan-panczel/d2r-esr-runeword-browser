@@ -35,6 +35,8 @@ export const KNOWN_COUNT_PREFIXES: readonly string[] = [
   // skillItemPowers, skillItemPowersRead, skillItemPowersUnexplained: hidden item powers (skilldetails.json powers)
   'skillItem',
   'skillCalc',
+  // skillNotes, skillNotesAuto*, skillNotesCurated, skillNotesSkills, skillNoteQuestions (tooltip vs game files)
+  'skillNote',
   // skillComboBonuses: the "20/20 combo" lines of skilldesc.txt on the skill cards
   'skillCombo',
   'skillIcons',
@@ -93,6 +95,7 @@ export const KNOWN_WARNING_CLASSES: readonly string[] = [
   'skills',
   'skilldetails',
   'skillcalc',
+  'skillnotes',
   'crafting',
   'areas',
   'stash',
