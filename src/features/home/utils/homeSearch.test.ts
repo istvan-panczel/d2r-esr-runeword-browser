@@ -115,7 +115,7 @@ describe('skillSearchNames', () => {
     expect(names).toEqual([
       { name: 'Amplify Damage', id: 'Amplify Damage' },
       { name: 'Amplify Damage (Aura)', id: 'Amplify Damage Aura' },
-      { name: 'Chain Lightning (Stormshield Chain Lightning)', id: 'Stormshield Chain Lightning' },
+      { name: 'Chain Lightning (Stormshield)', id: 'Stormshield Chain Lightning' },
       { name: 'Chain Lightning (Djinn)', id: 'Chain Lightning Djinn' },
       { name: 'Teleport', id: 'Teleport' },
     ]);

@@ -755,7 +755,8 @@ weapon damage and damage facts, which are gone), `forever-states.toml`, `frenzy-
   `factRows`), above Skill / Required level.
 - **Values**: under the "At level N" lines a muted sub-heading "From the game files (not in the tooltip)" with the
   per-level facts in the same list style; a skill without tooltip lines (Fire Mastery, the Headhunter buffs) gets a
-  Values tab through them, and "All levels" includes them.
+  Values tab through them, and "All levels" includes them. A row label is the stat text around the value without its
+  connecting "to" (`rowLabel`: "+60% to Fire Spell Damage" → "Fire Spell Damage").
 - **Items**: "Item procs target: …" under the proc note (ItemTarget 1-3 only).
 - **Peek**: see "Skill peek on item lines".
 
@@ -773,7 +774,9 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   directly sky blue.
 - **Detail card** (`components/SkillDetailCard.tsx`): a header (48 px icon, name with a muted "(internal name)" when
   the game files give it none, class · tab, "Item skill", "Every character" or "Mercenary skill", one muted facts line
-  "Req 12 · Max 20 · Mana 5 (+0.5 per level) · Fire · Aura"; no "Max" for maxlvl 0: Kick, Throw, Unsummon), the builds pages' point controls, the description (or the
+  "Req 12 · Max 20 · Mana 5 (+0.5 per level) · Fire · Aura"; no "Max" for maxlvl 0: Kick, Throw, Unsummon), the builds pages' point controls, the description (a `variantOf`
+  copy shows its class skill's text under a muted "Description of Conduit (the class skill):", `sharedDescriptionSource`:
+  the copies share the skilldesc row, and Conduit Hireling's fixed 5 bolts do not grow with cast rate; or the
   **ESR skill information page** text when skilldesc has none, with "From the ESR skill information page" under it; or
   the granting item's official text, `itemText`, "From Stormshield's description:" / "From the note on Buriza-Do Kyanon
   (ESR item page):" with the item linked; else a muted "No description in the game files." Owner 2026-11-14: only
@@ -836,7 +839,8 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
 - **Item skills**: the class-less skills as tile grids by name in three sections: the item skills (212; the subtitle is
   the number of grants), "Every character" (Kick, Throw, Unsummon) and the mercenary copies (Conduit, Whirlpool, with
   the "Hireling" id suffix). Same-name skills (Empowered Enchant × 6, Chain Lightning × 2, Judgement / Judgement Proc,
-  …) also show the id suffix ("Cold", "Djinn", "Proc").
+  …) also show the id suffix (`disambiguation`: the id without the shared name at its start or end, "Cold", "Djinn",
+  "Proc", "Stormshield"; else the whole id), as do the peek and the home search.
 - **Search**: name search over all class and item skills (every word or "quoted phrase" must occur, case-insensitive); results replace
   the trees, picking one opens its class.
 - **Values per level** (`components/SkillLevelValues.tsx`): `skillcalc.json` loads lazily the first time a card

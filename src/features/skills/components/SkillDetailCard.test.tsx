@@ -81,6 +81,9 @@ describe('SkillDetailCard with the committed bundles', () => {
     const conduit = render('Conduit Hireling');
     expect(conduit).toContain('Mercenary skill');
     expect(conduit).toContain('Eastern Sorcerer');
+    // The shared skilldesc text is the class skill's: labelled, since the copy fires a fixed 5 bolts
+    expect(conduit).toContain('Description of Conduit (the class skill):');
+    expect(render('Conduit')).not.toContain('(the class skill)');
     expect(render('Kick')).toContain('Every character has this skill');
     expect(render('Alien Artefact 1')).toContain('(internal name)');
     expect(render('Kick')).not.toContain('Max 0');
