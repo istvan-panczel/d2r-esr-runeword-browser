@@ -4,16 +4,15 @@
  *
  * - Fixed facts (`buildStaticSkillFacts`, skilldetails.json `facts`): the speed stat of the animation (`anim`,
  *   `seqtrans`; not `UseAttackRate`, which only says the attack speed is updated after the skill), the weapon
- *   (`itypea1-3`, `etypea1-2`, `itypeb1-3`) and `range`, `InTown`, the shapeshift rule (`restrict`, `State1-3`, states.txt
+ *   (`itypea1-3`, `etypea1-2`, `itypeb1-3`), `InTown`, the shapeshift rule (`restrict`, `State1-3`, states.txt
  *   `restrict`), the mouse buttons (`leftskill`, `rightskill`), `interrupt`, `alwayshit`, `TargetCorpse`, `TargetAlly`,
  *   `enhanceable`, the item proc target (`ItemTarget`) and the summoned monster (`summon` → monstats.txt NameStr).
- * - Per-level facts (`factCandidates`, skillcalc.json `facts`): cooldown (`localdelay`), effect duration and radius
- *   (`auralencalc`, `aurarangecalc`; not for srvdofunc 124, whose state lifetime and range are no effect, nor the
- *   radius of the chain lightnings, srvdofunc 26, a search range), an aura's pulse (`perdelay`), the summon limit
- *   (`petmax`), the stats the skill sets (`aurastat1-6`, `passivestat1-14`, rendered with itemstatcost descfunc; control
- *   stats left out), the summon's skills (`sumskill1-5` at `sumsk1-5calc`), the damage of a skill without tooltip lines
- *   (approximate) and the weapon damage (`SrcDam`). bundleSkillCalc.ts classifies them like the lines (stat-dependent,
- *   unsupported and always-0 ones are left out) and drops the ones whose values the tooltip already shows.
+ * - Per-level facts (`factCandidates`, skillcalc.json `facts`): cooldown (`localdelay`), an active aura's pulse
+ *   (`perdelay`), the summon limit (`petmax`), the stats the skill sets on the caster (`aurastat1-6`, `passivestat1-14`,
+ *   rendered with itemstatcost descfunc; control stats left out) and the summon's skills (`sumskill1-5` at
+ *   `sumsk1-5calc`). bundleSkillCalc.ts classifies them like the lines (stat-dependent, unsupported and always-0 ones
+ *   are left out) and drops the ones whose values the tooltip already shows. Only facts whose meaning is certain (owner
+ *   rule 2026-11-15): durations, radii, weapon damage, damage, `range` and the stats of summons / targets were removed.
  *
  * See docs/features/SKILLS.md ("Facts from the game files").
  */
@@ -96,8 +95,6 @@ function speedOf(anim: string, seqtrans: string): SkillSpeed | null {
   return null;
 }
 
-const RANGES: Readonly<Partial<Record<string, SkillFacts['range']>>> = { h2h: 'melee', rng: 'ranged', both: 'both' };
-
 export interface StaticFactsInput {
   skills: TsvTable;
   /** states.txt: the restricted states (`restrict` = 1) */
@@ -165,9 +162,8 @@ export function buildStaticSkillFacts(input: StaticFactsInput): StaticFactsResul
     // Whether an item-triggered cast checks the weapon columns is not known: none for skills only procs cast
     if ((allowed.length > 0 || excluded.length > 0) && !weaponBlock && !procOnly)
       out.weapon = { allowed, ...(excluded.length > 0 ? { excluded } : {}), ...(other.length > 0 ? { other } : {}) };
-    // A passive makes no attack of its own: its range column says nothing
-    const weaponRange = RANGES[text(row, 'range')];
-    if (weaponRange !== undefined && !passive && !procOnly) out.range = weaponRange;
+    // skills.txt `range` is not shown: traps, Conduit, Kick and the wereform attacks show it does not mean "needs a
+    // melee / ranged weapon" in game (review 2026-11-15)
     if (!passive && !procOnly && !hireling) out.inTown = set(row, 'InTown');
     // Auras and passives are never blocked (restrict-state-block.toml: the game classifies them before it reads
     // restrict); item procs follow restrict only with ItemUseRestrict 1 (Data Guide)
@@ -246,6 +242,12 @@ const UNCERTAIN: Readonly<Record<string, { kinds: readonly SkillCalcFact['kind']
   'Warm Up': { kinds: ['stat'], reason: 'the buff stacks per cast; the aurastatcalc is one stack' },
   Cleansing: { kinds: ['stat'], reason: 'the tooltip prints 100 minus the stat (Poison Duration Reduced by: +34% where the stat is 66)' },
   'Bloodraven Charge Raven': { kinds: ['summons'], reason: "petmax 250 is a technical cap of the proc's raven swarm" },
+  'Cyclone Armor': { kinds: ['stat'], reason: "the +1% mana regen comes from the formula's non-enhanced branch: a stand-in" },
+  Consume: { kinds: ['pulse'], reason: 'a Warlock skill function the Data Guide does not describe: what perdelay drives is unknown' },
+  'Eldritch Blast': {
+    kinds: ['pulse'],
+    reason: 'a Warlock skill function the Data Guide does not describe: what perdelay drives is unknown',
+  },
 };
 const uncertain = (skill: string, kind: SkillCalcFact['kind']) => (skill in UNCERTAIN ? UNCERTAIN[skill].kinds.includes(kind) : false);
 
@@ -343,7 +345,7 @@ export function factCandidates(input: FactCandidateInput): FactCandidate[] {
   }
   if (formulaOf(row, 'localdelay') !== '') out.push({ fact: { kind: 'cooldown', ca: formulaOf(row, 'localdelay') } });
   // A passive aura's perdelay (Wild Airs, Wyrm Wrap: srvdofunc 124) drives something unclear: left out
-  if (formulaOf(row, 'perdelay') !== '' && (aura || set(row, 'periodic')) && !set(row, 'passive'))
+  if (formulaOf(row, 'perdelay') !== '' && (aura || set(row, 'periodic')) && !set(row, 'passive') && !uncertain(row.str('skill'), 'pulse'))
     out.push({ fact: { kind: 'pulse', ca: formulaOf(row, 'perdelay') } });
   // Not the hydras' (SorDoHydra reads no petmax) nor a proc's (Bloodraven's 250 is a technical cap)
   if (formulaOf(row, 'petmax') !== '' && doFunc !== HYDRA_FUNC && input.procOnly !== true && !uncertain(row.str('skill'), 'summons'))

@@ -1243,8 +1243,6 @@ export interface SkillFacts {
    * (passive_weaponblock) while ESR's weapon-block-rules plugin decides its weapons
    */
   weapon?: { allowed: string[]; excluded?: string[]; other?: string[] };
-  /** skills.txt `range`: h2h (melee weapon), rng (ranged weapon), both; omitted for none / loc and passives */
-  range?: 'melee' | 'ranged' | 'both';
   /** `InTown`: usable in town (an aura: active in town); omitted for passives and skills only item procs cast */
   inTown?: boolean;
   /** Shapeshift rule; omitted for passives and for skills only item procs cast unless ItemUseRestrict = 1 */
