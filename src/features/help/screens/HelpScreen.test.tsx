@@ -124,6 +124,23 @@ describe('HelpScreen', () => {
     expect(cards().length).toBe(Number(/, (\d+) items/.exec(before ?? '')?.[1]));
   });
 
+  it('switches from a skill tab to a hand-written tab and back without reading the empty bundle state', async () => {
+    // Skill tooltips → Skill facts → Skill tooltips crashed ("reading 'hiddenLines'"): useGameData returned the empty
+    // list's `{}` for one render after the file list changed back
+    await renderAt('/help');
+    const click = async (id: string) => {
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>(`#help-tab-${id}`)?.click();
+        await Promise.resolve();
+      });
+    };
+    for (const id of ['facts', 'skills', 'skill-text', 'facts', 'skill-text', 'skills']) {
+      await click(id);
+      expect(selectedTab()).toContain(HELP_TABS.find((tab) => tab.id === id)?.label ?? id);
+      expect(cards().length).toBeGreaterThan(0);
+    }
+  });
+
   it('searches across the tabs and counts the matches per tab', async () => {
     await renderAt('/help?tab=facts&search=Bind%20Demon');
     expect(cards().length).toBeGreaterThan(0);
