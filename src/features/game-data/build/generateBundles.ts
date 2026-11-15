@@ -19,6 +19,7 @@ import type {
   SkillCalcBundle,
   SkillDetailsBundle,
   SkillNotesBundle,
+  SkillQuestionsBundle,
   SkillsBundle,
   SourcesBundle,
   SpecializationsBundle,
@@ -73,6 +74,8 @@ import { readItemNotes } from './skillItemTexts.ts';
 import { buildSkillCalcBundle } from './bundleSkillCalc.ts';
 import { buildStaticSkillFacts, readSkillFactPlugins } from './skillFacts.ts';
 import { buildSkillNotesBundle } from './bundleSkillNotes.ts';
+import { buildSkillQuestionsBundle } from './bundleSkillQuestions.ts';
+import { SKILL_NOTE_QUESTIONS } from './skillTextNotes.ts';
 import { applySkillInfoPage, parseSkillInfoPage } from './skillInfoPage.ts';
 import { buildCraftingBundle } from './bundleCrafting.ts';
 import { buildSourcesBundle } from './bundleSources.ts';
@@ -108,6 +111,8 @@ export interface GeneratedBundles {
   skillcalc: SkillCalcBundle;
   // skillnotes.json
   skillnotes: SkillNotesBundle;
+  // skillquestions.json
+  skillquestions: SkillQuestionsBundle;
   crafting: CraftingBundle;
   tiers: TiersBundle;
   // areas.json
@@ -536,6 +541,16 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   });
   // --- end skillnotes.json ---
 
+  // --- skillquestions.json (the Help with the app page) ---
+  const skillQuestions = buildSkillQuestionsBundle({
+    notes: skillNotes.bundle,
+    questionOnly: skillNotes.questionOnly,
+    questionTexts: SKILL_NOTE_QUESTIONS,
+    uncertainLines: skillCalc.uncertainLines,
+    details: skillDetails.bundle,
+  });
+  // --- end skillquestions.json ---
+
   const skillDetailCount = (pick: (skill: SkillDetailsBundle['skills'][number]) => boolean) =>
     skillDetails.bundle.skills.filter(pick).length;
 
@@ -821,6 +836,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     skilldetails: skillDetails.bundle,
     skillcalc: skillCalc.bundle,
     skillnotes: skillNotes.bundle,
+    skillquestions: skillQuestions.bundle,
     crafting: crafting.bundle,
     tiers: tiers.bundle,
     areas: areas.bundle,
@@ -932,6 +948,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...skillDetails.counts,
       ...skillCalcCounts,
       ...skillNotes.counts,
+      ...skillQuestions.counts,
       skillIcons: new Set(skillDetails.bundle.skills.flatMap((skill) => (skill.icon === undefined ? [] : [skill.icon]))).size,
       craftingForgings: crafting.bundle.forgings.length,
       craftingStacking: crafting.bundle.stacking.length,

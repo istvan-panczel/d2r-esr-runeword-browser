@@ -219,7 +219,7 @@ export interface SkillCalcBuildResult {
   /** Fact candidates left out, by reason */
   hiddenFacts: Partial<Record<HiddenFactReason, number>>;
   /** The lines hidden as `uncertain`, with why (for the owner's checks and the reviews) */
-  uncertainLines: { skill: string; key: string; reason: string }[];
+  uncertainLines: { skill: string; key: string; text?: string; reason: string }[];
   warnings: string[];
 }
 
@@ -574,7 +574,8 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
         // Owner rule 2026-11-15: a value that may well be wrong is not shown (the reasons go to the owner's checks)
         if (checks.length > 0 && input.keepUncertain !== true) {
           hide('uncertain');
-          uncertainLines.push({ skill: detail.id, key, reason: capitalize(checks.join('; ')) });
+          const text = line.a === undefined ? undefined : texts[line.a];
+          uncertainLines.push({ skill: detail.id, key, ...(text === undefined ? {} : { text }), reason: capitalize(checks.join('; ')) });
           continue;
         }
         if (legacy) legacyStrings++;

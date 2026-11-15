@@ -116,6 +116,7 @@ async function main(): Promise<void> {
     skilldetails: serializeBundle(generated.skilldetails),
     skillcalc: serializeBundle(generated.skillcalc),
     skillnotes: serializeBundle(generated.skillnotes),
+    skillquestions: serializeBundle(generated.skillquestions),
     crafting: serializeBundle(generated.crafting),
     tiers: serializeBundle(generated.tiers),
     areas: serializeBundle(generated.areas),
