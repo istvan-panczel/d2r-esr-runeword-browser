@@ -19,6 +19,8 @@ import { officialDocsUrl } from '@/features/guide/engine/linkSchemes';
 import {
   defaultContext,
   evaluateSkill,
+  factResults,
+  factTable,
   itemTriggerInfo,
   skillTable,
   synergyInputs,
@@ -64,6 +66,7 @@ import {
 import { LevelStepper } from './LevelInput';
 import { NotCheckedMark } from './NotCheckedMark';
 import { SkillComboBonuses } from './SkillComboBonuses';
+import { ProcTargetNote, SkillFacts } from './SkillFacts';
 import { SkillTextNotes } from './SkillTextNotes';
 import { InfoMark } from './InfoMark';
 import { SkillIcon } from './SkillIcon';
@@ -131,6 +134,9 @@ interface CalcResults {
   readonly results: readonly SkillLineResult[];
   /** Every line at the quick levels (plus the selected level when it is not one of them) */
   readonly rows: readonly SkillTableRow[];
+  /** The per-level facts (values the tooltip does not show) at the selected level and as rows at the same levels */
+  readonly factResults: readonly SkillLineResult[];
+  readonly factRows: readonly SkillTableRow[];
   readonly tableOptions: Omit<SkillCalcOptions, 'level'>;
   /** The skill's headline lines at an item's level (no hard points: items never give any) */
   readonly headline: (level: number) => GrantHeadline;
@@ -151,7 +157,19 @@ function evaluateCalc(record: SkillCalcSkill, index: SkillCalcIndex, config: Ski
   const rows = skillTable(record, index, valueTableLevels(level), tableOptions);
   const keys = headlineKeys(quickRows(rows));
   const headline = (at: number) => grantHeadline(record, index, keys, at, { charLevel, synergyPoints });
-  return { record, index, config, inputs, synergyPoints, results, rows, tableOptions, headline };
+  return {
+    record,
+    index,
+    config,
+    inputs,
+    synergyPoints,
+    results,
+    rows,
+    factResults: factResults(record, index, { ...tableOptions, level }),
+    factRows: factTable(record, index, valueTableLevels(level), tableOptions),
+    tableOptions,
+    headline,
+  };
 }
 
 /** The scaling tags (About tab) */
@@ -188,7 +206,7 @@ export function SkillDetailCard({
   const articleRef = useRef<HTMLElement>(null);
   const record = levels === undefined ? undefined : calc.index?.record(skill.id);
   const active =
-    levels !== undefined && calc.index !== undefined && record !== undefined && record.lines.length > 0
+    levels !== undefined && calc.index !== undefined && record !== undefined && (record.lines.length > 0 || record.facts !== undefined)
       ? evaluateCalc(record, calc.index, levels)
       : null;
   const synergyValues = active === null || skill.synergies === undefined ? [] : synergyTexts(skill.synergies, active.results);
@@ -332,7 +350,11 @@ export function SkillDetailCard({
     ) : undefined;
   const levelBar =
     shownTab === 'values' && active !== null ? (
-      <SkillLevelBar config={active.config} showLevel={varyingRows(quickRows(active.rows)).length > 0} extra={jumpNote} />
+      <SkillLevelBar
+        config={active.config}
+        showLevel={varyingRows(quickRows([...active.rows, ...active.factRows])).length > 0}
+        extra={jumpNote}
+      />
     ) : null;
 
   return (
@@ -424,6 +446,8 @@ export function SkillDetailCard({
                 index={active.index}
                 results={active.results}
                 rows={active.rows}
+                factResults={active.factResults}
+                factRows={active.factRows}
                 tableOptions={active.tableOptions}
                 skillName={skill.name}
                 synergies={synergyRows}
@@ -454,6 +478,7 @@ export function SkillDetailCard({
         {/* Kept mounted while hidden: its "Show all" groups and scroll position survive a visit to Values */}
         <TabsContent value="items" forceMount className="space-y-3 data-[state=inactive]:hidden">
           {record !== undefined && <ProcNote record={record} />}
+          <ProcTargetNote skill={skill} />
           <GrantedBy
             view={view}
             grants={grants}
@@ -468,6 +493,7 @@ export function SkillDetailCard({
         </TabsContent>
 
         <TabsContent value="about" className="space-y-3">
+          <SkillFacts skill={skill} restrictedForms={view.restrictedForms} />
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
             <AboutFact label="Skill">{skillContext(view, skill)}</AboutFact>
             {skill.cls !== null && <AboutFact label="Required level">{skill.reqLevel}</AboutFact>}

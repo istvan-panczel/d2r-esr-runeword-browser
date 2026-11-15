@@ -1211,6 +1211,59 @@ export interface SkillDetail {
   itemText?: SkillItemText[];
   /** Hidden item powers its formulas read (SkillDetailsBundle.powers ids) */
   modifiedBy?: string[];
+  /** Fixed facts from skills.txt the tooltip does not show (speed, weapon, town, forms, flags): `build/skillFacts.ts` */
+  facts?: SkillFacts;
+}
+
+/**
+ * Which speed stat drives a skill's animation (skills.txt `anim`, and `seqtrans` for a sequence): `cast` = SC (faster
+ * cast rate), `attack` = A1 / A2 (attack speed), `throw` = TH, `kick` = KK, `special` = S1–S4, `sequence-cast` /
+ * `sequence-attack` = SQ with seqtrans SC / A1 (the Data Guide: "If anim equals SQ and seqtrans equals SC, then the
+ * sequence animation speed can be modified by the faster cast rate"), `sequence` = SQ with another seqtrans
+ */
+export type SkillSpeed = 'cast' | 'attack' | 'throw' | 'kick' | 'special' | 'sequence-cast' | 'sequence-attack' | 'sequence';
+
+/**
+ * skills.txt `restrict` with `State1-3`, forms named by the skill whose `aurastate` the state is: `human` = restrict 0
+ * (not usable in the restricted forms, SkillDetailsBundle.restrictedForms: Werewolf, Werebear, Elemental Form), `any` =
+ * 1, `only` = 2 (only in the State1-3 forms), `ends` = 3 (usable, ends the form), `notWhile` = 4 (ESR's
+ * restrict-state-block plugin: not while one of the State1-3 states is on, else usable in any form)
+ */
+export type SkillForms = 'human' | 'any' | 'ends' | { only: string[] } | { notWhile: string[] };
+
+/**
+ * Fixed facts of a skill from skills.txt (the "From the game files" list of the Skills page's About tab). Defaults are
+ * omitted. See docs/features/SKILLS.md ("Facts from the game files").
+ */
+export interface SkillFacts {
+  /** The speed stat of its animation; omitted for passives, auras and skills only item procs cast */
+  speed?: SkillSpeed;
+  /**
+   * itypea1-3 (allowed), etypea1-2 (excluded), itypeb1-3 (the other hand) as item type names; omitted for weapon block
+   * (passive_weaponblock) while ESR's weapon-block-rules plugin decides its weapons
+   */
+  weapon?: { allowed: string[]; excluded?: string[]; other?: string[] };
+  /** `InTown`: usable in town (an aura: active in town); omitted for passives and skills only item procs cast */
+  inTown?: boolean;
+  /** Shapeshift rule; omitted for passives and for skills only item procs cast unless ItemUseRestrict = 1 */
+  forms?: SkillForms;
+  /** `leftskill` 0: right mouse button only; `rightskill` 0: left only */
+  button?: 'left' | 'right';
+  /** `interrupt` blank / 0 on an active skill: getting hit does not interrupt it */
+  notInterruptible?: true;
+  /** `alwayshit` */
+  alwaysHits?: true;
+  /** `TargetCorpse` / `TargetAlly`: it can target corpses / allies */
+  targets?: ('corpse' | 'ally')[];
+  /** `enhanceable` 0: +All Skills does not raise it */
+  notAllSkills?: true;
+  /**
+   * `ItemTarget` when an item casts it (Data Guide): 1 = the caster, 2 = a random location within a radius of 20, 3 = a
+   * random nearby corpse; 0 / blank and 4 ("the attacker") are left out (for an on-striking proc it reads as yourself)
+   */
+  procTarget?: 1 | 2 | 3;
+  /** The summoned monster's name (`summon` → monstats.txt NameStr) */
+  summon?: string;
 }
 
 /** An Oskills entry of ESR's skill information page */
@@ -1239,6 +1292,11 @@ export interface SkillDetailsBundle {
   randomGrants?: SkillRandomGrant[];
   /** Hidden item powers other skills' formulas read (SkillDetail.modifiedBy), by id (the generator always writes it) */
   powers?: SkillItemPower[];
+  /**
+   * The forms a `human` skill (SkillFacts.forms) is not usable in: states.txt `restrict` = 1 states named by the skill
+   * whose aurastate they are (Werewolf, Werebear, Elemental Form)
+   */
+  restrictedForms?: string[];
 }
 
 // --- mercenaries.json ---------------------------------------------------------------------------------------------
@@ -1598,6 +1656,53 @@ export interface SkillCalcSkill {
   hiddenOtherLines?: number;
   /** skills.txt ItemEffect: the server function used when an item event (chance to cast) triggers the skill */
   itemEffect?: number;
+  /**
+   * Values from the game files the tooltip does not show, evaluated like the lines (`engine/skillCalc/facts.ts`): the
+   * "From the game files (not in the tooltip)" list of the Values tab. Built by `build/skillFacts.ts`
+   */
+  facts?: SkillCalcFact[];
+}
+
+/**
+ * What a per-level fact is: `cooldown` (localdelay, frames), `pulse` (an aura's perdelay, frames), `summons` (petmax),
+ * `stat` (aurastat / passivestat with its calc, set on the caster), `sumskill` (sumskill1-5 with sumsk1-5calc: a skill
+ * the summon gets, at that level). Durations, radii, weapon damage and damage were removed after the 2026-11-15 review
+ * (uncertain meaning, owner rule)
+ */
+export type SkillCalcFactKind = 'cooldown' | 'pulse' | 'summons' | 'stat' | 'sumskill';
+
+/** A per-level fact; its key is `fact<position + 1>` (`factKey`) */
+export interface SkillCalcFact {
+  kind: SkillCalcFactKind;
+  /** The value's formula (a calc code such as `pets` / `ast1`, or the column's formula) */
+  ca: string;
+  /** `stat`: index into SkillCalcBundle.factStats */
+  stat?: number;
+  /** `sumskill`: the skill's display name (skilldesc name string) */
+  name?: string;
+  ulvl?: true;
+  blvl?: true;
+  /**
+   * A reason the fact is not checked in game yet (a formula that reads an unknown name); `factCheck` gives the reason
+   * the UI shows ("Not checked in game yet")
+   */
+  check?: string;
+}
+
+/** An itemstatcost.txt row as a stat fact renders it (`engine/stats/descfunc.ts`), its strings resolved */
+export interface SkillCalcFactStat {
+  stat: string;
+  descfunc: number;
+  descval?: number;
+  /** descstrpos / descstrneg / descstr2 through the strings */
+  pos: string;
+  neg?: string;
+  str2?: string;
+  /** `op` / `op param` of a per-level stat (op 2, 4, 5) */
+  op?: number;
+  opParam?: number;
+  /** ValShift: the value is stored in 2^shift units (maxmana in 256ths) */
+  shift?: number;
 }
 
 /** skillcalc.json: what the skill-level calculator needs to evaluate every skilldetails.json skill's tooltip lines */
@@ -1612,6 +1717,8 @@ export interface SkillCalcBundle {
   texts: string[];
   /** `stat('x')` names in the formulas that itemstatcost.txt does not have: the game reads stat 0 (strength) */
   unknownStats?: string[];
+  /** The stats of the records' `stat` facts (SkillCalcFact.stat); omitted when there are none */
+  factStats?: SkillCalcFactStat[];
 }
 
 // --- skillnotes.json -----------------------------------------------------------------------------------------------

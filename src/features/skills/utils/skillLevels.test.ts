@@ -239,20 +239,12 @@ describe('grant headlines (committed skillcalc.json)', () => {
     expect(withSelected.every((row) => row.cells.length === QUICK_LEVELS.length + 1)).toBe(true);
   });
 
-  it('carries the in-game check of a line and names the difficulty of a value that differs by it', () => {
-    // Bone Wall: the Hell value, labelled
-    const wall = headline('Bone Wall', 10).entries.find((entry) => entry.text.startsWith('Life'));
-    expect(wall?.text).toBe('Life: 2685 (Hell)');
-    expect(wall?.check).toMatch(/^Life from monstats\.txt/);
-    const boneWall = index.record('Bone Wall');
-    if (boneWall === undefined) throw new Error('Bone Wall');
-    const life = skillTable(boneWall, index, [1, 10]).find((entry) => entry.key === 'desc1');
-    expect(life === undefined ? null : tableRow(life).label).toBe('Life (Hell)');
-    expect(
-      life === undefined ? null : skillTable(boneWall, index, [10], { difficulty: 0 }).find((entry) => entry.key === 'desc1')?.difficulty
-    ).toBe(0);
+  it('names the difficulty of a value that differs by it', () => {
+    // No committed line differs by difficulty since the summon life lines are hidden (uncertain, 2026-11-15)
+    expect(headline('Bone Wall', 10).entries.some((entry) => entry.text.startsWith('Life'))).toBe(false);
     expect(difficultySuffix(undefined)).toBe('');
     expect(difficultySuffix(1)).toBe(' (Nightmare)');
+    expect(difficultySuffix(2)).toBe(' (Hell)');
   });
 
   it('marks values that differ without hard points (not by the skill flag)', () => {

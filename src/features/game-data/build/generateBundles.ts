@@ -71,6 +71,7 @@ import {
 } from './skillGrantSources.ts';
 import { readItemNotes } from './skillItemTexts.ts';
 import { buildSkillCalcBundle } from './bundleSkillCalc.ts';
+import { buildStaticSkillFacts, readSkillFactPlugins } from './skillFacts.ts';
 import { buildSkillNotesBundle } from './bundleSkillNotes.ts';
 import { applySkillInfoPage, parseSkillInfoPage } from './skillInfoPage.ts';
 import { buildCraftingBundle } from './bundleCrafting.ts';
@@ -451,6 +452,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   // --- end elixirs.json ---
 
   // --- skillcalc.json ---
+  const skillFactPlugins = readSkillFactPlugins(sources.skillFactPlugins);
   const skillCalc = buildSkillCalcBundle({
     skills: table('skills'),
     skilldesc: table('skilldesc'),
@@ -460,7 +462,23 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     statNames: new Set(rowTable('itemstatcost').rows.map((row) => row.str('Stat'))),
     monstats: table('monstats'),
     legacyStrings: buildStringTable(sources.legacyStrings).strings,
+    itemstatcost: rowTable('itemstatcost'),
   });
+  // The fixed "From the game files" facts (build/skillFacts.ts), on every skill
+  const staticFacts = buildStaticSkillFacts({
+    skills: table('skills'),
+    states: table('states'),
+    monstats: table('monstats'),
+    strings,
+    details: skillDetails.bundle,
+    typeName: (code) => skillTypeNames.get(code) ?? code,
+    plugins: skillFactPlugins,
+  });
+  for (const skill of skillDetails.bundle.skills) {
+    const facts = staticFacts.facts.get(skill.id);
+    if (facts !== undefined && Object.keys(facts).length > 0) skill.facts = facts;
+  }
+  skillDetails.bundle.restrictedForms = staticFacts.restrictedForms;
   const skillCalcLines = skillCalc.bundle.skills.flatMap((skill) => skill.lines);
   const skillCalcCounts = {
     skillCalcSkills: skillCalc.bundle.skills.length,
@@ -479,6 +497,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     skillCalcHiddenType: skillCalc.hidden.type,
     skillCalcHiddenString: skillCalc.hidden.string,
     skillCalcHiddenFormat: skillCalc.hidden.format,
+    skillCalcHiddenUncertain: skillCalc.hidden.uncertain,
     skillCalcChecks: skillCalcLines.filter((line) => line.check !== undefined).length,
     skillCalcSummonLifeLines: skillCalcLines.filter((line) => line.summonLife !== undefined).length,
     skillCalcLegacyStrings: skillCalc.legacyStrings,
@@ -486,6 +505,14 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     skillCalcHardPointSkills: skillCalc.bundle.skills.filter((skill) => skill.scalesWithHardPointsOnly === true).length,
     skillCalcSynergyInputs: skillCalc.bundle.skills.reduce((sum, skill) => sum + (skill.synergies?.length ?? 0), 0),
     skillCalcItemEffect: skillCalc.bundle.skills.filter((skill) => skill.itemEffect !== undefined).length,
+    skillCalcFactSkills: skillCalc.bundle.skills.filter((skill) => (skill.facts?.length ?? 0) > 0).length,
+    skillCalcFacts: skillCalc.bundle.skills.reduce((sum, skill) => sum + (skill.facts?.length ?? 0), 0),
+    skillCalcFactStats: skillCalc.bundle.factStats?.length ?? 0,
+    skillCalcFactsHiddenShown: skillCalc.hiddenFacts.shown ?? 0,
+    skillCalcFactsHiddenGated: skillCalc.hiddenFacts.gated ?? 0,
+    skillCalcFactsHiddenStat: skillCalc.hiddenFacts.stat ?? 0,
+    skillCalcFactsHiddenInputs: skillCalc.hiddenFacts.inputs ?? 0,
+    skillCalcFactsHiddenInternal: skillCalc.hiddenFacts.internal ?? 0,
     skillCalcRows: skillCalc.bundle.rows.length,
     skillCalcMissiles: skillCalc.bundle.missiles.length,
   };
@@ -887,6 +914,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       skillDetailsMercenary: skillDetailCount((skill) => skill.origin === 'mercenary'),
       skillDetailsBasic: skillDetailCount((skill) => skill.origin === 'basic'),
       skillDetailsWithItemText: skillDetailCount((skill) => skill.itemText !== undefined),
+      skillDetailsWithFacts: skillDetailCount((skill) => skill.facts !== undefined),
       skillDetailsModifiedBy: skillDetailCount((skill) => skill.modifiedBy !== undefined),
       skillDetailsWithGrants: skillDetailCount((skill) => skill.grantedBy !== undefined),
       skillDetailsWithSynergies: skillDetailCount((skill) => skill.synergies !== undefined),
@@ -983,6 +1011,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...skillDetails.warnings,
       ...skillInfoWarnings,
       ...skillCalc.warnings,
+      ...staticFacts.warnings,
       ...skillNotes.warnings,
       ...crafting.warnings,
       ...tiers.warnings,

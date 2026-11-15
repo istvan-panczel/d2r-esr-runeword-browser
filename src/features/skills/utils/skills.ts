@@ -87,6 +87,8 @@ export interface SkillsView {
   readonly randomGrants: readonly SkillRandomGrant[];
   /** Hidden item powers by id (SkillDetail.modifiedBy) */
   readonly powers: ReadonlyMap<string, SkillItemPower>;
+  /** The forms a "human" skill is not usable in (SkillDetailsBundle.restrictedForms) */
+  readonly restrictedForms: readonly string[];
   readonly byId: ReadonlyMap<string, SkillDetail>;
   readonly items: readonly SkillGrantItem[];
   /** Class code → display name */
@@ -122,6 +124,7 @@ export function buildSkillsView(trees: SkillsBundle, details: SkillDetailsBundle
     mercenarySkills: classLess('mercenary'),
     randomGrants: details.randomGrants ?? [],
     powers: new Map((details.powers ?? []).map((power) => [power.id, power])),
+    restrictedForms: details.restrictedForms ?? [],
     byId,
     items: details.items,
     classNames: new Map(trees.classes.map((cls) => [cls.code, cls.name])),

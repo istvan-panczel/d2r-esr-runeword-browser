@@ -9,6 +9,7 @@
  */
 import {
   CHAR_SHEET_FILES,
+  SKILL_FACT_PLUGIN_FILES,
   ESR_ASCENDANCIES_FILE,
   ESR_BOSS_SET_UNIQUE_DROP_FILE,
   ESR_DESECRATED_ZONES_FILE,
@@ -132,6 +133,12 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
     kind: 'generated',
     follows: 'terrorzones.json (every slot of the schedule; schedule.test.ts holds dated in-game slots)',
   },
+  ...Object.values(SKILL_FACT_PLUGIN_FILES).map((path): EsrReference => ({
+    path,
+    kind: 'generated',
+    follows:
+      'skilldetails.json facts (build/skillFacts.ts: restrict 4, the weapons of weapon block); the Skills page "From the game files"',
+  })),
   ...Object.values(CHAR_SHEET_FILES).map((path): EsrReference => ({
     path,
     kind: 'generated',

@@ -144,13 +144,19 @@ const SKILL_CALC_ENTRIES: readonly (readonly [string, string])[] = [
 ];
 const SKILL_CALC_CODES: Readonly<Partial<Record<string, string>>> = Object.fromEntries(SKILL_CALC_ENTRIES);
 
-/** Columns holding formulas (kept as text in the bundle) */
+/**
+ * Columns holding formulas (kept as text in the bundle). `localdelay` (cooldown), `perdelay` (an aura's pulse) and
+ * `sumsk1calc..sumsk5calc` (the levels of a summon's skills) have no calc code: only the facts (facts.ts) read them.
+ */
 export const SKILL_FORMULA_COLUMNS: ReadonlySet<string> = new Set([
   ...SKILL_CALC_ENTRIES.map(([, column]) => column),
   'ToHitCalc',
   'DmgSymPerCalc',
   'EDmgSymPerCalc',
   'ELenSymPerCalc',
+  'localdelay',
+  'perdelay',
+  ...range(1, 5).map((n) => `sumsk${String(n)}calc`),
 ]);
 /**
  * missiles.txt formula columns. `Range` is a number in the Data Guide (with `LevRange`), but ESR's D2R files have no

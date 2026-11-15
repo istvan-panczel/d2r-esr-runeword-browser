@@ -25,6 +25,7 @@ import type { SkillCalcBundle, SkillCalcSkill } from '../schema.ts';
 import { GAME_LEVEL_CAP } from '../../constants/levelCap.ts';
 import { BARE_CHARACTER_STATS, createSource, type Difficulty, type SkillCalcContext, type SkillCalcSource } from './evaluate.ts';
 import { DEFAULT_DIFFICULTY, evaluateSkill, tooltipOrder, variesByDifficulty, type SkillLineBlock, type SkillLineResult } from './lines.ts';
+import { evaluateFacts, factCheck, factKey } from './facts.ts';
 
 export {
   evaluateSkill,
@@ -57,6 +58,8 @@ export {
 } from './evaluate.ts';
 export type { CalcReads, Difficulty, SkillCalcContext, SkillCalcSource } from './evaluate.ts';
 export { compileCalc, formatCalc, parseCalc } from './parse.ts';
+export { evaluateFact, evaluateFacts, factCheck, factKey, frameSeconds, FRAMES_PER_SECOND, statFactText } from './facts.ts';
+export type { EvaluatedFact } from './facts.ts';
 export type { CalcNode, CompiledCalc } from './parse.ts';
 
 /** The highest skill and character level the calculator offers: the game's level cap (experience.txt MaxLvl) */
@@ -209,6 +212,47 @@ export function skillTable(
       },
     ];
   });
+}
+
+/**
+ * The skill's per-level facts (`facts`: values the tooltip does not show) at several levels, as `skillTable` rows (one
+ * cell per level, the same options at every level). Rows unavailable, or showing only zeros, at every requested level
+ * are left out (a fact the tooltip does not show adds nothing at 0: a summon skill at level 0, a gated +0%).
+ */
+export function factTable(
+  skill: SkillCalcSkill,
+  index: SkillCalcIndex,
+  levels: readonly number[],
+  options: Omit<SkillCalcOptions, 'level'> = {}
+): SkillTableRow[] {
+  const facts = skill.facts ?? [];
+  if (facts.length === 0) return [];
+  const stats = index.bundle.factStats ?? [];
+  const columns = levels.map((level) => evaluateFacts(skill, index, defaultContext(skill, { ...options, level }), stats));
+  return facts.flatMap((fact, i): SkillTableRow[] => {
+    const cells = columns.map((column) => column[i]);
+    const last = cells.filter((cell) => cell.unavailable !== true).at(-1);
+    if (last === undefined || cells.every((cell) => cell.values.every((value) => value === 0))) return [];
+    const check = factCheck(fact);
+    return [
+      {
+        key: factKey(i),
+        block: 'level',
+        type: 0,
+        label: last.span === '' ? last.text : `${last.before}…${last.after}`,
+        cells,
+        varies: new Set(cells.map((cell) => cell.text)).size > 1,
+        readsCharLevel: fact.ulvl === true,
+        readsHardPoints: fact.blvl === true,
+        ...(check === undefined ? {} : { check }),
+      },
+    ];
+  });
+}
+
+/** The skill's facts at one level with the calculator's options (`evaluateFacts` with the bundle's stat table) */
+export function factResults(skill: SkillCalcSkill, index: SkillCalcIndex, options: SkillCalcOptions): SkillLineResult[] {
+  return evaluateFacts(skill, index, defaultContext(skill, options), index.bundle.factStats ?? []);
 }
 
 export interface ItemTriggerInfo {
