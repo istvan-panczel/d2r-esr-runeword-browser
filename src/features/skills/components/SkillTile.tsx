@@ -53,7 +53,7 @@ export function SkillTile({
       title={skill.name}
       style={style}
       className={cn(
-        'flex min-w-0 flex-col items-center gap-1 rounded-md border border-transparent p-1.5 text-center transition-colors',
+        'flex min-w-0 flex-col items-center gap-1 rounded-md border border-transparent px-0.5 py-1.5 text-center transition-colors',
         'hover:border-border hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none',
         mark !== null && MARK_CLASS[mark],
         className

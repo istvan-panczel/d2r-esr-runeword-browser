@@ -189,7 +189,9 @@ function GearView({ view, merc: mercFacts, ascendancy, focusItem }: GearViewProp
   const merc = view.mercenary;
 
   return (
-    <div className="grid gap-4 @5xl/page:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+    // The left column needs about 32rem (the doll's max-w-md plus the card padding); past that the row splits 2 : 3, so
+    // the selected item's card grows with the Page width setting while the charms and the ascendancy get room too
+    <div className="grid gap-4 @5xl/page:grid-cols-[minmax(32rem,2fr)_minmax(0,3fr)]">
       <div className="min-w-0 space-y-4">
         <GearSection
           id="character-gear"

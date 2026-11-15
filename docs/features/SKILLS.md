@@ -770,6 +770,19 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
 - **Trees**: each tab is a card with a 6 × 3 CSS grid; a tile (icon, name, required level) sits at its skilldesc row /
   column. From `lg` (1024 px) the three tabs are side by side and the detail card is a sticky column on the right;
   below that one tab is shown at a time (tab pills) and the card follows the tree (a tap scrolls to it).
+  **Column widths** (`SkillTreesLayout`, owner request 2026-11-15: the fixed 22rem card was too narrow, also on wider
+  pages): the trees keep about their natural width, `minmax(0,51rem)` from `lg` and `minmax(0,56rem)` from a 1536 px
+  page (`@8xl/page`), shrinking first between `lg` and a 1280 px page; the card is `minmax(22rem,1fr)`, the rest of the
+  row, so it follows the Page width setting. Card width in px (before → after): 1280 px window 352 → 416 (every mode);
+  1920 px Wide / Full 352 → 976; 2560 px Standard 352 → 448, Wide 448 → 1008, Full 640 → 1616 (a build's Skills tab
+  on a Standard page breaks out to 1920 px: 352 → 1040 at a 1920 px window). Tiles have 2 px side
+  padding, so at 51rem (≈ 73 px of name) only the longest words hyphenate (Overwhelming, Concentration, Thunderclaws,
+  Omnipotence, Rejuvenation), as at the old width. Item skill and search result tiles auto-fill the trees' column
+  (`minmax(5.5rem,1fr)`). The card is the `skillcard` size container: the text above the tabs keeps `max-w-3xl`;
+  grant lists (Granted by, Random skill, Modified by) go to 2 columns from 48rem and 3 from 72rem
+  (`@3xl/skillcard`, `@6xl/skillcard`); Values puts the synergies beside "At level" from 56rem (`@4xl/skillcard`);
+  About puts the game-file facts beside the skill's facts from 48rem, the notes, mercenaries and masteries below
+  across both.
 - **Selection**: the selected tile is ringed; its prerequisites (transitively) are amber, the skills it unlocks
   directly sky blue.
 - **Detail card** (`components/SkillDetailCard.tsx`): a header (48 px icon, name with a muted "(internal name)" when
@@ -1098,7 +1111,7 @@ src/features/game-data/build/skillIcons.ts           sheet listing, icon keys, c
 scripts/generate-skill-icons.ts                      CLI: crop + WebP + --check
 src/features/skills/
   screens/SkillsScreen.tsx         loads skills + skilldetails, URL state, search, item skills
-  components/SkillTreesLayout.tsx  the two-column layout: trees (or what replaces them) + sticky detail column
+  components/SkillTreesLayout.tsx  the two-column layout: content-sized trees (or what replaces them) + sticky detail column taking the rest
   components/SkillClassTrees.tsx   one class: tab pills (below lg) + the three SkillTreeTab cards (side by side from lg)
   components/SkillTreeTab.tsx      one tab grid (optional point count in the title)
   components/SkillTile.tsx         one tile (optional corner badge, dimmed state)

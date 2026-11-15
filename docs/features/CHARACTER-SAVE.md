@@ -282,7 +282,10 @@ from the date. Hidden without the Supabase backend; signed out, it opens the sig
 **Gear** (`components/tabs/GearTab.tsx`, `components/gear/`): a paperdoll (`GearDoll`, the in-game arrangement as CSS grid areas) of
 `ItemTile`s (icon, name in its quality colour, slot); a Set I / Set II switch (the active set marked and shown first). A tile is a
 button: the full All Items tooltip card (`ItemCard`: name links, skill and modifier peeks) shows in a sticky side column on wide
-pages and under the section on narrow ones; the active weapon is selected first. Then the Charm Inventory as tiles, the
+pages and under the section on narrow ones; the active weapon is selected first. The side column starts at a 1024 px page
+(`@5xl/page`): `minmax(32rem,2fr)` for the gear (the doll's `max-w-md` plus padding) and `minmax(0,3fr)` for the card, so
+the card grows with the Page width setting (owner 2026-11-15: the fixed 18–22rem column was too narrow): 720 px at a
+1280 px window (352 before), 931 px at a 1600 px window on Wide, 1123 px at 1920 px Wide, 1507 px at 2560 px Full. Then the Charm Inventory as tiles, the
 Ascendancy (the sheet's `facts.ascendancy`, see [Ascendancy](#ascendancy): name, unlocked tiers, Lich King bonus,
 Primordial Soulstones, an old stone's reading labelled as such, with the builds' `AscendancyDisplay` card;
 `components/AscendancySummary.tsx`), and the mercenary's doll (head, body armor and hands, other slots

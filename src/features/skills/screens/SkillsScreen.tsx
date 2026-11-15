@@ -36,6 +36,9 @@ import {
   type SkillTileMark,
 } from '../utils/skills';
 
+/** The item skill and search result tiles: as many ~5.5rem tiles as the trees' column holds (it no longer spans the page) */
+const TILE_GRID_CLASS = 'grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1';
+
 const SKILL_FILES = ['skills', 'skilldetails'] as const;
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -192,7 +195,7 @@ function ItemSkills({
 }) {
   const duplicates = duplicateNames(classLessSkills(view));
   const tiles = (skills: readonly SkillDetail[], subtitle: (skill: SkillDetail) => string) => (
-    <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-8 @8xl/page:grid-cols-10 @9xl/page:grid-cols-12 @10xl/page:grid-cols-14 @11xl/page:grid-cols-16">
+    <div className={TILE_GRID_CLASS}>
       {skills.map((skill) => {
         const variant = disambiguation(skill, duplicates);
         return (
@@ -253,7 +256,7 @@ function SearchResults({
       <p className="px-1 text-xs text-muted-foreground">
         {String(results.length)} skill{results.length === 1 ? '' : 's'} found
       </p>
-      <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-8 @8xl/page:grid-cols-10 @9xl/page:grid-cols-12 @10xl/page:grid-cols-14 @11xl/page:grid-cols-16">
+      <div className={TILE_GRID_CLASS}>
         {results.map((skill) => (
           <SkillTile
             key={skill.id}

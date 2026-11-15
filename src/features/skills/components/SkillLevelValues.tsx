@@ -180,43 +180,46 @@ export function SkillLevelValues({
         </div>
       )}
 
-      {synergies !== null && (
-        <section aria-labelledby={`${ids}-syn`} className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <h3 id={`${ids}-syn`} className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Receives bonuses from
-            </h3>
-            {hasSynergyInputs && (
-              <div className="flex items-center gap-3">
-                {config.synergyAction}
-                <label className="flex cursor-pointer items-center gap-1.5">
-                  <Checkbox
-                    checked={state.synergy === 'max'}
-                    onCheckedChange={(checked) => {
-                      onChange({ synergy: checked === true ? 'max' : null });
-                    }}
-                  />
-                  <span className="text-xs">Max all</span>
-                </label>
-              </div>
-            )}
-          </div>
-          {synergies}
-        </section>
-      )}
-
-      <div className="space-y-1">
-        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">At level {state.level}</h3>
-        {(hasLines || factRows.length === 0) && <ValueList rows={rows} results={results} varying={varying} selected={state.level} />}
-        <HiddenLinesNote record={record} />
-        {factRows.length > 0 && (
-          <section aria-labelledby={`${ids}-facts`} className="space-y-1 pt-2">
-            <h4 id={`${ids}-facts`} className="text-xs text-muted-foreground">
-              From the game files (not in the tooltip)
-            </h4>
-            <ValueList rows={factRows} results={factResults} varying={varyingFacts} selected={state.level} />
+      {/* On a wide detail card (the `skillcard` container) the synergies and the values sit side by side */}
+      <div className={cn('grid items-start gap-4', synergies !== null && '@4xl/skillcard:grid-cols-2 @4xl/skillcard:gap-x-6')}>
+        {synergies !== null && (
+          <section aria-labelledby={`${ids}-syn`} className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <h3 id={`${ids}-syn`} className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                Receives bonuses from
+              </h3>
+              {hasSynergyInputs && (
+                <div className="flex items-center gap-3">
+                  {config.synergyAction}
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <Checkbox
+                      checked={state.synergy === 'max'}
+                      onCheckedChange={(checked) => {
+                        onChange({ synergy: checked === true ? 'max' : null });
+                      }}
+                    />
+                    <span className="text-xs">Max all</span>
+                  </label>
+                </div>
+              )}
+            </div>
+            {synergies}
           </section>
         )}
+
+        <div className="space-y-1">
+          <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">At level {state.level}</h3>
+          {(hasLines || factRows.length === 0) && <ValueList rows={rows} results={results} varying={varying} selected={state.level} />}
+          <HiddenLinesNote record={record} />
+          {factRows.length > 0 && (
+            <section aria-labelledby={`${ids}-facts`} className="space-y-1 pt-2">
+              <h4 id={`${ids}-facts`} className="text-xs text-muted-foreground">
+                From the game files (not in the tooltip)
+              </h4>
+              <ValueList rows={factRows} results={factResults} varying={varyingFacts} selected={state.level} />
+            </section>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 text-xs">
