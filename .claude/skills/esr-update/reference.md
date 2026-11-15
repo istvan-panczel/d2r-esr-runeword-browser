@@ -330,6 +330,14 @@ the owner's OK.
   `AscendancyHowToPanel.tsx`, and the cube family `ascendancy` is the one Orb of Creation row. A page that brings
   recipes back, or a section the parser drops, shows in `ascendanciesParser.test.ts`.
 
+- **Help with the app** (`/help`, docs/features/HELP-WITH-THE-APP.md): the Skill text and hidden-line lists come from
+  skillquestions.json and skillnotes.json and follow the release by themselves (the `skillQuestions*` counts move). The
+  hand-written lists in `content/help/*.md` do not: after the release, re-check that each open item still applies
+  against the new files and patch notes (a cell or value the item quotes, a recipe or treasure class it names, a
+  "The app shows" prediction that moved with a calculator change). A fixed or answered item leaves the file, a changed one
+  is updated, a new open question from this release (the mod-author questions below) may be added in the same neutral
+  public wording; `npx vitest run src/features/help` checks the format, the skill ids and the private markers.
+
 A new feature that follows an official page or launcher config adds it to `ESR_REFERENCES` (SKILL step 8).
 
 **Questions for the mod author**: page-vs-files differences (`mapbosses.page`, the cube page), genuine data warnings

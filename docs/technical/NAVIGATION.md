@@ -44,6 +44,7 @@ share a pathless layout route (see [Nested sections](#nested-sections)).
 | `/modifiers`                            | ModifiersScreen         | What item modifiers do in ESR, one card per kind ([MODIFIERS](../features/MODIFIERS.md))                                                                                                          | focused modifier, category, search and Key / All (kept in the URL)                                     |
 | `/elixirs`                              | ElixirsScreen           | The 35 utility elixirs: effects at a character level with Utility Potion Effectiveness / Duration and Alchemist perks, drop chances, perk-gated odds, recipes ([ELIXIRS](../features/ELIXIRS.md)) | `name`, `search`, `avail`, `variant`, `lvl`, `eff`, `dur`, `perks`                                     |
 | `/patch-notes`, `/patch-notes/:version` | PatchNotesScreen        | The ESR patch notes per release, our item change reports and patch-note checks ([PATCH-NOTES](../features/PATCH-NOTES.md))                                                                        | `view` (`items`, `check`)                                                                              |
+| `/help`                                 | HelpScreen              | [Help with the app](../features/HELP-WITH-THE-APP.md): what is not confirmed in game, open game data questions, how to report on Discord                                                          | `tab`, `search` (kept in the URL)                                                                      |
 | `/stash`                                | StashLayout             | My Stash frame: title and shared upload state; the header's page row links the pages ([STASH](../features/STASH.md))                                                                              |                                                                                                        |
 | `/stash` (index)                        | StashHomeScreen         | Upload (or the loaded file) and the stash pages with a one-line summary each                                                                                                                      |                                                                                                        |
 | `/stash/coupons`                        | StashCouponsScreen      | Ancient Coupons in the uploaded stash: unique, have / need, Wild Card recipe, where                                                                                                               | `search`, `status`, `tier`, `page`, `sort`, `dir` (kept in the URL)                                    |
@@ -152,9 +153,9 @@ files descriptively (`patch-notes/patch-notes.json`). `src/core/router/publicFol
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│ D2R ESR Recipes▾ Items▾ Character▾ Areas▾ My Data▾ Guide Builds Loot Filters ⌕ … │
+│ D2R ESR Recipes▾ Items▾ Character▾ Areas▾ My Data▾ Guide Builds Loot Filters ⌕ ? … │
 │ Uniques  Mythicals  Sets  [Bases]  Item Types  Affixes  Modifiers  Elixirs       │  <- page row of the current menu group
-├──────────────────────────────────────────────────────────────────────────────────┤     (none on Home, Guide, Builds, Loot Filters)
+├──────────────────────────────────────────────────────────────────────────────────┤     (none on Home, Guide, Builds, Loot Filters, Help)
 │                                                                                  │
 │                              Main Content Area                                   │
 │                             (Feature Screens)                                    │
@@ -198,6 +199,8 @@ match every path), the others are prefixes (a path matches its prefix exactly or
 - `/mercenaries`: `mercenaries.json`, see [MERCENARIES.md](../features/MERCENARIES.md).
 - `/terror-zones`: `terrorzones.json` and localStorage, see [TERROR-ZONES.md](../features/TERROR-ZONES.md).
 - `/elixirs`: `elixirs.json` and `icons.json`, see [ELIXIRS.md](../features/ELIXIRS.md).
+- `/help`: `content/help/*.md` in its chunk, `skillnotes.json`, `skillquestions.json` and `skilldetails.json`, see
+  [HELP-WITH-THE-APP.md](../features/HELP-WITH-THE-APP.md).
 
 ### Floating elements
 
@@ -225,7 +228,15 @@ cards render from the same config (group `description`, link `homeLinks`):
 | Guide        | link  | `/guide`                                                                                                                                                                                                         |
 | Builds       | link  | `/builds`, only when Supabase is configured (`requiresSupabase`, filtered by `getNavEntries`)                                                                                                                    |
 | Loot Filters | link  | `/loot-filters` (prefix-matched, so it stays active on the editor pages)                                                                                                                                         |
+| Help         | link  | `/help` ("Help with the app"; an icon on the desktop row, a text link in the sheet)                                                                                                                              |
 
+- **Help with the app** (`/help`): the last `NAV_ENTRIES` link, with `desktop: 'icon'`: on the desktop nav row it is not a
+  text link but an icon button (`MessageCircleQuestionMark`, `aria-label` / `title` "Help with the app", the `TAB_ACTIVE`
+  background and `aria-current` on its page) right of the search icon, because a ninth text entry does not fit the row
+  (owner request 2026-11-15: a menu entry of its own). It took the GitHub icon's place there: from the desktop switch up the
+  GitHub link is the last item of the ESR links menu ("Source on GitHub"), below it the row keeps the GitHub icon. The
+  hamburger sheet lists it as a top-level link after Loot Filters, the home page has its section card, and the global
+  search finds it by its label and its `keywords`.
 - **Brand**: "D2R ESR", a link to `/` (the home page).
 - **Desktop and hamburger switch**: the header frame is the `header` size container, and the `@desktop-nav/header:` classes
   (`--container-desktop-nav: 79.5rem` in `src/index.css`) swap the hamburger for the desktop nav, the book and page-width
@@ -243,9 +254,10 @@ cards render from the same config (group `description`, link `homeLinks`):
   accent background and a semibold label; Radix sets `data-active` (empty value), so the classes are `data-active:`, not `data-[active=true]:`. Active links
   get `aria-current="page"`. Keyboard (Radix): triggers are in the tab order, Enter/Space/ArrowDown opens, arrows and
   Tab move through the items, Escape closes; choosing a link closes the menu.
-- **Right side**: the [global search](#global-search) magnifier (every width), ESR links dropdown (book icon, desktop nav only: the `OFFICIAL_LINKS` Official site, Installation Guide, Documentation, Drop Finder,
+- **Right side**: the [global search](#global-search) magnifier (every width), the Help with the app icon (desktop nav
+  only), ESR links dropdown (book icon, desktop nav only: the `OFFICIAL_LINKS` Official site, Installation Guide, Documentation, Drop Finder,
   Frame Table, Patch notes, Changelog, Releases, ESR Discord, ESR on GitHub, then a "Community tools" label with ESR Wiki Overlay, ESR Docs,
-  ESR Tools, Unofficial ESR Wiki from `COMMUNITY_TOOLS`), the page width menu (↔ `MoveHorizontal` icon, desktop nav only,
+  ESR Tools, Unofficial ESR Wiki from `COMMUNITY_TOOLS`, then "Source on GitHub"), the page width menu (↔ `MoveHorizontal` icon, desktop nav only,
   `PageWidthMenu.tsx`: a radio list Standard 1280 px / Wide 1920 px / Full screen, the same setting as the Settings
   drawer), theme toggle, GitHub link,
   `AuthControls` (Sign In / user menu, Supabase only), settings cog. Below a 28rem row (`@md/header`, 448 px at the default text size) the GitHub
@@ -275,7 +287,7 @@ the input and the results. It searches what the [home page search](#home-page) s
   A failed import closes the request and shows a toast (search could not load, reload the page); the next open tries again. The import
   is by hand, not `React.lazy`, which caches a rejected load and would fail every later open; nothing reaches the root error screen.
 - **Results**: Pages first (`searchPages` in `utils/pageSearch.ts`: `rankNames` over the labels of `getNavEntries`, so Builds
-  stays hidden without Supabase, then the pages of the menu groups whose label matches, up to the same limit of 6; the row shows its menu group), then the home search's groups, then "Search runewords for “…”" last.
+  stays hidden without Supabase, then over the items' `keywords` (shown with the page's label: "open questions" finds Help with the app), then the pages of the menu groups whose label matches, up to the same limit of 6; the row shows its menu group), then the home search's groups, then "Search runewords for “…”" last.
   Data and rows are the home page's: `useHomeSearch` (nothing loads before the first keystroke, each game-data file settles on its
   own, the "still loading" note before the startup sync has initialized) and `HomeSearchResults` / `SearchRunewordsRow` / `HomeSearchRow`
   (`src/features/home/`). Results are computed synchronously from the current query and the names loaded so far, so a slow earlier query cannot

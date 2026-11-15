@@ -12,12 +12,12 @@
    Demon Limb and Lacerator (unique weapons) give bonuses for "every 1% deadly strike over 100%" / "over the cap", and their aura formulas subtract 100. (The hidden `item_deadlystrike_cap` stat (605) is a D-stoning cap, mod author 2026-11-07; it does not change this.)
    Test: stack Deadly Strike above 100 with Demon Limb or Lacerator and watch whether the "over the cap" bonus appears.
 
-3. **Weapon-mastery crit chance (Ask, rephrase)** — `deadly-strike`
-   The mod author answered that plain item Deadly Strike does not make spells crit without the hidden "<element> Damage Crit" auras, but did not understand our "weapon-mastery crit chance" part. Rephrase it: critical-strike-damage.toml resolves a "weapon-mastery Critical" before Critical Strike and Deadly Strike. That is the engine's `passive_mastery_melee_crit` (344) and `passive_mastery_throw_crit` (347), in vanilla the "Critical Strike" line of the Barbarian's Sword, Axe, Mace, Pole Arm and Spear Mastery (melee) and Throwing Mastery (throw). ESR's Demon Limb, Lacerator, Gimmershred, Thunderstroke, Shuriken and Battlemage Ascendancy formulas read these stats, but no ESR skill passive, item property or cube recipe grants them.
+3. **Weapon-mastery crit chance (Ask)** — `deadly-strike`
+   Plain item Deadly Strike does not make spells crit without the hidden "<element> Damage Crit" auras (mod author, 2026-11-07). critical-strike-damage.toml also resolves a "weapon-mastery Critical" before Critical Strike and Deadly Strike: the engine's `passive_mastery_melee_crit` (344) and `passive_mastery_throw_crit` (347), in vanilla the "Critical Strike" line of the Barbarian's weapon masteries and Throwing Mastery. ESR's Demon Limb, Lacerator, Gimmershred, Thunderstroke, Shuriken and Battlemage Ascendancy formulas read these stats, but no ESR skill passive, item property or cube recipe in the files grants them.
    Ask: "Does anything in ESR still give passive_mastery_melee_crit / passive_mastery_throw_crit (the vanilla Barbarian mastery 'Critical Strike' line), or are they always 0?"
 
 4. **Hireling leech in Nightmare and Hell (Ask)** — `life-leech`, penalties table
-   In the 1.10 code the leech divisor is applied only when the attacker is a player, so hireling leech is not reduced. Is that still true in D2R/ESR? The mod author did not know (2026-11-07).
+   In the 1.10 code the leech divisor is applied only when the attacker is a player, so hireling leech is not reduced. Is that still true in D2R/ESR? Not confirmed yet (asked 2026-11-07).
 
 ## Mechanics to confirm in game
 

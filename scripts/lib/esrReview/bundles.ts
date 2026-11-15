@@ -236,6 +236,12 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
   },
   // tooltip vs game files notes per skill: a changed map is new / fixed disagreements (re-check the mod-author questions)
   'skillnotes.json': { skills: MAP },
+  // the Help with the app page's skill questions: a changed list is a fixed / new open question or hidden line
+  'skillquestions.json': {
+    questions: MAP,
+    questionOnly: list((entry) => `${field(entry, 'skill')}|${field(entry, 'note', 'question')}|${field(entry, 'note', 'says')}`),
+    hiddenLines: list((entry) => `${field(entry, 'skill')}|${field(entry, 'key')}`),
+  },
   'skills.json': { maxLevel: VALUE, classes: byField('code') },
   // specialisations: a changed perk text, plugin setting, cube / drop link or page difference changes the perk cards
   'specializations.json': {

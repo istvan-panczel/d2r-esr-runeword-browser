@@ -28,6 +28,7 @@ export type GameDataFile =
   | 'skilldetails'
   | 'skillcalc'
   | 'skillnotes'
+  | 'skillquestions'
   | 'crafting'
   | 'tiers'
   | 'areas'
@@ -1775,6 +1776,34 @@ export interface SkillTextNote {
 /** skillnotes.json: the notes per skilldetails.json skill id (skills without notes are left out), loaded with the card */
 export interface SkillNotesBundle {
   skills: Record<string, SkillTextNote[]>;
+}
+
+// --- skillquestions.json -------------------------------------------------------------------------------------------
+
+/** A calculator line hidden until it is checked in game (the build's `uncertain` reason) */
+export interface SkillHiddenLine {
+  /** skilldetails.json skill id */
+  skill: string;
+  /** The line's key (`desc3`, `dsc2-1`, …) */
+  key: string;
+  /** The line's text as the strings write it, placeholders kept ("Life: %d"); omitted when the line has none */
+  text?: string;
+  /** Why the value is not shown */
+  reason: string;
+}
+
+/**
+ * skillquestions.json: what the skill data leaves open, for the Help with the app page (docs/features/HELP-WITH-THE-APP.md):
+ * the questions about the game data every skillnotes.json note belongs to, the reviewed notes kept off the skill cards
+ * (not proven from the files) and the calculator lines hidden until checked in game. Loaded only by that page.
+ */
+export interface SkillQuestionsBundle {
+  /** The question texts by id (`Q01`…), only those a note uses */
+  questions: Record<string, string>;
+  /** Notes kept off the card (question only), in skilldetails.json order */
+  questionOnly: { skill: string; note: SkillTextNote }[];
+  /** Calculator lines hidden as uncertain, in skilldetails.json order */
+  hiddenLines: SkillHiddenLine[];
 }
 
 // --- crafting.json ------------------------------------------------------------------------------------------------

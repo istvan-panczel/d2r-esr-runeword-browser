@@ -47,6 +47,7 @@ import {
   type SkillCalcBundle,
   type SkillDetailsBundle,
   type SkillNotesBundle,
+  type SkillQuestionsBundle,
   type SkillsBundle,
   type SourcesBundle,
   type SpecializationsBundle,
@@ -81,6 +82,7 @@ const skillsText = readText('skills');
 const skillDetailsText = readText('skilldetails');
 const skillCalcText = readText('skillcalc');
 const skillNotesText = readText('skillnotes');
+const skillQuestionsText = readText('skillquestions');
 const craftingText = readText('crafting');
 const tiersText = readText('tiers');
 const areasText = readText('areas');
@@ -146,6 +148,7 @@ describe('committed game-data bundles', () => {
       ['skilldetails', skillDetailsText],
       ['skillcalc', skillCalcText],
       ['skillnotes', skillNotesText],
+      ['skillquestions', skillQuestionsText],
       ['crafting', craftingText],
       ['tiers', tiersText],
       ['areas', areasText],
@@ -1515,6 +1518,7 @@ describe.skipIf(!existsSync(ESR_DIR))('game data generated from the ESR clone', 
     expect(serializeBundle(generated.skilldetails)).toBe(skillDetailsText);
     expect(serializeBundle(generated.skillcalc)).toBe(skillCalcText);
     expect(serializeBundle(generated.skillnotes)).toBe(skillNotesText);
+    expect(serializeBundle(generated.skillquestions)).toBe(skillQuestionsText);
     expect(serializeBundle(generated.crafting)).toBe(craftingText);
     expect(serializeBundle(generated.tiers)).toBe(tiersText);
     expect(serializeBundle(generated.areas)).toBe(areasText);
@@ -1700,6 +1704,25 @@ describe('committed areas bundle', () => {
     expect(entries).toHaveLength(zones.size);
     expect(new Set(entries.map((area) => area.mapItem)).size).toBe(entries.length);
     expect(manifest.counts.areasWithMapItem).toBe(entries.length);
+  });
+});
+
+// --- skillquestions.json (the Help with the app page) ------------------------------------------------------------
+
+describe('committed skillquestions bundle (Help with the app)', () => {
+  const questions = JSON.parse(skillQuestionsText) as SkillQuestionsBundle;
+  const ids = new Set(skillDetails.skills.map((skill) => skill.id));
+
+  it('holds every question a note uses, the question-only notes and the hidden lines of the manifest counts', () => {
+    expect(manifest.files.skillquestions?.bytes).toBeLessThan(120_000);
+    const used = new Set(
+      [...Object.values(skillNotes.skills).flat(), ...questions.questionOnly.map((entry) => entry.note)].map((note) => note.question)
+    );
+    expect(Object.keys(questions.questions).sort()).toEqual([...used].sort());
+    expect(questions.questionOnly).toHaveLength(manifest.counts.skillNotesQuestionOnly ?? -1);
+    expect(questions.hiddenLines).toHaveLength(manifest.counts.skillCalcHiddenUncertain ?? -1);
+    for (const { skill } of [...questions.questionOnly, ...questions.hiddenLines]) expect(ids.has(skill), skill).toBe(true);
+    for (const line of questions.hiddenLines) expect(line.reason.length, `${line.skill} ${line.key}`).toBeGreaterThan(0);
   });
 });
 

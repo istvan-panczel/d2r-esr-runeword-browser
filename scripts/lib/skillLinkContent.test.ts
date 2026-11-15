@@ -13,7 +13,10 @@ describe('the content files’ skill: links', () => {
   });
 
   it('are the reviewed ones (a new link is a deliberate edit: update the counts)', () => {
-    const counts = Object.fromEntries([...skillLinksByFile()].map(([file, targets]) => [file, targets.length]));
+    // The help lists (content/help) link many skills by id; helpContent.test.ts checks them
+    const counts = Object.fromEntries(
+      [...skillLinksByFile()].filter(([file]) => !file.startsWith('content/help/')).map(([file, targets]) => [file, targets.length])
+    );
     expect(counts).toEqual({
       'content/modifiers/modifiers.md': 14,
       'content/guide/notes/enhancement-order.md': 1,

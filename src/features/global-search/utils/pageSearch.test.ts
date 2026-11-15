@@ -24,6 +24,11 @@ describe('searchPages', () => {
     expect(searchPages('BASE', entries).map((page) => page.name)).toEqual(['Bases', 'Best Base', 'Stormbase']);
   });
 
+  it('finds a page by its keywords and shows its label', () => {
+    expect(searchPages('open questions', NAV_ENTRIES)).toEqual([{ name: 'Help with the app', href: '/help', section: null }]);
+    expect(searchPages('help', NAV_ENTRIES).at(0)).toEqual({ name: 'Help with the app', href: '/help', section: null });
+  });
+
   it('includes the plain links, without a section', () => {
     expect(searchPages('guide', NAV_ENTRIES)).toEqual([{ name: 'Guide', href: '/guide', section: null }]);
     expect(searchPages('my character', NAV_ENTRIES).at(0)).toEqual({ name: 'My Character', href: '/character', section: 'My Data' });

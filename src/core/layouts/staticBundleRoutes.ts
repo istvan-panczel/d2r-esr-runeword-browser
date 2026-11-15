@@ -28,6 +28,8 @@ const STATIC_BUNDLE_ROUTE_PREFIXES: readonly string[] = [
   '/mercenaries',
   '/kill-ledger',
   '/elixirs',
+  // Help with the app: content/help/*.md in its chunk, skillnotes / skillquestions / skilldetails bundles
+  '/help',
 ];
 
 export function isStaticBundlePath(pathname: string): boolean {
