@@ -208,27 +208,6 @@
           }
         ],
         "question": "Q20"
-      },
-      {
-        "kind": "dead-synergy",
-        "source": "curated",
-        "says": "Instant Poison Damage: 0-0",
-        "gives": "descmissile1 = plaguejavsplash, a missile missiles.txt does not have (plaguejavnormalsplash exists): nothing for the line to show",
-        "evidence": [
-          {
-            "file": "skilldesc.txt",
-            "row": "plague javelin",
-            "column": "descmissile1",
-            "value": "plaguejavsplash"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "plague javelin",
-            "column": "desccalca5",
-            "value": "m1en"
-          }
-        ],
-        "question": "Q82"
       }
     ],
     "Hailstorm": [
