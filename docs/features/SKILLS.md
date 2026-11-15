@@ -113,8 +113,9 @@ and name; same-name rows such as the 20 Ember of Creation variants, or the tiers
   `skill('X'.blvl)==N` tests; any group with every skill at the level switches it on). The builds' combo status follows
   `anyOf` (Dragon Tail 20 alone: active, "by the skill's formula"); the text stays as the game shows it, and the `calc`
   is there for a later "the tooltip says X, the formula Y" note. One text can hold two conditions (Fanatic Swing); a skill can have two texts (Meteor Shower,
-  Overwhelm, Storm of the Old Gods, Dragon Fury, Execute, Blade Nova). ESR 3.3: 63 bonuses on 56 skills (two are the
-  item skills Maelstrom Cascade Proc and Reap Souls Proc, which share the class skill's skilldesc row). **What "have 20
+  Overwhelm, Storm of the Old Gods, Dragon Fury, Execute, Blade Nova). ESR 3.3.04: 65 bonuses on 58 skills (four are the
+  item skills Freezing Claws Proc, Judgement Proc, Maelstrom Cascade Proc and Reap Souls Proc, which share the class
+  skill's skilldesc row). **What "have 20
   levels" means**: ESR's formulas test the sum of both skills' hard points, `(skill('Splintering Javelin'.blvl)+
 skill('Eagle Eye'.blvl))>39` (91 such cells on 79 skills.txt rows, none uses `.lvl`; Fanatic Swing's armors: `(skill('Fire Armor'.blvl)+
 skill('Shiver Armor'.blvl)+skill('Shock Armor'.blvl))==60`). `blvl` is the base level, the points spent (the
@@ -561,7 +562,7 @@ itemTriggerInfo(skill); // { value: 'yes' | 'unknown', reason }
 ```
 
 `itemTriggerInfo`: skills.txt `ItemEffect` is the server function the game runs when an item event (chance to cast on
-striking, when struck, …) triggers the skill (Data Guide). Set → yes (328 of 461). Blank → unknown, not no: ESR grants
+striking, when struck, …) triggers the skill (Data Guide). Set → yes (352 of 497, `skillCalcItemEffect`). Blank → unknown, not no: ESR grants
 Maelstrom Cascade Proc as a chance-to-cast with a blank ItemEffect. Whether _using_ a skill fires on-striking procs has no
 column: it depends on the skill's server function and damage path in the engine, so the calculator does not say.
 
@@ -901,8 +902,9 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
 Skill names in item property lines are links with a peek (`utils/skillRefs.ts`, `components/SkillRefText.tsx`): hover
 (mouse), focus (keyboard) or a first tap (touch) opens a small card with the skill's icon, name (+ the id suffix of
 same-name skills), class or "Item skill", a muted facts line (`peekFactsLine`: element · Aura / Passive · speed ·
-mana at the peek's level, "Fire · Cast (FCR) · Mana 14.5 at L20"; the mana from the calculator's Mana Cost line, else
-skilldetails.json `mana`; no speed and no mana for a chance-to-cast line, which plays no animation and spends no mana),
+mana at the peek's level, "Fire · Cast (FCR) · Mana 14.5 at L20"; the mana from the calculator's Mana Cost line only,
+never skilldetails.json `mana` (a channelled skill's "per second" line may be hidden, and the per-level cost would then
+read as a cost per cast), so a skill without that line shows no mana; no speed and no mana for a chance-to-cast line, which plays no animation and spends no mana),
 what the line gives, the first sentence of the description (`peekSentence`: the official description, else the ESR
 skill information page, else the granting item's text, `itemText`; `firstSentence`), up to four per-level values that
 vary (`PEEK_VALUES`, as in "Granted by": mana left out, no synergies, character level 110; a skill whose tooltip has
@@ -927,8 +929,9 @@ names were tab stops before or have no other way to the skill keep normal focusa
 `SkillNameLink` / `SkillRefAnchor`; focus opens the peek, Enter follows the link): My Character's Skills tab, the
 Mercenaries card and table, the weapon mastery headings and skill lists, guide and content/modifiers `skill:` links, and
 the buffs' (i) buttons (`SkillInfoButton`, always a tab stop: it has no link to fall back on). Item lines, mastery
-effect sentences (the heading links the same skills), the cube / guide recipe outputs and My Character's "Where it
-comes from" rows stay out of the Tab order.
+effect sentences on the Bases panel and the Weapon masteries page (their effect heading links the same skills), the cube / guide recipe outputs and My Character's "Where it
+comes from" rows stay out of the Tab order. On a skill card's About tab the effect heading is plain text, so its
+sentences' links to the other skills are tab stops (`SkillMentionText focusable`).
 
 **Templates** (whole line, case-insensitive, trailing footnote `*` marks allowed; nothing else is matched, so skill names
 in prose such as "Your Teleport now automatically casts …" stay plain text; an enhance line's own "(25% chance)", the
@@ -956,8 +959,8 @@ Ancients level". Whole lines only, each with its exact skill id (the test checks
 its name); a skill link wins over the modifier peek those lines would otherwise get. No automatic prose matching.
 
 **Names and ambiguity**: the name must equal a skilldetails.json skill name exactly (case-insensitive; a `Map` by
-lower-case name). Non-skill targets ("All Skills", "Fire Skills", "Trap Limit", "Random Class Skill", procs without a
-skilldesc row such as Annihilation) stay plain text. When several skills share the name (Amplify Damage / Amplify
+lower-case name). Non-skill targets ("All Skills", "Fire Skills", "Trap Limit", "Random Class Skill") and
+skills without a skilldetails.json entry stay plain text. When several skills share the name (Amplify Damage / Amplify
 Damage Aura, Conduit / Conduit Proc, Holy Bolt / Holy Bolt Weapon Damage, Empowered Enchant × 6, …):
 
 1. a `(<Class> Only)` hint keeps that class's skill; a hint naming another class (or a non-class word) gives no link;
@@ -998,7 +1001,7 @@ duration 320 s, not 230 s). Without hard points (`+N` lines, mentions) the calcu
 the skill's hard-point cap). The Skills page's URL has no hard-point parameter, so "Open in Skills" shows the level with
 the default hard points: a character with fewer hard points than the cap (levels from items) sees other values there
 (`skillPeekValues.test.ts` pins Critical Strike 25 with 20 hard points +64% / with 0 +40%, merc Battle Orders). Plain text once the skill names are loaded when the id is not a
-skilldetails.json skill (Attack, Kick, procs without a skilldesc row). `SkillInfoButton` is the same anchor as a small
+skilldetails.json skill (Attack: no class, item or hireling grants it). `SkillInfoButton` is the same anchor as a small
 (i) button, for a name inside a switch's `<label>` (a link there would toggle the switch): hover, click or tap opens the
 peek (a button anchor has no link to follow). `SkillMentionText { text, skills }` links only the given skills' names in
 a sentence (`findSkillMentions`: whole words, case-sensitive, longest first); `OutputDetailsText` links the skill lines
@@ -1059,9 +1062,9 @@ Crossbow Skills" is a tab), the loot filter browsers and pickers and the global 
 Skills page's synergy / prerequisite / combo buttons (they select the skill in the card; owner decision 2026-11-14: no
 peek), the skill trees' tiles, builds' "Other skills" and free-text notes, patch notes and their item-change reports,
 campaign map monster abilities (monster copies) and other prose (no automatic prose matching). Still plain on purpose:
-lines whose skill has no skilldetails.json entry (Venom Veil, Fury of Creation, Cold Enhanced Fury, Arcane Poison Nova,
-the cube's "+(10 to 20) to Raise Kor'nac") and Lich King's Essence "+(5 to 15) To Empowered Enchant" (all six
-variants).
+Lich King's Essence "+(5 to 15) To Empowered Enchant" (all six variants share the name). Venom Veil, Fury of
+Creation, Cold Enhanced Fury, Arcane Poison Nova, Raise Kor'nac and Annihilation are skilldetails.json entries and
+link.
 
 **Linked lines** (ESR 3.3.04; `utils/skillRefs.integration.test.ts` pins them, an ESR update that moves them is reviewed
 and re-pinned): HTM pages: uniques 1,613, mythicals 83, runewords 1,664 (all affix rows), gemwords 1,508, ascendancies
@@ -1173,7 +1176,8 @@ peek texts / levels / URLs, the attribute round trip, the class names against sk
   values once skillcalc.json is loaded (a synergy line the calculator hides keeps the `?`).
 - Hidden item powers are not entries (owner 2026-11-14): only the ones a skill formula reads are shown, under
   "Modified by" on that skill. A power read only by engine code (its stats, states or missiles) is not linked to any
-  skill. The 8 without any official text are listed in the manifest warning (mod-author question).
+  skill. The 6 without any official text (`skillItemPowersUnexplained`) are listed in the manifest warning (mod-author
+  question).
 - Random skill properties are shown per class (`randomGrants`), not on the item skills; `oskill-rand` has no uses.
 - Merged sources lose their per-row detail: an affix lists the level range over its tiers (not per item level), a cube
   family the range over its rows (anointments per jewellery type, vessel tiers), a mercenary the range over its level
