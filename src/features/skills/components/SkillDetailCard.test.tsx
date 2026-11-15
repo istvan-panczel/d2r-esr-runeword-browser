@@ -95,6 +95,20 @@ describe('SkillDetailCard with the committed bundles', () => {
     expect(render('Fire Swarm')).toContain("From Djinn Slayer's skill tooltip:");
   });
 
+  it('lists the fixed facts from the game files first in About, and the proc target in Items', () => {
+    expect(render('Fire Ball')).toContain('Item procs target:');
+    const about = [...container.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === 'About');
+    act(() => {
+      about?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    });
+    const text = container.textContent;
+    expect(text).toContain('From the game files');
+    expect(text).toContain('SpeedCast rate (FCR)');
+    expect(text).toContain('Frame Table');
+    expect(text).toContain('Usable in townNo');
+    expect(text.indexOf('From the game files')).toBeLessThan(text.indexOf('Required level'));
+  });
+
   it('opens the explanations of the small marks on click (touch and keyboard reach a button)', () => {
     render('Alien Artefact 1');
     const mark = [...container.querySelectorAll('button')].find((button) => button.textContent === '(internal name)');
