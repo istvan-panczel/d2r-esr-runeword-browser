@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-14T20:54:47.425Z",
+  "generatedAt": "2026-11-15T00:22:29.691Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -51,12 +51,12 @@
       "bytes": 32008
     },
     "skilldetails": {
-      "hash": "7165de00df90a5b5de5eb23796513e52d06b62b89279d37202b58ed12b087263",
-      "bytes": 559042
+      "hash": "eaa61505360e13580d0825a2482862b9af2f0e0cbfb58a91600a3b70f02d7921",
+      "bytes": 595882
     },
     "skillcalc": {
-      "hash": "3df10de20145162f9756dc9c81046aea2e2f914daec11898eb7cb153b86bc70e",
-      "bytes": 419151
+      "hash": "eded817f1aa05eadf2e8f7d81f0d96b110301000c9c5d509d288eee5c2804b2f",
+      "bytes": 472495
     },
     "crafting": {
       "hash": "1529acb4ff871f73df52abbd842d3f1e9dc840aff5c399c789f3b622321a1f7f",
@@ -205,6 +205,7 @@
     "skillDetailsMercenary": 2,
     "skillDetailsBasic": 3,
     "skillDetailsWithItemText": 28,
+    "skillDetailsWithFacts": 462,
     "skillDetailsModifiedBy": 138,
     "skillDetailsWithGrants": 485,
     "skillDetailsWithSynergies": 235,
@@ -254,7 +255,13 @@
     "skillCalcHardPointSkills": 30,
     "skillCalcSynergyInputs": 634,
     "skillCalcItemEffect": 352,
-    "skillCalcRows": 557,
+    "skillCalcFactSkills": 259,
+    "skillCalcFacts": 565,
+    "skillCalcFactStats": 59,
+    "skillCalcFactsHiddenShown": 718,
+    "skillCalcFactsHiddenGated": 424,
+    "skillCalcFactsHiddenStat": 16,
+    "skillCalcRows": 559,
     "skillCalcMissiles": 33,
     "skillIcons": 331,
     "craftingForgings": 84,
@@ -405,6 +412,7 @@
     "skillcalc: ambiguous:me3y in 1 line (Overseer Volley desc2)",
     "skillcalc: descmissile:m1en in 1 line (Plague Javelin desc5)",
     "skillcalc: descmissile:m1ex in 1 line (Plague Javelin desc5)",
+    "skillfacts: Wake of Destruction Sentry summons \"chargeboltsentry\" without a name string (left out)",
     "stash: unique \"Azurewrath_old\" (row 728) has no string; named \"Azurewrath\" after coupon 24f",
     "stash: cpn3 coupons whose base is not elite: 44e (exceptional)",
     "itemtext: string \"ModStr3kSum\" (stat description) not found",
