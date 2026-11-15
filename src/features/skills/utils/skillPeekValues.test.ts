@@ -79,13 +79,14 @@ describe('the peek content (richer but compact)', () => {
     expect(peek({ id: 'Fire Surge', kind: 'chance', level: [20, 20] }, 20)).toEqual([]);
   });
 
-  it("reads the mana cost from the calculator's Mana Cost line, per second for a channelled skill", () => {
+  it("reads the mana cost from the calculator's Mana Cost line only", () => {
     const record = calc.record('Fire Ball');
     if (record === undefined) throw new Error('no Fire Ball');
     expect(peekMana(record, calc, 20, undefined)).toEqual({ value: 14.5, perSecond: false });
     const bind = calc.record('Bind Demon');
     if (bind === undefined) throw new Error('no Bind Demon');
-    expect(peekMana(bind, calc, 20, undefined)).toEqual({ value: 9, perSecond: true });
+    // Its "Mana Cost: 9 per second" line is hidden (the text is only in strings-legacy): no mana, rather than a wrong one
+    expect(peekMana(bind, calc, 20, undefined)).toBeNull();
     const mastery = calc.record('Fire Mastery');
     if (mastery === undefined) throw new Error('no Fire Mastery');
     expect(peekMana(mastery, calc, 20, undefined)).toBeNull();

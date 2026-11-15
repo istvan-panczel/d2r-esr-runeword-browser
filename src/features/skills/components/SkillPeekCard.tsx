@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useSkillCalc } from '../hooks/useSkillCalc';
 import { useSkillRefIndex } from '../hooks/useSkillRefIndex';
-import { manaAtLevel, peekFactsLine } from '../utils/skillFacts';
+import { peekFactsLine } from '../utils/skillFacts';
 import { peekHeadlines, peekMana, peekSentence } from '../utils/skillPeekValues';
 import { disambiguation } from '../utils/skills';
 import { CLASS_NAMES, skillRefHardPoints, skillRefLevel, skillRefText, skillRefUrl, type SkillRef } from '../utils/skillRefs';
@@ -28,10 +28,9 @@ export function SkillPeekCard({ skillRef, newTab = false }: { readonly skillRef:
   const hardPoints = skillRefHardPoints(skillRef);
   const values = calc.index === undefined || record === undefined ? [] : peekHeadlines(record, calc.index, at.level, hardPoints);
   const sentence = peekSentence(skill);
-  // The calculator's Mana Cost line where it has one, else skilldetails.json's cost per level
-  const mana =
-    (calc.index === undefined || record === undefined ? null : peekMana(record, calc.index, at.level, hardPoints)) ??
-    manaAtLevel(skill.mana, at.level);
+  // The calculator's Mana Cost line only: a channelled skill's line ("per second") may be hidden, and skilldetails.json's
+  // cost per level would then read as a cost per cast
+  const mana = calc.index === undefined || record === undefined ? null : peekMana(record, calc.index, at.level, hardPoints);
   const factsLine = peekFactsLine(skill, { level: at.level, mana, proc: skillRef.kind === 'chance' });
 
   return (

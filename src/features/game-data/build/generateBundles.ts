@@ -497,6 +497,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     skillCalcHiddenType: skillCalc.hidden.type,
     skillCalcHiddenString: skillCalc.hidden.string,
     skillCalcHiddenFormat: skillCalc.hidden.format,
+    skillCalcHiddenUncertain: skillCalc.hidden.uncertain,
     skillCalcChecks: skillCalcLines.filter((line) => line.check !== undefined).length,
     skillCalcSummonLifeLines: skillCalcLines.filter((line) => line.summonLife !== undefined).length,
     skillCalcLegacyStrings: skillCalc.legacyStrings,

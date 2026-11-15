@@ -98,8 +98,10 @@ const details: SkillDetailsBundle = {
   ],
 };
 
-function build() {
+function build(keepUncertain = true) {
   return buildSkillCalcBundle({
+    // The machinery of the uncertain lines (summon life, strings-legacy, unknown names) is tested with them kept
+    keepUncertain,
     skills: table(SKILL_COLUMNS, [
       // skills.txt row 0: what an unknown skill name reads
       { skill: 'Attack', calc1: '7' },
@@ -232,6 +234,16 @@ function build() {
     ]),
   });
 }
+
+describe('buildSkillCalcBundle without keepUncertain (the generator)', () => {
+  it('hides the lines whose value is uncertain and lists why', () => {
+    const { bundle, hidden, uncertainLines } = build(false);
+    expect(bundle.skills.flatMap((skill) => skill.lines).some((line) => line.check !== undefined)).toBe(false);
+    expect(hidden.uncertain).toBe(uncertainLines.length);
+    expect(uncertainLines.length).toBeGreaterThan(0);
+    expect(uncertainLines.every((line) => line.reason !== '')).toBe(true);
+  });
+});
 
 describe('buildSkillCalcBundle', () => {
   const result = build();

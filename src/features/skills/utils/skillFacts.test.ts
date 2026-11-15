@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { factResults, factTable, indexSkillCalc, type SkillCalcOptions } from '@/features/game-data/engine/skillCalc';
+import { factTable, indexSkillCalc, type SkillCalcOptions } from '@/features/game-data/engine/skillCalc';
 import type { SkillCalcBundle, SkillDetail, SkillDetailsBundle } from '@/features/game-data/engine/schema';
 import { factRows, manaAtLevel, peekFactsLine } from './skillFacts';
 

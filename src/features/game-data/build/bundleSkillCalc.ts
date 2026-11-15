@@ -177,7 +177,7 @@ const HP_COLUMNS = [
   ['MinHP(H)', 'MaxHP(H)'],
 ] as const;
 
-export type HiddenReason = 'engine' | 'type' | 'string' | 'format' | 'parse' | 'unsupported' | 'random' | 'stat' | 'gated';
+export type HiddenReason = 'engine' | 'type' | 'string' | 'format' | 'parse' | 'unsupported' | 'random' | 'stat' | 'gated' | 'uncertain';
 
 export interface SkillCalcInput {
   skills: TsvTable;
@@ -197,6 +197,13 @@ export interface SkillCalcInput {
    * does not show; the stat facts render with its descfunc columns); without it none
    */
   itemstatcost?: TsvTable;
+  /**
+   * Keep the lines whose value is uncertain, with their `check` reason: summon life (line function 13: whether the
+   * tooltip shows monstats minHP or maxHP is unknown), a text only in strings-legacy (the game may show the key), a
+   * formula that reads an unknown skill or stat name (the game reads row / stat 0). Default false: they are hidden
+   * (`uncertain`, owner rule 2026-11-15); the fixture tests keep them to test the machinery
+   */
+  keepUncertain?: boolean;
 }
 
 /** Why a fact candidate is left out: a line's reason, or `shown` (the tooltip has its values) / `empty` (no text) */
@@ -211,6 +218,8 @@ export interface SkillCalcBuildResult {
   hiddenLines: { skill: string; key: string; reason: HiddenReason }[];
   /** Fact candidates left out, by reason */
   hiddenFacts: Partial<Record<HiddenFactReason, number>>;
+  /** The lines hidden as `uncertain`, with why (for the owner's checks and the reviews) */
+  uncertainLines: { skill: string; key: string; reason: string }[];
   warnings: string[];
 }
 
@@ -422,6 +431,7 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
   for (const row of input.monstats?.rows ?? []) if (row.str('Id') !== '' && !monsters.has(row.str('Id'))) monsters.set(row.str('Id'), row);
   let legacyStrings = 0;
 
+  const uncertainLines: SkillCalcBuildResult['uncertainLines'] = [];
   const hidden: Record<HiddenReason, number> = {
     engine: 0,
     type: 0,
@@ -432,6 +442,7 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     random: 0,
     stat: 0,
     gated: 0,
+    uncertain: 0,
   };
   // Skills a player can put hard points into: class tree skills, without ascendancy passives and *Control rows
   const classOf = new Map<string, string>();
@@ -560,6 +571,12 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
           continue;
         }
         if (result.unknown !== undefined && result.unknown.length > 0) checks.push(unknownNameCheck(result.unknown));
+        // Owner rule 2026-11-15: a value that may well be wrong is not shown (the reasons go to the owner's checks)
+        if (checks.length > 0 && input.keepUncertain !== true) {
+          hide('uncertain');
+          uncertainLines.push({ skill: detail.id, key, reason: capitalize(checks.join('; ')) });
+          continue;
+        }
         if (legacy) legacyStrings++;
         record.lines.push(checks.length === 0 ? result.line : { ...result.line, check: capitalize(checks.join('; ')) });
         for (const id of result.readSkills ?? []) if (classOf.get(id) === detail.cls && !synergies.includes(id)) unlisted.add(id);
@@ -678,7 +695,7 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     }
   }
   warnings.push(...formulaWarnings(bundle, input.statNames));
-  return { bundle, hidden, legacyStrings, hiddenLines, hiddenFacts, warnings: [...new Set(warnings)] };
+  return { bundle, hidden, legacyStrings, hiddenLines, hiddenFacts, uncertainLines, warnings: [...new Set(warnings)] };
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -775,8 +792,11 @@ function keptFacts(
     if (candidate.stat !== undefined) out.stat = tools.factStat(candidate.stat);
     if (classified.line.ulvl === true) out.ulvl = true;
     if (classified.line.blvl === true) out.blvl = true;
-    const unknown = classified.unknown ?? [];
-    if (unknown.length > 0) out.check = capitalize([out.check, unknownNameCheck(unknown)].filter((part) => part !== undefined).join('; '));
+    // A formula that reads an unknown name (the game reads row / stat 0): uncertain, left out
+    if ((classified.unknown ?? []).length > 0) {
+      skip('uncertain');
+      continue;
+    }
     kept.push(out);
   }
   return kept;

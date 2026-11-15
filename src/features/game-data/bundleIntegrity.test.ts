@@ -1868,7 +1868,8 @@ describe('committed skillcalc bundle', () => {
     // The summon life lines (shown since the calculator computes line function 13) add Blood Oath (the Warlock summons),
     // Bone Mastery (Bone Prison) and Call of the Wild (Spirit of Nature); Legendary Arrow's Weapon Damage line (clc0) Pierce
     // Corpse Explosion's and Sanctuary's "A, B, C: bonus" dsc3 lists are listed synergies since 2026-11 (5 + 6 inputs)
-    expect(counts).toEqual({ skills: 67, inputs: 220 });
+    // The summon life lines are hidden as uncertain since 2026-11-15 (owner rule), and their inputs with them
+    expect(counts).toEqual({ skills: 64, inputs: 214 });
     // Blizzard's tooltip lists Orb of Winter twice: one input
     const blizzard = index.record('Blizzard');
     expect(blizzard === undefined ? [] : synergyInputs(blizzard, index).map((input) => input.id)).toEqual([
@@ -1930,45 +1931,19 @@ describe('committed skillcalc bundle', () => {
     expect(manifest.counts.skillCalcHiddenUnsupported).toBe(2);
   });
 
-  it('reads unknown names like the game and marks the lines that need an in-game check', () => {
-    // skill('Lumberjack Passive'.lvl) names no skills.txt row: the game reads Attack (level 1), a permanent +2 axes
-    expect([1, 10, 20, 30].map((level) => textAt('Hatchet Flurry', 'desc2', level))).toEqual(['4 Axes', '5 Axes', '6 Axes', '7 Axes']);
-    expect(index.record('Hatchet Flurry')?.lines.find((line) => line.key === 'desc2')?.check).toContain("'Lumberjack Passive'");
-    // StrSkillManaCostPerSecond is only in strings-legacy
-    expect(textAt('Bind Demon', 'desc1', 1)).toBe('Mana Cost: 9 per second');
-    expect(index.record('Bind Demon')?.lines.find((line) => line.key === 'desc1')?.check).toContain('strings-legacy');
-    expect(manifest.counts.skillCalcLegacyStrings).toBe(1);
-    const checked = skillCalc.skills.flatMap((skill) => skill.lines.filter((line) => line.check !== undefined));
-    expect(manifest.counts.skillCalcChecks).toBe(checked.length);
-    // every summon life line is checked
-    for (const skill of skillCalc.skills)
-      for (const line of skill.lines)
-        if (line.type === 13) expect(line.check, `${skill.id} ${line.key}`).toMatch(/^Life from monstats\.txt/);
-  });
-
-  it('computes summon life from monstats.txt: hp × (100 + calca) / 100, per difficulty (Hell by default)', () => {
+  it('hides the lines whose value is uncertain (owner rule 2026-11-15)', () => {
+    // skill('Lumberjack Passive'.lvl) names no skills.txt row (the game reads Attack); StrSkillManaCostPerSecond is only
+    // in strings-legacy; summon life (line function 13: the tooltip may show monstats minHP or maxHP)
+    expect(index.record('Hatchet Flurry')?.lines.some((line) => line.key === 'desc2')).toBe(false);
+    expect(index.record('Bind Demon')?.lines.some((line) => line.key === 'desc1')).toBe(false);
+    expect(skillCalc.skills.flatMap((skill) => skill.lines).some((line) => line.type === 13)).toBe(false);
+    expect(manifest.counts.skillCalcHiddenUncertain).toBe(25);
+    expect(manifest.counts.skillCalcSummonLifeLines).toBe(0);
+    expect(manifest.counts.skillCalcLegacyStrings).toBe(0);
+    // No shown line carries an in-game check reason: what stays is well-founded
+    expect(manifest.counts.skillCalcChecks).toBe(0);
+    expect(skillCalc.skills.flatMap((skill) => skill.lines).some((line) => line.check !== undefined)).toBe(false);
     expect(manifest.counts.skillCalcHiddenEngine).toBe(0);
-    // 23 with Raise Kor'nac (skilldetails.json lists it since 2026-11-14): 2500 life × (100 + lvl × par8 20)%
-    expect(manifest.counts.skillCalcSummonLifeLines).toBe(23);
-    expect(spans('Raise Skeleton', 'desc2', false, [1, 10, 20])).toEqual(['240', '600', '1000']);
-    expect(spans('Summon Skeleton King', 'desc2', false, [1, 10, 20])).toEqual(['793', '2340', '4550']);
-    expect(spans('Blood Golem', 'desc2', false, [1, 10, 20])).toEqual(['372', '1260', '2700']);
-    // Bone Wall / Prison and Shadow Warrior / Master differ by difficulty
-    expect(([0, 1, 2] as const).map((difficulty) => textAt('Bone Wall', 'desc1', 10, { difficulty }))).toEqual([
-      'Life: 83',
-      'Life: 684',
-      'Life: 2685',
-    ]);
-    expect(([0, 1, 2] as const).map((difficulty) => textAt('Shadow Warrior', 'desc2', 1, { difficulty }))).toEqual([
-      'Life: 249',
-      'Life: 374',
-      'Life: 499',
-    ]);
-    expect(textAt('Bone Wall', 'desc1', 10)).toBe('Life: 2685');
-    expect(index.record('Bone Wall')?.lines.find((line) => line.key === 'desc1')?.check).toContain('Hell value');
-    // Valkyrie: monstats gives 400-480, shown with the minimum
-    expect(textAt('Valkyrie', 'desc2', 1)).toBe('Life: 480');
-    expect(index.record('Valkyrie')?.lines.find((line) => line.key === 'desc2')?.check).toContain('range');
   });
 
   it("evaluates with the bare character's base speed stats and prints printf flags", () => {
