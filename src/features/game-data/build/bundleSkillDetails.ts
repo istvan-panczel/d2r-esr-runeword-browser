@@ -845,6 +845,15 @@ function readDetail(
       if (value === null) return;
       args.push(value);
     }
+    // Line functions 3-6 print calca outside the string (engine/skillCalc formatLine): "+76 to Strength" is function 6
+    // with "to Strength"; textb is not read (3 with a textb returned above)
+    const outside = VALUE_OUTSIDE_LINES[desc.num(`${prefix}line${n}`)];
+    if (outside !== undefined) {
+      const value = calcs.length === 0 ? null : evalSimpleCalc(calcs[0], params);
+      if (value === null || needed > 0) return;
+      into.push(bottomUp(outside(format.replace(/%%/g, '%'), value)));
+      return;
+    }
     const line = bottomUp(sprintf(format, args));
     // A label whose value is a formula line of its own ("Attack Rating:") says nothing alone
     if (line !== '' && !line.endsWith(':')) into.push(line);
@@ -862,6 +871,20 @@ function readDetail(
   if (cel !== '' && /^\d+$/.test(cel)) detail.icon = `${cls === null ? 'gen' : cls.slice(0, 2)}-${cel}`;
   return detail;
 }
+
+/** `printf "+%d"`: a literal plus, so a negative value reads "+-5" as in game (engine/skillCalc lines.ts) */
+const literalPlus = (value: number) => `+${String(value)}`;
+
+/**
+ * The skilldesc line functions that print calca outside the string, as the calculator formats them (engine/skillCalc
+ * lines.ts, the Phrozen Keep SkillDesc guide): 3 a + calca (+ b), 4 a + "+" calca, 5 a + calca, 6 "+" calca + a
+ */
+const VALUE_OUTSIDE_LINES: Readonly<Partial<Record<number, (text: string, value: number) => string>>> = {
+  3: (text, value) => `${text}${String(value)}`,
+  4: (text, value) => `${text}${literalPlus(value)}`,
+  5: (text, value) => `${text}${String(value)}`,
+  6: (text, value) => `${literalPlus(value)}${text}`,
+};
 
 /** A combo bonus's condition line: "If both A and B have 20 levels:", "If All Elemental Armors have 20 levels:" */
 const COMBO_CONDITION = /^(If (?:both )?(.+?) (?:have|has) (\d+) levels?):$/;

@@ -75,7 +75,10 @@ and name; same-name rows such as the 20 Ember of Creation variants, or the tiers
 - **lines**: descline1..6 and dsc2line1..5 entries whose values need no formula: the text (`desctexta*`) resolves, there
   is no second text (`textb`, used for singular / plural pairs and two-part lines), and every placeholder is fed by a
   calc that is an integer, a skill param (`par8`) or `+ - * /` of those. Lines that are a bare label ending in ":" are
-  left out ("Attack Rating:" whose value is another line). Multi-line strings of these lines read bottom-up in game
+  left out ("Attack Rating:" whose value is another line). Line functions 3-6 print calca outside the string, as the
+  calculator does (`VALUE_OUTSIDE_LINES`: 6 is "+" calca + text): such a line needs that calc to be simple too, else it
+  is left out (Strength of the Ancients' function 6 line "to Strength" reads a passive stat, `pst1`: only the
+  calculator shows it, "+76 to Strength", never the bare text). Multi-line strings of these lines read bottom-up in game
   ("cast rate to a minimum of 0.2 seconds\nTick rate goes down…" is shown reversed); the page keeps the line breaks.
   Mana cost, damage, duration and other formula lines are left out. The lines are in tooltip order, as the calculator
   returns them (see "Line order"): the dsc2 lines bottom-up, then the desc lines bottom-up, so they do not reorder when

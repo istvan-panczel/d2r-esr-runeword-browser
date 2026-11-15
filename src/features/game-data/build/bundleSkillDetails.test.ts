@@ -42,7 +42,13 @@ const DESC_COLUMNS = [
   'str name',
   'str long',
   ...[1, 2].flatMap((i) =>
-    ['desc', 'dsc2'].flatMap((p) => [`${p}texta${String(i)}`, `${p}textb${String(i)}`, `${p}calca${String(i)}`, `${p}calcb${String(i)}`])
+    ['desc', 'dsc2'].flatMap((p) => [
+      `${p}line${String(i)}`,
+      `${p}texta${String(i)}`,
+      `${p}textb${String(i)}`,
+      `${p}calca${String(i)}`,
+      `${p}calcb${String(i)}`,
+    ])
   ),
   ...[1, 2, 3, 4, 5, 6, 7].flatMap((i) => [
     `dsc3line${String(i)}`,
@@ -156,6 +162,13 @@ function input(items: SkillDetailsInput['items'] = []): SkillDetailsInput {
         IconCel: '4',
         'str name': 'WarmthName',
         'str long': 'NoSuchKey',
+        // Line function 6 prints "+" calca before the text: a constant reads "+5 to Strength", a formula is left out
+        descline1: '6',
+        desctexta1: 'ToStrength',
+        desccalca1: '5',
+        descline2: '6',
+        desctexta2: 'ToStrength',
+        desccalca2: 'pst1',
       },
       { skilldesc: 'fire surge', SkillPage: '0', IconCel: '70', 'str name': 'FireSurgeName', 'str long': 'FireSurgeName' },
       { skilldesc: 'lonely proc', SkillPage: '0', IconCel: '1', 'str name': 'LonelyName' },
@@ -175,6 +188,7 @@ function input(items: SkillDetailsInput['items'] = []): SkillDetailsInput {
       ['FbRadius', 'Radius: %d yards'],
       ['FbSplit', 'Splits into %d'],
       ['FbPinned1', 'Pinned one'],
+      ['ToStrength', ' to Strength'],
       ['FbPinned2', 'Pinned two'],
       ['Stacks', 'up to %d stacks\nFirestarter lasts'],
       ['Cooldown1', 'Cooldown: %d second'],
@@ -304,6 +318,10 @@ describe('buildSkillDetailsBundle', () => {
 
   it('keeps constant description lines (bottom-up) and drops formula, plural-pair and mana lines', () => {
     expect(byId('Fire Bolt')?.lines).toEqual(['Firestarter lasts\nup to 6 stacks']);
+  });
+
+  it('prints the value of line functions 3-6 outside the string, as the calculator does (never the bare text)', () => {
+    expect(byId('Warmth')?.lines).toEqual(['+5 to Strength']);
   });
 
   it('orders the lines as the tooltip (and the calculator) shows them: dsc2 bottom-up, then desc bottom-up', () => {
