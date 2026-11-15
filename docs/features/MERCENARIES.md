@@ -30,8 +30,7 @@ Shape: `hirelings[] → types[] → variants[]`. A variant has `offers` (Gold an
 `bands` (all its level bands, ascending) and `skills` (`levels` aligned with `bands`). A row covering all difficulties
 merges the rows by level: the file repeats the same band with another Gold.
 
-Hand-kept in the generator: `HIRE_DESC`, `FILE_HIRELING`, `SUSPECT_DEXTERITY`; the `conduit hireling` / `whirlpool
-hireling` aliases in `skillInfoPage.ts` `NAME_ALIASES`.
+Hand-kept in the generator: `HIRE_DESC`, `FILE_HIRELING`, `SUSPECT_DEXTERITY`.
 
 Not shown because their meaning is unverified or they are leftovers: `Mode`, `DefaultChance`, `Chance`,
 `HiringMaxLevelDifference`, the resurrect columns, `*SubType`, names, `Seller`, `Class`, `Exp/Lvl`. `HP/Lvl` and `Def/Lvl`
@@ -60,8 +59,11 @@ Counts: `mercenaryHirelings` 4, `mercenaryTypes` 10, `mercenaryVariants` 16, `me
 - Weapons are a hand-written constant (`VANILLA_WEAPONS`), always labelled "Vanilla D2R rules, not confirmed for ESR".
 - The Desert Offensive Nightmare dexterity (98 / 97 where the other Desert types read 97 / 158) is shown as the file has
   it, marked with a "looks like an ESR typo" note.
-- Conduit and Whirlpool link to the class skills of that name; the hirelings use their own copies, which have no
-  skilldesc row.
+- Conduit and Whirlpool link the hirelings' own copies, hireling.txt's `Conduit Hireling` / `Whirlpool Hireling`
+  (skilldetails entries with `origin: 'mercenary'`), not the class skills of that name: the copies have their own
+  formulas (Whirlpool's cold resist is `-lvl/2` against the Druid skill's `-10-lvl/2`, so -14% at band level 28, not
+  -24%; Conduit fires a fixed 5 bolts per second and costs more mana), and the peek shows those. The page's list is
+  compared with the file's with a copy counting as its class skill (the page writes "Conduit").
 - Gold is the file's value; whether it is the final hiring price is not verified, so the page says "file value".
 - Skills link to their card on the Skills page; each card links its hireling set (`HIRELING_SETS`) on the Sets page.
 - The skill cards' "Used by mercenaries" line links to the hireling here (`mercenaryHref`).

@@ -7,11 +7,12 @@
  *   shared suffix (`expandSkillHeading`). Each name is resolved against the skilldetails.json skills (`createNameResolver`)
  *   and the description is attached to every skill it resolves to (same-name variants all get it).
  * - Mercenaries table: hireling, subtype ("Comb - Nightmare") and a comma-separated skill list; every resolved skill
- *   gets `{ hireling, subtype }`.
+ *   gets `{ hireling, subtype }`. The page's "Conduit" / "Whirlpool" go to the hireling's own copy (Conduit Hireling)
+ *   when hireling.txt gives that hireling the copy (`hirelingCopy`).
  * - Names that do not resolve become warnings, so an ESR update that renames a skill or adds an entry surfaces them.
  * See docs/features/SKILLS.md "ESR skill information page".
  */
-import type { SkillDetail, SkillMercenary } from '../engine/schema.ts';
+import type { SkillDetail, SkillGrantItem, SkillMercenary } from '../engine/schema.ts';
 import { decodeHtmlEntities, stripHtmlTags } from '../../../lib/html.ts';
 
 /** Path of the page inside the ESR clone */
@@ -53,9 +54,6 @@ const NAME_ALIASES: Readonly<Partial<Record<string, string>>> = {
   'trophy of skills': 'Trophy of All Skills',
   // Mercenaries table, Barbarian Offensive: hireling.txt lists Shout of the Ancients in that slot (ESR 3.2.24)
   "ancients' presence": 'Shout of the Ancients',
-  // hireling.txt names the hirelings' own copies of a Sorceress and a Druid skill (mercenaries.json); they have no skilldesc
-  'conduit hireling': 'Conduit',
-  'whirlpool hireling': 'Whirlpool',
 };
 
 /** A cell's text: `<br>` / `<p>` break paragraphs, tags are stripped, entities decoded, whitespace collapsed. */
@@ -165,8 +163,8 @@ export function parseSkillInfoPage(html: string): SkillInfoPage {
 /**
  * Page name → skills: every skill with that display name (case-insensitive; same-name variants all match), else the
  * skill whose skills.txt id is the name, else the NAME_ALIASES target's name. `classFirst`: when the name matches a
- * class skill, only the class skills (a hireling's Conduit is shown as the Sorceress skill, which stands in for the
- * hireling's own copy, hireling.txt "Conduit Hireling", not in the bundle; never the item skill "Conduit Proc").
+ * class skill, only the class skills (a page's "Conduit" is the Sorceress skill, never the item skill "Conduit Proc" or
+ * the hireling copy "Conduit Hireling" of the same name; hireling.txt names the copy by its id).
  */
 export function createNameResolver(skills: readonly SkillDetail[]): (name: string, classFirst?: boolean) => SkillDetail[] {
   const byName = new Map<string, SkillDetail[]>();
@@ -217,10 +215,35 @@ export interface SkillInfoResult {
 }
 
 /**
- * Attaches the page's text and mercenary lists to the skilldetails.json skills (mutates them). `skillIds` (every
- * skills.txt id) tells a name the bundle does not list (no item grants the skill) from an unknown one.
+ * The hireling's own copy of a class skill (Conduit → Conduit Hireling): a mercenary copy of `skill` that hireling.txt
+ * gives to `hireling` (a `mercenary` grant from the item of that name). The game uses the copy's formulas, so the
+ * "Used by mercenaries" line belongs on its card, not on the class skill's.
  */
-export function applySkillInfoPage(skills: readonly SkillDetail[], page: SkillInfoPage, skillIds: ReadonlySet<string>): SkillInfoResult {
+function hirelingCopy(
+  skill: SkillDetail,
+  hireling: string,
+  skills: readonly SkillDetail[],
+  items: readonly SkillGrantItem[]
+): SkillDetail | undefined {
+  return skills.find(
+    (copy) =>
+      copy.origin === 'mercenary' &&
+      copy.variantOf === skill.id &&
+      (copy.grantedBy ?? []).some((grant) => grant.how === 'mercenary' && items.at(grant.item)?.name === hireling)
+  );
+}
+
+/**
+ * Attaches the page's text and mercenary lists to the skilldetails.json skills (mutates them). `skillIds` (every
+ * skills.txt id) tells a name the bundle does not list (no item grants the skill) from an unknown one. `items` are the
+ * bundle's grant items (to find a hireling's own copy of a skill, `hirelingCopy`).
+ */
+export function applySkillInfoPage(
+  skills: readonly SkillDetail[],
+  page: SkillInfoPage,
+  skillIds: ReadonlySet<string>,
+  items: readonly SkillGrantItem[]
+): SkillInfoResult {
   const warnings = [...page.warnings];
   const unmatched: string[] = [];
   const resolve = createNameResolver(skills);
@@ -250,7 +273,8 @@ export function applySkillInfoPage(skills: readonly SkillDetail[], page: SkillIn
     for (const name of row.skills) {
       const matches = resolve(name, true);
       if (matches.length === 0) miss(name, `Mercenaries "${row.hireling} ${row.subtype}"`);
-      for (const skill of matches) {
+      for (const match of matches) {
+        const skill = hirelingCopy(match, row.hireling, skills, items) ?? match;
         const list = skill.mercenaries ?? [];
         if (!list.some((entry) => entry.hireling === merc.hireling && entry.subtype === merc.subtype)) list.push({ ...merc });
         skill.mercenaries = list;

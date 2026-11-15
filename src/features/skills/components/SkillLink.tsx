@@ -120,14 +120,22 @@ export function SkillInfoButton({ id, name, level, hardPoints, className }: Skil
   );
 }
 
-/** Line segments (`findSkillRefs`, `findSkillMentions`) with the named skills linked */
-export function SkillSegments({ segments, index }: { readonly segments: readonly SkillRefSegment[]; readonly index: SkillRefIndex }) {
+/** Line segments (`findSkillRefs`, `findSkillMentions`) with the named skills linked; `focusable`: the links are tab stops */
+export function SkillSegments({
+  segments,
+  index,
+  focusable = false,
+}: {
+  readonly segments: readonly SkillRefSegment[];
+  readonly index: SkillRefIndex;
+  readonly focusable?: boolean;
+}) {
   return segments.map((segment, i) => {
     const key = `${String(i)}:${segment.text}`;
     const skill = segment.ref === undefined ? undefined : index.byId.get(segment.ref.id);
     if (segment.ref === undefined || skill === undefined) return <span key={key}>{segment.text}</span>;
     return (
-      <SkillRefAnchor key={key} skillRef={segment.ref} urlLevel={skillRefLevel(segment.ref, skill).urlLevel}>
+      <SkillRefAnchor key={key} skillRef={segment.ref} urlLevel={skillRefLevel(segment.ref, skill).urlLevel} focusable={focusable}>
         {segment.text}
       </SkillRefAnchor>
     );
@@ -138,13 +146,15 @@ interface SkillMentionTextProps {
   readonly text: string;
   /** The only skills to link (a mastery effect's skills), with the names as the text writes them */
   readonly skills: readonly { readonly id: string; readonly name: string }[];
+  /** The links are tab stops (where nothing else on the surface links the same skills) */
+  readonly focusable?: boolean;
 }
 
 /** Text with the given skills' names linked (`findSkillMentions`: those names only, never other prose); plain text until the skill names load */
-export function SkillMentionText({ text, skills }: SkillMentionTextProps) {
+export function SkillMentionText({ text, skills, focusable = false }: SkillMentionTextProps) {
   const index = useSkillRefIndex();
   if (index === null) return text;
-  return <SkillSegments segments={findSkillMentions(text, skills)} index={index} />;
+  return <SkillSegments segments={findSkillMentions(text, skills)} index={index} focusable={focusable} />;
 }
 
 /**

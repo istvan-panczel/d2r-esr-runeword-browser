@@ -18,6 +18,7 @@ const PAGE = `<html><body>
     <!-- Desert Mercenary -->
     ${row('Desert Mercenary', 'Comb - Nightmare', 'Fanaticism, Fend, Spearstorm, Dance of\n                        Death')}
     ${row('Eastern Sorcerer', 'Lightning', 'Lightning Damage Aura, Conduit, Ancients&#39; Presence')}
+    ${row('Eastern Sorcerer', 'Cold', 'Whirlpool')}
   </table>
   <a name="oskills"></a>
   <table cellpadding="5">
@@ -43,6 +44,13 @@ const SKILLS = (): SkillDetail[] => [
   detail('Dance of Death', 'Dance of Death', 'ama'),
   detail('Conduit', 'Conduit', 'sor'),
   detail('Conduit Proc', 'Conduit'),
+  {
+    ...detail('Whirlpool Hireling', 'Whirlpool'),
+    origin: 'mercenary',
+    variantOf: 'Whirlpool',
+    grantedBy: [{ item: 0, how: 'mercenary', level: 6 }],
+  },
+  detail('Whirlpool', 'Whirlpool', 'dru'),
   detail('Lightning Damage Aura', 'Lightning Damage Aura', null, ['An aura']),
   detail('Shout of the Ancients', 'Shout of the Ancients', 'bar'),
   ...['Fire', 'Cold', 'Lightning', 'Poison', 'Magic', 'Wind'].map((element) => detail(`${element} Surge`, `${element} Surge`)),
@@ -103,6 +111,7 @@ describe('parseSkillInfoPage', () => {
     expect(page.mercenaries).toEqual([
       { hireling: 'Desert Mercenary', subtype: 'Comb - Nightmare', skills: ['Fanaticism', 'Fend', 'Spearstorm', 'Dance of Death'] },
       { hireling: 'Eastern Sorcerer', subtype: 'Lightning', skills: ['Lightning Damage Aura', 'Conduit', "Ancients' Presence"] },
+      { hireling: 'Eastern Sorcerer', subtype: 'Cold', skills: ['Whirlpool'] },
     ]);
     expect(page.oskills.map((entry) => entry.heading)).toEqual([
       'Fire/Cold/Lightning/Poison/Magic/Wind Surge',
@@ -149,7 +158,9 @@ describe('createNameResolver', () => {
 describe('applySkillInfoPage', () => {
   const run = () => {
     const skills = SKILLS();
-    const result = applySkillInfoPage(skills, parseSkillInfoPage(PAGE), new Set(['Made Up Skill']));
+    const result = applySkillInfoPage(skills, parseSkillInfoPage(PAGE), new Set(['Made Up Skill']), [
+      { kind: 'mercenary', name: 'Eastern Sorcerer' },
+    ]);
     return { skills, result };
   };
 
@@ -166,6 +177,9 @@ describe('applySkillInfoPage', () => {
     expect(byId('Shout of the Ancients')?.mercenaries).toEqual([{ hireling: 'Eastern Sorcerer', subtype: 'Lightning' }]);
     expect(byId('Conduit')?.mercenaries).toHaveLength(1);
     expect(byId('Conduit Proc')?.mercenaries).toBeUndefined();
+    // hireling.txt gives the Eastern Sorcerer the copy: the page's "Whirlpool" lands on it, not on the Druid skill
+    expect(byId('Whirlpool Hireling')?.mercenaries).toEqual([{ hireling: 'Eastern Sorcerer', subtype: 'Cold' }]);
+    expect(byId('Whirlpool')?.mercenaries).toBeUndefined();
     expect(result.unmatched).toEqual(['Made Up Skill']);
     expect(result.warnings).toEqual([
       'skilldetails: skill_information.htm Oskills "Made Up Skill" names "Made Up Skill": a skills.txt skill not in skilldetails.json',
@@ -175,9 +189,9 @@ describe('applySkillInfoPage', () => {
       skillInfoNames: 11,
       skillInfoSkills: 11,
       skillInfoOnlyDescription: 11,
-      skillInfoMercenaryRows: 2,
-      skillInfoMercenarySkills: 7,
-      skillInfoMercenaryLinks: 7,
+      skillInfoMercenaryRows: 3,
+      skillInfoMercenarySkills: 8,
+      skillInfoMercenaryLinks: 8,
       skillInfoUnmatched: 1,
     });
   });

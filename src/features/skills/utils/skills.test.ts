@@ -312,13 +312,7 @@ describe('texts and links', () => {
       { id: 'Rift Shot', name: 'Rift Shot' },
     ];
     const duplicates = duplicateNames(skills);
-    expect(skills.map((skill) => disambiguation(skill, duplicates))).toEqual([
-      'Cold',
-      'Fire',
-      'Stormshield Chain Lightning',
-      'Djinn',
-      null,
-    ]);
+    expect(skills.map((skill) => disambiguation(skill, duplicates))).toEqual(['Cold', 'Fire', 'Stormshield', 'Djinn', null]);
   });
 
   it('keys repeated lines', () => {

@@ -87,6 +87,7 @@ const SKILLS = [
   skill('Pierce', { type: 'passive' }),
   skill('Conduit', { cls: 'sor' }),
   skill('Conduit Proc', { cls: null, page: null }),
+  skill('Conduit Hireling', { name: 'Conduit', cls: null, page: null, icon: 'gen-34', origin: 'mercenary', variantOf: 'Conduit' }),
 ];
 
 const page = (hireling: string, subtype: string, skills: string[]): MercenaryRow => ({ hireling, subtype, skills });
@@ -142,7 +143,7 @@ describe('buildMercenariesBundle', () => {
     expect(type?.variants.at(0)?.skills.at(0)?.type).toBe('aura');
   });
 
-  it('keeps the page name, reads the file by its own spelling and resolves the hireling skill copies', () => {
+  it('keeps the page name, reads the file by its own spelling and links the hireling skill copies', () => {
     const rows: Row[] = [
       { hireling: 'Eastern Sorceror', act: 3, desc: 'ltng', difficulty: 1, level: 25, skills: [['Conduit Hireling', 5]] },
     ];
@@ -153,7 +154,15 @@ describe('buildMercenariesBundle', () => {
     });
     expect(warnings).toEqual([]);
     expect(bundle.hirelings.at(0)).toMatchObject({ slug: 'eastern-sorcerer', name: 'Eastern Sorcerer', act: 3 });
-    expect(bundle.hirelings.at(0)?.types.at(0)?.variants.at(0)?.skills.at(0)).toMatchObject({ id: 'Conduit', cls: 'sor' });
+    // hireling.txt's "Conduit Hireling" is the copy (its own formulas), not the Sorceress skill the page's "Conduit" names
+    expect(bundle.hirelings.at(0)?.types.at(0)?.variants.at(0)?.skills.at(0)).toEqual({
+      id: 'Conduit Hireling',
+      name: 'Conduit',
+      cls: null,
+      page: null,
+      icon: 'gen-34',
+      levels: [5],
+    });
   });
 
   it('warns when the page and the file list different skills, in either direction', () => {

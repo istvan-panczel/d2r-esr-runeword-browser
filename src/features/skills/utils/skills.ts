@@ -380,6 +380,17 @@ export function itemPageUrl(item: SkillGrantItem, mythicals: ReadonlySet<string>
   }
 }
 
+/**
+ * The class skill whose description a copy shows (`variantOf`: a hireling or item copy shares its skilldesc row, so the
+ * text is the class skill's and may not fit the copy: Conduit Hireling's fixed 5 bolts vs "Number of bolts increase with
+ * cast rate"); undefined for a skill with its own description.
+ */
+export function sharedDescriptionSource(view: SkillsView, detail: SkillDetail): SkillDetail | undefined {
+  if (detail.variantOf === undefined || detail.description.length === 0) return undefined;
+  const source = view.byId.get(detail.variantOf);
+  return source !== undefined && source.description.join('\n') === detail.description.join('\n') ? source : undefined;
+}
+
 /** Tab name with the class ("Fire (Sorceress)"), or what a class-less skill is ("Item skill", "Mercenary skill") */
 export function skillContext(view: SkillsView, detail: SkillDetail): string {
   if (detail.cls === null)
@@ -470,12 +481,17 @@ export function mercenaryGroups(mercenaries: readonly SkillMercenary[]): Mercena
 }
 
 /**
- * What tells same-name skills apart ("Empowered Enchant" × 6): the skills.txt id without the shared name
- * ("Cold", "Proc"), or the whole id; null when the name is unique in the list or equals the id.
+ * What tells same-name skills apart ("Empowered Enchant" × 6): the skills.txt id without the shared name at its start
+ * or end ("Cold", "Proc", Stormshield Chain Lightning → "Stormshield"), else the whole id; null when the name is unique
+ * in the list or equals the id.
  */
 export function disambiguation(skill: Pick<SkillDetail, 'id' | 'name'>, duplicateNames: ReadonlySet<string>): string | null {
   if (!duplicateNames.has(skill.name) || skill.id === skill.name) return null;
-  const rest = skill.id.startsWith(`${skill.name} `) ? skill.id.slice(skill.name.length + 1) : skill.id;
+  const rest = skill.id.startsWith(`${skill.name} `)
+    ? skill.id.slice(skill.name.length + 1)
+    : skill.id.endsWith(` ${skill.name}`)
+      ? skill.id.slice(0, -(skill.name.length + 1))
+      : skill.id;
   return rest === '' ? null : rest;
 }
 

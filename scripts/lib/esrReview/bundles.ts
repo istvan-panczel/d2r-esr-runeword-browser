@@ -143,6 +143,8 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
     vesselTransforms: list((entry) => `${codes(entry.materials)} → ${field(entry, 'output', 'code')}`),
     standardOfHeroes: VALUE,
     standardOfHeroesOutcomes: list((entry) => field(entry, 'charm', 'code')),
+    // the skill hints of the enhance outcomes (outcome key → skill id): a changed id links another skill in the peek
+    skills: MAP,
   },
   // items: every other item by code (cube, materials, enhance, loot filter browser); types: type ingredients' art
   'icons.json': {
@@ -216,6 +218,12 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
   'skilldetails.json': {
     items: list((entry) => `${field(entry, 'kind')}:${field(entry, 'name')}`),
     skills: list((entry) => `${field(entry, 'cls') || 'item'}/${field(entry, 'id')}`),
+    // random skill properties ("+5 to a random Amazon skill"): a changed level or class changes every skill card of the class
+    randomGrants: list((entry) => `${field(entry, 'item')}:${field(entry, 'how')}:${field(entry, 'cls')}`),
+    // hidden item powers other skills' formulas read (modifiedBy): a changed text changes the "Modified by" cards
+    powers: byField('id'),
+    // the forms a human-only skill is not usable in (states.txt restrict): a change moves the About tab's form fact
+    restrictedForms: VALUES,
   },
   // the skill-level calculator: line definitions per skill, the rows / missiles its formulas read, the shared texts
   'skillcalc.json': {
@@ -223,6 +231,8 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
     rows: byField('id'),
     missiles: byField('id'),
     texts: VALUES,
+    // the stat texts of the per-level facts (itemstatcost descfunc / strings): a change rewords the facts rows
+    factStats: byField('stat'),
   },
   // tooltip vs game files notes per skill: a changed map is new / fixed disagreements (re-check the mod-author questions)
   'skillnotes.json': { skills: MAP },

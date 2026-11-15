@@ -144,7 +144,10 @@ export function quickRows(rows: readonly SkillTableRow[]): SkillTableRow[] {
   return rows.map((row) => ({ ...row, varies: new Set(row.cells.slice(0, QUICK_LEVELS.length).map((cell) => cell.text)).size > 1 }));
 }
 
-/** A table column / row label: the text before the number ("Fire Damage", "Radius"), else the text after it */
+/**
+ * A table column / row label: the text before the number ("Fire Damage", "Radius"), else the text after it without the
+ * connecting "to" of a stat text ("+60% to Fire Spell Damage" → "Fire Spell Damage", "+5 to Strength" → "Strength")
+ */
 export function rowLabel(row: SkillTableRow): string {
   const cell = row.cells.filter((entry) => entry.unavailable !== true).at(-1);
   if (cell === undefined) return row.label;
@@ -154,6 +157,7 @@ export function rowLabel(row: SkillTableRow): string {
     cell.after
       .replace(/\s+/g, ' ')
       .replace(/^[\s%]+/, '')
+      .replace(/^to\s+/i, '')
       .trim() || row.label
   );
 }

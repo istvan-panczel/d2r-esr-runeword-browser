@@ -66,7 +66,8 @@ with its brief and the `$S` paths. While they run, do nothing that writes to the
 Apply what the findings call for; reference.md says how for each kind. Do not commit yet.
 
 1. Guide note edits proposed by the guide agent (and any guide build errors); glossary and new draft stubs.
-2. Integrity-test pins and other pinned numbers, only where the release diff explains the change.
+2. Integrity-test pins and other pinned numbers, only where the release diff explains the change (the skill pins:
+   reference.md "Skill pins").
 3. Docs quoting the old version (`docs.old-version`): update the version and every count you can derive from the new
    manifest or bundles; list the ones you cannot.
 4. Sully's template, when upstream differs (`lootfilter.template` / `lootfilter.assets`): run

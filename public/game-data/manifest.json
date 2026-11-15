@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-15T01:38:44.139Z",
+  "generatedAt": "2026-11-15T02:21:49.973Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -51,16 +51,16 @@
       "bytes": 32008
     },
     "skilldetails": {
-      "hash": "391cac8a9419a3d72a10465792746433f05ce2bafcd15688c3faa1d2276406a8",
-      "bytes": 584231
+      "hash": "16654d95410336daf108475bdd5f16340503156d3681f629639e0de2725e5185",
+      "bytes": 584217
     },
     "skillcalc": {
       "hash": "b6d8798253db3f67ad55646f27912ba87a325c337cb9806a2b6be51a88fc6cd3",
       "bytes": 431738
     },
     "skillnotes": {
-      "hash": "776f0df2ad484d30e358802b56c14d7a6fda808778908110a4499346279b5938",
-      "bytes": 46308
+      "hash": "2655f2d841b5c874649802fba0cdabd2199f85035982acef645dd306582c0875",
+      "bytes": 45637
     },
     "crafting": {
       "hash": "1529acb4ff871f73df52abbd842d3f1e9dc840aff5c399c789f3b622321a1f7f",
@@ -103,8 +103,8 @@
       "bytes": 29939
     },
     "mercenaries": {
-      "hash": "7d0542c32a9d9e2c0b2150426b3c658d12d8f11cc84f652c353fe0556e2f83ee",
-      "bytes": 17007
+      "hash": "ad2468bf0deb5a37b1050977ec1ce6d85fe114b0d75c2b44b925321dc7b0f862",
+      "bytes": 17031
     },
     "killledger": {
       "hash": "5be264339603c343ecaf632b667dbea9a12d0cc99fdb13956b04425fca5b36a7",
@@ -270,7 +270,7 @@
     "skillCalcFactsHiddenInternal": 9,
     "skillCalcRows": 558,
     "skillCalcMissiles": 33,
-    "skillNotes": 57,
+    "skillNotes": 56,
     "skillNotesAuto": 25,
     "skillNotesAutoDeadSynergy": 11,
     "skillNotesAutoUnit": 0,
@@ -278,8 +278,8 @@
     "skillNotesAutoDisplayFormula": 4,
     "skillNotesAutoComboChance": 1,
     "skillNotesAutoNoOp": 5,
-    "skillNotesCurated": 32,
-    "skillNotesQuestionOnly": 80,
+    "skillNotesCurated": 31,
+    "skillNotesQuestionOnly": 81,
     "skillNotesSkills": 46,
     "skillNoteQuestions": 88,
     "skillIcons": 331,

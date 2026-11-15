@@ -96,6 +96,9 @@ export const KNOWN_WARNING_CLASSES: readonly string[] = [
   'skilldetails',
   'skillcalc',
   'skillnotes',
+  // the fixed "From the game files" facts (build/skillFacts.ts): a skill gone from skills.txt, an unknown ItemTarget, a
+  // summon without a name string (left out)
+  'skillfacts',
   'crafting',
   'areas',
   'stash',

@@ -85,6 +85,25 @@ change as its source. data-review: in the `skillcalc.json` entry diff, list ever
 `hiddenStatLines` rose or that lost a `desc*` line (a class skill must keep per-level lines), and every new
 `skillcalc:` warning token (incl. `mastery:`); never map a token by guess. Near 450 KB: report, do not raise the cap.
 
+**Skill pins** (`docs/features/SKILLS.md`): re-pin each only when the release diff explains the move.
+
+- Links: `skillRefs.integration.test.ts` pins the linked item lines per surface (HTM fixtures, bundle lines, mercenary
+  slots, mastery sentences); `scripts/lib/skillLinkContent.test.ts` the content files' `skill:` links. A line that stops
+  linking because ESR reworded it is a finding; `STAT_MENTIONS` (`skillRefs.ts`) holds the curated stat lines naming one
+  skill: a reworded string drops its link, a new skill-specific stat string may need an entry.
+- Facts: `skillDetailsWithFacts`, `skillCalcFact*` and the `skillFacts.test.ts` pins move with skills.txt / states.txt
+  and the loader TOMLs in `SKILL_FACT_PLUGIN_FILES` (`esrSources.ts`): re-read their diffs (esr:diff section 6); a new
+  key or switch is a generator change for the owner. `skillfacts:` warnings: a skill gone from skills.txt (rename), an
+  unknown `ItemTarget` (owner), a summon without a name string (left out; 3.3.04: Wake of Destruction Sentry).
+- Item text: a new item skill without a description shows no text until `ITEM_TEXT_STRINGS` (its mythicaldesc key) or
+  `ITEM_TEXT_NOTES` (its docs item note) in `skillItemTexts.ts` names it (`skillDetailsWithItemText`); "has a
+  description now" → drop the entry; "item text of …" → the key or note moved.
+- Hidden lines and removed facts: re-check the `uncertainLines` and the removed facts (SKILLS.md "Removed after the
+  2026-11-15 review") against the owner's list `owner-notes/skills-audit-2026-11.md` (gitignored, local); a changed
+  one goes back to the owner, never shown by guess.
+- `GAME_LEVEL_CAP` (`constants/levelCap.ts`) is experience.txt `MaxLvl`: `runtimeConstants.test.ts` fails when it moves;
+  change the constant and check the 110-level texts (docs, guide) with the owner.
+
 **Modifiers**: `modifiers.json` regenerates from itemstatcost.txt, properties.txt, propertygroups.txt, every item list
 (uniques, set items and bonuses, runewords, gemwords, affixes, qualityitems.txt, gems.txt, cubemain.txt),
 difficultylevels.txt, charstats.txt, monstats.txt, misc.txt (the utility potion `len` / `calc1` formulas), skills.txt (the
@@ -232,8 +251,9 @@ the owner's OK.
   its slug (check `content/guide` for `page:/specializations` links).
 - **Mercenaries** (`docs/skill_information.htm`, `excel/hireling.txt`): mercenaries.json joins the page's Mercenaries
   table (variants, names) to the Version 100 rows (`build/bundleMercenaries.ts`). Hand-kept: `HIRE_DESC` (page type
-  label → `HireDesc`), `FILE_HIRELING` ("Sorcerer" / "Sorceror"), `SUSPECT_DEXTERITY`, the aliases `conduit hireling` /
-  `whirlpool hireling` in `NAME_ALIASES`, and in the page's `mercenariesView.ts` `VANILLA_WEAPONS` and `HIRELING_SETS`.
+  label → `HireDesc`), `FILE_HIRELING` ("Sorcerer" / "Sorceror"), `SUSPECT_DEXTERITY`, and in the page's `mercenariesView.ts` `VANILLA_WEAPONS` and `HIRELING_SETS`.
+  A slot hireling.txt names `<Skill> Hireling` is the hireling's own copy (`origin: 'mercenary'`, own formulas) and the
+  slot links it, not the class skill (Conduit / Whirlpool Hireling, pinned in `skillPeekValues.test.ts`).
   `mercenaries:` warnings: "only on the page / only in hireling.txt" → a genuine difference, a question for the mod
   author; "unknown type label", "no hireling.txt row", "is on no row of the page", "matches no skill" → a rename to
   follow; "differs between difficulties" → the file stopped repeating a band's stats, so the merge in `buildVariant`

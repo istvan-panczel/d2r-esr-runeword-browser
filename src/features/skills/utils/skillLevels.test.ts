@@ -173,6 +173,8 @@ describe('table labels and headline values', () => {
     expect(cellText(line('desc3', 'Enemy Fire Resist: -20%'))).toBe('-20%');
     const effect = row('dsc2-1', ['+3% Total Effect per Base Point', '+6% Total Effect per Base Point'], 'fixed');
     expect(rowLabel(effect)).toBe('Total Effect per Base Point');
+    // A stat text's connecting "to" is dropped from the label (Fire Mastery's fact row), the cell keeps the text
+    expect(rowLabel(row('fact-1', ['+60% to Fire Spell Damage', '+70% to Fire Spell Damage'], 'fixed'))).toBe('Fire Spell Damage');
     expect(cellText(line('dsc2-1', '+3% Total Effect per Base Point'))).toBe('+3%');
     expect(cellText({ ...line('x', 'Fire Damage: 1-2'), unavailable: true })).toBe('–');
   });

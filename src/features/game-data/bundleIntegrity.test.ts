@@ -1126,9 +1126,11 @@ describe('committed game-data bundles', () => {
 
     expect(byId('Fanaticism')?.mercenaries).toContainEqual({ hireling: 'Desert Mercenary', subtype: 'Comb - Nightmare' });
     expect(byId('Shout of the Ancients')?.mercenaries).toEqual([{ hireling: 'Barbarian', subtype: 'Offensive' }]);
-    // A hireling's Conduit is shown as the Sorceress skill (standing in for hireling.txt's "Conduit Hireling", which
-    // is not in the bundle), never the item skill of the same name
-    expect(byId('Conduit')?.mercenaries).toEqual([{ hireling: 'Eastern Sorcerer', subtype: 'Lightning' }]);
+    // The page's "Conduit" for a hireling is hireling.txt's "Conduit Hireling" (its own formulas), never the Sorceress
+    // skill or the item skill of the same name
+    expect(byId('Conduit Hireling')?.mercenaries).toEqual([{ hireling: 'Eastern Sorcerer', subtype: 'Lightning' }]);
+    expect(byId('Whirlpool Hireling')?.mercenaries).toEqual([{ hireling: 'Eastern Sorcerer', subtype: 'Cold' }]);
+    expect(byId('Conduit')?.mercenaries).toBeUndefined();
     expect(byId('Conduit Proc')?.mercenaries).toBeUndefined();
   });
 

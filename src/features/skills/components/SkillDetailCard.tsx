@@ -60,6 +60,7 @@ import {
   paragraphsAbout,
   randomGrantsOf,
   randomGrantText,
+  sharedDescriptionSource,
   skillContext,
   type SkillsView,
 } from '../utils/skills';
@@ -216,6 +217,7 @@ export function SkillDetailCard({
   const hasValues = active !== null || calcPending || skill.lines !== undefined || skill.synergies !== undefined;
   const grants = skill.grantedBy ?? [];
   const randomGrants = randomGrantsOf(view, skill);
+  const sharedFrom = sharedDescriptionSource(view, skill);
 
   const [tab, setTab] = useState<CardTab>('values');
   const shownTab: CardTab = tab === 'values' && !hasValues ? 'items' : tab;
@@ -387,6 +389,7 @@ export function SkillDetailCard({
 
       {skill.description.length > 0 && (
         <div className="space-y-0.5">
+          {sharedFrom !== undefined && <p className="text-xs text-muted-foreground">Description of {sharedFrom.name} (the class skill):</p>}
           {keyed(descriptionParagraphs(skill.description), String).map(({ key, value }) => (
             <p key={key}>{value}</p>
           ))}

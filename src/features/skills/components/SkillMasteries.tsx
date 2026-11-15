@@ -46,8 +46,12 @@ export function SkillMasteries({ skillId, skillName }: { readonly skillId: strin
                   )}
                   {effect.text.map((sentence) => (
                     <p key={sentence}>
-                      {/* The effect's other skills link (this card's own skill does not) */}
-                      <SkillMentionText text={sentence} skills={effectSkills(effect, skillNames).filter((skill) => skill.id !== skillId)} />
+                      {/* The effect's other skills link (this card's own skill does not); tab stops, since the heading here is plain text */}
+                      <SkillMentionText
+                        text={sentence}
+                        skills={effectSkills(effect, skillNames).filter((skill) => skill.id !== skillId)}
+                        focusable
+                      />
                     </p>
                   ))}
                 </div>
