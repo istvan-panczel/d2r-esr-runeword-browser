@@ -1,17 +1,19 @@
 import { Link } from 'react-router-dom';
 import { useSkillCalc } from '../hooks/useSkillCalc';
 import { useSkillRefIndex } from '../hooks/useSkillRefIndex';
-import { peekHeadlines } from '../utils/skillPeekValues';
-import { disambiguation, firstSentence } from '../utils/skills';
+import { manaAtLevel, peekFactsLine } from '../utils/skillFacts';
+import { peekHeadlines, peekMana, peekSentence } from '../utils/skillPeekValues';
+import { disambiguation } from '../utils/skills';
 import { CLASS_NAMES, skillRefHardPoints, skillRefLevel, skillRefText, skillRefUrl, type SkillRef } from '../utils/skillRefs';
 import { NotCheckedMark } from './NotCheckedMark';
 import { SkillIcon } from './SkillIcon';
 
 /**
- * The skill peek of an item line: icon, name, class, what the line gives, the first sentence of ESR's skill information
- * page when the skill has no description, the headline values at its level (the
- * calculator; skillcalc.json loads with the first peek) and a link to the Skills page at that level (`newTab`: in a new
- * tab, for names inside a form whose edits would be lost).
+ * The skill peek of an item line: icon, name, class, what the line gives, a facts line (element · speed · mana at the
+ * level; no speed or mana for an item proc), the first sentence of the description (else of ESR's skill information
+ * page, else of the granting item's text), up to four headline values at its level (the calculator, or the per-level
+ * facts of a skill without tooltip lines; skillcalc.json loads with the first peek) and a link to the Skills page at
+ * that level (`newTab`: in a new tab, for names inside a form whose edits would be lost). No combo bonus (owner).
  */
 export function SkillPeekCard({ skillRef, newTab = false }: { readonly skillRef: SkillRef; readonly newTab?: boolean }) {
   const index = useSkillRefIndex();
@@ -25,8 +27,12 @@ export function SkillPeekCard({ skillRef, newTab = false }: { readonly skillRef:
   // Item grants give levels, never hard points; a named skill's level its own hard points; +levels / mentions: maxed
   const hardPoints = skillRefHardPoints(skillRef);
   const values = calc.index === undefined || record === undefined ? [] : peekHeadlines(record, calc.index, at.level, hardPoints);
-  // Item skills without a skilldesc description: the first sentence of ESR's skill information page
-  const infoText = skill.description.length === 0 ? skill.infoPage?.text[0] : undefined;
+  const sentence = peekSentence(skill);
+  // The calculator's Mana Cost line where it has one, else skilldetails.json's cost per level
+  const mana =
+    (calc.index === undefined || record === undefined ? null : peekMana(record, calc.index, at.level, hardPoints)) ??
+    manaAtLevel(skill.mana, at.level);
+  const factsLine = peekFactsLine(skill, { level: at.level, mana, proc: skillRef.kind === 'chance' });
 
   return (
     <div className="space-y-2">
@@ -40,8 +46,9 @@ export function SkillPeekCard({ skillRef, newTab = false }: { readonly skillRef:
           <p className="text-xs text-muted-foreground">{skill.cls === null ? 'Item skill' : CLASS_NAMES[skill.cls]}</p>
         </div>
       </div>
+      {factsLine !== '' && <p className="text-xs text-muted-foreground">{factsLine}</p>}
       {skillRef.kind !== 'mention' && <p className="text-xs">{skillRefText(skillRef)}</p>}
-      {infoText !== undefined && <p className="text-xs text-muted-foreground">{firstSentence(infoText)}</p>}
+      {sentence !== null && <p className="text-xs text-muted-foreground">{sentence}</p>}
       {calc.status === 'loading' && <p className="text-xs text-muted-foreground">Loading the values…</p>}
       {values.length > 0 && (
         <div className="text-xs">

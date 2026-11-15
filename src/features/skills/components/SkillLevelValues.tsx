@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { SKILL_LEVEL_CAP_TEXT } from '@/features/game-data/constants/levelCap';
 import type { SkillCalcSkill } from '@/features/game-data/engine/schema';
 import {
+  factTable,
   skillTable,
   type SkillCalcIndex,
   type SkillCalcOptions,
@@ -122,6 +123,9 @@ interface SkillLevelValuesProps {
   readonly results: readonly SkillLineResult[];
   /** Every line at `valueTableLevels(level)` */
   readonly rows: readonly SkillTableRow[];
+  /** The per-level facts (values the tooltip does not show) at the selected level / at `valueTableLevels(level)` */
+  readonly factResults: readonly SkillLineResult[];
+  readonly factRows: readonly SkillTableRow[];
   /** What both tables evaluate with besides the level */
   readonly tableOptions: Omit<SkillCalcOptions, 'level'>;
   readonly skillName: string;
@@ -140,6 +144,8 @@ export function SkillLevelValues({
   index,
   results,
   rows,
+  factResults,
+  factRows,
   tableOptions,
   skillName,
   synergies,
@@ -148,6 +154,9 @@ export function SkillLevelValues({
   const { state, onChange } = config;
   const ids = useId();
   const varying = varyingRows(quickRows(rows));
+  const varyingFacts = varyingRows(quickRows(factRows));
+  // A skill whose tooltip has no lines (Fire Mastery, the surges) shows only its facts
+  const hasLines = rows.some((row) => row.block !== 'synergy');
 
   return (
     <section aria-label="Values per skill level" className="space-y-4">
@@ -198,12 +207,20 @@ export function SkillLevelValues({
 
       <div className="space-y-1">
         <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">At level {state.level}</h3>
-        <ValueList rows={rows} results={results} varying={varying} selected={state.level} />
+        {(hasLines || factRows.length === 0) && <ValueList rows={rows} results={results} varying={varying} selected={state.level} />}
         <HiddenLinesNote record={record} />
+        {factRows.length > 0 && (
+          <section aria-labelledby={`${ids}-facts`} className="space-y-1 pt-2">
+            <h4 id={`${ids}-facts`} className="text-xs text-muted-foreground">
+              From the game files (not in the tooltip)
+            </h4>
+            <ValueList rows={factRows} results={factResults} varying={varyingFacts} selected={state.level} />
+          </section>
+        )}
       </div>
 
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 text-xs">
-        {varying.length > 0 && (
+        {varying.length + varyingFacts.length > 0 && (
           <AllLevelsDialog skillName={skillName} config={config} record={record} index={index} options={tableOptions} />
         )}
         <details className="group min-w-0 flex-1 basis-40 text-muted-foreground">
@@ -442,7 +459,7 @@ function FullTable({
   readonly onPick: (level: number) => void;
 }) {
   const levels = fullTableLevels(selected);
-  const columns = varyingRows(skillTable(record, index, levels, options)).map((row) => ({
+  const columns = varyingRows([...skillTable(record, index, levels, options), ...factTable(record, index, levels, options)]).map((row) => ({
     key: row.key,
     check: row.check,
     ...tableRow(row),

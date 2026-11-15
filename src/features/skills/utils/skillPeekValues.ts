@@ -1,11 +1,24 @@
-/** The skill peek's values (SkillPeekCard), kept apart from the card so the tests can pin them */
-import { defaultContext, evaluateSkill, skillTable, type SkillCalcIndex } from '@/features/game-data/engine/skillCalc';
-import type { SkillCalcSkill } from '@/features/game-data/engine/schema';
+/** The skill peek's values and texts (SkillPeekCard), kept apart from the card so the tests can pin them */
+import {
+  defaultContext,
+  evaluateSkill,
+  factResults,
+  factTable,
+  skillTable,
+  type SkillCalcIndex,
+} from '@/features/game-data/engine/skillCalc';
+import type { SkillCalcSkill, SkillDetail } from '@/features/game-data/engine/schema';
 import { headlineEntries, headlineKeys, QUICK_LEVELS, type HeadlineEntry } from './skillLevels';
+import { descriptionParagraphs, firstSentence } from './skills';
+
+/** Headline values the peek shows at most (owner 2026-11-14: "richer but compact") */
+export const PEEK_VALUES = 4;
 
 /**
- * The first one or two per-level lines that vary (mana left out) at a level, as the Skills page's "Granted by" shows
- * them; `hardPoints` as `skillRefHardPoints` gives them (undefined: the calculator's default, the level up to the cap)
+ * The first per-level lines that vary (up to PEEK_VALUES, mana left out, damage lines first) at a level, as the Skills
+ * page's "Granted by" picks them; `hardPoints` as `skillRefHardPoints` gives them (undefined: the calculator's default,
+ * the level up to the cap). A skill whose tooltip has no such line (Fire Mastery, the surges) shows its per-level facts
+ * instead (values from the game files the tooltip does not show).
  */
 export function peekHeadlines(
   record: SkillCalcSkill,
@@ -14,7 +27,28 @@ export function peekHeadlines(
   hardPoints: number | undefined
 ): HeadlineEntry[] {
   const options = hardPoints === undefined ? {} : { hardPoints };
-  const keys = headlineKeys(skillTable(record, index, QUICK_LEVELS, options));
-  if (keys.length === 0) return [];
-  return headlineEntries(evaluateSkill(record, index, defaultContext(record, { ...options, level })), keys);
+  const keys = headlineKeys(skillTable(record, index, QUICK_LEVELS, options), PEEK_VALUES);
+  if (keys.length > 0) return headlineEntries(evaluateSkill(record, index, defaultContext(record, { ...options, level })), keys);
+  const factKeys = headlineKeys(factTable(record, index, QUICK_LEVELS, options), PEEK_VALUES);
+  return factKeys.length === 0 ? [] : headlineEntries(factResults(record, index, { ...options, level }), factKeys);
+}
+
+/** The calculator's "Mana Cost" value at a level (it applies calc-modified costs); null when the tooltip has none */
+export function peekMana(record: SkillCalcSkill, index: SkillCalcIndex, level: number, hardPoints: number | undefined): number | null {
+  const results = evaluateSkill(record, index, defaultContext(record, { level, ...(hardPoints === undefined ? {} : { hardPoints }) }));
+  const mana = results.find((result) => result.block !== 'synergy' && /^mana cost\b/i.test(result.before.trim()));
+  return mana === undefined || mana.unavailable === true ? null : (mana.values[0] ?? null);
+}
+
+/**
+ * The peek's sentence: the first sentence of the official description, else of ESR's skill information page, else of
+ * the granting item's text (skilldetails.json `itemText`); null when there is none
+ */
+export function peekSentence(skill: Pick<SkillDetail, 'description' | 'infoPage' | 'itemText'>): string | null {
+  const description = descriptionParagraphs(skill.description).at(0);
+  if (description !== undefined) return firstSentence(description);
+  const info = skill.infoPage?.text.at(0);
+  if (info !== undefined) return firstSentence(info);
+  const item = skill.itemText?.at(0)?.text.join(' ').trim();
+  return item === undefined || item === '' ? null : firstSentence(item);
 }
