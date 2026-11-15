@@ -25,14 +25,24 @@
  * The rows are cut to the columns the kept lines can reach on any branch (`collectFormulaRefs`); a self-check evaluates
  * the kept lines again from the cut rows (at the sample levels) and warns on any difference. See docs/features/SKILLS.md ("Skill levels").
  */
-import type { SkillCalcBundle, SkillCalcLine, SkillCalcRow, SkillCalcSkill, SkillDetailsBundle } from '../engine/schema.ts';
+import type {
+  SkillCalcBundle,
+  SkillCalcFact,
+  SkillCalcFactStat,
+  SkillCalcLine,
+  SkillCalcRow,
+  SkillCalcSkill,
+  SkillDetailsBundle,
+} from '../engine/schema.ts';
 import {
   CalcRun,
   createSource,
   defaultContext,
   emptyReads,
   ENGINE_LINE_TYPES,
+  evaluateFact,
   evaluateLine,
+  factKey,
   LINE_TYPES,
   maxSynergyPoints,
   MAX_LEVEL,
@@ -46,6 +56,7 @@ import { collectFormulaRefs, MISSILE_FORMULA_COLUMNS, SKILL_FORMULA_COLUMNS, typ
 import { compileCalc, type CalcNode } from '../engine/skillCalc/parse.ts';
 import { placeholderCount } from '../engine/skillCalc/text.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
+import { factCandidates, shownByLine, type FactCandidate, type LineSeries } from './skillFacts.ts';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const numbered = (prefix: string, from: number, to: number) => range(from, to).map((n) => `${prefix}${String(n)}`);
@@ -180,7 +191,15 @@ export interface SkillCalcInput {
   monstats?: TsvTable;
   /** strings-legacy: the fallback for a line text missing from `strings` (the line gets a `check`) */
   legacyStrings?: ReadonlyMap<string, string>;
+  /**
+   * itemstatcost.txt: with it the records get their per-level `facts` (build/skillFacts.ts: the values the tooltip
+   * does not show; the stat facts render with its descfunc columns); without it none
+   */
+  itemstatcost?: TsvTable;
 }
+
+/** Why a fact candidate is left out: a line's reason, or `shown` (the tooltip has its values) / `empty` (no text) */
+export type HiddenFactReason = HiddenReason | 'shown' | 'empty';
 
 export interface SkillCalcBuildResult {
   bundle: SkillCalcBundle;
@@ -189,6 +208,8 @@ export interface SkillCalcBuildResult {
   legacyStrings: number;
   /** Every line left out, with the reason (not stored; for reviews and tests) */
   hiddenLines: { skill: string; key: string; reason: HiddenReason }[];
+  /** Fact candidates left out, by reason */
+  hiddenFacts: Partial<Record<HiddenFactReason, number>>;
   warnings: string[];
 }
 
@@ -426,6 +447,29 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
   };
   const problemLines = new Map<string, string[]>();
   const hiddenLines: SkillCalcBuildResult['hiddenLines'] = [];
+  // Per-level facts (build/skillFacts.ts): only with itemstatcost.txt
+  const statRows = input.itemstatcost === undefined ? null : new Map(input.itemstatcost.rows.map((row) => [row.str('Stat'), row] as const));
+  const missileRows = new Map<string, TsvRow>();
+  for (const row of input.missiles.rows)
+    if (row.str('Missile') !== '' && !missileRows.has(row.str('Missile'))) missileRows.set(row.str('Missile'), row);
+  const skillTsvIds = new Set(skillTsv.keys());
+  const skillName = (id: string): string | null => {
+    const desc = descs.get(skillTsv.get(id)?.row.str('skilldesc') ?? '');
+    const key = desc?.str('str name') ?? '';
+    return key === '' ? null : (strings.get(key) ?? null);
+  };
+  const factStats: SkillCalcFactStat[] = [];
+  const factStatIndex = new Map<string, number>();
+  const factStat = (stat: SkillCalcFactStat) => {
+    let index = factStatIndex.get(stat.stat);
+    if (index === undefined) {
+      index = factStats.length;
+      factStats.push(stat);
+      factStatIndex.set(stat.stat, index);
+    }
+    return index;
+  };
+  const hiddenFacts: Partial<Record<HiddenFactReason, number>> = {};
   const records: SkillCalcSkill[] = [];
 
   for (const detail of input.details.skills) {
@@ -532,6 +576,23 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     if (record.lines.some((line) => line.blvl === true)) record.scalesWithHardPointsOnly = true;
     if (statLines > 0) record.hiddenStatLines = statLines;
     if (otherLines > 0) record.hiddenOtherLines = otherLines;
+    if (statRows !== null) {
+      const candidates = factCandidates({
+        row: tsv.row,
+        hasLines: record.lines.length > 0,
+        stats: statRows,
+        strings,
+        missiles: missileRows,
+        skillIds: skillTsvIds,
+        skillName,
+      });
+      const facts = keptFacts(candidates, record, full, synergyPoints, (id) => (id === detail.id ? null : classSkillCap(id)), {
+        textId,
+        factStat,
+        hiddenFacts,
+      });
+      if (facts.length > 0) record.facts = facts;
+    }
     records.push(record);
   }
   for (const [problem, lines] of [...problemLines].sort(([a], [b]) => a.localeCompare(b))) {
@@ -547,7 +608,7 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     const row = full.skill(record.id);
     if (row === undefined) continue;
     refs.skills.set(row.id, refs.skills.get(row.id) ?? new Set());
-    for (const line of record.lines)
+    for (const line of [...record.lines, ...(record.facts ?? [])])
       for (const text of [line.ca, line.cb]) if (text !== undefined) collectFormulaRefs(full, row, text, refs);
     for (const id of [...(record.synergies ?? []), ...(record.unlistedSynergies ?? [])]) {
       const columns = refs.skills.get(id) ?? new Set();
@@ -598,6 +659,7 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
   };
   const unknownStats = statNames === undefined ? [] : bundleStats(bundle).filter((name) => !statNames.has(name));
   if (unknownStats.length > 0) bundle.unknownStats = unknownStats;
+  if (factStats.length > 0) bundle.factStats = factStats;
 
   // Self-check: the cut rows and renumbered texts give the same lines as the full ones
   const compact = createSource(bundle.rows, bundle.missiles, bundle.texts, bundle.unknownStats);
@@ -615,14 +677,108 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
           if (a.text !== b.text || a.unavailable !== b.unavailable)
             warnings.push(`skillcalc: the cut rows change ${record.id} ${line.key} at level ${String(level)}: "${a.text}" → "${b.text}"`);
         }
+        for (const [k, fact] of (record.facts ?? []).entries()) {
+          const a = evaluateFact(fact, k, fullRun, factStats).result;
+          const b = evaluateFact(fact, k, compactRun, factStats).result;
+          if (a.text !== b.text || a.unavailable !== b.unavailable)
+            warnings.push(`skillcalc: the cut rows change ${record.id} ${a.key} at level ${String(level)}: "${a.text}" → "${b.text}"`);
+        }
       }
     }
   }
   warnings.push(...formulaWarnings(bundle, input.statNames));
-  return { bundle, hidden, legacyStrings, hiddenLines, warnings: [...new Set(warnings)] };
+  return { bundle, hidden, legacyStrings, hiddenLines, hiddenFacts, warnings: [...new Set(warnings)] };
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The lines a fact is compared with: the per-level and pinned lines (not the synergy block) */
+function shownLines(record: SkillCalcSkill): SkillCalcLine[] {
+  return record.lines.filter((line) => !line.key.startsWith('dsc3'));
+}
+
+/**
+ * The fact candidates a record keeps: classified like the lines (`classify` on a stand-in line that prints the values:
+ * stat-dependent, unsupported, random and always-0 facts are left out), then left out when a shown line already has
+ * their values at every level (`shownByLine`) or an earlier fact has the same text at every level. Keys `fact1`, … in
+ * the kept order.
+ */
+function keptFacts(
+  candidates: readonly FactCandidate[],
+  record: SkillCalcSkill,
+  source: SkillCalcSource,
+  synergies: Readonly<Record<string, number>>,
+  cap: (id: string) => number | null,
+  tools: {
+    textId: (text: string) => number;
+    factStat: (stat: SkillCalcFactStat) => number;
+    hiddenFacts: Partial<Record<HiddenFactReason, number>>;
+  }
+): SkillCalcFact[] {
+  const skip = (reason: HiddenFactReason) => {
+    tools.hiddenFacts[reason] = (tools.hiddenFacts[reason] ?? 0) + 1;
+  };
+  const runs = LEVELS.map((level) => new CalcRun(source, record.id, defaultContext(record, { level })));
+  // The page's synergy inputs at their caps: a fact 0 here and with none is 0 on the page (its other inputs are gates)
+  const maxed = LEVELS.map(
+    (level) => new CalcRun(source, record.id, defaultContext(record, { level, synergyPoints: maxSynergyPoints(record, source) }))
+  );
+  const hints = `${record.id} total maximum`;
+  const lineSeries: LineSeries[] = shownLines(record).map((line) => {
+    const results = runs.map((run) => evaluateLine(line, run).result);
+    return { values: results.map((result) => result.values), text: results.at(-1)?.text ?? '' };
+  });
+  const keptTexts: string[] = [];
+  const kept: SkillCalcFact[] = [];
+  for (const candidate of candidates) {
+    const position = kept.length;
+    const { fact } = candidate;
+    const stand: SkillCalcLine = {
+      key: factKey(position),
+      type: fact.cb === undefined ? 74 : 75,
+      a: tools.textId(fact.cb === undefined ? '%d' : '%d-%d'),
+      ca: fact.ca,
+      ...(fact.cb === undefined ? {} : { cb: fact.cb }),
+    };
+    const classified = classify(stand, record, source, synergies, cap);
+    if (classified.hidden !== null) {
+      skip(classified.hidden);
+      continue;
+    }
+    const out: SkillCalcFact = { ...fact };
+    const stats = candidate.stat === undefined ? [] : [candidate.stat];
+    if (candidate.stat !== undefined) out.stat = 0;
+    const results = runs.map((run) => evaluateFact(out, position, run, stats));
+    if (results.every(({ result }) => result.unavailable === true || result.text === '')) {
+      skip('empty');
+      continue;
+    }
+    const zero = (run: CalcRun) => evaluateFact(out, position, run, stats).result.values.every((value) => value === 0);
+    if (runs.every(zero) && maxed.every(zero)) {
+      skip('gated');
+      continue;
+    }
+    const texts = results.map(({ result }) => result.text).join('\n');
+    const series = {
+      display: results.map(({ result }) => (result.unavailable === true ? null : (result.values[0] ?? null))),
+      raw: results.map(({ raw }) => raw[0]),
+      text: results.at(-1)?.result.text ?? '',
+      ...(fact.kind === 'summons' ? { hints } : {}),
+    };
+    if (keptTexts.includes(texts) || shownByLine(series, lineSeries)) {
+      skip('shown');
+      continue;
+    }
+    keptTexts.push(texts);
+    if (candidate.stat !== undefined) out.stat = tools.factStat(candidate.stat);
+    if (classified.line.ulvl === true) out.ulvl = true;
+    if (classified.line.blvl === true) out.blvl = true;
+    const unknown = classified.unknown ?? [];
+    if (unknown.length > 0) out.check = capitalize([out.check, unknownNameCheck(unknown)].filter((part) => part !== undefined).join('; '));
+    kept.push(out);
+  }
+  return kept;
+}
 
 /** Every formula cell of the bundle with where it is */
 function formulaCells(bundle: SkillCalcBundle): [string, string][] {
@@ -638,7 +794,7 @@ function formulaCells(bundle: SkillCalcBundle): [string, string][] {
       if (typeof text === 'string') cells.push([`missile ${row.id}.${column}`, text]);
     }
   for (const skill of bundle.skills)
-    for (const line of skill.lines)
+    for (const line of [...skill.lines, ...(skill.facts ?? []).map((fact, i) => ({ ...fact, key: factKey(i) }))])
       for (const text of [line.ca, line.cb]) if (text !== undefined) cells.push([`${skill.id} ${line.key}`, text]);
   return cells;
 }
