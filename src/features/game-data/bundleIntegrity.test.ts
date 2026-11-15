@@ -1027,7 +1027,7 @@ describe('committed game-data bundles', () => {
     const itemSkills = details.filter((skill) => skill.cls === null);
     expect(itemSkills.length).toBeGreaterThan(150);
     expect(manifest.counts.skillDetails).toBe(details.length);
-    expect(manifest.counts.skillDetailsItemSkills).toBe(itemSkills.length);
+    expect(manifest.counts.skillDetailsItemSkills).toBe(itemSkills.filter((skill) => skill.origin === undefined).length);
     expect(manifest.counts.skillGrantItems).toBe(items.length);
     const grants = details.flatMap((skill) => skill.grantedBy ?? []);
     expect(manifest.counts.skillGrants).toBe(grants.length);
@@ -1802,7 +1802,8 @@ describe('committed skillcalc bundle', () => {
     // listed synergies since they are read as such (Maul's Lycanthropy, Dance of Death's Spearstorm, …)
     // The summon life lines (shown since the calculator computes line function 13) add Blood Oath (the Warlock summons),
     // Bone Mastery (Bone Prison) and Call of the Wild (Spirit of Nature); Legendary Arrow's Weapon Damage line (clc0) Pierce
-    expect(counts).toEqual({ skills: 69, inputs: 231 });
+    // Corpse Explosion's and Sanctuary's "A, B, C: bonus" dsc3 lists are listed synergies since 2026-11 (5 + 6 inputs)
+    expect(counts).toEqual({ skills: 67, inputs: 220 });
     // Blizzard's tooltip lists Orb of Winter twice: one input
     const blizzard = index.record('Blizzard');
     expect(blizzard === undefined ? [] : synergyInputs(blizzard, index).map((input) => input.id)).toEqual([
@@ -1882,7 +1883,8 @@ describe('committed skillcalc bundle', () => {
 
   it('computes summon life from monstats.txt: hp × (100 + calca) / 100, per difficulty (Hell by default)', () => {
     expect(manifest.counts.skillCalcHiddenEngine).toBe(0);
-    expect(manifest.counts.skillCalcSummonLifeLines).toBe(22);
+    // 23 with Raise Kor'nac (skilldetails.json lists it since 2026-11-14): 2500 life × (100 + lvl × par8 20)%
+    expect(manifest.counts.skillCalcSummonLifeLines).toBe(23);
     expect(spans('Raise Skeleton', 'desc2', false, [1, 10, 20])).toEqual(['240', '600', '1000']);
     expect(spans('Summon Skeleton King', 'desc2', false, [1, 10, 20])).toEqual(['793', '2340', '4550']);
     expect(spans('Blood Golem', 'desc2', false, [1, 10, 20])).toEqual(['372', '1260', '2700']);

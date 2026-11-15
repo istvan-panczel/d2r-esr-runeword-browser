@@ -3,6 +3,7 @@ import { CircleCheck, CircleDashed, CircleQuestionMark } from 'lucide-react';
 import type { SkillComboBonus, SkillComboSkill } from '@/features/game-data/engine/schema';
 import { cn } from '@/lib/utils';
 import { comboSegments, comboStatus, type ComboStatus } from '../utils/comboBonuses';
+import { InfoMark } from './InfoMark';
 import { descriptionParagraphs, keyed } from '../utils/skills';
 
 interface SkillComboBonusesProps {
@@ -48,7 +49,9 @@ export function SkillComboBonuses({ combos, skillId, renderSkill, pointsOf }: Sk
               {value}
             </p>
           ))}
-          {pointsOf !== undefined && <BuildStatus status={comboStatus(combo, pointsOf)} level={combo.level} />}
+          {pointsOf !== undefined && (
+            <BuildStatus status={comboStatus(combo, pointsOf)} level={combo.level} byFormula={combo.formula !== undefined} />
+          )}
         </div>
       ))}
       <p className="text-xs text-muted-foreground">Hard points only: +skills from items do not count.</p>
@@ -63,7 +66,16 @@ const STATUS = {
 } as const;
 
 /** "Active in this build · Splintering Javelin 20/20 · Eagle Eye 20/20" */
-function BuildStatus({ status, level }: { readonly status: ComboStatus; readonly level: number }) {
+function BuildStatus({
+  status,
+  level,
+  byFormula,
+}: {
+  readonly status: ComboStatus;
+  readonly level: number;
+  /** The text names no skill: the skill's formula decides (any of its skill groups at the level) */
+  readonly byFormula: boolean;
+}) {
   const { icon: Icon, label, className } = STATUS[status.state];
   const unchecked = status.skills.filter((skill) => skill.points === null).map((skill) => skill.name);
   return (
@@ -71,6 +83,15 @@ function BuildStatus({ status, level }: { readonly status: ComboStatus; readonly
       <Icon className={cn('mt-px size-3.5 shrink-0', className)} aria-hidden />
       <span>
         <span className={cn('font-medium', className)}>{label}</span>
+        {byFormula && (
+          <>
+            {' '}
+            <InfoMark label="(by the skill's formula)">
+              The text names no single skill: the skill&apos;s formula in skills.txt decides. It is on when every skill of one of its groups
+              has the level in hard points.
+            </InfoMark>
+          </>
+        )}
         {unchecked.length > 0 && <span className="text-muted-foreground"> ({unchecked.join(', ')} is not one skill)</span>}
         {status.skills.map((skill) =>
           skill.points === null ? null : (

@@ -62,4 +62,27 @@ describe('comboStatus', () => {
       { name: 'Any Finishing Move', points: null },
     ]);
   });
+
+  it('follows the formula when there is one (Blade Nova: Dragon Tail at 20 alone switches it on)', () => {
+    const skill = (id: string) => ({ name: id, id });
+    const bladeNova = {
+      skills: [skill('Blade Nova'), { name: 'Any Finishing Move' }],
+      level: 20,
+      formula: {
+        calc: 'calc4: …',
+        anyOf: [[skill('Dragon Tail')], [skill('Iaigiri')], [skill('Dragon Talon'), skill('Blade Nova')]],
+      },
+    };
+    expect(comboStatus(bladeNova, points({ 'Dragon Tail': 20 })).state).toBe('active');
+    expect(comboStatus(bladeNova, points({ 'Dragon Talon': 20 })).state).toBe('inactive');
+    expect(comboStatus(bladeNova, points({ 'Dragon Talon': 20, 'Blade Nova': 20 }))).toEqual({
+      state: 'active',
+      skills: [
+        { name: 'Dragon Tail', points: 0 },
+        { name: 'Iaigiri', points: 0 },
+        { name: 'Dragon Talon', points: 20 },
+        { name: 'Blade Nova', points: 20 },
+      ],
+    });
+  });
 });

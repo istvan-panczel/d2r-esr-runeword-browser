@@ -112,7 +112,6 @@ describe('findSkillRefs: templates (committed skilldetails.json, lines from the 
     '+(1 to 2) to Non-Unique Summons Limit',
     '+20 To Random Class Skill (Class Specific Only)',
     '+1 to Random Class Skill',
-    '10% Chance to Cast Level 60 Annihilation when Struck**',
     '% Chance to Cast Level Time Lapse when Struck',
     'Your Teleport now automatically casts Elemental Nova on use',
     'Sanctuary Aura now reduces elemental resists instead of magic',
@@ -202,7 +201,11 @@ describe('findSkillRefs: exact skills (hints), the added-chance suffix and the c
 
   it('the committed same-name lines link the hinted skill (Lower Resist from an anointment)', () => {
     const line = '3% Chance to Cast Level 50 Lower Resist on Striking';
-    expect(findSkillRefs(line, real)).toBeNull();
+    // Without hints the line fits exactly one grant of the two "Lower Resist" skills: the "of Lower Resistance" suffix on
+    // melee weapons (3% level 50; skilldetails.json lists each affix row's item types as its own item since 2026-11-15,
+    // so that tier's level is no longer a 10-50 range). Lower Resist Aura has no chance-to-cast grant: the same skill
+    // as with the hint
+    expect(findSkillRefs(line, real)?.find((s) => s.ref)?.ref?.id).toBe('Lower Resist');
     expect(findSkillRefs(line, real, undefined, [{ id: 'Lower Resist', how: 'hit-skill' }])?.find((s) => s.ref)?.ref?.id).toBe(
       'Lower Resist'
     );

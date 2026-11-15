@@ -83,7 +83,7 @@ describe('skill names on the HTM item pages (ESR 3.3.04 fixtures)', () => {
       mythicals: count(mythicals),
       runewords: count(runewords),
       ascendancies: count(ascendancies),
-    }).toEqual({ uniques: 1613, mythicals: 83, runewords: 1664, ascendancies: 15 });
+    }).toEqual({ uniques: 1617, mythicals: 83, runewords: 1664, ascendancies: 20 });
   });
 
   it('links the curated skill-specific stat lines (as mentions)', () => {
@@ -162,15 +162,17 @@ describe('skill names in the game-data bundles', () => {
       bestBase: count(bestBase),
       charsheetAscendancies: count(charsheetAscendancies),
     }).toEqual({
-      affixes: [689, 718],
-      anointments: [3415, 3506],
-      vessels: [285, 305],
+      // 2026-11-14 (every obtainable skill listed): the new entries link; 9 hint-less affix lines of Judgement / Freezing
+      // Claws no longer link without hints (Judgement Proc / Freezing Claws Proc share the names), the hinted ones do
+      affixes: [699, 725],
+      anointments: [3515, 3524],
+      vessels: [306, 306],
       corruptions: [1, 1],
-      setWide: [80, 88],
+      setWide: [91, 91],
       setItems: 202,
-      cube: [40, 41],
+      cube: [44, 44],
       bestBase: 911,
-      charsheetAscendancies: 15,
+      charsheetAscendancies: 20,
     });
   });
 
@@ -191,11 +193,12 @@ describe('skill names in the game-data bundles', () => {
   it('splits the cube outputs with skill lines (outputSkillLines) and links them', () => {
     const split = cube.rows.filter((row) => row.outputSkillLines !== undefined);
     expect(split.length).toBe(19);
-    // Raise Kor'nac has a skilldesc row (a skill line) but no skilldetails.json entry (no item grants it)
+    // Every split line links; Raise Kor'nac too since skilldetails.json lists it (the Rathma's Eternal Skull upgrade
+    // grants it, 2026-11-14)
     const plain = split.flatMap((row) =>
       (row.outputSkillLines ?? []).filter((line) => linkedId(line, undefined, row.outputSkills) === null)
     );
-    expect(plain).toEqual(["+(10 to 20) to Raise Kor'nac"]);
+    expect(plain).toEqual([]);
   });
 
   it('links the mercenary skills and the weapon mastery effect sentences by exact id', () => {

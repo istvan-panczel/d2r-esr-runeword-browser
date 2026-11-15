@@ -967,9 +967,12 @@ export interface SkillsBundle {
 // --- skilldetails.json --------------------------------------------------------------------------------------------
 
 /**
- * How an item grants a skill: the uniqueitems / setitems / runes.txt property code. `skill` = +levels to a class skill
- * (class only), `oskill` = usable skill for any class, `aura` = aura when equipped, `charged` = charges, the rest = a
- * chance to cast on hit / attack / getting hit / kill / death / level up / cast / taking damage.
+ * How a source grants a skill: the property code (uniqueitems / setitems / runes.txt / sets.txt / affixes / cubemain /
+ * ascendancy tiers). `skill` = +levels to a class skill (class only), `oskill` = usable skill for any class, `aura` =
+ * aura when equipped, `charged` = charges, the `*-skill` codes = a chance to cast on hit / attack / getting hit / kill /
+ * death / level up / cast / taking damage. A hidden property (`oskill-hidden`, `aura-hidden`, …) is stored as its base
+ * code with `hidden: true`. Not properties: `mercenary` (a hireling.txt skill slot), `basic` (charstats.txt: every
+ * character has it), `scroll` (an item that casts the skill when used: the archaeology plugin's skill scrolls).
  */
 export type SkillGrantHow =
   | 'skill'
@@ -983,7 +986,10 @@ export type SkillGrantHow =
   | 'death-skill'
   | 'levelup-skill'
   | 'cast-skill'
-  | 'takedmg-skill';
+  | 'takedmg-skill'
+  | 'mercenary'
+  | 'basic'
+  | 'scroll';
 
 /**
  * The SkillGrantHow values that are item properties (properties.txt codes whose param names the skill): what a rendered
@@ -1003,20 +1009,47 @@ export type SkillPropertyHow =
   | 'cast-skill'
   | 'takedmg-skill';
 
-/** What page an item lives on: uniques (Uniques or Mythicals page), set items (Sets), runewords, gemwords */
-export type SkillGrantItemKind = 'unique' | 'set' | 'runeword' | 'gemword';
+/**
+ * What grants a skill: uniques (Uniques or Mythicals page), set items (Sets), runewords, gemwords, a set's own bonuses
+ * (sets.txt, `setBonus`, named after the set), a magic / rare affix (named as the affix, every tier and item type of
+ * that name in one entry), a cube recipe family (`cube`: "Anointment", "Vessel of Souls", "Aura Forging", …), an
+ * ascendancy (the plugin's tiers, or "Lich King"), a mercenary (hireling.txt), a specialization perk, a skill scroll
+ * (misc item) and `basic` ("Every character", charstats.txt).
+ */
+export type SkillGrantItemKind =
+  'unique' | 'set' | 'runeword' | 'gemword' | 'setBonus' | 'affix' | 'cube' | 'ascendancy' | 'mercenary' | 'perk' | 'scroll' | 'basic';
 
 export interface SkillGrantItem {
   kind: SkillGrantItemKind;
-  /** Display name (string table); same-name rows (variants of one unique) share one entry */
+  /** Display name (string table); same-name rows (variants of one unique, the tiers of an affix) share one entry */
   name: string;
+  /**
+   * What the name does not say: an affix's kind and item types ("Magic suffix · Amulet, Charm", "… · 25 item types"),
+   * a hireling set's difficulty ("Nightmare"), a perk's tree ("Archaeologist"), a skill scroll's misc.txt name ("Alien
+   * Artefact 3"); omitted when nothing. Same-name sources with another detail are separate items
+   */
+  detail?: string;
+  /** App page of a cube family or enhance tab (`/cube-recipes?family=…`, `/enhance?tab=…`); omitted for the other kinds */
+  href?: string;
+}
+
+/** A mercenary grant: the hireling.txt rows' type and difficulty (the level range spans their level bands) */
+export interface SkillGrantMercenary {
+  /** As the Mercenaries page names it: "Combat", "Fire", "Elemental" */
+  type: string;
+  difficulty: 'normal' | 'nightmare' | 'hell';
+  /**
+   * hireling.txt `LvlPerLvlN`: the skill's level gain per hireling level, in 32nds of a level (Data Guide; 20 = +0.625
+   * per level), on top of the band's `LevelN`; omitted when 0
+   */
+  perLevel?: number;
 }
 
 export interface SkillGrant {
   /** Index into SkillDetailsBundle.items */
   item: number;
   how: SkillGrantHow;
-  /** Skill level, or the [min, max] range of a rolled level */
+  /** Skill level, or the [min, max] range of a rolled level (the tiers of an affix or a cube family: lowest to highest) */
   level: number | [number, number];
   /** Event skills (`*-skill` except `skill` / `oskill`): % chance to cast */
   chance?: number;
@@ -1024,6 +1057,59 @@ export interface SkillGrant {
   charges?: number;
   /** Set items: a partial bonus (aprop*) that needs more pieces of the set worn */
   partial?: true;
+  /** Set bonus (sets.txt PCode2..5): the number of pieces worn */
+  pieces?: number;
+  /** Set bonus (sets.txt FCode): the full set */
+  full?: true;
+  /** Ascendancy tier (1..5); omitted for the Lich King bonus */
+  tier?: number;
+  /** A hidden property: the item tooltip does not show it */
+  hidden?: true;
+  /** From a propertygroups.txt random pool: the % chance one roll of the pool picks it */
+  pool?: number;
+  /** `mercenary`: the hireling row */
+  merc?: SkillGrantMercenary;
+}
+
+/**
+ * A random skill property (`skill-rand`: one skill of a skills.txt row range at a fixed level), listed once instead of
+ * per skill: the page shows it on every skill of the class.
+ */
+export interface SkillRandomGrant {
+  /** Index into SkillDetailsBundle.items */
+  item: number;
+  how: 'skill' | 'oskill';
+  level: number | [number, number];
+  /** The class whose tree the range is (every skill of that tree can roll); `any` = every class tree */
+  cls: ClassCode | 'any';
+}
+
+/**
+ * A hidden item power (a skills.txt row only `*-hidden` properties grant, with no Skills page entry) that other skills'
+ * formulas read (`skill('X'.lvl)`): the skills it modifies list it under "Modified by".
+ */
+export interface SkillItemPower {
+  /** skills.txt `skill` */
+  id: string;
+  /** The granting items with their official text (mythicaldesc lines), one entry per paragraph */
+  sources: { item: number; text: string[][] }[];
+}
+
+/** The granting item's official text about a skill without a description of its own */
+export interface SkillItemText {
+  /** The item whose text it is ("Buriza-Do Kyanon", "Lilith's Crystallized Tear") */
+  name: string;
+  /** Index into SkillDetailsBundle.items when the item is one of the skill's grants (a link); omitted otherwise */
+  item?: number;
+  /**
+   * Where the text is: the item's tooltip string (in game), the tooltip of a skill the item gives (`skill`: Djinn Slayer's
+   * attunement) or a note on ESR's item page (docs/*.htm)
+   */
+  source: 'string' | 'skill' | 'docs';
+  /** docs: the page file (unique_mythicals.htm) */
+  page?: string;
+  /** One entry per line, in reading order */
+  text: string[];
 }
 
 /**
@@ -1068,6 +1154,12 @@ export interface SkillComboBonus {
   level: number;
   /** The bonus, one entry per tooltip line in reading order */
   text: string[];
+  /**
+   * When the formula does not test what the text says (Blade Nova's "Any Finishing Move"): the skills.txt calc that
+   * switches the bonus on, as written, and what it tests as groups (the bonus is active when every skill of any group
+   * has `level` hard points). Omitted when the text names the tested skills.
+   */
+  formula?: { calc: string; anyOf: SkillComboSkill[][] };
 }
 
 export interface SkillDetail {
@@ -1106,6 +1198,19 @@ export interface SkillDetail {
   infoPage?: SkillInfoText;
   /** ESR's skill information page, Mercenaries table: the hirelings that use the skill */
   mercenaries?: SkillMercenary[];
+  /**
+   * What kind of skill a class-less entry is: `item` (granted by items, the default, omitted), `mercenary` (a
+   * hireling's own copy of a class skill), `basic` (every character has it: Kick, Throw, Unsummon)
+   */
+  origin?: 'mercenary' | 'basic';
+  /** No skilldesc name string: `name` is the skills.txt id */
+  internalName?: true;
+  /** The skill whose skilldesc row (name, icon, texts) this one shares: a mercenary copy (Conduit Hireling → Conduit) */
+  variantOf?: string;
+  /** The granting items' official text when the skill has no description of its own (A6: string keys, docs notes) */
+  itemText?: SkillItemText[];
+  /** Hidden item powers its formulas read (SkillDetailsBundle.powers ids) */
+  modifiedBy?: string[];
 }
 
 /** An Oskills entry of ESR's skill information page */
@@ -1124,12 +1229,16 @@ export interface SkillMercenary {
   subtype: string;
 }
 
-/** skilldetails.json: details of every class skill and of every described item skill some item grants */
+/** skilldetails.json: details of every class skill and of every skill a player can get otherwise */
 export interface SkillDetailsBundle {
   /** Items referenced by SkillGrant.item, sorted by kind and name */
   items: SkillGrantItem[];
-  /** Class skills (class order, tab, row, column), then item skills by name */
+  /** Class skills (class order, tab, row, column), then the class-less skills by name */
   skills: SkillDetail[];
+  /** Random skill properties (`skill-rand`), applied by the page to every skill of the class (the generator always writes it) */
+  randomGrants?: SkillRandomGrant[];
+  /** Hidden item powers other skills' formulas read (SkillDetail.modifiedBy), by id (the generator always writes it) */
+  powers?: SkillItemPower[];
 }
 
 // --- mercenaries.json ---------------------------------------------------------------------------------------------

@@ -45,6 +45,11 @@ const HIRE_DESC: Readonly<Partial<Record<string, string>>> = {
 /** The page's hireling name → hireling.txt's, where they differ */
 const FILE_HIRELING: Readonly<Partial<Record<string, string>>> = { 'Eastern Sorcerer': 'Eastern Sorceror' };
 
+/** hireling.txt's `Hireling` → the page's name ("Eastern Sorceror" → "Eastern Sorcerer") */
+export function hirelingDisplayName(fileName: string): string {
+  return Object.entries(FILE_HIRELING).find(([, file]) => file === fileName)?.[0] ?? fileName;
+}
+
 /**
  * Dexterity that looks like a typo, by `<hireling> <subtype>` and level: the Desert Offensive Nightmare rows read 98 / 97
  * where its siblings read 97 / 158 (ESR 3.3.02). The bundle keeps the value and flags it; a warning fires once the file

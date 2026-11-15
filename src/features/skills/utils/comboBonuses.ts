@@ -34,8 +34,19 @@ export interface ComboStatus {
   readonly skills: readonly ComboSkillPoints[];
 }
 
-/** Whether a build reaches a combo bonus: ESR tests the skills' hard points (blvl), so +skills from items do not count */
-export function comboStatus(combo: Pick<SkillComboBonus, 'skills' | 'level'>, pointsOf: (id: string) => number): ComboStatus {
+/**
+ * Whether a build reaches a combo bonus: ESR tests the skills' hard points (blvl), so +skills from items do not count.
+ * A bonus with a `formula` (its text names no skill: Blade Nova's "Any Finishing Move") is decided by the formula's
+ * groups: active when every skill of any group has the level.
+ */
+export function comboStatus(combo: Pick<SkillComboBonus, 'skills' | 'level' | 'formula'>, pointsOf: (id: string) => number): ComboStatus {
+  const reach = (skill: SkillComboSkill) => skill.id !== undefined && pointsOf(skill.id) >= combo.level;
+  if (combo.formula !== undefined) {
+    const named = new Map<string, SkillComboSkill>();
+    for (const skill of combo.formula.anyOf.flat()) named.set(skill.id ?? skill.name, skill);
+    const skills = [...named.values()].map((skill) => ({ name: skill.name, points: skill.id === undefined ? null : pointsOf(skill.id) }));
+    return { state: combo.formula.anyOf.some((group) => group.every(reach)) ? 'active' : 'inactive', skills };
+  }
   const skills = combo.skills.map((skill) => ({ name: skill.name, points: skill.id === undefined ? null : pointsOf(skill.id) }));
   const state = skills.some((skill) => skill.points === null)
     ? 'unknown'

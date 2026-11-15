@@ -20,6 +20,7 @@ import { useDetailScroll } from '../hooks/useDetailScroll';
 import { useMythicalNames } from '../hooks/useMythicalNames';
 import {
   buildSkillsView,
+  classLessSkills,
   DEFAULT_LEVEL_STATE,
   disambiguation,
   duplicateNames,
@@ -28,6 +29,7 @@ import {
   readSkillsState,
   searchSkills,
   selectionMarks,
+  skillContext,
   SKILLS_ROUTE,
   type SkillsState,
   type SkillsView,
@@ -94,7 +96,7 @@ function SkillsBrowser({ view }: { readonly view: SkillsView }) {
   const results = search.trim() === '' ? null : searchSkills(view, search);
   const classOptions = [
     ...view.classes.map((entry) => ({ value: entry.code, label: entry.name })),
-    { value: ITEM_SKILLS, label: 'Item skills', count: view.itemSkills.length },
+    { value: ITEM_SKILLS, label: 'Item skills', count: classLessSkills(view).length },
   ];
   const getShareUrl = () => buildShareUrl(SKILLS_ROUTE, encodeSkillsState({ ...state, search }));
 
@@ -188,29 +190,47 @@ function ItemSkills({
   readonly markOf: (id: string) => SkillTileMark;
   readonly onSelect: (id: string) => void;
 }) {
-  const duplicates = duplicateNames(view.itemSkills);
+  const duplicates = duplicateNames(classLessSkills(view));
+  const tiles = (skills: readonly SkillDetail[], subtitle: (skill: SkillDetail) => string) => (
+    <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-8 @8xl/page:grid-cols-10 @9xl/page:grid-cols-12 @10xl/page:grid-cols-14 @11xl/page:grid-cols-16">
+      {skills.map((skill) => {
+        const variant = disambiguation(skill, duplicates);
+        return (
+          <SkillTile
+            key={skill.id}
+            skill={skill}
+            mark={markOf(skill.id)}
+            onSelect={onSelect}
+            subtitle={variant === null ? subtitle(skill) : `${variant} · ${subtitle(skill)}`}
+          />
+        );
+      })}
+    </div>
+  );
   return (
-    <section aria-label="Item skills" className="space-y-2 rounded-lg border bg-card p-2">
-      <p className="px-1 text-xs text-muted-foreground">
-        Skills no class has in its tree, granted by uniques, set items and runewords (procs, item-only spells, ESR's elemental surges and
-        masteries). Many have no description text in the game files.
-      </p>
-      <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-8 @8xl/page:grid-cols-10 @9xl/page:grid-cols-12 @10xl/page:grid-cols-14 @11xl/page:grid-cols-16">
-        {view.itemSkills.map((skill) => {
-          const variant = disambiguation(skill, duplicates);
-          const count = grantCount(skill.grantedBy?.length ?? 0);
-          return (
-            <SkillTile
-              key={skill.id}
-              skill={skill}
-              mark={markOf(skill.id)}
-              onSelect={onSelect}
-              subtitle={variant === null ? count : `${variant} · ${count}`}
-            />
-          );
-        })}
-      </div>
-    </section>
+    <div className="space-y-3">
+      <section aria-label="Item skills" className="space-y-2 rounded-lg border bg-card p-2">
+        <p className="px-1 text-xs text-muted-foreground">
+          Skills no class has in its tree, granted by uniques, set items, runewords, set bonuses, affixes, cube recipes, ascendancies, perks
+          and scrolls (procs, item-only spells, ESR&apos;s elemental surges and masteries). Many have no description text in the game files.
+        </p>
+        {tiles(view.itemSkills, (skill) => grantCount(skill.grantedBy?.length ?? 0))}
+      </section>
+      {view.basicSkills.length > 0 && (
+        <section aria-label="Every character" className="space-y-2 rounded-lg border bg-card p-2">
+          <p className="px-1 text-xs text-muted-foreground">Every character has these skills (charstats.txt).</p>
+          {tiles(view.basicSkills, () => 'Every character')}
+        </section>
+      )}
+      {view.mercenarySkills.length > 0 && (
+        <section aria-label="Mercenary skills" className="space-y-2 rounded-lg border bg-card p-2">
+          <p className="px-1 text-xs text-muted-foreground">
+            The hirelings&apos; own copies of class skills (hireling.txt): same name and tooltip, their own formulas.
+          </p>
+          {tiles(view.mercenarySkills, () => 'Mercenary')}
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -240,7 +260,7 @@ function SearchResults({
             skill={skill}
             mark={null}
             onSelect={onSelect}
-            subtitle={skill.cls === null ? 'Item skill' : (view.classNames.get(skill.cls) ?? skill.cls)}
+            subtitle={skill.cls === null ? skillContext(view, skill) : (view.classNames.get(skill.cls) ?? skill.cls)}
           />
         ))}
       </div>

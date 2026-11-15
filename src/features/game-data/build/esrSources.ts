@@ -8,6 +8,7 @@ import {
 } from './bundleSpecializations.ts';
 import { MASTERY_PAGE_FILE } from './masteryPage.ts';
 import { SKILL_INFO_PAGE_FILE } from './skillInfoPage.ts';
+import { ITEM_NOTES_FILE } from './skillItemTexts.ts';
 import { KILL_LEDGER_PAGE_FILE } from './killLedgerPage.ts';
 import { SPECIALIZATIONS_PAGE_FILE } from './specializationsPage.ts';
 import type { StringsFile } from './strings.ts';
@@ -135,6 +136,8 @@ export interface EsrSources {
   skillInfoPage: string | null;
   /** Raw docs/weapon_mastery.html (the official weapon mastery page); null when the file is missing */
   masteryPage: string | null;
+  /** Raw docs/unique_mythicals.htm (the item notes skilldetails.json `itemText` quotes); null when the file is missing */
+  itemNotesPage: string | null;
   /** specializations.json: the plugin configs, the official page and the icon sheet names */
   specializations: SpecializationsSources;
   /** Raw docs/kill_ledger.htm (killledger.json `pageDiffs`); null when the file is missing */
@@ -214,6 +217,7 @@ export function readEsrSources(esrDir: string): EsrSources {
     desecratedZones,
     skillInfoPage,
     masteryPage: optional(MASTERY_PAGE_FILE),
+    itemNotesPage: optional(ITEM_NOTES_FILE),
     specializations,
     killLedgerPage: optional(KILL_LEDGER_PAGE_FILE),
     charSheet: {
