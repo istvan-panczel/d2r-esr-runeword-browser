@@ -5,8 +5,8 @@
  *
  * - automatic notes (build/skillTextChecks.ts), recomputed from the files at every generation;
  * - curated notes (build/skillTextNotes.ts), whose cells and quoted text are checked against the files: a note whose
- *   cells or quote changed is left out with a warning (the ESR update re-checks it). `card: false` notes (not proven
- *   from the files: an engine reading, a plugin, an unclear unit) only feed the mod-author questions.
+ *   cells or quote changed is left out with a warning (the ESR update re-checks it). Notes with `card` false (not
+ *   proven from the files: an engine reading, a plugin, an unclear unit) only feed the mod-author questions.
  *
  * An automatic note without a question (not reviewed yet) is left out with a warning; AUTO_QUESTION_ONLY_KINDS /
  * AUTO_NOTE_QUESTION_ONLY keep reviewed automatic notes off the card (owner rule 2026-11-15: only what the files prove).
