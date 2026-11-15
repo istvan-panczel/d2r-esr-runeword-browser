@@ -193,6 +193,16 @@ the owner's OK.
   skills.txt formulas disagreeing with its text (the page shows the text): a question for the mod author, not a fix here.
   A new page row or heading the parser cannot pair is a `Row "…"` difference. New class weapons without apply rows land
   in `noMasteryBases` (the page's knuckle note).
+- **Skill text notes** ("Tooltip vs game files", skillnotes.json): automatic notes are recomputed
+  (`build/skillTextChecks.ts`), curated ones (`build/skillTextNotes.ts`) pin their cells and quoted text.
+  `skillnotes:` warnings and `skillTextNotes.test.ts` failures mean: a curated note's cell or quote changed (re-read the
+  note: fixed upstream → delete it and its question, else update the pinned values), a new automatic note has no
+  question (add one to `AUTO_NOTE_QUESTIONS`, or `AUTO_NOTE_EXCLUDED` with the reason when it is not a disagreement), an
+  automatic note or question disappeared (fixed upstream: drop the map entry, tell the owner). Before keeping a note on
+  the card, read the d2rloader plugin configs naming its skill (`PLUGIN_MENTIONS_REVIEWED`; the test fails on a new
+  mention) and SKILLS.md's engine rules (srvstfunc 39 → calc2, sumskill reads, helper rows, livecheck missiles); not
+  proven → `card: false` (question only). The `skillNotes*` counts move with them. Edits to the notes file are data
+  edits; check changes need the owner's OK.
 - **Kill Ledger** (`docs/kill_ledger.htm`, `celestialrayone.ascendancies.toml`): killledger.json comes from cubemain
   (tiers, the boss rows by `kill-ledger-*` marker), which monster sets which `kill_check` value and the 60 second window,
   areas.json `mapBosses` and the `leddesc` string (`build/bundleKillLedger.ts`). Since ESR 3.3.04 the ascendancies plugin

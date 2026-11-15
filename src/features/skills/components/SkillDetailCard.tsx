@@ -67,6 +67,7 @@ import { LevelStepper } from './LevelInput';
 import { NotCheckedMark } from './NotCheckedMark';
 import { SkillComboBonuses } from './SkillComboBonuses';
 import { ProcTargetNote, SkillFacts } from './SkillFacts';
+import { SkillTextNotes } from './SkillTextNotes';
 import { InfoMark } from './InfoMark';
 import { SkillIcon } from './SkillIcon';
 import { SkillMasteries } from './SkillMasteries';
@@ -406,6 +407,7 @@ export function SkillDetailCard({
           pointsOf={comboPoints}
         />
       )}
+      <SkillTextNotes key={skill.id} skillId={skill.id} />
 
       <Tabs
         value={shownTab}
