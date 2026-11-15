@@ -191,17 +191,21 @@ roll gives it; the shared `stats/propertyGroups.ts` `resolveGroups` keeps only P
   that got a description of its own, is a warning. The page shows it as the description, labelled "From <item>'s
   description:" / "From <item>'s skill tooltip:" / "From the note on <item> (ESR item page):"; never text of our own.
 
+- **facts** / **restrictedForms** (top level): the fixed facts from skills.txt the tooltip does not show (speed,
+  weapon, town, forms, flags, item proc target, summon), see "Facts from the game files". `restrictedForms` = the forms
+  a `human` skill is not usable in (Werewolf, Werebear, Elemental Form).
+
 Counts (manifest, ESR 3.3.04): `skillDetails` 497, `skillDetailsItemSkills` 212 (class-less without `origin`),
 `skillDetailsBasic` 3, `skillDetailsMercenary` 2, `skillDetailsInternalNames` 6, `skillDetailsWithGrants` 485,
 `skillDetailsWithSynergies` 235, `skillComboBonuses` 65, `skillDetailsWithoutDescription` 112 (mostly item skills: ESR's
 surges, masteries, trophies; 63 get the skill information page's text, see below, 28 an `itemText`),
-`skillDetailsWithItemText` 28, `skillDetailsModifiedBy` 138, `skillGrantItems` 1430, `skillGrants` 4454
+`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 462 (the other 35 are passives without fixed facts), `skillDetailsModifiedBy` 138, `skillGrantItems` 1430, `skillGrants` 4454
 (`skillGrantsSetBonus` 91, `skillGrantsAffix` 426, `skillGrantsCube` 552, `skillGrantsAscendancy` 27,
 `skillGrantsMercenary` 138, `skillGrantsPool` 36, `skillGrantsHidden` 5), `skillGrantsRandom` 21, `skillItemPowers` 402,
 `skillItemPowersRead` 56, `skillItemPowersUnexplained` 6, `skillIcons` 331. Before 2026-11-14: 468 skills, 1194 items,
-3170 grants. Size: 559,042 bytes, 83,056 bytes gzip -6 (was 430,397 / 66,928 bytes: mostly the grants of the new kinds
-and the items list; not split: the peek index loads it once on idle, and a split would be a peek-only slice of id /
-name / cls / grantedBy).
+3170 grants. Size: 595,882 bytes, 86,937 bytes gzip -6 (559,042 / 83,056 before the facts, 2026-11-15; 430,397 /
+66,928 bytes before 2026-11-14: mostly the grants of the new kinds and the items list; not split: the peek index loads
+it once on idle, and a split would be a peek-only slice of id / name / cls / grantedBy).
 
 Warnings (manifest): `skilldetails: unknown skill in <prop> "<par>" (<kind> <source>)` (ESR 3.3.04: Ember of
 Creation's `oskill Axe Swarm`, Lance Guard's `gethit-skill-hidden Lanceguard Buff`, the row is "Lance Guard Buff"), a
@@ -306,6 +310,13 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
 - **texts**: every line text once (format strings and skill names through the strings).
 - **unknownStats**: `stat('x')` names of the bundle's formulas that itemstatcost.txt lacks (read as stat 0, strength);
   left out when there are none (ESR 3.3.04).
+- **facts** (per record) / **factStats**: the per-level facts, the values from skills.txt the tooltip does not show,
+  and the itemstatcost.txt rows their stat facts render with (see "Facts from the game files"). Their formulas are
+  part of the row cut (`collectFormulaRefs`), the self-check and the formula warnings like the lines'.
+
+Size: 473,069 bytes, 63,393 bytes gzip -6 (419,151 / 56,860 before the facts, 2026-11-15). The `bundleIntegrity` cap
+went from 450,000 to 500,000 bytes then: the facts read the same rows as the lines (a separate lazily loaded file
+would repeat those rows and add a second fetch to every card and peek), and the transfer grows by 6.5 KB gzip.
 
 A self-check at build time evaluates the shown lines again from the cut rows and warns
 (`skillcalc: the cut rows change …`) on any difference. The builder also warns on every formula cell in the bundle
@@ -506,6 +517,18 @@ after checking.
 | Maelstrom Cascade                            | 40                | Javelins per Second               | 1 (base attackrate 100)                                                                         | 1, not 0                                |        |
 | Fire Ball + 5 Fire Bolt                      | 1 / 2             | Fire Damage                       | 13-26 / 15-31 (no synergy 10-20 / 12-24)                                                        | synergy % applied                       |        |
 | Frenzy + Warpath (combo bonus)               | 20 (19) + 1 gear  | Frenzy's weapon damage            | the combo needs 20 hard points in both: not active at 19 + 1                                    | the +25% bonus off until 20 hard points |        |
+| Fire Ball (oskill) in Werewolf               | any               | Forms (fact)                      | "Not in Werewolf, Werebear, Elemental Form" (restrict blank)                                    | not castable while shapeshifted         |        |
+| Fanaticism                                   | 1                 | Active in town (fact)             | Yes (InTown 1)                                                                                  | the aura works in town                  |        |
+| Werewolf                                     | 1                 | Cooldown (fact)                   | 1 s (localdelay 25)                                                                             | a 1 s casting delay after the shift     |        |
+| Valkyrie                                     | 20                | Summon skill (fact)               | Dodge level 4 (lvl/5)                                                                           | the Valkyrie dodges as with Dodge 4     |        |
+| Fire Mastery (oskill)                        | 20                | Fire Spell Damage (fact)          | +60% (passivecalc1 ln12)                                                                        | the character sheet / damage            |        |
+| Fire Surge (proc)                            | 20                | Fire Damage (fact, approximate)   | 440-640 (the skill row)                                                                         | the proc's hit                          |        |
+| Fire Ball                                    | 20                | Effect duration (fact)            | 2.2 s (auralencalc)                                                                             | how long the −fire resist lasts         |        |
+| Judgement Proc                               | 20                | Target resists (fact)             | Target: −30% Fire / Cold / Lightning Resist                                                     | on the enemies, not on you              |        |
+| Iaigiri                                      | any               | Weapon Damage (fact)              | 125% (SrcDam 160)                                                                               | the hit's weapon damage share           |        |
+| Kick                                         | any               | +All Skills (fact)                | Not raised (enhanceable 0)                                                                      | +All Skills items leave it at its level |        |
+| Whirlwind                                    | any               | Interrupted by hits (fact)        | No (interrupt blank)                                                                            | hits do not stop the spin               |        |
+| Raise Skeleton + 5 Raise Skeletal Mage       | 20                | Summon skill (fact)               | Raise Skeletal Mage, level 5                                                                    | the skeletons use the mage's skill at 5 |        |
 
 What the rows test: type-36 decimals (one decimal at most, rounded) and the singular text at exactly 1 are from vanilla
 memory and the Data Guide; the line functions 5 / 6 / 67 and the line order (dsc2 / desc bottom-up, dsc3 top-down) from
@@ -524,6 +547,101 @@ Other assumptions, not checked yet:
 - The old line functions 3 / 4 / 63 (one community guide, "a first pass") and the D2R 79 (inferred from its texts).
 - Meteor Sentry's average fire damage divides by 25 where vanilla's Meteor lines divide by 100 (4×): shown as ESR writes
   it (a question for the mod author).
+
+## Facts from the game files
+
+Owner decision 2026-11-14: every skill gets a labelled "From the game files" block of what skills.txt says and the
+tooltip does not, also skills that have a description. Field labels and values from the files only, never prose of
+ours; stats use the official item texts (itemstatcost descfunc, `engine/stats/descfunc.ts`). Built by
+`build/skillFacts.ts` (A7 research, 2026-11-14).
+
+### Fixed facts (skilldetails.json `facts`)
+
+| Field              | Columns                                                  | Shown as (About tab)                                                                                                                                                                                                                            | Skills |
+| ------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `speed`            | `anim`, `seqtrans`                                       | Speed: Cast rate (FCR) · Attack speed (IAS) [, throw / kick / sequence] · Cast rate (FCR), sequence · Special animation, with the official Frame Table link (`FRAME_TABLE_URL`)                                                                 | 304    |
+| `weapon`           | `itypea1-3`, `etypea1-2` (not), `itypeb1-3` (other hand) | Weapon: Melee Weapon / Polearm or Knife · not Missile Potion; Other hand (types.json names)                                                                                                                                                     | 121    |
+| `range`            | `range`                                                  | Range: Melee (h2h) / Ranged (rng) / Melee or ranged (both); `none` / `loc` omitted                                                                                                                                                              | 161    |
+| `inTown`           | `InTown`                                                 | Usable in town (an aura: Active in town): Yes / No                                                                                                                                                                                              | 346    |
+| `forms`            | `restrict`, `State1-3`, states.txt `restrict`            | Forms: Not in Werewolf, Werebear, Elemental Form (`human`, restrict 0) / Any form (1) / Only in Werebear (2) / Ends the form (3)                                                                                                                | 448    |
+| `button`           | `leftskill`, `rightskill`                                | Mouse button: Right only / Left only                                                                                                                                                                                                            | 5      |
+| `notInterruptible` | `interrupt` blank / 0                                    | Interrupted by hits: No                                                                                                                                                                                                                         | 28     |
+| `alwaysHits`       | `alwayshit`                                              | Always hits: Yes                                                                                                                                                                                                                                | 12     |
+| `targets`          | `TargetCorpse`, `TargetAlly`                             | Can target: Corpses, Allies                                                                                                                                                                                                                     | 20     |
+| `notAllSkills`     | `enhanceable` 0                                          | +All Skills: Not raised                                                                                                                                                                                                                         | 4      |
+| `summon`           | `summon` → monstats.txt `NameStr`                        | Summons: Valkyrie (no name string: left out, a warning: Wake of Destruction Sentry's `chargeboltsentry`)                                                                                                                                        | 33     |
+| `procTarget`       | `ItemTarget` (with an ItemEffect or a proc grant)        | Items tab, under the proc note: "Item procs target: The attacker" (0) / The caster (1) / A random spot within a radius of 20 (2) / A random nearby corpse (3) / The attacker, else a previous attacker or that attacker's spot (4) (Data Guide) | 355    |
+
+Skills ESR 3.3.04 (of 497). Not for passives: speed, town, forms; not for auras: speed; not for skills only item procs
+cast (class-less, every grant a chance to cast, `isProcOnly`): speed, town, button, interrupt (the animation and town
+rules are the caster's, not the proc's). Not `UseAttackRate`: the Data Guide says it only updates the attack speed
+after the skill (34 cast skills set it). 35 passives have no fixed fact; their About block says "No other fixed facts
+in skills.txt." A form is named by the skill whose `aurastate` the state is (wolf → Werewolf).
+
+### Per-level facts (skillcalc.json `facts`)
+
+Candidates (`factCandidates`), each evaluated with the calculator like a tooltip line and following the level bar,
+the quick levels, synergy points, character level and "All levels":
+
+| Kind       | Columns                                                           | Unit                               | Shown as                                                                          | Facts / skills |
+| ---------- | ----------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------- | -------------- |
+| `damage`   | `EType` + `edmn` / `edmx`, `pnma` / `pxma`                        | the calculator's damage            | Fire Damage: 440-640 (approximate)                                                | 15 / 15        |
+| `weapon`   | `SrcDam` (a skill with `range` h2h / rng / both)                  | 128ths → %                         | Weapon Damage: 125% (approximate)                                                 | 37 / 37        |
+| `stat`     | `aurastat1-6` / `aurastatcalc`, `passivestat1-14` / `passivecalc` | the stat's units, ValShift applied | the item text: "+60% to Fire Spell Damage"; "Summon: " / "Target: " in front      | 215 / 94       |
+| `cooldown` | `localdelay`                                                      | frames / 25 → s                    | Cooldown: 1 s                                                                     | 13 / 13        |
+| `duration` | `auralencalc` (`len`), not srvdofunc 124                          | frames / 25 → s                    | Effect duration: 2.2 s (approximate meaning)                                      | 85 / 85        |
+| `radius`   | `aurarangecalc` (`rng`), not srvdofunc 124 or 26                  | sub-tiles × 2/3 → yards            | Effect radius: 4 yards (approximate unless an aura / curse: srvdofunc 30, 65, 66) | 53 / 53        |
+| `pulse`    | `perdelay` of an aura / periodic skill                            | frames / 25 → s                    | Pulse interval: 0.4 s                                                             | 38 / 38        |
+| `summons`  | `petmax` (`pets`)                                                 | count                              | Summon limit: 15                                                                  | 20 / 20        |
+| `sumskill` | `sumskill1-5` at `sumsk1-5calc`                                   | skill level                        | Summon skill: Dodge, level 4                                                      | 89 / 34        |
+
+ESR 3.3.04: 565 facts on 259 skills (76 of the 112 skills without tooltip lines), 59 stats in `factStats`. The record
+stores `{ kind, ca, cb?, stat?, on?, name?, from?, approx?, ulvl?, blvl?, check? }`; the key is `fact<position>`
+(`factKey`) and the "Not checked in game yet" reason is derived from the kind (`factCheck`), so the bundle carries no
+repeated texts. `localdelay`, `perdelay` and `sumsk1calc..sumsk5calc` are in `SKILL_FORMULA_COLUMNS` (formula columns
+without a calc code).
+
+Which candidates are kept (`keptFacts` in bundleSkillCalc.ts):
+
+- **Classified like the lines** (`classify` on a stand-in line that prints the values): left out when the value
+  depends on character stats (Devastating Overwhelm's cooldown reads strength), reaches an unsupported formula, rolls
+  a random number or is 0 at every level in every state (`skillCalcFactsHiddenStat` 16, gated 424 with the next rule).
+- **0 on the page** is left out too: 0 at every level with no synergies and with every synergy input at its cap (the
+  other inputs are ascendancy / item gates the page cannot set: Whirlwind's dodge / avoid / evade, Raise Skeleton's
+  Rathma-only bleed). `factTable` also drops a row that is 0 at every requested level (a summon skill at level 0
+  until you put points into it: Raise Skeleton's "Raise Skeletal Mage, level N" follows its synergy stepper).
+- **Already in the tooltip** (`shownByLine`, `skillCalcFactsHiddenShown` 718): a shown level or pinned line (not the
+  synergy block) has, at one value position, the fact's number at every level 1..110 (as shown, truncated, rounded or
+  raw: tooltips print radius as `rng*2/3` and durations as `len/25`, sign ignored: "Slows 107%"). A constant series
+  also needs a shared word with the line ("Cooldown", "Radius"; a summon limit the skill's name: "Valkyries: 1"), so a
+  fixed 1 second matches no unrelated "1". A fact with the same text as an earlier one at every level is a duplicate.
+- **Stats**: not the control and bookkeeping stats (`*control*`, `exclusiveskill*`, `progressive_*`,
+  `generictotalmultiplier`, `randomgenerator`, `skill_concentration`; some borrow another stat's string:
+  whirlwindcontrol shows "Total Poison Resist"), not a stat without a descfunc / string or with a descfunc that needs a
+  param (skills, classes, monsters), not the poison / bleed damage and length stats (per frame in 256ths). ValShift is
+  applied (Energy Shield's `maxmana` `ln34*256`), op 2 / 4 / 5 stats show per level like the item text. Whose the stats
+  are (`on`): a summon's (the skill has `summon`), a target's (no aura, and `auratargetstate` is its only state or the
+  same as `aurastate`: Fire Claws, Judgement, Mythical Decrepify), else the caster's (an aura's: the units in its
+  radius). `summon` / `target` show "Summon: " / "Target: " in front and are marked "Not checked in game yet".
+- **Damage**: only for a skill without tooltip lines; from the row its first missile's `Skill` names when that is
+  another skills.txt row (`from`; `sklvl('X'.lvl.edmn)`), else its own row; poison left out (the engine converts it
+  per frame and length). Always marked approximate: the missile may scale or replace the row's damage.
+- **Duration / radius**: srvdofunc 124's state lifetime and range (Hurricane, Marrow Walking, Wild Airs of the
+  Elements, Wraithstep Damage, Wyrm Wrap Chain Lightning) and the chain lightnings' search range (srvdofunc 26) are no
+  effect and left out; the duration is always marked (on you or on the
+  target depends on the skill's function), the radius unless an aura or curse.
+- **Weapon damage**: only skills that hit with the weapon (`range` h2h / rng / both): Werewolf's SrcDam 128 is no hit.
+
+### On the page
+
+- **About** starts with "From the game files" (`components/SkillFacts.tsx`, rows by `utils/skillFacts.ts`
+  `factRows`), above Skill / Required level.
+- **Values**: under the "At level N" lines a muted sub-heading "From the game files (not in the tooltip)" with the
+  per-level facts in the same list style (changing ones with their quick-level values, the rest as text lines), the
+  "Not checked in game yet" marks of approximate facts; a skill without tooltip lines (Fire Mastery, the surges) gets a
+  Values tab through them, and "All levels" includes them.
+- **Items**: "Item procs target: …" under the proc note.
+- **Peek**: see "Skill peek on item lines".
 
 ## Page
 
@@ -551,10 +669,11 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   description), then "Hard points only: +skills from items do not count." Only the skill whose tooltip lists the bonus
   shows it (Eagle Eye's card has none for Splintering Javelin's), as in game. Then three **tabs** (Radix Tabs; the tab is card state, not in the URL, and starts at Values for
   every skill):
-  - **Values** (default; left out when the skill has no calculator lines, no fixed lines and no synergies, e.g. Warm Up:
-    the card opens on Items): see "Values per level" below.
+  - **Values** (default; left out when the skill has no calculator lines, no per-level facts, no fixed lines and no
+    synergies: the card opens on Items; Fire Mastery and the surges have one through their facts since 2026-11-15): see
+    "Values per level" below.
   - **Items N** (grants plus random skill properties): "Item procs can cast this skill." / "Unknown whether …" with the
-    reason (`itemTriggerInfo`), then **Granted by**, grouped into Usable skill, +Skill levels, Aura when equipped,
+    reason (`itemTriggerInfo`), "Item procs target: …" (skills.txt ItemTarget, see "Facts from the game files"), then **Granted by**, grouped into Usable skill, +Skill levels, Aura when equipped,
     Charges, Chance to cast, Skill scrolls, Mercenaries and Every character; 8 per group, then "Show all N". Each entry
     is the source (linked when it has a page: uniques, sets and set bonuses `?name=`, affixes `/affixes?search="…"`,
     cube families their `href`, ascendancies `/ascendancies?search=`, mercenaries `/mercenaries?hireling=`, perks
@@ -582,7 +701,7 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     `useDetailScroll.ts`; the Items tab stays mounted while hidden, so expanded "Show all" groups survive too). Builds: a level below the allocated points is plain text, "Below this build's N points".
     Item links: uniques → `/uniques?name=`, or `/mythicals?name=` when the HTM mythicals list in IndexedDB has the
     name; set items → `/sets?name=`; runewords → `/runewords?name=`; gemwords → `/gemwords?name=`.
-  - **About**: the facts as a list (skill, required / max level, mana, damage element, aura / passive, Requires and
+  - **About**: first the "From the game files" fixed facts (see "Facts from the game files"), then the facts as a list (skill, required / max level, mana, damage element, aura / passive, Requires and
     Unlocks links, "Hireling copy of" / "Tooltip of" the class skill for a `variantOf` entry, the skills.txt id when it
     differs from the name), the calculator's scaling tags written out ("Scales
     with character level", "Scales with hard points only": +skills do not raise that part), the ESR skill information
@@ -669,11 +788,16 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
 
 Skill names in item property lines are links with a peek (`utils/skillRefs.ts`, `components/SkillRefText.tsx`): hover
 (mouse), focus (keyboard) or a first tap (touch) opens a small card with the skill's icon, name (+ the id suffix of
-same-name skills), class or "Item skill", what the line gives, the first sentence of the ESR skill information page
-when the skill has no description (`firstSentence`: Warm Up, the surges, …), the first one or two per-level values that vary (as in
-"Granted by": mana left out, no synergies, character level 110) and "Open in Skills →". A click (or a second tap on the
-same name) opens `/skills?skill=<id>&lvl=<N>` (`lvl` omitted at 20). The values are picked like "Granted by"'s
-(`headlineKeys`: damage lines first).
+same-name skills), class or "Item skill", a muted facts line (`peekFactsLine`: element · Aura / Passive · speed ·
+mana at the peek's level, "Fire · Cast (FCR) · Mana 14.5 at L20"; the mana from the calculator's Mana Cost line, else
+skilldetails.json `mana`; no speed and no mana for a chance-to-cast line, which plays no animation and spends no mana),
+what the line gives, the first sentence of the description (`peekSentence`: the official description, else the ESR
+skill information page, else the granting item's text, `itemText`; `firstSentence`), up to four per-level values that
+vary (`PEEK_VALUES`, as in "Granted by": mana left out, no synergies, character level 110; a skill whose tooltip has
+none falls back to its per-level facts: Fire Mastery "+60% to Fire Spell Damage", Fire Surge "Fire Damage: 440-640",
+marked "Not checked in game yet") and "Open in Skills →". No combo bonus (owner decision). Owner 2026-11-14: "richer
+but compact". A click (or a second tap on the same name) opens `/skills?skill=<id>&lvl=<N>` (`lvl` omitted at 20). The
+values are picked like "Granted by"'s (`headlineKeys`: damage lines first).
 
 **Keyboard and screen readers** (decision of 2026-11-06): the names are not tab stops (`tabIndex={-1}`): a uniques
 page has ~1,560 of them, which made it ~70% more Tab presses to get through the items. They stay real links (mouse,
@@ -837,8 +961,9 @@ src/features/game-data/build/bundleSkillDetails.ts   builder (+ readGrantSources
 src/features/game-data/build/skillGrantSources.ts    the other grant sources: set bonuses, affixes, cube families, ascendancies, hirelings, basic skills, archaeology
 src/features/game-data/build/skillItemTexts.ts       itemText: the reviewed string keys / docs notes per skill, the unique_mythicals.htm notes reader
 src/features/game-data/build/skillInfoPage.ts        ESR skill information page: parse, heading expansion, names → infoPage / mercenaries
-src/features/game-data/build/bundleSkillCalc.ts      skillcalc.json builder: line classification, row cutting, self-check
-src/features/game-data/engine/skillCalc/             calculator: parse.ts, evaluate.ts, lines.ts, text.ts, index.ts
+src/features/game-data/build/bundleSkillCalc.ts      skillcalc.json builder: line and fact classification, row cutting, self-check
+src/features/game-data/build/skillFacts.ts           "From the game files": fixed facts, per-level fact candidates, the tooltip dedupe
+src/features/game-data/engine/skillCalc/             calculator: parse.ts, evaluate.ts, lines.ts, text.ts, facts.ts (per-level facts), index.ts
 src/features/game-data/build/skillIcons.ts           sheet listing, icon keys, cel crop
 scripts/generate-skill-icons.ts                      CLI: crop + WebP + --check
 src/features/skills/
@@ -867,6 +992,9 @@ src/features/skills/
   components/SkillPeekLayer.tsx    app-shell wrapper: delegation, lazy-loads the popover host with the first peek
   components/SkillPeekHost.tsx     the one shared PeekPopover (lazy chunk: Radix Popover; lazy skill / modifier card)
   components/SkillPeekCard.tsx     the peek's content (with the calculator)
+  components/SkillFacts.tsx        the About tab's "From the game files" list, the Items tab's proc target line
+  utils/skillFacts.ts              the fixed facts as label / value rows, the peek's facts line, mana at a level
+  utils/skillPeekValues.ts         the peek's headline values (facts fallback), mana and sentence
   utils/skills.ts                  view model, URL state, search, selection marks, grant texts, item links
   utils/skillLevels.ts             calculator state: lvl / clvl / syn params, synergy points, table levels and labels,
                                    synergy texts, grant headline values, builds level (points + gear)
@@ -893,8 +1021,12 @@ Focus (−5% / −14%, −24%); unlisted synergies Weaken (−115% at 20) and We
 the D2R codes (Frenzy / Tornado Shot / Legendary Arrow / Mirrored Blades Weapon Damage, Bind Demon 11-15 … 266-355,
 Miasma Chains, Abyss, Meteor Sentry), Overseer Volley Cold 225-375 at 10, Hatchet Flurry 4 axes, summon life (Raise
 Skeleton 240 / 600, Bone Wall 83 / 684 / 2685, Shadow Warrior 249 / 374 / 499), Maelstrom Cascade, Conviction `%-d`;
-the fixed-line order; skillcalc.json < 450,000 bytes; the skill information page: Warm Up, Fire Surge, Thrown Axe,
+the fixed-line order; skillcalc.json < 500,000 bytes; the skill information page: Warm Up, Fire Surge, Thrown Axe,
 Fanaticism ← Desert Mercenary Comb - Nightmare, Conduit not Conduit Proc, no unmatched names),
+`features/skills/utils/skillFacts.test.ts` (the facts of Fire Ball, Whirlwind, Raise Skeleton, Fanaticism, Fire
+Mastery, Valkyrie, the cooldowns, Fire Surge's approximate damage and the new entries Kick, Conduit Hireling, Judgement
+Proc, Annihilation; the peek's facts line), `skillPeekValues.test.ts` (four values, the facts fallback, mana, sentence),
+`components/SkillDetailCard.test.tsx` / `SkillDetailCard.facts.test.tsx` (About first, the Values tab of Fire Mastery),
 `features/skills/utils/skills.test.ts` (incl. the `lvl` / `clvl` / `syn` URL state), `skillLevels.test.ts` and
 `skillRefs.test.ts` (templates on real lines with the committed skilldetails.json, ambiguity rules on a small bundle,
 peek texts / levels / URLs, the attribute round trip, the class names against skills.json).
@@ -909,6 +1041,12 @@ peek texts / levels / URLs, the attribute round trip, the class names against sk
   as D2MOO does; ESR's Shadowdancer / Nomad texts ("per 10% base run/walk speed bonus") suggest the author assumed
   `velocitypercent` starts at 0, so Shadowdancer's 10% dodge / avoid / evade and Cranebeak's +2000 lightning damage from
   the base may not match the game (an in-game check and a mod-author question).
+- Facts from the game files: a fact's meaning depends on the skill's function in the engine, so durations, the radius
+  of non-auras, the weapon damage share, the stats on summons / targets and the damage of tooltip-less skills are
+  marked approximate; facts that depend on character stats are left out (Devastating Overwhelm's cooldown reads
+  strength); the other skills a summon skill's level reads are not page inputs unless they are synergies (they read 0);
+  poison damage and the aura target filter (`aurafilter`), `globaldelay` (ESR's crossbow reload), summon base stats and
+  missile fields are not shown.
 - skilldetails.json synergy texts still show `?` for formula bonuses; the page replaces them with the calculator's
   values once skillcalc.json is loaded (a synergy line the calculator hides keeps the `?`).
 - Hidden item powers are not entries (owner 2026-11-14): only the ones a skill formula reads are shown, under
