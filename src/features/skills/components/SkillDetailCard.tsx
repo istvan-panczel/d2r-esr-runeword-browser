@@ -88,6 +88,11 @@ const KIND_CLASS: Partial<Record<string, string>> = {
 };
 /** The small muted badge of a hidden grant */
 const HIDDEN_BADGE = 'rounded border px-1 text-[10px] leading-4 font-normal text-muted-foreground';
+/**
+ * The card is the `skillcard` size container: it takes the rest of the row beside the trees (`SkillTreesLayout`), so it
+ * is 22rem wide at `lg` and well over 100rem on a Full page. Lists of entries go to 2 columns from 48rem, 3 from 72rem.
+ */
+const CARD_LIST_CLASS = 'grid gap-x-6 @3xl/skillcard:grid-cols-2 @6xl/skillcard:grid-cols-3';
 
 interface SkillDetailCardProps {
   readonly view: SkillsView;
@@ -360,7 +365,11 @@ export function SkillDetailCard({
     ) : null;
 
   return (
-    <article ref={articleRef} aria-label={skill.name} className={cn('space-y-3 rounded-lg border bg-card p-4 text-sm', className)}>
+    <article
+      ref={articleRef}
+      aria-label={skill.name}
+      className={cn('@container/skillcard space-y-3 rounded-lg border bg-card p-4 text-sm', className)}
+    >
       <header className="flex items-start gap-3">
         <SkillIcon icon={skill.icon} size={48} />
         <div className="min-w-0 flex-1">
@@ -385,32 +394,37 @@ export function SkillDetailCard({
         </button>
       </header>
 
-      {children}
+      {/* The text above the tabs keeps a readable measure on a wide card */}
+      <div className="max-w-3xl space-y-3">
+        {children}
 
-      {skill.description.length > 0 && (
-        <div className="space-y-0.5">
-          {sharedFrom !== undefined && <p className="text-xs text-muted-foreground">Description of {sharedFrom.name} (the class skill):</p>}
-          {keyed(descriptionParagraphs(skill.description), String).map(({ key, value }) => (
-            <p key={key}>{value}</p>
-          ))}
-        </div>
-      )}
-      {skill.infoPage !== undefined && skill.description.length === 0 && <InfoPageText info={skill.infoPage} name={skill.name} main />}
-      {skill.itemText !== undefined && skill.description.length === 0 && (
-        <ItemTexts view={view} texts={skill.itemText} mythicals={mythicals} />
-      )}
-      {skill.description.length === 0 && skill.infoPage === undefined && skill.itemText === undefined && (
-        <p className="text-xs text-muted-foreground">No description in the game files.</p>
-      )}
-      {skill.comboBonuses !== undefined && (
-        <SkillComboBonuses
-          combos={skill.comboBonuses}
-          skillId={skill.id}
-          renderSkill={(target) => skillButton(target.id, target.name)}
-          pointsOf={comboPoints}
-        />
-      )}
-      <SkillTextNotes key={skill.id} skillId={skill.id} />
+        {skill.description.length > 0 && (
+          <div className="space-y-0.5">
+            {sharedFrom !== undefined && (
+              <p className="text-xs text-muted-foreground">Description of {sharedFrom.name} (the class skill):</p>
+            )}
+            {keyed(descriptionParagraphs(skill.description), String).map(({ key, value }) => (
+              <p key={key}>{value}</p>
+            ))}
+          </div>
+        )}
+        {skill.infoPage !== undefined && skill.description.length === 0 && <InfoPageText info={skill.infoPage} name={skill.name} main />}
+        {skill.itemText !== undefined && skill.description.length === 0 && (
+          <ItemTexts view={view} texts={skill.itemText} mythicals={mythicals} />
+        )}
+        {skill.description.length === 0 && skill.infoPage === undefined && skill.itemText === undefined && (
+          <p className="text-xs text-muted-foreground">No description in the game files.</p>
+        )}
+        {skill.comboBonuses !== undefined && (
+          <SkillComboBonuses
+            combos={skill.comboBonuses}
+            skillId={skill.id}
+            renderSkill={(target) => skillButton(target.id, target.name)}
+            pointsOf={comboPoints}
+          />
+        )}
+        <SkillTextNotes key={skill.id} skillId={skill.id} />
+      </div>
 
       <Tabs
         value={shownTab}
@@ -495,57 +509,62 @@ export function SkillDetailCard({
           {skill.modifiedBy !== undefined && <ModifiedBy view={view} skill={skill} mythicals={mythicals} />}
         </TabsContent>
 
-        <TabsContent value="about" className="space-y-3">
+        {/* On a wide card the game-file facts and the skill's own facts sit side by side, the rest spans both */}
+        <TabsContent value="about" className="grid items-start gap-3 @3xl/skillcard:grid-cols-2 @3xl/skillcard:gap-x-6">
           <SkillFacts skill={skill} restrictedForms={view.restrictedForms} />
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
-            <AboutFact label="Skill">{skillContext(view, skill)}</AboutFact>
-            {skill.cls !== null && <AboutFact label="Required level">{skill.reqLevel}</AboutFact>}
-            {skill.maxLevel > 0 && <AboutFact label="Max level">{skill.maxLevel}</AboutFact>}
-            {skill.mana !== undefined && <AboutFact label="Mana">{formatMana(skill.mana)}</AboutFact>}
-            {skill.element !== undefined && <AboutFact label="Damage">{skill.element}</AboutFact>}
-            {skill.type === 'aura' && <AboutFact label="Type">Aura</AboutFact>}
-            {skill.type === 'passive' && <AboutFact label="Type">Passive</AboutFact>}
-            {skill.reqSkills !== undefined && (
-              <AboutFact label="Requires">
-                <SkillLinks view={view} ids={skill.reqSkills} onSelect={onSelect} />
-              </AboutFact>
+          <div className="space-y-3">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+              <AboutFact label="Skill">{skillContext(view, skill)}</AboutFact>
+              {skill.cls !== null && <AboutFact label="Required level">{skill.reqLevel}</AboutFact>}
+              {skill.maxLevel > 0 && <AboutFact label="Max level">{skill.maxLevel}</AboutFact>}
+              {skill.mana !== undefined && <AboutFact label="Mana">{formatMana(skill.mana)}</AboutFact>}
+              {skill.element !== undefined && <AboutFact label="Damage">{skill.element}</AboutFact>}
+              {skill.type === 'aura' && <AboutFact label="Type">Aura</AboutFact>}
+              {skill.type === 'passive' && <AboutFact label="Type">Passive</AboutFact>}
+              {skill.reqSkills !== undefined && (
+                <AboutFact label="Requires">
+                  <SkillLinks view={view} ids={skill.reqSkills} onSelect={onSelect} />
+                </AboutFact>
+              )}
+              {unlocks.length > 0 && (
+                <AboutFact label="Unlocks">
+                  <SkillLinks view={view} ids={unlocks.map((entry) => entry.id)} onSelect={onSelect} />
+                </AboutFact>
+              )}
+              {skill.variantOf !== undefined && (
+                <AboutFact label={skill.origin === 'mercenary' ? 'Hireling copy of' : 'Tooltip of'}>
+                  <SkillLinks view={view} ids={[skill.variantOf]} onSelect={onSelect} />
+                </AboutFact>
+              )}
+              {skill.id !== skill.name && <AboutFact label="skills.txt">{skill.id}</AboutFact>}
+            </dl>
+            {record !== undefined && scalingTags(record).length > 0 && (
+              <ul className="space-y-0.5">
+                {scalingTags(record).map((tag) => (
+                  <li key={tag.label}>
+                    <span className="font-medium">{tag.label}</span>
+                    <span className="text-muted-foreground">: {tag.title}</span>
+                  </li>
+                ))}
+              </ul>
             )}
-            {unlocks.length > 0 && (
-              <AboutFact label="Unlocks">
-                <SkillLinks view={view} ids={unlocks.map((entry) => entry.id)} onSelect={onSelect} />
-              </AboutFact>
+          </div>
+          <div className="space-y-3 @3xl/skillcard:col-span-full empty:hidden">
+            {skill.infoPage !== undefined && skill.description.length > 0 && (
+              <InfoPageText info={skill.infoPage} name={skill.name} main={false} />
             )}
-            {skill.variantOf !== undefined && (
-              <AboutFact label={skill.origin === 'mercenary' ? 'Hireling copy of' : 'Tooltip of'}>
-                <SkillLinks view={view} ids={[skill.variantOf]} onSelect={onSelect} />
-              </AboutFact>
+            {skill.mercenaries !== undefined && <Mercenaries mercenaries={skill.mercenaries} />}
+            {skill.notes !== undefined && (
+              <ul className="space-y-1 text-xs text-muted-foreground">
+                {keyed(skill.notes, String).map(({ key, value }) => (
+                  <li key={key} className="whitespace-pre-line">
+                    {value}
+                  </li>
+                ))}
+              </ul>
             )}
-            {skill.id !== skill.name && <AboutFact label="skills.txt">{skill.id}</AboutFact>}
-          </dl>
-          {record !== undefined && scalingTags(record).length > 0 && (
-            <ul className="space-y-0.5">
-              {scalingTags(record).map((tag) => (
-                <li key={tag.label}>
-                  <span className="font-medium">{tag.label}</span>
-                  <span className="text-muted-foreground">: {tag.title}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {skill.infoPage !== undefined && skill.description.length > 0 && (
-            <InfoPageText info={skill.infoPage} name={skill.name} main={false} />
-          )}
-          {skill.mercenaries !== undefined && <Mercenaries mercenaries={skill.mercenaries} />}
-          {skill.notes !== undefined && (
-            <ul className="space-y-1 text-xs text-muted-foreground">
-              {keyed(skill.notes, String).map(({ key, value }) => (
-                <li key={key} className="whitespace-pre-line">
-                  {value}
-                </li>
-              ))}
-            </ul>
-          )}
-          <SkillMasteries skillId={skill.id} skillName={skill.name} />
+            <SkillMasteries skillId={skill.id} skillName={skill.name} />
+          </div>
         </TabsContent>
       </Tabs>
     </article>
@@ -757,7 +776,7 @@ function GrantGroup({
       <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
         {label} ({String(grants.length)})
       </h4>
-      <ul className="space-y-1">
+      <ul className={cn(CARD_LIST_CLASS, 'gap-y-1')}>
         {keyed(shown, (grant) => JSON.stringify(grant)).map(({ key, value: grant }) => {
           const item = view.items.at(grant.item);
           if (item === undefined) return null;
@@ -839,7 +858,7 @@ function RandomGrants({
     <section aria-label="Random skill" className="space-y-1">
       <h4 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Random skill ({String(grants.length)})</h4>
       <p className="text-xs text-muted-foreground">The item rolls one skill of the class tree: this one is one of them.</p>
-      <ul className="space-y-1">
+      <ul className={cn(CARD_LIST_CLASS, 'gap-y-1')}>
         {keyed(shown, (grant) => JSON.stringify(grant)).map(({ key, value: grant }) => {
           const item = view.items.at(grant.item);
           if (item === undefined) return null;
@@ -884,7 +903,7 @@ function ModifiedBy({
       <p className="text-xs text-muted-foreground">
         Hidden item powers this skill&apos;s formulas read. The texts are the items&apos; own descriptions.
       </p>
-      <ul className="space-y-2">
+      <ul className={cn(CARD_LIST_CLASS, 'gap-y-2')}>
         {powers.map((power) => (
           <li key={power.id} className="space-y-1 leading-snug">
             {power.sources.map((source) => {
