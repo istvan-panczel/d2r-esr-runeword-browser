@@ -4,7 +4,7 @@
     {"code":"cube","label":"Cube Materials","blocks":[{"code":"cube","label":"Cube Materials"},{"code":"dstn","label":"Dragon Stones"},{"code":"rstn","label":"Random Stone"},{"code":"gm6p","label":"Gem 6 Pack"}]},
     {"code":"poti","label":"Potions","blocks":[{"code":"hpot","label":"Healing Potion"},{"code":"mpot","label":"Mana Potion"},{"code":"spot","label":"Stamina Potion"},{"code":"apot","label":"Antidote Potion"},{"code":"wpot","label":"Thawing Potion"},{"code":"poti","label":"Potion"},{"code":"upot","label":"Utility Potions"}]},
     {"code":"ques","label":"Quest Items","blocks":[{"code":"ques","label":"Quest"}]},
-    {"code":"mmap","label":"Mythical Maps","blocks":[{"code":"mmap","label":"Mythical Map"}]},
+    {"code":"mmap","label":"Endgame Maps","blocks":[{"code":"mmap","label":"Mythical Map"}]},
     {"code":"scrl","label":"Ancient Scrolls","blocks":[{"code":"asc1","label":"Ancient Scroll Low"},{"code":"asc2","label":"Ancient Scroll High"},{"code":"scrl","label":"Ancient Scroll"}]},
     {"code":"body","label":"Body Parts (Organs)","blocks":[{"code":"body","label":"Body Part"}]},
     {"code":"book","label":"Book","blocks":[{"code":"book","label":"Book"}]},

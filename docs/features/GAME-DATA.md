@@ -775,7 +775,9 @@ ancestry, the bases, the enabled cubemain rows (all of them for the inclusion, t
 - **Group / block**: the item type's chain up `parents[0]` to the topmost type below `misc` is the group, the type
   right below it the block (the loot filter misc browser's rule, `src/features/loot-filter/utils/miscBrowser.ts`).
   Groups are ordered like the browser (`sock`, `cube`, `poti`, `ques`, `mmap`, then by label); common groups get a
-  plural heading (Socket Fillers, Body Parts (Organs), Ancient Scrolls, Coupons and Decals …). `grade` is the gem
+  plural heading (Socket Fillers, Body Parts (Organs), Ancient Scrolls, Coupons and Decals …; `mmap` reads "Endgame
+  Maps", the official pages' word, not itemtypes.txt's internal "Mythical Map", like the cube's "Any Endgame Map"). The
+  block keeps the item type name, which the page only shows when a group has more than one block. `grade` is the gem
   ladder grade (the `type2` type name minus the word all grades share: Chipped … Perfect).
 - **Collapsing** (`variants` = the rows folded in; `materialsCollapsed`, 658 in ESR 3.3): container types (a type whose rows all
   share one name: Rune Stocker ×47, Gem Can, Crystal Can, Rerolling Orb, Multi Stocker, Decal Stocker) become one row
