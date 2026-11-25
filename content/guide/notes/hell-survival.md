@@ -30,6 +30,6 @@ In short: your resistances drop sharply, monsters get extra skill levels, and yo
 
 ### Know the layout
 
-ESR changes several maps and moves some quest areas; a few vanilla zones are now dangerous special areas. Check the official Maps page when a quest area is not where you expect. Since 3.2.19 an :term[Evil Urn] can stand in any area with monsters (2%, 4% and 6% of rooms in Normal, Nightmare and Hell); breaking one releases a boss pack whose boss carries one extra rare affix.
+ESR changes several maps and moves some quest areas; a few vanilla zones are now dangerous special areas. Check the official Maps page when a quest area is not where you expect, or open the [Campaign Map](page:/campaign-map) here: it shows how each act's areas connect and where the quest items are. Since 3.2.19 an :term[Evil Urn] can stand in any area with monsters (2%, 4% and 6% of rooms in Normal, Nightmare and Hell); breaking one releases a boss pack whose boss carries one extra rare affix.
 
 Once Hell Baal is down, continue with [[endgame-roadmap]].

@@ -58,6 +58,7 @@ export const APP_PAGES: readonly string[] = [
   '/materials',
   '/area-levels',
   '/campaign-map',
+  '/loot-filters',
   '/guide',
 ];
 
