@@ -9,11 +9,13 @@ import { Spinner } from '@/components/ui/spinner';
 import { PageShell } from '@/components/PageShell';
 import { ResultsBar } from '@/components/ResultsBar';
 import { useItemSources } from '@/features/game-data/hooks/useItemSources';
+import { useRuneCubeRecipes } from '../hooks/useRuneCubeRecipes';
 
 export function SocketablesScreen() {
   const { nameFromUrl, clearExactName } = useUrlInitialize();
   const socketables = useFilteredSocketables();
   const sourceIndex = useItemSources();
+  const runeRecipes = useRuneCubeRecipes();
   const enabledCategories = useSelector(selectEnabledCategories);
   const exactName = useSelector(selectExactName);
   const noCategoriesSelected = !Object.values(enabledCategories).some(Boolean);
@@ -46,7 +48,7 @@ export function SocketablesScreen() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 @8xl/page:grid-cols-5 @9xl/page:grid-cols-6 @10xl/page:grid-cols-8 @11xl/page:grid-cols-9 gap-4">
           {socketables.map((socketable) => (
             <div key={`${socketable.category}-${socketable.name}`} className="card-visibility-auto">
-              <SocketableCard socketable={socketable} sourceIndex={sourceIndex} />
+              <SocketableCard socketable={socketable} sourceIndex={sourceIndex} cubeRecipes={runeRecipes?.get(socketable.name)} />
             </div>
           ))}
         </div>

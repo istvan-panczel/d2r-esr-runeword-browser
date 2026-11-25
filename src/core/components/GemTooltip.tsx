@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Gem } from '@/core/db/models';
-import { CATEGORY_LABELS } from '@/core/utils/itemCategoryMapping';
+import { wrappableCategoryLabel } from '@/core/utils/itemCategoryMapping';
+import { groupEqualColumns } from '@/core/utils/columnAffixes';
 
 interface GemTooltipProps {
   readonly gem: Gem | undefined;
@@ -23,36 +24,16 @@ export function GemTooltip({ gem, children }: GemTooltipProps) {
         </p>
 
         <div className="space-y-2 text-xs">
-          {gem.bonuses.weaponsGloves.length > 0 && (
-            <div>
-              <p className="font-medium text-muted-foreground">{CATEGORY_LABELS.weaponsGloves}:</p>
+          {groupEqualColumns(gem.bonuses).map((group) => (
+            <div key={group.categories.join()}>
+              <p className="font-medium text-muted-foreground">{wrappableCategoryLabel(group.categories)}:</p>
               <ul className="mt-0.5 space-y-0.5">
-                {gem.bonuses.weaponsGloves.map((a) => (
+                {group.affixes.map((a) => (
                   <li key={a.rawText}>{a.rawText}</li>
                 ))}
               </ul>
             </div>
-          )}
-          {gem.bonuses.helmsBoots.length > 0 && (
-            <div>
-              <p className="font-medium text-muted-foreground">{CATEGORY_LABELS.helmsBoots}:</p>
-              <ul className="mt-0.5 space-y-0.5">
-                {gem.bonuses.helmsBoots.map((a) => (
-                  <li key={a.rawText}>{a.rawText}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {gem.bonuses.armorShieldsBelts.length > 0 && (
-            <div>
-              <p className="font-medium text-muted-foreground">{CATEGORY_LABELS.armorShieldsBelts}:</p>
-              <ul className="mt-0.5 space-y-0.5">
-                {gem.bonuses.armorShieldsBelts.map((a) => (
-                  <li key={a.rawText}>{a.rawText}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+          ))}
         </div>
       </PopoverContent>
     </Popover>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Affix, BonusPool, ColumnBonusPools, SocketableBonuses } from '@/core/db/models';
-import { firstNonEmptyPools, hasColumnDifferences, hasPoolColumnDifferences } from './columnAffixes';
+import { firstNonEmptyPools, groupEqualColumns, hasColumnDifferences, hasPoolColumnDifferences } from './columnAffixes';
 
 function affix(rawText: string): Affix {
   return { rawText, pattern: rawText, value: null, valueType: 'none' };
@@ -82,5 +82,52 @@ describe('firstNonEmptyPools', () => {
     const a = pool('h', ['a']);
     expect(firstNonEmptyPools(poolColumns([], [a], []))).toEqual([a]);
     expect(firstNonEmptyPools(poolColumns([], [], []))).toEqual([]);
+  });
+});
+
+describe('groupEqualColumns', () => {
+  const texts = (cols: SocketableBonuses) =>
+    groupEqualColumns(cols).map((group) => ({ categories: group.categories, lines: group.affixes.map((a) => a.rawText) }));
+
+  it('merges three equal columns into one group (Shi Rune)', () => {
+    const cols = columns(['+5 to Mana after each Kill'], ['+5 to Mana after each Kill'], ['+5 to Mana after each Kill']);
+    expect(texts(cols)).toEqual([
+      { categories: ['weaponsGloves', 'helmsBoots', 'armorShieldsBelts'], lines: ['+5 to Mana after each Kill'] },
+    ]);
+  });
+
+  it('merges two equal columns and keeps the third apart', () => {
+    expect(texts(columns(['a'], ['b'], ['b']))).toEqual([
+      { categories: ['weaponsGloves'], lines: ['a'] },
+      { categories: ['helmsBoots', 'armorShieldsBelts'], lines: ['b'] },
+    ]);
+  });
+
+  it('merges the first and third column at the place of the first', () => {
+    expect(texts(columns(['a'], ['b'], ['a']))).toEqual([
+      { categories: ['weaponsGloves', 'armorShieldsBelts'], lines: ['a'] },
+      { categories: ['helmsBoots'], lines: ['b'] },
+    ]);
+  });
+
+  it('keeps three different columns apart', () => {
+    expect(texts(columns(['a'], ['b'], ['c'])).map((group) => group.categories)).toEqual([
+      ['weaponsGloves'],
+      ['helmsBoots'],
+      ['armorShieldsBelts'],
+    ]);
+  });
+
+  it('needs the same lines in the same order', () => {
+    expect(texts(columns(['a', 'b'], ['b', 'a'], ['a'])).map((group) => group.categories)).toEqual([
+      ['weaponsGloves'],
+      ['helmsBoots'],
+      ['armorShieldsBelts'],
+    ]);
+  });
+
+  it('leaves out empty columns', () => {
+    expect(texts(columns(['a'], [], []))).toEqual([{ categories: ['weaponsGloves'], lines: ['a'] }]);
+    expect(groupEqualColumns(columns([], [], []))).toEqual([]);
   });
 });

@@ -54,12 +54,26 @@ export const CATEGORY_LABELS: Record<BonusCategory, string> = {
   armorShieldsBelts: 'Shields/Body Armor/Belts',
 };
 
+/** The label of a socketable bonus group that covers all three columns (`groupEqualColumns`) */
+export const ALL_ITEMS_LABEL = 'All items';
+
 /**
- * A category label for a narrow column (the socketable cards): spaces around each "/" so the 3.3 label
+ * The label of a socketable bonus group (`groupEqualColumns`): "All items" for all three columns, else the column
+ * labels joined with "/" in column order ("Helms/Boots/…/Charms/Shields/Body Armor/Belts").
+ */
+export function categoryGroupLabel(categories: readonly BonusCategory[]): string {
+  if (BONUS_CATEGORIES.every((category) => categories.includes(category))) return ALL_ITEMS_LABEL;
+  return BONUS_CATEGORIES.filter((category) => categories.includes(category))
+    .map((category) => CATEGORY_LABELS[category])
+    .join('/');
+}
+
+/**
+ * A group label for a narrow column (the socketable cards): spaces around each "/" so the 3.3 label
  * "Helms/Boots/Staves/Wands/Orbs/Jewelry/Charms" can wrap instead of running past the card edge.
  */
-export function wrappableCategoryLabel(category: BonusCategory): string {
-  return CATEGORY_LABELS[category].replaceAll('/', ' / ');
+export function wrappableCategoryLabel(categories: readonly BonusCategory[]): string {
+  return categoryGroupLabel(categories).replaceAll('/', ' / ');
 }
 
 /**

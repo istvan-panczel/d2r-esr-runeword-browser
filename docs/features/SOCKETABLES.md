@@ -64,12 +64,35 @@ Each socketable displays:
 - Category badge (Gem, ESR, LoD, Kanji, Crystal)
 - Required level
 - Bonuses for each gems.htm column, labelled with the short `CATEGORY_LABELS` (`core/utils/itemCategoryMapping.ts`,
-  shared with the rune and gem tooltips; the card shows them with spaces around each "/", `wrappableCategoryLabel`, so the
-  long label wraps). ESR 3.3 headers in brackets:
+  shared with the rune and gem tooltips; the card and the tooltips show them with spaces around each "/",
+  `wrappableCategoryLabel`, so the long label wraps). ESR 3.3 headers in brackets:
   - Weapons/Gloves ("Weapon (except Orb, Staff, Wand) / Gloves / Missile / Mythical Arcane Staff")
   - Helms/Boots/Staves/Wands/Orbs/Jewelry/Charms ("Helm / Boots / Staff / Wand / Orb / Amulet / Ring / Charm")
   - Shields/Body Armor/Belts ("Any Shield / Body Armor / Belt")
+
+  Equal columns are shown once (`groupEqualColumns` in `core/utils/columnAffixes.ts`, also used by `RuneTooltip` and
+  `GemTooltip`): columns with exactly the same lines in the same order form one block, labelled "All items" when all
+  three are equal (Shi Rune: "+5 to Mana after each Kill" once) or with the two column labels joined
+  ("Helms / … / Charms / Shields / Body Armor / Belts", `categoryGroupLabel`); the third column stays its own block.
+  A block sits at the place of its first column; empty columns are left out. ESR 3.3.04: 30 socketables show one
+  block (17 ESR, 9 LoD, 4 Kanji runes), 87 show two (every crystal, 21 ESR, 20 LoD and 10 Kanji runes; 84 of them
+  merge the helm and armor columns, 3 the weapon and armor columns), the 48 gems and 12 runes keep three.
+
+- Cube line on the runes made from a Null Rune (see below)
 - Source line (see below)
+
+### Cube Line
+
+The screen loads the game-data `cube` bundle once (`useRuneCubeRecipes()`, the loader hook the Cube Recipes page
+uses) and the crystal names from the database, and passes each card the recipes that make its rune
+(`runeCubeRecipes` in `utils/runeCubeRecipes.ts`): the merged cube.json rows whose ingredients are a Null Rune plus one
+or more crystals, keyed by the row's output. The card shows one `Cube: <ingredients joined by " + ">` line per recipe
+above the Source line, the ingredients linking to the row on the Cube Recipes page
+(`/cube-recipes?family=rune-conversion&out="Moon Rune"`, the row's family narrowed to the rune by the result search).
+ESR 3.3.04: the 14 runes of the Kanji Runes category, e.g. Moon Rune "Cube: Null Rune + Frozen Soul" and God Rune
+"Cube: Null Rune + Frozen Soul + Enigmatic Cinnabar + Pulsing Opal + Shadow Quartz". The Null Rune + Full Rejuv Potion
+→ Wo Rune conversion is not a Null Rune + crystal recipe and gets no line. Nothing is shown while the bundle loads,
+when it fails, or for a rune without such a recipe.
 
 ### Source Line
 
@@ -106,6 +129,7 @@ interface EnabledCategories {
 ## Hooks
 
 - `useFilteredSocketables()` - Category + quality + search filtering
+- `useRuneCubeRecipes()` - The Null Rune + crystal cube recipes by rune (cube bundle + crystal names), null while loading
 - `useShareUrl()` - Generates shareable URLs with current filter state
 - `useUrlInitialize()` - Initializes filters from URL params, cleans URL after load
 
@@ -119,6 +143,7 @@ src/features/socketables/
 │   └── SocketableFilters.tsx
 ├── hooks/
 │   ├── useFilteredSocketables.ts
+│   ├── useRuneCubeRecipes.ts
 │   ├── useShareUrl.ts
 │   └── useUrlInitialize.ts
 ├── screens/
@@ -129,5 +154,7 @@ src/features/socketables/
 │   └── index.ts
 └── utils/
     ├── filteringHelpers.ts
-    └── socketableColors.ts
+    ├── runeCubeRecipes.ts
+    ├── socketableColors.ts
+    └── socketableIcon.ts
 ```

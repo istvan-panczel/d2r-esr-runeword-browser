@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { CategoryBadge } from './CategoryBadge';
@@ -9,14 +10,18 @@ import { ItemSourceLine } from '@/features/game-data/components/ItemSourceLine';
 import type { SourceIndex } from '@/features/game-data/engine/sourceLookup';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
 import { wrappableCategoryLabel } from '@/core/utils/itemCategoryMapping';
+import { groupEqualColumns } from '@/core/utils/columnAffixes';
+import type { RuneCubeRecipe } from '../utils/runeCubeRecipes';
 
 interface SocketableCardProps {
   readonly socketable: UnifiedSocketable;
   /** Name index of the game-data sources bundle (from `useItemSources()`); omitted → no source line */
   readonly sourceIndex?: SourceIndex | null;
+  /** Cube recipes that make this rune (from `useRuneCubeRecipes()`); omitted or empty → no cube line */
+  readonly cubeRecipes?: readonly RuneCubeRecipe[];
 }
 
-export function SocketableCard({ socketable, sourceIndex }: SocketableCardProps) {
+export function SocketableCard({ socketable, sourceIndex, cubeRecipes = [] }: SocketableCardProps) {
   const { name, category, color, reqLevel, bonuses, points } = socketable;
 
   // Get theme-aware color class for the name
@@ -40,48 +45,28 @@ export function SocketableCard({ socketable, sourceIndex }: SocketableCardProps)
         </div>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        {/* Weapons/Gloves bonuses */}
-        {bonuses.weaponsGloves.length > 0 && (
-          <div>
-            <p className="font-medium text-muted-foreground mb-1">{wrappableCategoryLabel('weaponsGloves')}:</p>
+        {/* One block per group of equal columns ("All items" when all three give the same lines) */}
+        {groupEqualColumns(bonuses).map((group) => (
+          <div key={group.categories.join()}>
+            <p className="font-medium text-muted-foreground mb-1">{wrappableCategoryLabel(group.categories)}:</p>
             <ul className="space-y-0.5 text-[#8080E6]">
-              {bonuses.weaponsGloves.map((affix) => (
+              {group.affixes.map((affix) => (
                 <li key={affix.rawText}>
                   <SkillRefText line={affix.rawText} />
                 </li>
               ))}
             </ul>
           </div>
-        )}
+        ))}
 
-        {/* Helms/Boots/Staves/Wands/Orbs/Jewelry/Charms bonuses */}
-        {bonuses.helmsBoots.length > 0 && (
-          <div>
-            <p className="font-medium text-muted-foreground mb-1">{wrappableCategoryLabel('helmsBoots')}:</p>
-            <ul className="space-y-0.5 text-[#8080E6]">
-              {bonuses.helmsBoots.map((affix) => (
-                <li key={affix.rawText}>
-                  <SkillRefText line={affix.rawText} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* Shields/Body Armor/Belts bonuses */}
-        {bonuses.armorShieldsBelts.length > 0 && (
-          <div>
-            <p className="font-medium text-muted-foreground mb-1">{wrappableCategoryLabel('armorShieldsBelts')}:</p>
-            <ul className="space-y-0.5 text-[#8080E6]">
-              {bonuses.armorShieldsBelts.map((affix) => (
-                <li key={affix.rawText}>
-                  <SkillRefText line={affix.rawText} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
+        {cubeRecipes.map((recipe) => (
+          <p key={recipe.inputs.join('+')} className="text-xs text-muted-foreground">
+            Cube:{' '}
+            <Link to={recipe.href} className="text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
+              {recipe.inputs.join(' + ')}
+            </Link>
+          </p>
+        ))}
         <ItemSourceLine index={sourceIndex} name={name} kind="misc" />
       </CardContent>
     </Card>
