@@ -782,6 +782,11 @@ describe('committed game-data bundles', () => {
     expect(tier(4).some((recipe) => recipe.mods.some((mod) => mod.code === 'oskill' && mod.param === '561'))).toBe(false);
     expect(tier(4).some((recipe) => recipe.mods.some((mod) => mod.code === 'oskill' && mod.param === '643'))).toBe(true);
     expect(enhance.vesselRecipes.filter((recipe) => recipe.maxTimes !== undefined)).toHaveLength(63);
+    // A material listed twice in cubemain (eyz on the two tier 1 Cold Blast rows) is one entry: "2× Eye"
+    for (const recipe of enhance.vesselRecipes) {
+      const codes = recipe.materials.map((material) => material.code);
+      expect(new Set(codes).size, codes.join(' + ')).toBe(codes.length);
+    }
     expect(enhance.vesselTransforms).toHaveLength(29);
     expect(enhance.vesselTransforms.every((transform) => transform.keepsMods && transform.output.name.startsWith('Mythical '))).toBe(true);
     // cubemain tinkerflag2 50–75 on every transform (Marksman Crossbow and the two throwing weapons inside a property

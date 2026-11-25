@@ -518,8 +518,9 @@ Derivation (rows are classified by their data, not their descriptions):
   empty list.
 - **Vessel of Souls**: the Vessel is input 1 of the conditional rows with a negative `soul-counter` mod; its `param` is
   the soul counter stat. Tier gates are the `void` "Vessel + any" rows (`op=15` on the soul counter, 260/42/6 in ESR
-  3.3): a recipe's tier = 1 + the number of gates above its condition value. Each bonus has an `op=15` (at least N
-  souls) and an `op=18` (exactly N, the last use, adds the "tier exhausted" marker) row; they are deduplicated on tier
+  3.3): a recipe's tier = 1 + the number of gates above its condition value. `materials` = every input but the Vessel; a
+  material listed twice (ESR 3.3.04: `eyz` on two tier 1 Cold Blast rows) is one entry with the summed count ("2× Eye").
+  Each bonus has an `op=15` (at least N souls) and an `op=18` (exactly N, the last use, adds the "tier exhausted" marker) row; they are deduplicated on tier
   - materials + visible mods + cost. A tier ends at `value − cost` of its `op=18` rows; it starts where the previous
     ended (tier 1: the `soul-counter` property of the Vessel's unique row). Caps: a `void` row with the same materials
     whose condition stat is one of the recipe's stats (property → stat ids via properties.txt and itemstatcost row

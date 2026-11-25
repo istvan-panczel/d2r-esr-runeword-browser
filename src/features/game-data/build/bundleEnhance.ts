@@ -699,8 +699,15 @@ function startSoulsOf(uniqueitems: TsvTable, item: string): number | null {
   return null;
 }
 
+/** Every input but the Vessel; a material listed more than once (`eye`, `eye`) is one entry with the summed count */
 function materialsOf(recipe: CubeRecipe, ctx: EnhanceContext): VesselMaterial[] {
-  return recipe.inputs.slice(1).map((input) => ({ code: input.code, name: ctx.nameOf(input.code), qty: input.qty }));
+  const materials = new Map<string, VesselMaterial>();
+  for (const input of recipe.inputs.slice(1)) {
+    const known = materials.get(input.code);
+    if (known === undefined) materials.set(input.code, { code: input.code, name: ctx.nameOf(input.code), qty: input.qty });
+    else known.qty += input.qty;
+  }
+  return [...materials.values()];
 }
 
 /**

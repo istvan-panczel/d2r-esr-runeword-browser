@@ -396,6 +396,16 @@ describe('buildEnhanceBundle: Vessel of Souls', () => {
     expect(bundle.vesselRecipes.at(-1)?.anointmentRolls).toBe(178);
   });
 
+  it('merges a material listed more than once into one entry with the summed count ("2× Eye", not "Eye + Eye")', () => {
+    const merged = build([recipe(18, 90, 10, ['eye', 'hrt,qty=2', 'eye'], [['str', 5, 10]], true)]).bundle.vesselRecipes;
+    expect(merged.map((entry) => entry.materials.map((material) => [material.code, material.qty]))).toEqual([
+      [
+        ['eye', 2],
+        ['hrt', 2],
+      ],
+    ]);
+  });
+
   it('flags a fixed anointment roll as stored instead of giving a roll count (ESR 3.3.03)', () => {
     const stored = build([
       recipe(18, 90, 10, ['hrt'], [['str', 5, 10]], true),
