@@ -38,7 +38,8 @@ const GROUP_LABELS: Readonly<Partial<Record<string, string>>> = {
   cube: 'Cube Materials',
   poti: 'Potions',
   ques: 'Quest Items',
-  mmap: 'Mythical Maps',
+  // itemtypes.txt's internal "Mythical Map" (no string, never shown in game); the official pages say Endgame Map
+  mmap: 'Endgame Maps',
   body: 'Body Parts (Organs)',
   scrl: 'Ancient Scrolls',
   coup: 'Coupons and Decals',

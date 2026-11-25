@@ -531,6 +531,10 @@ Derivation (rows are classified by their data, not their descriptions):
     `,mod` qualifier = `keepsMods`); `tinkering` = the row's `tinkerflag2` min..max, also when it sits inside a
     propertygroups.txt group whose entries all apply (PickMode 0: ESR 3.3.04 `vessel-transform-crossbow` and
     `vessel-transform-throwing` on the Marksman Crossbow, Balanced Hatchet and Balanced Dagger rows); omitted when none.
+    The groups' other entries are not shown: `crossbow-passive` 1 (crossbow group) and `noconsume` 100 (throwing group)
+    set `item_crossbowpassive` / `item_noconsume`, whose itemstatcost.txt rows have no `descfunc` or description
+    string, so the game prints no tooltip line and the renderer gives none (ESR 3.3.04). The same two stats come with
+    the automagic.txt `xbow` row and the throwing-weapon automagic rows, also without text.
 
 **Official page comparison** (`pageDiffs`, `build/enhancePageDiffs.ts`): `docs/special_crafting_outcomes.htm`
 (`build/specialCraftPage.ts`: the four "… Outcomes" tables, inputs and bonus lines without "Same Item" and the markers,
@@ -775,7 +779,9 @@ ancestry, the bases, the enabled cubemain rows (all of them for the inclusion, t
 - **Group / block**: the item type's chain up `parents[0]` to the topmost type below `misc` is the group, the type
   right below it the block (the loot filter misc browser's rule, `src/features/loot-filter/utils/miscBrowser.ts`).
   Groups are ordered like the browser (`sock`, `cube`, `poti`, `ques`, `mmap`, then by label); common groups get a
-  plural heading (Socket Fillers, Body Parts (Organs), Ancient Scrolls, Coupons and Decals …). `grade` is the gem
+  plural heading (Socket Fillers, Body Parts (Organs), Ancient Scrolls, Coupons and Decals …; `mmap` reads "Endgame
+  Maps", the official pages' word, not itemtypes.txt's internal "Mythical Map", like the cube's "Any Endgame Map"). The
+  block keeps the item type name, which the page only shows when a group has more than one block. `grade` is the gem
   ladder grade (the `type2` type name minus the word all grades share: Chipped … Perfect).
 - **Collapsing** (`variants` = the rows folded in; `materialsCollapsed`, 658 in ESR 3.3): container types (a type whose rows all
   share one name: Rune Stocker ×47, Gem Can, Crystal Can, Rerolling Orb, Multi Stocker, Decal Stocker) become one row
@@ -817,7 +823,7 @@ holds every set with its items and the rendered bonus lines (`renderMods`, the s
   hireling sets share their name across the -N / -NM / -H difficulties), `classCode` / `className` from `UIClass`
   through types.json's classes (blank = any class), `reqLevel` = min / max of the items' `lvl req`.
 - **Item** (setitems.txt order): name, base `code`, `baseName`, `category` (the base type's name: Staff, Belt …),
-  `lvl`, `lvl req`, `lines` (prop1..9) and `partial`: aprop{N}a and aprop{N}b merged into one group needing **N + 1**
+  `level` (`lvl`, the item level: shown as "Item level N" next to the required level), `reqLevel` (`lvl req`), `lines` (prop1..9) and `partial`: aprop{N}a and aprop{N}b merged into one group needing **N + 1**
   items (every ESR row has `add func` 2, which counts the set's items worn; another value is a build warning).
 - **Set-wide**: `partial` from PCode{N}a/b (needs **N** items, a and b merged), `full` from FCode1..8. Empty groups are
   left out. `skills` (omitted when none): the exact skills those bonuses name (`build/skillHints.ts` `skillHintsOf`,
@@ -2140,7 +2146,7 @@ tier badges are a bonus: missing while their bundle loads or when it fails). Ite
   highest otherwise; `setTierRange` in `utils/sets.ts` skips rings and amulets, no badge when no item has a tier), "Req Lvl
   a–b", an "Official page" link (docs/sets.htm at the class anchor, the page top for classless sets) and a Copy Link
   of `?name=<set>`. The 12 hireling sets also get a Normal / Nightmare / Hell badge from their id suffix (`-N`, `-NM`,
-  `-H`; `setDifficulty`), which the search reads too. Items as rows: name, "base [tier badge] · category · Lvl N · Req Lvl N" (the Bases page badge via `TierBadge`; none for rings and amulets), own lines (blue), the source line,
+  `-H`; `setDifficulty`), which the search reads too. Items as rows: name, "base [tier badge] · category · Item level N · Req Lvl N" (muted, the unique card's "Item level" wording; the Bases page badge via `TierBadge`; none for rings and amulets), own lines (blue), the source line,
   and the per-item partial bonuses under green "2 items" pills (a second column from `sm`). Set-wide amber boxes "2
   items" … and "Full set" sit right of the items from `lg`, below them on narrow screens.
 - Highlighted items (amber background and left bar): the items matching the search on their own, or the item named by

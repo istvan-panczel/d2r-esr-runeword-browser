@@ -62,7 +62,8 @@ function SetItemRow({
               {item.baseName}
               {tier !== undefined && <TierBadge tier={tier} className="ml-1 px-1.5 py-0 align-middle text-[0.7rem]" />}
               {item.category !== '' && item.category !== item.baseName && ` · ${item.category}`}
-              {' · '}Lvl {item.level} · Req Lvl {item.reqLevel}
+              {/* setitems.txt `lvl`, worded like the unique card's item level */}
+              {' · '}Item level {item.level} · Req Lvl {item.reqLevel}
             </p>
           </div>
         </div>
