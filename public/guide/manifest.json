@@ -3,17 +3,17 @@
   "esrVersion": "3.3.04",
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
-  "generatedAt": "2026-11-25T16:59:53.460Z",
+  "generatedAt": "2026-11-25T17:15:20.077Z",
   "files": {
     "guide": {
-      "hash": "cdbad001aac2558b032562b4b5fc37fdc65bfce57746e78ee888097276dec9bd",
-      "bytes": 254102
+      "hash": "9acbde347a05e626edff27661b83a1b605ee99f5e74509a949ea4a667edb4b48",
+      "bytes": 254141
     }
   },
   "counts": {
     "notes": 34,
     "drafts": 34,
-    "words": 9533,
+    "words": 9542,
     "dataBlocks": 67,
     "spineSteps": 5,
     "questions": 6,
@@ -22,6 +22,6 @@
   },
   "warnings": [
     "notes/endgame-bosses.md: 928 words (target 150–250, warning above 400)",
-    "notes/socketing.md: 418 words (target 150–250, warning above 400)"
+    "notes/socketing.md: 427 words (target 150–250, warning above 400)"
   ]
 }
