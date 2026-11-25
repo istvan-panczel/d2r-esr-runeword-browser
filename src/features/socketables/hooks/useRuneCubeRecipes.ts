@@ -5,14 +5,20 @@ import { runeCubeRecipes, type RuneCubeRecipe } from '../utils/runeCubeRecipes';
 
 const CUBE_FILES = ['cube'] as const;
 
+/** The names of every rune on the page (ES, LoD and Kanji runes) */
+async function loadRuneNames(): Promise<Set<string>> {
+  const [esrRunes, lodRunes, kanjiRunes] = await Promise.all([db.esrRunes.toArray(), db.lodRunes.toArray(), db.kanjiRunes.toArray()]);
+  return new Set([...esrRunes, ...lodRunes, ...kanjiRunes].map((rune) => rune.name));
+}
+
 /**
- * Loads the `cube` game-data bundle and returns the Null Rune + crystal recipes by the rune they make; null until the
- * bundle and the crystals have loaded (or when the bundle failed to load). Call once on the screen and pass it down;
+ * Loads the `cube` game-data bundle and returns the recipes that make a rune, by the rune they make; null until the
+ * bundle and the rune names have loaded (or when the bundle failed to load). Call once on the screen and pass it down;
  * the cards render no cube line while it is null.
  */
 export function useRuneCubeRecipes(): ReadonlyMap<string, readonly RuneCubeRecipe[]> | null {
   const cube = useGameData(CUBE_FILES);
-  const crystalNames = useLiveQuery(async () => new Set((await db.crystals.toArray()).map((crystal) => crystal.name)), []);
-  if (cube.status !== 'ready' || crystalNames === undefined) return null;
-  return runeCubeRecipes(cube.data.cube.rows, crystalNames);
+  const runeNames = useLiveQuery(loadRuneNames, []);
+  if (cube.status !== 'ready' || runeNames === undefined) return null;
+  return runeCubeRecipes(cube.data.cube.rows, runeNames);
 }
