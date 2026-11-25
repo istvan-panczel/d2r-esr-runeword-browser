@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Skull } from 'lucide-react';
 import type { OfficialAbilities } from '../data/mapBosses';
+import type { CampaignNote } from '../engine/types';
 import type { MapBossTierGroup } from '../utils/mapBossFacts';
 import { AreaLink } from './AreaLink';
 import { FactSourceLabel } from './FactSourceLabel';
-import { MAP_BOSSES_GUIDE_PATH } from './MapBossSection';
+import { MAP_BOSSES_GUIDE_PATH, UBER_HEADING, UberNotes } from './MapBossSection';
 
 const HEADING_ID = 'all-map-bosses';
 
@@ -19,7 +20,7 @@ interface AllMapBossesProps {
 
 /**
  * The Endgame Maps tab's overview list (side column, no area selected): every map boss once, by tier, with the
- * official page's ability names and a link that opens its arena on the map.
+ * official page's ability names, its uber variant notes and a link that opens its arena on the map.
  */
 export function AllMapBosses({ groups, nameOf, areaHref, onShow }: AllMapBossesProps) {
   const count = groups.reduce((sum, group) => sum + group.bosses.length, 0);
@@ -58,6 +59,7 @@ export function AllMapBosses({ groups, nameOf, areaHref, onShow }: AllMapBossesP
                   </AreaLink>
                 )}
                 {boss.abilities !== null && <BossAbilities abilities={boss.abilities} />}
+                {boss.uber.length > 0 && <BossUber notes={boss.uber} />}
               </li>
             ))}
           </ul>
@@ -90,6 +92,16 @@ function BossAbilities({ abilities }: { readonly abilities: OfficialAbilities })
           {source}
         </p>
       )}
+    </div>
+  );
+}
+
+/** The "Uber variant (/players 8)" group: the same notes as the boss's panel */
+function BossUber({ notes }: { readonly notes: readonly CampaignNote[] }) {
+  return (
+    <div className="mt-1 ml-5 text-xs text-muted-foreground">
+      <p className="font-medium text-foreground/80">{UBER_HEADING}</p>
+      <UberNotes notes={notes} />
     </div>
   );
 }

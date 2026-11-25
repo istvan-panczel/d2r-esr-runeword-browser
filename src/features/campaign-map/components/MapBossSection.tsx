@@ -10,6 +10,9 @@ import { WARNING_BOX_CLASS } from './mapStyles';
 /** The guide note about the endgame map bosses */
 export const MAP_BOSSES_GUIDE_PATH = '/guide/endgame-bosses';
 
+/** The heading of a boss's uber variant notes (the official page: playing the fight on /players 8 activates it) */
+export const UBER_HEADING = 'Uber variant (/players 8)';
+
 const LINK_CLASS = 'font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary';
 const SUBHEAD_CLASS = 'text-xs font-semibold text-muted-foreground';
 const OFFICIAL_CLASS = 'text-xs text-amber-800 dark:text-amber-300';
@@ -165,19 +168,26 @@ function BossDetails({ boss, open, areaId, nameOf, areaHref, onSelect }: BossDet
         </p>
         {boss.uber.length > 0 && (
           <div>
-            <p className={SUBHEAD_CLASS}>Players 8 (uber)</p>
-            <ul className="mt-1 list-disc space-y-1 pl-4">
-              {boss.uber.map((note: CampaignNote) => (
-                <li key={note.text}>
-                  {note.text}
-                  <FactSourceLabel source={note.source} verify={note.verify} />
-                </li>
-              ))}
-            </ul>
+            <p className={SUBHEAD_CLASS}>{UBER_HEADING}</p>
+            <UberNotes notes={boss.uber} />
           </div>
         )}
       </div>
     </details>
+  );
+}
+
+/** A boss's uber variant notes, each with its source chip (the panel and the "All map bosses" list) */
+export function UberNotes({ notes }: { readonly notes: readonly CampaignNote[] }) {
+  return (
+    <ul className="mt-1 list-disc space-y-1 pl-4">
+      {notes.map((note) => (
+        <li key={note.text}>
+          {note.text}
+          <FactSourceLabel source={note.source} verify={note.verify} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

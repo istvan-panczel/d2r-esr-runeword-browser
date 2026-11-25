@@ -51,6 +51,7 @@ const FACTS: Record<string, MapBossFacts> = {
   herald: {
     abilities: { names: ['Rain of Doom', 'Thunder Storm'], minions: [{ name: 'Imps', names: ['Fire Bolt'] }], source: 'endgame' },
     fight: [{ text: 'meteors', source: 'endgame' }],
+    uber: [{ text: 'twice the imps', source: 'endgame' }],
     page: { orb: 15, map: { tier: 4, chance: 25 }, key: { chance: 50 } },
   },
   meph: {
@@ -207,5 +208,10 @@ describe('allMapBosses', () => {
       source: 'endgame',
     });
     expect(groups[3]?.bosses.map((boss) => boss.abilities)).toEqual([null, null]);
+  });
+
+  it('carries the uber variant notes, none for a boss without them', () => {
+    expect(groups[2]?.bosses[0]?.uber).toEqual([{ text: 'twice the imps', source: 'endgame' }]);
+    expect(groups[3]?.bosses.map((boss) => boss.uber)).toEqual([[], []]);
   });
 });

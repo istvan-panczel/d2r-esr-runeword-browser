@@ -234,6 +234,8 @@ export interface MapBossListEntry {
   readonly zone: string | null;
   /** The official page's ability names; null for a boss without hand-written facts */
   readonly abilities: OfficialAbilities | null;
+  /** The uber variant notes (`MapBossFacts.uber`), empty for a boss without one */
+  readonly uber: readonly CampaignNote[];
 }
 
 export interface MapBossTierGroup {
@@ -257,12 +259,14 @@ export function allMapBosses(
   };
   const entries = bosses.map((boss, index) => {
     const arenaId = boss.arenas.at(0) ?? null;
+    const own = Object.hasOwn(facts, boss.id) ? facts[boss.id] : undefined;
     const entry: MapBossListEntry = {
       id: boss.id,
       name: boss.name,
       arenaId,
       zone: (arenaId === null ? undefined : map.areas.get(arenaId)?.area.group) ?? null,
-      abilities: (Object.hasOwn(facts, boss.id) ? facts[boss.id].abilities : undefined) ?? null,
+      abilities: own?.abilities ?? null,
+      uber: own?.uber ?? [],
     };
     return { entry, tier: boss.tier, position: position(arenaId), index };
   });
