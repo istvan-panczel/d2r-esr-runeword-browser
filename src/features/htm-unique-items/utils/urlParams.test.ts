@@ -16,6 +16,7 @@ const DEFAULTS: HtmShareFilters = {
   acquisition: 'all',
   exactName: null,
   tiers: [],
+  sort: 'level',
 };
 
 describe('buildHtmShareParams', () => {
@@ -71,6 +72,20 @@ describe('parseAcquisitionParam', () => {
   });
 });
 
+describe('sort param', () => {
+  it('omits the default order (level) and writes the others', () => {
+    expect(buildHtmShareParams({ ...DEFAULTS, sort: 'level' }).has('sort')).toBe(false);
+    expect(buildHtmShareParams({ ...DEFAULTS, sort: 'name' }).get('sort')).toBe('name');
+    expect(buildHtmShareParams({ ...DEFAULTS, sort: '-level' }).get('sort')).toBe('-level');
+  });
+
+  it('decodes known orders only and counts as a filter param', () => {
+    expect(parseHtmUrlParams(new URLSearchParams('sort=name')).sort).toBe('name');
+    expect(parseHtmUrlParams(new URLSearchParams('sort=bogus')).sort).toBeNull();
+    expect(hasHtmFilterParams(new URLSearchParams('sort=-level'))).toBe(true);
+  });
+});
+
 describe('hasHtmFilterParams', () => {
   it('treats the legacy coupon and the new acq params as filter params, name alone as not', () => {
     expect(hasHtmFilterParams(new URLSearchParams('coupon=0'))).toBe(true);
@@ -88,6 +103,7 @@ describe('uniques URL round-trip', () => {
       acquisition,
       exactName: null,
       tiers: ['exceptional', 'mythical'],
+      sort: '-level',
     };
     const parsed = parseHtmUrlParams(new URLSearchParams(buildHtmShareParams(filters).toString()));
     expect(parsed).toEqual({
@@ -96,6 +112,7 @@ describe('uniques URL round-trip', () => {
       categories: ['Ring', 'Bow'],
       acquisition,
       tiers: ['exceptional', 'mythical'],
+      sort: '-level',
     });
   });
 
@@ -106,6 +123,7 @@ describe('uniques URL round-trip', () => {
       categories: null,
       acquisition: null,
       tiers: null,
+      sort: null,
     });
   });
 

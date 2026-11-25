@@ -10,9 +10,10 @@ import { FavoritesToggleButton } from '@/core/components/FavoritesToggleButton';
 import { useItemFavorites } from '@/features/favorites';
 import { buildRecipeFavoriteId } from '@/core/utils/recipeFavorites';
 import type { Runeword } from '@/core/db/models';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { ExactNameChip } from '@/core/components/ExactNameChip';
-import { selectExactName } from '../store/runewordsSlice';
+import { ItemSortSelect } from '@/components/ItemSortSelect';
+import { selectExactName, selectSort, setSort } from '../store/runewordsSlice';
 
 const getRunewordFavoriteId = (runeword: Runeword) => buildRecipeFavoriteId('runeword', runeword);
 
@@ -22,6 +23,8 @@ export function RunewordsScreen() {
   const socketableLookup = useSocketableLookupQuery();
   const runewords = useFilteredRunewords(socketableLookup);
   const exactName = useSelector(selectExactName);
+  const sort = useSelector(selectSort);
+  const dispatch = useDispatch();
   const favorites = useItemFavorites<Runeword>({
     getId: getRunewordFavoriteId,
     kindPrefix: 'runeword:',
@@ -47,13 +50,22 @@ export function RunewordsScreen() {
         summary={`Showing ${String(filteredRunewords.length)} runewords`}
         chips={exactName !== null && <ExactNameChip name={exactName} onClear={clearExactName} scrollOnMount={nameFromUrl} />}
         actions={
-          favorites.isAuthenticated && (
-            <FavoritesToggleButton
-              favoriteCount={favorites.favoriteCount}
-              showFavoritesOnly={favorites.showFavoritesOnly}
-              onToggle={favorites.toggleShowFavoritesOnly}
+          <div className="flex flex-wrap items-center gap-3">
+            <ItemSortSelect
+              id="runewords-sort"
+              value={sort}
+              onChange={(order) => {
+                dispatch(setSort(order));
+              }}
             />
-          )
+            {favorites.isAuthenticated && (
+              <FavoritesToggleButton
+                favoriteCount={favorites.favoriteCount}
+                showFavoritesOnly={favorites.showFavoritesOnly}
+                onToggle={favorites.toggleShowFavoritesOnly}
+              />
+            )}
+          </div>
         }
       />
 

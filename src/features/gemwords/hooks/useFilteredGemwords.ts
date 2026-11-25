@@ -10,8 +10,11 @@ import {
   selectSelectedItemTypes,
   selectSelectedGems,
   selectExactName,
+  selectSort,
 } from '../store/gemwordsSlice';
+import { RECIPE_DEFAULT_SORT } from '@/core/store/itemTypeFilter';
 import { applyExactNameFocus } from '@/core/utils/exactName';
+import { sortItems } from '@/core/utils/itemSort';
 import {
   matchesGemSelection,
   matchesGemwordItemTypes,
@@ -27,6 +30,7 @@ export function useFilteredGemwords(): readonly Gemword[] | undefined {
   const selectedItemTypes = useSelector(selectSelectedItemTypes);
   const selectedGems = useSelector(selectSelectedGems);
   const exactName = useSelector(selectExactName);
+  const sort = useSelector(selectSort);
 
   const gemwords = useLiveQuery(() => db.gemwords.orderBy('sortKey').toArray(), []);
 
@@ -34,7 +38,8 @@ export function useFilteredGemwords(): readonly Gemword[] | undefined {
 
   const searchTerms = parseSearchTerms(searchText);
 
-  return applyExactNameFocus(gemwords, exactName, (list) =>
+  // Filtering keeps the query's order (the default sort: `sortKey` = required level, then name)
+  const filtered = applyExactNameFocus(gemwords, exactName, (list) =>
     list.filter((gemword) => {
       if (!matchesGemwordSearch(gemword, searchTerms)) return false;
       if (!matchesGemwordSockets(gemword, socketRange)) return false;
@@ -44,4 +49,7 @@ export function useFilteredGemwords(): readonly Gemword[] | undefined {
       return true;
     })
   );
+  return sortItems(filtered, sort, RECIPE_DEFAULT_SORT, GEMWORD_SORT_KEYS);
 }
+
+const GEMWORD_SORT_KEYS = { level: (gemword: Gemword) => gemword.reqLevel, name: (gemword: Gemword) => gemword.name };

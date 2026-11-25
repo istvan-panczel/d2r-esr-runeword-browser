@@ -2061,7 +2061,19 @@ tier badges are a bonus: missing while their bundle loads or when it fails). Ite
 - Search, "Max required level" input, Copy Link; Pieces pills (All + each item count with its set count) and Class
   pills (All, Any class, then the classes by name), all in the filter panel; with `?name=` the pills are hidden and the
   exact-name chip sits in the "Showing N of M sets" line under the panel; sets sorted by their highest required level,
-  then name.
+  then name (`sortSets`).
+- **Hireling** pills (All, Normal, Nightmare, Hell, each with its set count: 4 in ESR 3.3.04) under the Class pills,
+  shown only when the list without them has a hireling set (Class All or Any class, a search for a hireling set …).
+  A difficulty hides the hireling sets of the other two (`setDifficulty`, the id suffix); sets that are not hireling
+  sets stay, so Class All + Nightmare lists every class and generic set plus the four Nightmare hireling sets. The row
+  label column of the pill rows is `w-14` so "Hireling" fits.
+- The shared **Sort** select at the right of the "Showing N of M sets" line (`ItemSortSelect`, see
+  [UI-COMPONENTS.md](../technical/UI-COMPONENTS.md#resultsbar)): `Level (low to high)` (the default, the order above,
+  unchanged), `Level (high to low)`, `Name (A–Z)`. A set's level is its **highest required level** (`reqLevel.max`,
+  `SET_SORT_KEYS`): the level at which the whole set is wearable, the value the Max Req Level filter and the default
+  order already use (the lowest piece's level would put a set before its heavy pieces can be worn). Ties keep the default
+  order, so the three same-named hireling sets stay Normal, Nightmare, Hell under `Name`. The page has no class
+  groups (one list), so the whole list is sorted.
 - One card per set (`components/SetCard.tsx`): green name, class badge ("Any class" when none), "N pieces", a base
   tier summary (`TierRangeBadge`: the tier when every tiered item shares it, "Normal → Elite" from the lowest to the
   highest otherwise; `setTierRange` in `utils/sets.ts` skips rings and amulets, no badge when no item has a tier), "Req Lvl
@@ -2072,7 +2084,7 @@ tier badges are a bonus: missing while their bundle loads or when it fails). Ite
   items" … and "Full set" sit right of the items from `lg`, below them on narrow screens.
 - Highlighted items (amber background and left bar): the items matching the search on their own, or the item named by
   `?name=`.
-- Empty state: "No set matches." with a button that clears every filter.
+- Empty state: "No set matches." with a button that clears every filter (the sort order is kept).
 
 URL state (read on every render, written with `replace`; `utils/sets.ts`):
 
@@ -2082,7 +2094,9 @@ URL state (read on every render, written with `replace`; `utils/sets.ts`):
 | `maxlvl` | the whole set is wearable: the set's highest item required level ≤ the value                                                 |
 | `pieces` | number of items in the set (unknown counts show all)                                                                         |
 | `cls`    | class code, or `any` for the sets without a class (unknown codes show all)                                                   |
+| `diff`   | `normal`, `nightmare` or `hell` (any case): the hireling sets of that difficulty only, the other sets unaffected               |
 | `name`   | exact-name focus on a set name or a set item name (that item highlighted); ignores the other filters; the chip's × clears it |
+| `sort`   | `-level` or `name` (`level`, the default, is omitted; unknown values show the default)                                       |
 
 ## Runeword matching
 

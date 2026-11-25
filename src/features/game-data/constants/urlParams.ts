@@ -39,4 +39,5 @@ export const GAME_DATA_URL_PARAM_KEYS = {
   GROUP: 'group',
   // Sets (CLS above is reused for the set's class)
   PIECES: 'pieces',
+  DIFF: 'diff',
 } as const;

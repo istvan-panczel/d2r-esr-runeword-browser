@@ -6,6 +6,7 @@ import {
   decodeCategoryListParam,
   parseBoundedIntParam,
 } from '@/core/utils/filterUrlParams';
+import { appendItemSortParam, parseItemSortParam, type ItemSortOrder } from '@/core/utils/itemSort';
 import { BASE_TIERS, type BaseTier } from '@/features/game-data/constants/bases';
 import { isAcquisitionFilter, type AcquisitionFilter } from './acquisition';
 
@@ -19,6 +20,9 @@ export const HTM_URL_PARAM_KEYS = {
   TIER: 'tier',
 } as const;
 
+/** The page's own order (required level, then name), the sort control's default */
+export const HTM_DEFAULT_SORT: ItemSortOrder = 'level';
+
 export interface HtmShareFilters {
   readonly searchText: string;
   readonly maxReqLevel: number | null;
@@ -26,6 +30,7 @@ export interface HtmShareFilters {
   readonly acquisition: AcquisitionFilter;
   readonly exactName: string | null;
   readonly tiers: readonly BaseTier[];
+  readonly sort: ItemSortOrder;
 }
 
 /** Filter values decoded from a uniques URL; null = param absent or invalid (keep the current state) */
@@ -35,6 +40,7 @@ export interface HtmUrlFilters {
   readonly categories: string[] | null;
   readonly acquisition: AcquisitionFilter | null;
   readonly tiers: BaseTier[] | null;
+  readonly sort: ItemSortOrder | null;
 }
 
 /** Decodes `tier`: known tiers in Normal → Mythical order; null when absent or without a known tier. */
@@ -52,6 +58,7 @@ export function buildHtmShareParams(filters: HtmShareFilters): URLSearchParams {
   appendCategoryListParam(params, HTM_URL_PARAM_KEYS.CATS, filters.selectedCategories);
   if (filters.acquisition !== 'all') params.set(HTM_URL_PARAM_KEYS.ACQ, filters.acquisition);
   if (filters.tiers.length > 0) params.set(HTM_URL_PARAM_KEYS.TIER, filters.tiers.join(','));
+  appendItemSortParam(params, filters.sort, HTM_DEFAULT_SORT);
   appendExactNameParam(params, filters.exactName);
   return params;
 }
@@ -76,6 +83,7 @@ export function hasHtmFilterParams(params: URLSearchParams): boolean {
     HTM_URL_PARAM_KEYS.ACQ,
     HTM_URL_PARAM_KEYS.COUPON,
     HTM_URL_PARAM_KEYS.TIER,
+    FILTER_URL_PARAM_KEYS.SORT,
   ].some((key) => params.has(key));
 }
 
@@ -86,5 +94,6 @@ export function parseHtmUrlParams(params: URLSearchParams): HtmUrlFilters {
     categories: decodeCategoryListParam(params.get(HTM_URL_PARAM_KEYS.CATS)),
     acquisition: parseAcquisitionParam(params),
     tiers: parseTierParam(params.get(HTM_URL_PARAM_KEYS.TIER)),
+    sort: parseItemSortParam(params.get(FILTER_URL_PARAM_KEYS.SORT)),
   };
 }

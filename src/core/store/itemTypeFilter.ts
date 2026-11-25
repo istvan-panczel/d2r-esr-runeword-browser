@@ -1,9 +1,13 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createSelector } from 'reselect';
 import type { SocketRange } from '@/core/utils/socketRange';
+import type { ItemSortOrder } from '@/core/utils/itemSort';
+
+/** The list order of the recipe pages before the sort control: required level, then name */
+export const RECIPE_DEFAULT_SORT: ItemSortOrder = 'level';
 
 /**
- * Shared search/sockets/level/item-type filter state (plus the `?name=` exact-name focus) used by recipe list slices
+ * Shared search/sockets/level/item-type filter state (plus the `?name=` exact-name focus and the sort order) used by recipe list slices
  * (runewords, gemwords). Spread `itemTypeFilterInitialState` into the slice's
  * initial state, `itemTypeFilterReducers` into its reducers, and build the
  * matching selectors with `createItemTypeFilterSelectors`.
@@ -15,6 +19,7 @@ export interface ItemTypeFilterState {
   selectedItemTypes: Record<string, boolean>;
   /** Exact-name focus from the `name` URL param; set only by URL init, never by the search box */
   exactName: string | null;
+  sort: ItemSortOrder;
 }
 
 export const itemTypeFilterInitialState: ItemTypeFilterState = {
@@ -23,6 +28,7 @@ export const itemTypeFilterInitialState: ItemTypeFilterState = {
   maxReqLevel: null,
   selectedItemTypes: {},
   exactName: null,
+  sort: RECIPE_DEFAULT_SORT,
 };
 
 export const itemTypeFilterReducers = {
@@ -37,6 +43,9 @@ export const itemTypeFilterReducers = {
   },
   setMaxReqLevel(state: ItemTypeFilterState, action: PayloadAction<number | null>) {
     state.maxReqLevel = action.payload;
+  },
+  setSort(state: ItemTypeFilterState, action: PayloadAction<ItemSortOrder>) {
+    state.sort = action.payload;
   },
   toggleItemType(state: ItemTypeFilterState, action: PayloadAction<string>) {
     const itemType = action.payload;
@@ -69,6 +78,7 @@ interface ItemTypeFilterStateSlice {
   readonly maxReqLevel: number | null;
   readonly selectedItemTypes: Record<string, boolean>;
   readonly exactName: string | null;
+  readonly sort: ItemSortOrder;
 }
 
 export function createItemTypeFilterSelectors<RootStateT>(selectFilterState: (state: RootStateT) => ItemTypeFilterStateSlice) {
@@ -78,5 +88,6 @@ export function createItemTypeFilterSelectors<RootStateT>(selectFilterState: (st
     selectMaxReqLevel: createSelector([selectFilterState], (filterState) => filterState.maxReqLevel),
     selectSelectedItemTypes: createSelector([selectFilterState], (filterState) => filterState.selectedItemTypes),
     selectExactName: createSelector([selectFilterState], (filterState) => filterState.exactName),
+    selectSort: createSelector([selectFilterState], (filterState) => filterState.sort),
   };
 }

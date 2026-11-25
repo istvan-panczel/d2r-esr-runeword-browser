@@ -69,6 +69,8 @@ Reusable components used across features:
 - `ToolbarCard.tsx` - The same card surface, compact, around a page's sub-tab row and top controls
 - `FilterGroup.tsx` - `FilterGroup` (one labelled checkbox row), `FilterGroupList`, `FilterGroupHeader`
 - `ResultsBar.tsx` - The "Showing N …" line with chips and list toggles
+- `ItemSortSelect.tsx` - The "Sort" select of the item list pages (Runewords, Gemwords, Uniques, Mythicals, Sets), over
+  the pure `sortItems` helper in `src/core/utils/itemSort.ts` (see [`ResultsBar`](#resultsbar))
 - `SectionHeader.tsx` - In-page section heading with a hairline (Build detail, Cube and Materials sections)
 - `CopyLinkButton.tsx` - Copy shareable URL to clipboard
 - `CopyLinkHelpButton.tsx` - Help info for copy link
@@ -240,7 +242,16 @@ renders; selection semantics (what the group checkbox does, "nothing selected me
 ```
 
 The line between the panel and the results on every list page: muted `text-sm` summary, the exact-name chip right
-after it, list toggles on the right. On Sets and Materials the exact-name chip moved here from the panel (the pills it
+after it, list toggles on the right.
+
+The item list pages (Runewords, Gemwords, Unique Items, Mythicals, Sets) put `ItemSortSelect` first in `actions`:
+`Level (low to high)`, `Level (high to low)`, `Name (A–Z)`. Each page names which of the three its own order is (its
+default, the order it had before the control): the default leaves the list exactly as the page builds it, and the
+other two sort it stably (`sortItems`), so ties keep the page's order. "Level" is the required level (on Sets the
+highest required level among the set's pieces, the value the Max Req Level filter reads). URL `sort=level|-level|name`
+(`FILTER_URL_PARAM_KEYS.SORT`, the Bases page style), omitted when it is the page's default; read on arrival and
+written by Copy Link like the page's other filters. None of the five pages groups its cards, so the sort applies to
+the whole list. On Sets and Materials the exact-name chip moved here from the panel (the pills it
 used to replace are hidden while it is set).
 
 ### `SectionHeader`

@@ -3,6 +3,7 @@ import { createSelector } from 'reselect';
 import type { SocketRange } from '@/core/utils/socketRange';
 import { createItemTypeFilterSelectors, itemTypeFilterInitialState, itemTypeFilterReducers } from '@/core/store/itemTypeFilter';
 import type { RootState } from '@/core/store/store';
+import type { ItemSortOrder } from '@/core/utils/itemSort';
 import type { SocketableMatchMode } from '@/core/utils/filterUrlParams';
 
 interface RunewordsState {
@@ -11,6 +12,7 @@ interface RunewordsState {
   readonly maxReqLevel: number | null;
   readonly selectedItemTypes: Record<string, boolean>;
   readonly exactName: string | null;
+  readonly sort: ItemSortOrder;
   readonly selectedRunes: Record<string, boolean>;
   /** 'all' = strict (every rune selected), 'any' = contains at least one selected rune */
   readonly runeMatchMode: SocketableMatchMode;
@@ -71,6 +73,7 @@ export const {
   setExactName,
   setSocketRange,
   setMaxReqLevel,
+  setSort,
   toggleItemType,
   setAllItemTypes,
   selectAllItemTypes,
@@ -91,7 +94,7 @@ export default runewordsSlice.reducer;
 // Selectors
 const selectRunewordsState = (state: RootState) => state.runewords;
 
-export const { selectSearchText, selectSocketRange, selectMaxReqLevel, selectSelectedItemTypes, selectExactName } =
+export const { selectSearchText, selectSocketRange, selectMaxReqLevel, selectSelectedItemTypes, selectExactName, selectSort } =
   createItemTypeFilterSelectors(selectRunewordsState);
 
 export const selectSelectedRunes = createSelector([selectRunewordsState], (runewords) => runewords.selectedRunes);

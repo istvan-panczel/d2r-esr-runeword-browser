@@ -18,6 +18,8 @@ export const FILTER_URL_PARAM_KEYS = {
   NAME: 'name',
   /** Rune filter match mode: `any` = contains at least one selected rune; omitted = strict (all runes selected) */
   RUNEMODE: 'runemode',
+  /** List order (`level`, `-level`, `name`, see itemSort.ts); omitted for the page's default */
+  SORT: 'sort',
 } as const;
 
 export { SOCKET_COUNT_RANGE } from '@/core/utils/socketRange';

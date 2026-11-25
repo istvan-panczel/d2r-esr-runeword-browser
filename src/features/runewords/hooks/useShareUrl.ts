@@ -7,6 +7,8 @@ import {
   appendExactNameParam,
   appendMatchModeParam,
 } from '@/core/utils/filterUrlParams';
+import { RECIPE_DEFAULT_SORT } from '@/core/store/itemTypeFilter';
+import { appendItemSortParam } from '@/core/utils/itemSort';
 import {
   selectSearchText,
   selectSocketRange,
@@ -16,6 +18,7 @@ import {
   selectRuneMatchMode,
   selectMaxTierPoints,
   selectExactName,
+  selectSort,
 } from '../store/runewordsSlice';
 
 /**
@@ -31,6 +34,7 @@ export function useShareUrl(): () => string {
   const runeMatchMode = useSelector(selectRuneMatchMode);
   const maxTierPoints = useSelector(selectMaxTierPoints);
   const exactName = useSelector(selectExactName);
+  const sort = useSelector(selectSort);
 
   return () => {
     const params = new URLSearchParams();
@@ -38,6 +42,7 @@ export function useShareUrl(): () => string {
     appendSelectionParam(params, FILTER_URL_PARAM_KEYS.RUNES, selectedRunes);
     appendMatchModeParam(params, FILTER_URL_PARAM_KEYS.RUNEMODE, runeMatchMode);
     appendExactNameParam(params, exactName);
+    appendItemSortParam(params, sort, RECIPE_DEFAULT_SORT);
 
     // Tier points: serialize non-null entries as "esrRunes:1=64,lodRunes:2=128"
     const tierPtsEntries = Object.entries(maxTierPoints)

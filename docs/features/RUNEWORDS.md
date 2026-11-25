@@ -12,10 +12,25 @@ The primary feature - browse and filter all Eastern Sun Resurrected runewords.
 ## List Order
 
 One list for ESR, Kanji and LoD runewords: ascending required level, ties by name A→Z
-(case-insensitive, regardless of ESR/Kanji/LoD), then variant. There is no sort control.
+(case-insensitive, regardless of ESR/Kanji/LoD), then variant.
 The order comes from `compareRunewordsByLevel` (`utils/filteringHelpers.ts`), applied in the
 hook's query (`queryRunewordsInDisplayOrder`) rather than by a Dexie index, because IndexedDB
 compares names by code unit (the source's lowercase "hand of Justice" would land after "Pride").
+
+### Sort control
+
+The shared **Sort** select (`ItemSortSelect`, at the right of the "Showing N runewords" line, see
+[UI-COMPONENTS.md](../technical/UI-COMPONENTS.md#resultsbar)) offers `Level (low to high)`, `Level (high to low)` and
+`Name (A–Z)`. Level is the required level (`reqLevel`). The default, `Level (low to high)`, is the order above,
+unchanged; the other two re-sort the filtered list stably (`sortItems` in `src/core/utils/itemSort.ts`, last step of
+`useFilteredRunewords`), so equal levels stay A→Z and same-named entries (column expansion, folded jewel recipes) keep
+their order. State: `sort` in the shared recipe filter state (`core/store/itemTypeFilter.ts`, `RECIPE_DEFAULT_SORT`,
+`setSort` / `selectSort`). URL: `sort=-level` or `sort=name` (`sort=level` is read too), omitted for the default;
+`useUrlInitialize` reads it (a filter URL without it resets to the default) and Copy Link writes it.
+
+Gemwords have the same control and state: their list comes from the `sortKey` index (= required level; ties in
+`[name+variant]` key order), which is the default `Level (low to high)`. The gemword filters saved in localStorage
+(`d2r-esr.gemwords.filters.v1`) also keep `sort` (absent in older saves = the default).
 
 ## Jewel Recipes (folded on the list)
 

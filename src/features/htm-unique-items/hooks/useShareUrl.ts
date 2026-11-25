@@ -7,6 +7,7 @@ import {
   selectSelectedCategoriesRaw,
   selectAcquisition,
   selectTiers,
+  selectSort,
 } from '../store';
 import { buildHtmShareParams } from '../utils/urlParams';
 
@@ -21,7 +22,8 @@ export function useShareUrl(): () => string {
   const acquisition = useSelector(selectAcquisition);
   const exactName = useSelector(selectExactName);
   const tiers = useSelector(selectTiers);
+  const sort = useSelector(selectSort);
 
   return () =>
-    buildShareUrl('uniques', buildHtmShareParams({ searchText, maxReqLevel, selectedCategories, acquisition, exactName, tiers }));
+    buildShareUrl('uniques', buildHtmShareParams({ searchText, maxReqLevel, selectedCategories, acquisition, exactName, tiers, sort }));
 }

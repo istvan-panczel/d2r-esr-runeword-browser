@@ -10,12 +10,14 @@ import {
   hasExactNameParam,
 } from '@/core/utils/filterUrlParams';
 import { parseExactNameParam } from '@/core/utils/exactName';
+import { isItemSortOrder, parseItemSortParam, type ItemSortOrder } from '@/core/utils/itemSort';
+import { RECIPE_DEFAULT_SORT } from '@/core/store/itemTypeFilter';
 import { SOCKET_COUNT_RANGE, type SocketRange } from '@/core/utils/socketRange';
 import { useExactNameFromUrl, type ExactNameFromUrl } from '@/core/hooks/useExactNameFromUrl';
 import { useUrlArrival } from '@/core/hooks/useUrlArrival';
 import { useAvailableItemTypes } from './useAvailableItemTypes';
 import { useGemGroups } from './useGemGroups';
-import { setSearchText, setExactName, setSocketRange, setMaxReqLevel, setAllItemTypes, setAllGems } from '../store/gemwordsSlice';
+import { setSearchText, setExactName, setSocketRange, setMaxReqLevel, setAllItemTypes, setAllGems, setSort } from '../store/gemwordsSlice';
 
 export const GEMWORD_FILTER_STORAGE_KEY = 'd2r-esr.gemwords.filters.v1';
 
@@ -25,6 +27,8 @@ interface PersistedGemwordFilters {
   readonly maxReqLevel: number | null;
   readonly selectedItemTypes: Record<string, boolean>;
   readonly selectedGems: Record<string, boolean>;
+  /** Absent in filters saved before the sort control */
+  readonly sort?: ItemSortOrder;
 }
 
 const DEFAULT_PERSISTED_FILTERS: PersistedGemwordFilters = {
@@ -60,7 +64,8 @@ function isPersistedGemwordFilters(value: unknown): value is PersistedGemwordFil
     (candidate.socketRange === null || isSocketRange(candidate.socketRange)) &&
     (candidate.maxReqLevel === null || typeof candidate.maxReqLevel === 'number') &&
     isBooleanRecord(candidate.selectedItemTypes) &&
-    isBooleanRecord(candidate.selectedGems)
+    isBooleanRecord(candidate.selectedGems) &&
+    (candidate.sort === undefined || isItemSortOrder(candidate.sort))
   );
 }
 
@@ -85,6 +90,7 @@ const GEMWORD_FILTER_PARAM_KEYS = [
   FILTER_URL_PARAM_KEYS.MAXLVL,
   FILTER_URL_PARAM_KEYS.ITEMS,
   FILTER_URL_PARAM_KEYS.GEMS,
+  FILTER_URL_PARAM_KEYS.SORT,
 ];
 
 function hasGemwordFilterParams(params: URLSearchParams): boolean {
@@ -141,6 +147,8 @@ export function useUrlInitialize(): ExactNameFromUrl {
 
         dispatch(setAllItemTypes(decodeSelectionParam(itemTypes, urlItems)));
         dispatch(setAllGems(decodeSelectionParam(allGemNames, urlGems)));
+        // Omitted = the default order, so a shared link shows the sender's order
+        dispatch(setSort(parseItemSortParam(searchParams.get(FILTER_URL_PARAM_KEYS.SORT)) ?? RECIPE_DEFAULT_SORT));
 
         setSearchParams({}, { replace: true });
       } else if (firstMount) {
@@ -151,6 +159,7 @@ export function useUrlInitialize(): ExactNameFromUrl {
         dispatch(setMaxReqLevel(storedFilters.maxReqLevel));
         dispatch(setAllItemTypes(decodeSelectionParam(itemTypes, null, storedFilters.selectedItemTypes)));
         dispatch(setAllGems(decodeSelectionParam(allGemNames, null, storedFilters.selectedGems)));
+        dispatch(setSort(storedFilters.sort ?? RECIPE_DEFAULT_SORT));
       }
     },
   });

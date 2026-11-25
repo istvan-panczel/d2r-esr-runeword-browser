@@ -4,7 +4,9 @@ import type { RootState } from '@/core/store/store';
 import { NO_CATEGORIES_MARKER } from '@/core/constants/categoryFilter';
 import { createCategorySelectionSelectors, setCategoriesInSelection, toggleCategoryInSelection } from '@/core/store/categorySelection';
 import { BASE_TIERS, type BaseTier } from '@/features/game-data/constants/bases';
+import type { ItemSortOrder } from '@/core/utils/itemSort';
 import type { AcquisitionFilter } from '../utils/acquisition';
+import { HTM_DEFAULT_SORT } from '../utils/urlParams';
 
 /**
  * State for HTM unique items feature
@@ -21,6 +23,8 @@ interface HtmUniqueItemsState {
   readonly exactName: string | null;
   /** Base tiers to show (tiers.json); empty = all tiers, including items whose base has no tier */
   readonly tiers: readonly BaseTier[];
+  /** List order (the sort control) */
+  readonly sort: ItemSortOrder;
 }
 
 const initialState: HtmUniqueItemsState = {
@@ -30,6 +34,7 @@ const initialState: HtmUniqueItemsState = {
   acquisition: 'all',
   exactName: null,
   tiers: [],
+  sort: HTM_DEFAULT_SORT,
 };
 
 const htmUniqueItemsSlice = createSlice({
@@ -88,6 +93,9 @@ const htmUniqueItemsSlice = createSlice({
     setTiers(state, action: PayloadAction<readonly BaseTier[]>) {
       state.tiers = BASE_TIERS.filter((tier) => action.payload.includes(tier));
     },
+    setSort(state, action: PayloadAction<ItemSortOrder>) {
+      state.sort = action.payload;
+    },
   },
 });
 
@@ -103,6 +111,7 @@ export const {
   setAcquisition,
   toggleTier,
   setTiers,
+  setSort,
 } = htmUniqueItemsSlice.actions;
 export default htmUniqueItemsSlice.reducer;
 
@@ -122,3 +131,5 @@ export const { selectSelectedCategories, selectIsAllCategoriesSelected } = creat
 export const selectAcquisition = createSelector([selectHtmUniqueItemsState], (s) => s.acquisition);
 
 export const selectTiers = createSelector([selectHtmUniqueItemsState], (s) => s.tiers);
+
+export const selectSort = createSelector([selectHtmUniqueItemsState], (s) => s.sort);

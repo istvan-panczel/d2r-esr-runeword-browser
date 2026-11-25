@@ -6,6 +6,8 @@ import {
   buildShareUrl,
   appendExactNameParam,
 } from '@/core/utils/filterUrlParams';
+import { RECIPE_DEFAULT_SORT } from '@/core/store/itemTypeFilter';
+import { appendItemSortParam } from '@/core/utils/itemSort';
 import {
   selectSearchText,
   selectSocketRange,
@@ -13,6 +15,7 @@ import {
   selectSelectedItemTypes,
   selectSelectedGems,
   selectExactName,
+  selectSort,
 } from '../store/gemwordsSlice';
 
 /**
@@ -26,12 +29,14 @@ export function useShareUrl(): () => string {
   const selectedItemTypes = useSelector(selectSelectedItemTypes);
   const selectedGems = useSelector(selectSelectedGems);
   const exactName = useSelector(selectExactName);
+  const sort = useSelector(selectSort);
 
   return () => {
     const params = new URLSearchParams();
     appendCommonFilterParams(params, { searchText, socketRange, maxReqLevel, selectedItemTypes });
     appendSelectionParam(params, FILTER_URL_PARAM_KEYS.GEMS, selectedGems);
     appendExactNameParam(params, exactName);
+    appendItemSortParam(params, sort, RECIPE_DEFAULT_SORT);
     return buildShareUrl('gemwords', params);
   };
 }

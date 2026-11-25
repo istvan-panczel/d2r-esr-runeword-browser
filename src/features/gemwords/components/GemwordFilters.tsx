@@ -28,6 +28,7 @@ import {
   deselectAllGems,
   selectSelectedGems,
   selectSelectedItemTypes,
+  selectSort,
 } from '../store/gemwordsSlice';
 
 const FILTER_SELECTORS = { selectSearchText, selectSocketRange, selectMaxReqLevel, selectSelectedItemTypes };
@@ -48,6 +49,7 @@ export function GemwordFilters() {
   const maxReqLevel = useSelector(selectMaxReqLevel);
   const selectedGems = useSelector(selectSelectedGems);
   const selectedItemTypes = useSelector(selectSelectedItemTypes);
+  const sort = useSelector(selectSort);
   const gemGroups = useGemGroups();
   const itemTypes = useAvailableItemTypes();
   const getShareUrl = useShareUrl();
@@ -71,8 +73,9 @@ export function GemwordFilters() {
       maxReqLevel,
       selectedItemTypes,
       selectedGems,
+      sort,
     });
-  }, [maxReqLevel, searchText, selectedGems, selectedItemTypes, socketRange]);
+  }, [maxReqLevel, searchText, selectedGems, selectedItemTypes, socketRange, sort]);
 
   const allGemsSelected = Object.keys(selectedGems).length > 0 && Object.values(selectedGems).every(Boolean);
   const noGemsSelected = Object.keys(selectedGems).length > 0 && Object.values(selectedGems).every((value) => !value);

@@ -2,7 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useSelector } from 'react-redux';
 import { db } from '@/core/db';
 import type { MythicalUnique } from '@/core/db';
-import { selectSearchText, selectExactName, selectMaxReqLevel, selectSelectedCategories } from '../store';
+import { selectSearchText, selectExactName, selectMaxReqLevel, selectSelectedCategories, selectSort } from '../store';
+import { sortItems } from '@/core/utils/itemSort';
+import { MYTHICAL_DEFAULT_SORT } from '../utils/urlParams';
 import { matchesMaxReqLevel } from '../utils/filtering';
 import { applyExactNameFocus } from '@/core/utils/exactName';
 import { parseSearchTerms } from '@/core/utils/searchTerms';
@@ -17,6 +19,7 @@ export function useFilteredMythicalUniques(): readonly MythicalUnique[] | undefi
   const maxReqLevel = useSelector(selectMaxReqLevel);
   const selectedCategories = useSelector(selectSelectedCategories);
   const exactName = useSelector(selectExactName);
+  const sort = useSelector(selectSort);
 
   const allItems = useLiveQuery(() => db.mythicalUniques.toArray());
 
@@ -33,11 +36,13 @@ export function useFilteredMythicalUniques(): readonly MythicalUnique[] | undefi
       .filter((item) => matchesSearch(item, searchTerms))
   );
 
-  // Sort by name alphabetically
+  // The page's own order (the sort control's default): by name alphabetically
   filtered.sort((a, b) => a.name.localeCompare(b.name));
 
-  return filtered;
+  return sortItems(filtered, sort, MYTHICAL_DEFAULT_SORT, MYTHICAL_SORT_KEYS);
 }
+
+const MYTHICAL_SORT_KEYS = { level: (item: MythicalUnique) => item.reqLevel, name: (item: MythicalUnique) => item.name };
 
 function matchesSearch(item: MythicalUnique, searchTerms: readonly string[]): boolean {
   if (searchTerms.length === 0) return true;

@@ -5,11 +5,14 @@
  *   contain every term; the items whose own texts contain every term are highlighted.
  * - `maxlvl`: the whole set is wearable (its highest item required level ≤ the value).
  * - `pieces`: the number of items in the set; `cls`: a class code, or `any` for the sets any class can use.
+ * - `diff`: `normal` | `nightmare` | `hell` hides the hireling sets of the other difficulties (the other sets stay).
+ * - `sort`: `-level` or `name` (itemSort.ts); the default, `level`, is sortSets' order (by the highest required level).
  * - `?name=`: a set name or a set item name (that item is highlighted); the other filters are ignored.
  */
 import { ESR_DOCS_URL } from '@/core/navigation/navConfig';
 import { matchesExactName, parseExactNameParam } from '@/core/utils/exactName';
 import { FILTER_URL_PARAM_KEYS, MAX_REQ_LEVEL_RANGE, parseBoundedIntParam } from '@/core/utils/filterUrlParams';
+import { appendItemSortParam, parseItemSortParam, type ItemSortKeys, type ItemSortOrder } from '@/core/utils/itemSort';
 import { parseSearchTerms } from '@/core/utils/searchTerms';
 import { BASE_TIERS, type BaseTier } from '../constants/bases';
 import { GAME_DATA_URL_PARAM_KEYS } from '../constants/urlParams';
@@ -28,9 +31,19 @@ export interface SetsState {
   readonly pieces: number | null;
   /** Class code, ANY_CLASS (sets without a class), or null for every set */
   readonly cls: string | null;
+  /** Hireling set difficulty to keep (the other sets are not affected), or null for every difficulty */
+  readonly difficulty: SetDifficulty | null;
   /** Exact-name focus (`?name=`): a set or a set item */
   readonly name: string | null;
+  /** List order; SETS_DEFAULT_SORT is sortSets' order */
+  readonly sort: ItemSortOrder;
 }
+
+/** sortSets' order: the highest required level, ascending */
+export const SETS_DEFAULT_SORT: ItemSortOrder = 'level';
+
+/** A set's level for the sort control: its highest required level, the value the Max Req Level filter reads */
+export const SET_SORT_KEYS: ItemSortKeys<SetInfo> = { level: (set) => set.reqLevel.max, name: (set) => set.name };
 
 const KEYS = {
   SEARCH: FILTER_URL_PARAM_KEYS.SEARCH,
@@ -38,9 +51,18 @@ const KEYS = {
   NAME: FILTER_URL_PARAM_KEYS.NAME,
   PIECES: GAME_DATA_URL_PARAM_KEYS.PIECES,
   CLS: GAME_DATA_URL_PARAM_KEYS.CLS,
+  DIFF: GAME_DATA_URL_PARAM_KEYS.DIFF,
 } as const;
 
-export const EMPTY_SETS_STATE: SetsState = { search: '', maxLevel: null, pieces: null, cls: null, name: null };
+export const EMPTY_SETS_STATE: SetsState = {
+  search: '',
+  maxLevel: null,
+  pieces: null,
+  cls: null,
+  difficulty: null,
+  name: null,
+  sort: SETS_DEFAULT_SORT,
+};
 
 /** The item counts that occur, ascending */
 export function pieceOptions(sets: readonly Pick<SetInfo, 'items'>[]): number[] {
@@ -64,7 +86,9 @@ export function readSetsState(params: URLSearchParams, bundle: Pick<SetsBundle, 
     maxLevel: parseBoundedIntParam(params.get(KEYS.MAXLVL), MAX_REQ_LEVEL_RANGE),
     pieces: pieces !== null && pieceOptions(bundle.sets).includes(pieces) ? pieces : null,
     cls: known ? cls : null,
+    difficulty: parseDifficultyParam(params.get(KEYS.DIFF)),
     name: parseExactNameParam(params.get(KEYS.NAME)),
+    sort: parseItemSortParam(params.get(FILTER_URL_PARAM_KEYS.SORT)) ?? SETS_DEFAULT_SORT,
   };
 }
 
@@ -73,8 +97,10 @@ export function encodeSetsState(state: SetsState): URLSearchParams {
   if (state.name !== null) params.set(KEYS.NAME, state.name);
   if (state.cls !== null) params.set(KEYS.CLS, state.cls);
   if (state.pieces !== null) params.set(KEYS.PIECES, String(state.pieces));
+  if (state.difficulty !== null) params.set(KEYS.DIFF, state.difficulty.toLowerCase());
   if (state.maxLevel !== null) params.set(KEYS.MAXLVL, String(state.maxLevel));
   if (state.search.trim() !== '') params.set(KEYS.SEARCH, state.search.trim());
+  appendItemSortParam(params, state.sort, SETS_DEFAULT_SORT);
   return params;
 }
 
@@ -95,10 +121,20 @@ export function setItemTexts(item: SetItemInfo): string[] {
   return [item.name, item.baseName, item.category, ...item.lines, ...item.partial.flatMap((group) => group.lines)];
 }
 
-const DIFFICULTIES: Readonly<Partial<Record<string, string>>> = { N: 'Normal', NM: 'Nightmare', H: 'Hell' };
+/** The hireling set difficulties, in game order */
+export const SET_DIFFICULTIES = ['Normal', 'Nightmare', 'Hell'] as const;
+export type SetDifficulty = (typeof SET_DIFFICULTIES)[number];
+
+const DIFFICULTIES: Readonly<Partial<Record<string, SetDifficulty>>> = { N: 'Normal', NM: 'Nightmare', H: 'Hell' };
+
+/** The `diff` param (`normal`, `nightmare`, `hell`, any case); null when absent or unknown */
+function parseDifficultyParam(value: string | null): SetDifficulty | null {
+  const lower = value?.toLowerCase();
+  return SET_DIFFICULTIES.find((difficulty) => difficulty.toLowerCase() === lower) ?? null;
+}
 
 /** Difficulty of a hireling set from its sets.txt id suffix (`-N`, `-NM`, `-H`); null for the other sets */
-export function setDifficulty(set: Pick<SetInfo, 'id'>): string | null {
+export function setDifficulty(set: Pick<SetInfo, 'id'>): SetDifficulty | null {
   const suffix = /-(N|NM|H)$/.exec(set.id)?.[1];
   return suffix === undefined ? null : (DIFFICULTIES[suffix] ?? null);
 }
@@ -135,11 +171,18 @@ export function filterSets(sets: readonly SetInfo[], state: SetsState): SetView[
     if (state.maxLevel !== null && set.reqLevel.max > state.maxLevel) return [];
     if (state.pieces !== null && set.items.length !== state.pieces) return [];
     if (state.cls === ANY_CLASS ? set.classCode !== null : state.cls !== null && set.classCode !== state.cls) return [];
+    const difficulty = setDifficulty(set);
+    if (state.difficulty !== null && difficulty !== null && difficulty !== state.difficulty) return [];
     if (terms.length === 0) return [{ set, highlighted: NONE }];
     if (!matches(setTexts(set), terms)) return [];
     const items = set.items.flatMap((item, index) => (matches(setItemTexts(item), terms) ? [index] : []));
     return [{ set, highlighted: new Set(items) }];
   });
+}
+
+/** Whether the list has a hireling set (the difficulty pills are shown only then) */
+export function hasHirelingSets(views: readonly SetView[]): boolean {
+  return views.some((view) => setDifficulty(view.set) !== null);
 }
 
 // --- links --------------------------------------------------------------------------------------------------------
