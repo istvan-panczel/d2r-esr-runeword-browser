@@ -18,7 +18,7 @@ A new ESR character starts with a few unusual items. Put the **Starter Pack** in
 ::recipe-output[Adventurer's Pack]
 
 - :term[Noob's Odd Charm]: a charm with one socket. Fill the socket with whatever helps now; later it becomes a Veteran's Odd Charm ([[noobs-charm]]).
-- :term[Kill Ledger]: counts your kills and takes permanent bonuses. Keep it in your inventory at all times ([[kill-ledger]]).
+- :term[Kill Ledger]: counts your kills and takes permanent bonuses. Keep it in your charm inventory at all times ([[kill-ledger]]).
 
 The official cube page also lists a :term[Character Augmenter] in the pack. The 3.2.12 game files have no recipe, drop or starting item that gives it, so do not expect one.
 

@@ -3,17 +3,17 @@
   "esrVersion": "3.3.04",
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
-  "generatedAt": "2026-11-14T19:55:07.472Z",
+  "generatedAt": "2026-11-25T16:25:15.243Z",
   "files": {
     "guide": {
-      "hash": "835662c3388ffcbdf221fb92e016e9ada3be72a42a3bb6ff399b9ff52e39280a",
-      "bytes": 252815
+      "hash": "31fc09fe86885064f78ab20538329af588383240aba21a26e8b3c2d2c5c974de",
+      "bytes": 252821
     }
   },
   "counts": {
     "notes": 34,
     "drafts": 34,
-    "words": 9402,
+    "words": 9403,
     "dataBlocks": 67,
     "spineSteps": 5,
     "questions": 6,
