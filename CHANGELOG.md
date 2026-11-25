@@ -2,6 +2,77 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.74.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.73.1...v1.74.0) (2026-11-25)
+
+### Features
+
+* add a shared item sort helper and sort select ([6dbb3f3](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/6dbb3f38ff01ea298aa8aae63f1b40539154a64f))
+* **campaign-map:** list all map bosses with their official ability names ([9c3905a](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/9c3905a85f9434eee1811783d37f0de1bf999f03))
+* **campaign-map:** list the minions' official ability names on All map bosses ([eabe84b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/eabe84b4d1c41c60127c34743a3b095533fccbbd))
+* **campaign-map:** official size and location lines on special areas ([7d868bc](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7d868bc0e31f1ef5c6e90c726b0827ba88ed7e68))
+* **campaign-map:** ring every search match on the map while searching ([71ba629](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/71ba6298cffb6de8d32d39602c535398a20ff0b4))
+* **campaign-map:** uber variant notes in the all map bosses list ([a5134d4](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/a5134d4548cc021d46c95559fef4306a6f4bc663))
+* **enhance:** compare the Enhance data with the official pages ([7957938](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/795793858ed1b809b0b0039ba59091c677b03f0f))
+* **enhance:** merge repeated Vessel materials into one count ([5f30b3d](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5f30b3d3b6cf3a1e9cb1337688ece3fa99178014))
+* **enhance:** show the tinkering points of the Vessel transforms ([145ee47](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/145ee4779127d2bd026e4345b813d0cbf5d41c4d))
+* **game-data:** list the class crafts by slot on the Cube page ([d9a0ade](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/d9a0adebd71a69e8a8f65ab540dbd3ca0b27188b))
+* **game-data:** show the average damage on weapon base cards ([1ed4597](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1ed45971121ab03ef0b9453b1023645b911302de))
+* **nav:** link the official Data File Guide ([ea7c55f](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/ea7c55f9b1f7c2678e678a4ce670e1ec73495a63))
+* **runewords:** add the sort control to Runewords and Gemwords ([90ae6e6](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/90ae6e6de8c17cfab52c0ae65e93e047612a309c))
+* **search:** "Did you mean" names one typo away in the global search ([c818696](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c81869686a4816f4fd57a2c1f4f611ab5ee3cc0b))
+* **search:** fold accents in the global search ([51f08de](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/51f08de5bd925178ed15b6d03a1c82f20568806d))
+* **search:** Guide and Help groups in the global search ([11bda7c](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/11bda7c6c1e503c1ee86f7840918c2e5da97a149))
+* **search:** perk search on the Specializations page and a Perks group in the global search ([8a13f28](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8a13f289eaf9fc9299ecfe0dce15ac9034ea39a0))
+* **sets:** add the sort control to the Sets page ([ddf7603](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/ddf7603074bef98e3087426701c747d4e72d061c))
+* **sets:** filter the hireling sets by difficulty ([5110189](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5110189cf21134e58ebd98af84917212aefa11ca))
+* **sets:** say "Item level" on set pieces ([c4dd563](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c4dd5637d653b5d946af304f8954f25ae5db16e9))
+* **skills:** add an Oskills list view to the Item skills tab ([9896c0a](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/9896c0a3ca5244754f62401ee5f0e9f6866c978f))
+* **skills:** draw prerequisite lines behind the skill tree tiles ([3b45353](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/3b45353d24bc078875faa76c1307b914af3b09f7))
+* **skills:** keep synergy points across skills as one plan for the visit ([193b1b6](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/193b1b63649169e4384676abd02615c98af71e44))
+* **skills:** list anointments per item type in the Items tab ([82f7ecd](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/82f7ecd94bc8e56ba410b8f762bd9531027371b6))
+* **skills:** show whether a skill triggers "on Casting a Skill" procs ([3fd9e59](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/3fd9e5940a86e87ed9031cfcc297c6fcf1d42ffa))
+* **skills:** tag buffs that are weaker without hard points ([6c80cad](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/6c80cad1e4075ebe1b3ba77f623963b8de8ca1b1))
+* **socketables:** cube line on every rune a cube recipe makes ([c7d47b3](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c7d47b308fccd75674da60207a8076a66be74616))
+* **socketables:** show equal socket columns once ([483a343](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/483a343facf848dd03a3bdc94232c46057a9d137))
+* **socketables:** show the cube recipe on Kanji rune cards ([544e221](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/544e221ac8b1932414f50751377f9c95e230a56a))
+* **uniques:** add the sort control to Unique Items and Mythical Uniques ([13ab5ea](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/13ab5ea5b4634203b895c41cbdf52e28c768ec29))
+* **uniques:** move the base tier tag to the right side of unique cards and set piece rows ([ef2df3e](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/ef2df3e7b6a78653d8e7baf88cdbb6d17726c141))
+* **uniques:** show the item level on unique and mythical cards ([5ece99b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5ece99b35eea61370fc538016249e6024c524329))
+
+### Bug Fixes
+
+* **campaign-map:** draw the Naraku Level 2 to GFraizer's Dome link as one straight line ([4529185](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/452918578d15ff673f1cb0cd950c6bbcfab3b685))
+* **game-data:** call the map recycle ingredient an Endgame Map ([5a15512](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5a155124e9d588e8044a641825f25b0b7707e366))
+* **game-data:** give superunique-only areas their area level ([87e6803](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/87e68036ffa288454588eacde3eb686fccd97e8f))
+* **game-data:** match the affix type filter through the type tree ([a6d4a0b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/a6d4a0b0e22a3fed121223f2da70f067aadf8b51))
+* **materials:** name the map group Endgame Maps ([a597f15](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/a597f15fae6b2642fdfecbb748abf0637af37e16))
+
+### Documentation
+
+* a Key does nothing to locked gemwords, and a charge-cast check for the on-casting fact ([411eefa](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/411eefa126c3f33c3214c0009cb06046a9633f64))
+* **backlog:** record the search and skill ideas from the wiki overlay comparison ([e148357](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/e14835706895ed834c96aeb8031b29943c572078))
+* **backlog:** the official docs pages now exist in 12 more languages ([149468f](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/149468f8ad072b77ceb47250d20548526eecc5bd))
+* **enhance:** note why the Vessel transform group extras are not shown ([507b2ba](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/507b2ba6cce9a1a6d7821e751c2aef0de373932a))
+* **guide:** a Key does not unsocket random-bonus gemwords ([b21a020](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/b21a020a2495b523f4cc3b0eeefbef3524f0d044))
+* **guide:** keep the Kill Ledger in the charm inventory ([26a2cda](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/26a2cdadd1217060d6b073a5bb92f0a0fb2e2cb8))
+* **guide:** link the campaign map and the loot filter editor ([ef79bc8](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/ef79bc8df0d783c9fee06c84213c7e3890d4b47f))
+* **guide:** say plainly that Steady Pliers unsockets those gemwords ([4de3340](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4de3340136aeff11552d2264225a56e88bff151f))
+* **guide:** say which gemwords the Steady Pliers perk unsockets ([4fea754](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4fea754f0eaeb55faac838478fdb537b50ef24e9))
+* **help:** remove the in-game wiki ascendancies page question ([d6e12b5](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/d6e12b57d8d257502e44f2dbf2855efa0c5dacd2))
+
+### Styles
+
+* format two files left unformatted by the item sort work ([f57273e](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/f57273e1a419baf89ab982c09671aa8bab193430))
+
+### Chores
+
+* **deps:** update in-range dependencies past the 7-day cooldown ([076b107](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/076b107446b99bb274428e044aee4fc4de0bb3e4))
+* **esr-update:** cover the wiki follow-up round in the skill and review ([e173816](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/e173816ebf6babdf9c669366acebf6a1234e929a))
+
+### Tests
+
+* **esr-review:** fail the test suite on data the review self-check does not know ([4240741](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4240741b6b885ec8f4b86f6da361c8587f234c25))
+
 ## [1.73.1](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.73.0...v1.73.1) (2026-11-15)
 
 ### Bug Fixes
