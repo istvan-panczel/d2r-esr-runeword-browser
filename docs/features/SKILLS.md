@@ -877,6 +877,16 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     (Blizzard's two Orb of Winter bonuses) gets the stepper on its first line only (`synergyLineInputs`); then "Also
     affected by (not listed in the tooltip):" with the record's `unlistedSynergies`. **Max all** (checkbox in the
     heading row; every synergy input at its own cap, skills.txt `maxlvl`) and the builds pages' "Reset to build".
+    On `/skills` the points form one **plan** for the visit (owner 2026-11-25, from the in-game wiki overlay gap
+    analysis): hard points by skill id in the screen's state (`SkillsBrowser`, not the URL, not localStorage), so the
+    points typed for Fire Bolt on Fire Ball's card are there again on Fire Ball later and on every other skill that
+    reads Fire Bolt (Meteor, …). Leaving a skill (another tile, a skill link, Close, another class) saves its points
+    into the plan (`foldSynergyPlan`; an input at 0 drops out) and the next skill opens with its own inputs' points
+    from the plan (`planSynergyList`, clamped to each cap). Max all is a mode on top: it stays on across skills as
+    before, and unticking it returns to the plan's points. "Reset" (next to Max all while the plan or the URL has
+    points) clears the plan and Max all. The skill ids come from the calculator (`synergyInputs`), read in the event
+    handlers through `loadedSkillCalc()` (no load of its own; before the first card has loaded skillcalc.json nothing
+    can be typed).
   - **At level N**: one list in tooltip order (`level` and `fixed` blocks, synergy block left out, from
     `skillTable` at `valueTableLevels(level)`: the quick levels plus the selected level when it is not one of them). A
     line that changes between those levels shows its label with the current value (bold, blue) and the five quick-level
@@ -902,7 +912,10 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   `search`, and the calculator's `lvl` (skill level, omitted at 20), `clvl` (character level, omitted at 110) and `syn`
   (`max`, or the selected skill's synergy points in `synergyInputs` order, the listed synergies then the unlisted ones,
   joined with "." such as `syn=5.0.20`, trailing zeros cut, at most 40 entries of 0..99; omitted when none). The level and character level stay when another skill is picked (compare skills at the
-  same level); synergy points belong to one skill and are reset then, unless `syn=max`. A link with only `skill` opens
+  same level). `syn` carries only the selected skill's points (format unchanged, owner 2026-11-25): picking another
+  skill writes that skill's points from the synergy plan (see "Receives bonuses from" above), or keeps `syn=max`. A
+  link's `syn` applies to its skill and joins the plan when the reader moves on; the back button restores a URL's own
+  points for its skill. A link with only `skill` opens
   the skill's class and tab. "Copy Link" shares the view.
 - **Builds**: a build's Skills tab and the create / edit form reuse the card through `BuildSkillTrees`, which passes a
   `levels` config (`SkillLevelsConfig`: state, hard points, onChange, plus slots for its own level control, a note and

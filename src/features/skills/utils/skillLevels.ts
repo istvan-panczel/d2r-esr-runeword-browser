@@ -115,6 +115,29 @@ export function withSynergyPoints(inputs: readonly SynergyInput[], setting: Syne
 }
 
 /**
+ * The Skills page's synergy point plan: hard points by skill id, kept across skills for the visit (page state, not in
+ * the URL), so the points typed for Fire Bolt are there on every skill that reads Fire Bolt
+ */
+export type SynergyPlan = Readonly<Record<string, number>>;
+
+/**
+ * The plan with one skill's inputs set to what `setting` shows for them (an input at 0 leaves the plan); `'max'` is a
+ * mode, not points, and leaves the plan as it is
+ */
+export function foldSynergyPlan(plan: SynergyPlan, inputs: readonly SynergyInput[], setting: 'max' | readonly number[]): SynergyPlan {
+  if (setting === 'max') return plan;
+  const points = resolveSynergyPoints(inputs, setting);
+  const ids = new Set(inputs.map((input) => input.id));
+  return { ...Object.fromEntries(Object.entries(plan).filter(([id]) => !ids.has(id))), ...points };
+}
+
+/** A skill's positional synergy list (the `syn` param) from the plan, each value clamped to its input's cap */
+export function planSynergyList(plan: SynergyPlan, inputs: readonly SynergyInput[]): number[] {
+  const points = resolveSynergyPoints(inputs, plan);
+  return trimZeros(inputs.map((input) => points[input.id] ?? 0));
+}
+
+/**
  * The Values list's columns: the quick levels, plus the selected level when it is not one of them (its column gives
  * the current values and is not drawn as a quick level)
  */

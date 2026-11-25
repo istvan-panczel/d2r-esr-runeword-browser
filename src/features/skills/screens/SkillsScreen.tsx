@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { ExternalLink } from '@/components/ExternalLink';
@@ -10,6 +11,7 @@ import { EnhanceSearch, Pills } from '@/features/game-data/components/EnhancePar
 import { GameDataError } from '@/features/game-data/components/GameDataError';
 import { GameDataLoading } from '@/features/game-data/components/GameDataLoading';
 import type { SkillDetail } from '@/features/game-data/engine/schema';
+import { synergyInputs } from '@/features/game-data/engine/skillCalc';
 import { useGameData } from '@/features/game-data/hooks/useGameData';
 import { SkillClassTrees } from '../components/SkillClassTrees';
 import { SkillDetailCard } from '../components/SkillDetailCard';
@@ -18,6 +20,8 @@ import { SkillTile } from '../components/SkillTile';
 import { SkillTreesLayout } from '../components/SkillTreesLayout';
 import { useDetailScroll } from '../hooks/useDetailScroll';
 import { useMythicalNames } from '../hooks/useMythicalNames';
+import { loadedSkillCalc } from '../hooks/useSkillCalc';
+import { foldSynergyPlan, formatSynergyParam, planSynergyList, type SynergyInput, type SynergyPlan } from '../utils/skillLevels';
 import {
   buildSkillsView,
   classLessSkills,
@@ -72,27 +76,69 @@ function SkillsBrowser({ view }: { readonly view: SkillsView }) {
   const selected = state.skill === null ? undefined : view.byId.get(state.skill);
   const markOf = selectionMarks(view, state.skill);
   const { ref: detailRef, requestScroll } = useDetailScroll(state.skill);
-  // The level stays when the skill changes (compare skills at the same level); synergy points belong to one skill
-  const nextSynergy = state.synergy === 'max' ? 'max' : DEFAULT_LEVEL_STATE.synergy;
+  // The synergy point plan: points by skill id, kept across skills for the visit (the URL carries only the shown
+  // skill's points, which win over the plan: a shared link, the back button)
+  const [plan, setPlan] = useState<SynergyPlan>({});
+  // A skill's synergy inputs; undefined while no card has loaded the calculator (event handlers only, see loadedSkillCalc)
+  const inputsOf = (id: string | null): readonly SynergyInput[] | undefined => {
+    const index = loadedSkillCalc();
+    if (id === null || index === undefined) return undefined;
+    const record = index.record(id);
+    return record === undefined ? [] : synergyInputs(record, index);
+  };
+  /** Saves the shown skill's points into the plan; returns the new plan */
+  const savePlan = (): SynergyPlan => {
+    const inputs = inputsOf(state.skill);
+    const next = inputs === undefined ? plan : foldSynergyPlan(plan, inputs, state.synergy);
+    setPlan(next);
+    return next;
+  };
+  const planned = (id: string | null, from: SynergyPlan): readonly number[] => {
+    const inputs = inputsOf(id);
+    return inputs === undefined ? DEFAULT_LEVEL_STATE.synergy : planSynergyList(from, inputs);
+  };
+  // The level stays when the skill changes (compare skills at the same level); Max all stays on, else the next skill
+  // opens with its points from the plan
+  const leaveFor = (id: string | null) => {
+    const next = savePlan();
+    return state.synergy === 'max' ? 'max' : planned(id, next);
+  };
   const select = (id: string) => {
     const detail = view.byId.get(id);
     if (detail === undefined) return;
     requestScroll();
     commitSearch('');
-    update({ skill: id, view: detail.cls ?? ITEM_SKILLS, tab: detail.page ?? state.tab, search: '', synergy: nextSynergy });
+    update({ skill: id, view: detail.cls ?? ITEM_SKILLS, tab: detail.page ?? state.tab, search: '', synergy: leaveFor(id) });
   };
+  const hasPlan = Object.keys(plan).length > 0 || formatSynergyParam(state.synergy) !== null;
   const levels: SkillLevelsConfig = {
     state,
     onChange: (patch) => {
+      // Max all off (`null`) returns to the plan's points
+      const synergy = patch.synergy === undefined ? undefined : (patch.synergy ?? planned(state.skill, savePlan()));
+      if (patch.synergy === 'max') savePlan();
       update(
         {
           ...(patch.level === undefined ? {} : { level: patch.level }),
           ...(patch.charLevel === undefined ? {} : { charLevel: patch.charLevel }),
-          ...(patch.synergy === undefined ? {} : { synergy: patch.synergy ?? DEFAULT_LEVEL_STATE.synergy }),
+          ...(synergy === undefined ? {} : { synergy }),
         },
         true
       );
     },
+    synergyAction: hasPlan ? (
+      <button
+        type="button"
+        title="Every synergy back to 0 points, on every skill"
+        className="text-xs font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+        onClick={() => {
+          setPlan({});
+          update({ synergy: DEFAULT_LEVEL_STATE.synergy }, true);
+        }}
+      >
+        Reset
+      </button>
+    ) : undefined,
   };
 
   const cls = view.classes.find((entry) => entry.code === state.view);
@@ -113,7 +159,7 @@ function SkillsBrowser({ view }: { readonly view: SkillsView }) {
           mythicals={mythicals}
           onSelect={select}
           onClose={() => {
-            update({ skill: null, synergy: nextSynergy });
+            update({ skill: null, synergy: leaveFor(null) });
           }}
           levels={levels}
         />
@@ -158,7 +204,7 @@ function SkillsBrowser({ view }: { readonly view: SkillsView }) {
           options={classOptions}
           value={state.view}
           onChange={(value) => {
-            update({ view: value, skill: null, tab: 1, synergy: nextSynergy });
+            update({ view: value, skill: null, tab: 1, synergy: leaveFor(null) });
           }}
         />
       </FilterPanel>
