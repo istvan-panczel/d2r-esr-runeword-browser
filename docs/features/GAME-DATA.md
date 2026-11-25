@@ -1608,7 +1608,8 @@ A launcher-versions line under the header shows `modVersion`, D2RLoader, game ve
 loot-filter plugin DLL version, old → new; tables the generators read are marked "(read by the app)", and docs pages,
 launcher configs and other files the app follows get an `app [kind]: …` line naming what depends on them
 (`ESR_REFERENCES` in `scripts/lib/esrReferences.ts`: `hand-kept` = hand-written app data such as the map boss page
-figures, the mastery group rules, the cube section notes, the orb spots or the modifier prose; `generated`; `tested`;
+figures, the mastery group rules, the cube section notes, the orb spots, the modifier prose, the skill fact plugin
+rules or the community tools card of the bundled wiki overlay; `generated`; `tested`;
 `runtime`). `--out <file>` writes the text (or the JSON with `--json`).
 
 Exit codes: 0 (also when nothing changed), 1 (missing clone, bad `--to`, git failure), 2 (`--from` not available).

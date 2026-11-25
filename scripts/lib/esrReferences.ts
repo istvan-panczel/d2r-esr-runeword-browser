@@ -39,6 +39,9 @@ export interface EsrReference {
   follows: string;
 }
 
+/** Sully's ESR Wiki Overlay as ESR ships it (since 3.3); its data files sit in d2rloader/plugins/esr-wiki-overlay/ */
+export const ESR_WIKI_OVERLAY_DLL = 'd2rloader/plugins/d2rl-esr-wiki-overlay.dll';
+
 const MODIFIER_PROSE = 'the prose and hard-coded numbers in content/modifiers/modifiers.md and open-questions.md that quote it';
 
 export const ESR_REFERENCES: readonly EsrReference[] = [
@@ -47,7 +50,7 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
     path: 'docs/endgame_maps.htm',
     kind: 'hand-kept',
     follows:
-      'src/features/campaign-map/data/mapBosses.ts: the `page` reward figures and the fight / damage / uber notes (mapbosses.page compares the figures with the files)',
+      'src/features/campaign-map/data/mapBosses.ts: the `page` reward figures, the fight / damage / uber notes and the `abilities` names (with `minions`; two page typos fixed) of the All map bosses list (mapbosses.page compares the figures with the files)',
   },
   {
     path: MASTERY_PAGE_FILE,
@@ -64,7 +67,8 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
   {
     path: 'docs/Eastern Sun Resurrected Maps.html',
     kind: 'hand-kept',
-    follows: "src/features/campaign-map/data/areas.ts and links.ts: the notes and links sourced 'official'",
+    follows:
+      "src/features/campaign-map/data/areas.ts and links.ts: the notes and links sourced 'official' and the special areas' `place` size / location lines (the page's words, typos fixed); build/bundleAreas.ts SUPERUNIQUE_LEVELS (the superunique standing alone in a level: Pindleskin in Dimensional Gate 121; `areas:` warnings when it stops fitting the tables)",
   },
   {
     path: 'docs/ascendancies.htm',
@@ -86,12 +90,24 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
     kind: 'hand-kept',
     follows: 'content/modifiers/modifiers.md summon-stats: the fact line on passive_summ_mastery_total (303, op 1 on 486)',
   },
+  ...Object.values(SKILL_FACT_PLUGIN_FILES).map((path): EsrReference => ({
+    path,
+    kind: 'hand-kept',
+    follows:
+      'skilldetails.json facts (build/skillFacts.ts reads only the switches: `enabled`, cast-on-cast also `cast_trigger`). The rules are hand-coded there from the header comments (restrict 4, the weapons of weapon block, the casts that trigger "on Casting a Skill" procs: cast animation, not an aura, pays its cost) and quoted in docs/features/SKILLS.md "ESR\'s loader plugins": a reworded rule or a new key is a generator change for the owner',
+  })),
+  {
+    path: ESR_WIKI_OVERLAY_DLL,
+    kind: 'hand-kept',
+    follows:
+      "Sully's in-game ESR Wiki Overlay bundled with ESR (with d2rloader/plugins/esr-wiki-overlay/): the community tools card `wiki-overlay` (COMMUNITY_TOOLS in src/core/navigation/navConfig.ts). Report only: players get a newer in-game wiki; the card text is the owner's call",
+  },
   // Generated
   {
     path: SKILL_INFO_PAGE_FILE,
     kind: 'generated',
     follows:
-      'skilldetails.json infoPage / mercenaries (build/skillInfoPage.ts; NAME_ALIASES for renamed skills) and mercenaries.json (build/bundleMercenaries.ts, the Mercenaries table joined to hireling.txt)',
+      'skilldetails.json infoPage / infoPageOrder / mercenaries (build/skillInfoPage.ts; NAME_ALIASES for renamed skills) and mercenaries.json (build/bundleMercenaries.ts, the Mercenaries table joined to hireling.txt)',
   },
   {
     path: ITEM_NOTES_FILE,
@@ -141,12 +157,6 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
     kind: 'generated',
     follows: 'terrorzones.json (every slot of the schedule; schedule.test.ts holds dated in-game slots)',
   },
-  ...Object.values(SKILL_FACT_PLUGIN_FILES).map((path): EsrReference => ({
-    path,
-    kind: 'generated',
-    follows:
-      'skilldetails.json facts (build/skillFacts.ts: restrict 4, the weapons of weapon block, the casts that trigger "on Casting a Skill" procs); the Skills page "From the game files"',
-  })),
   ...Object.values(CHAR_SHEET_FILES).map((path): EsrReference => ({
     path,
     kind: 'generated',

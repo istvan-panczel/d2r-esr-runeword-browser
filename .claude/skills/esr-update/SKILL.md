@@ -74,23 +74,28 @@ Apply what the findings call for; reference.md says how for each kind. Do not co
    `npm run loot-filter:template` and bundle any new icon or sound it reports (icons shrunk to 128 px); the app loads
    his live file anyway, the copy is the fallback. The validation must not gain diagnostics.
 5. Official links (`net.links`, `net.docs-site`): fix moved or dead official URLs in `navConfig.ts`,
-   `guideHome.ts` and the guide's `docs:` links. Community tools are out of scope: only report them.
+   `guideHome.ts` and the guide's `docs:` links. Community tools are out of scope: only report them, including a
+   changed bundled wiki overlay (`refs.followed` lists `d2rloader/plugins/d2rl-esr-wiki-overlay.dll`: players get a
+   newer in-game wiki; reference.md "Applying edits").
 6. Campaign map (`src/features/campaign-map/campaignMapIntegrity.test.ts` failures, or new/renamed/removed areas in
    the release diff): place new areas in the act grids (`data/grids.ts`), update `data/names.ts`, curated links and facts
-   (`data/links.ts`, `data/areas.ts`) and the official Maps page notes; see docs/features/CAMPAIGN-MAP.md. Also check
-   the areas build warnings (`REMOVED_LEVELS`, `EXPECTED_ONE_WAY_VIS`, unknown LevelType, missing comment columns).
+   (`data/links.ts`, `data/areas.ts`) and the official Maps page notes and special areas' `place` size / location
+   lines (`data/areas.ts`); see docs/features/CAMPAIGN-MAP.md. Also check the areas build warnings (`REMOVED_LEVELS`,
+   `EXPECTED_ONE_WAY_VIS`, `SUPERUNIQUE_LEVELS`, unknown LevelType, missing comment columns).
    Map bosses: a new or renamed boss fails the integrity test (`data/mapBosses.ts`, keyed by monstats Id); when
-   `docs/endgame_maps.htm` changes, re-read it and update the fight notes and the `page` figures there (the panel and
-   `content/guide/notes/endgame-bosses.md` compare them with the files' rewards in areas.json `mapBosses`).
+   `docs/endgame_maps.htm` changes, re-read it and update the fight notes, the `abilities` names (and `minions`) and the
+   `page` figures there (the panel and `content/guide/notes/endgame-bosses.md` compare the figures with the files'
+   rewards in areas.json `mapBosses`).
 7. Ascendancy orb table (`src/features/ascendancies/data/orbLocations.ts`, hand-maintained, checked in game): when
    `orbLocations.test.ts` fails or the release diff touches the orbs (misc.txt u11–u15), their superuniques or those
    areas, propose the fix and ask the owner to re-check the spots in game; keep `content/guide/notes/ascendancies.md` in step.
-8. Hand-kept data (`refs.followed`, `mapbosses.page`, new `masteries:` / `areas:` / `crafting:` / `skillnotes:` warnings): official
-   pages and launcher configs the app keeps hand-written copies of (map boss page figures and fight notes, weapon
-   mastery group rules, cube section notes, modifier prose) changed, or the files moved away from them. Edit the data
-   files and `content/`; propose generator constants (`GROUP_RULES`, `HIDDEN_MOD_LABELS`, `CUBE_SECTIONS`,
-   `FAMILY_NOTES`, `NAME_ALIASES`, `NAME_OVERRIDES`). Upstream data bugs and page-vs-files differences become questions
-   for the mod author (reference.md "Hand-kept data").
+8. Hand-kept data (`refs.followed`, `mapbosses.page`, a new `pageDiffs` entry, new `masteries:` / `areas:` /
+   `crafting:` / `enhance:` / `skillnotes:` warnings): official pages and launcher configs the app keeps hand-written
+   copies of (map boss page figures, fight notes and ability names, special area lines, weapon mastery group rules,
+   cube section notes, skill fact plugin rules, modifier prose) changed, or the files moved away from them. Edit the
+   data files and `content/`; propose generator constants (`GROUP_RULES`, `HIDDEN_MOD_LABELS`, `CUBE_SECTIONS`,
+   `FAMILY_NOTES`, `TYPE_NAMES`, `NAME_ALIASES`, `NAME_OVERRIDES`, `SUPERUNIQUE_LEVELS`). Upstream data bugs and
+   page-vs-files differences become questions for the mod author (reference.md "Hand-kept data").
 9. Do **not** apply without asking: a `LOOT_FILTER_PLUGIN_VERSION` bump, generator or app code changes, skill edits.
 
 Then `npx prettier --write` on the touched files, `npm run guide:generate`, `npm run guide:check` and `npm run test`;

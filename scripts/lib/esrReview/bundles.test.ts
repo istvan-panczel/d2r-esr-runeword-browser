@@ -84,6 +84,12 @@ describe('bundle entry diff', () => {
     expect(check.details.at(-1)).toBe('… +10 more');
   });
 
+  it("lists the skill information page's added and removed skills (infoPageOrder)", () => {
+    const diff = diffBundle('skilldetails.json', { infoPageOrder: ['a', 'b'] }, { infoPageOrder: ['b', 'c'] });
+    expect(diff.unknownSections).toEqual([]);
+    expect(diff.sections.find((section) => section.section === 'infoPageOrder')).toMatchObject({ added: ['"c"'], removed: ['"a"'] });
+  });
+
   it('keys sanctification outcomes by roll and labels them with their lines', () => {
     const outcome = (roll: number, lines: string[]) => ({ roll, mods: [], lines });
     const diff = diffBundle(

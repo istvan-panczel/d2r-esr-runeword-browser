@@ -37,6 +37,10 @@ export const KNOWN_COUNT_PREFIXES: readonly string[] = [
   'skillCalc',
   // skillNotes, skillNotesAuto*, skillNotesCurated, skillNotesSkills, skillNoteQuestions (tooltip vs game files)
   'skillNote',
+  // skillFactsCastOnCast, skillFactsCastOnCastAura: the "on Casting a Skill" fact (cast-on-cast.toml)
+  'skillFact',
+  // skillQuestions, skillQuestionsQuestionOnly, skillQuestionsHiddenLines: skillquestions.json (the Help page)
+  'skillQuestion',
   // skillComboBonuses: the "20/20 combo" lines of skilldesc.txt on the skill cards
   'skillCombo',
   'skillIcons',
