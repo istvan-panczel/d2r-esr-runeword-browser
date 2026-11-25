@@ -104,6 +104,8 @@ export const ACT_GRIDS: readonly ActGrid[] = [
       { label: 'Worldstone Keep', from: [2.55, -0.4], to: [6.45, 0.55] },
       { label: 'Naraku depths', from: [4.55, 1.55], to: [6.45, 7.85] },
     ],
-    routes: { '118-115': 'straight-first', '109-121': 'straight-first' },
+    // 214-119 (Naraku Level 2 to GFraizer's Dome) as one straight line: the default route started along the Level 2 to
+    // Ball Park line and looked like a branch off it
+    routes: { '118-115': 'straight-first', '109-121': 'straight-first', '214-119': 'direct' },
   },
 ];
