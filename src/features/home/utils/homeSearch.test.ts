@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { areaSearchNames, homeResultHref, rankNames, runewordsSearchHref, searchHome, skillSearchNames } from './homeSearch';
+import {
+  areaSearchNames,
+  didYouMean,
+  guideSearchNames,
+  helpSearchNames,
+  homeResultHref,
+  oneTypoApart,
+  perkSearchNames,
+  rankNames,
+  runewordsSearchHref,
+  searchHome,
+  skillSearchNames,
+} from './homeSearch';
 
 describe('rankNames', () => {
   const names = ['Black Enigma', 'Enigma', 'Enigmatic Ring', 'Stenigma', 'Oath', 'Mosaic'];
@@ -23,8 +35,79 @@ describe('rankNames', () => {
     expect(rankNames(['Call to Arms'], '  call   to ')).toEqual(['Call to Arms']);
   });
 
+  it('folds accents on both sides (fuma finds Fūma Shuriken)', () => {
+    expect(rankNames(['Fūma Shuriken', 'Fume'], 'fuma')).toEqual(['Fūma Shuriken']);
+    expect(rankNames(['Fuma Shuriken'], 'FŪMA')).toEqual(['Fuma Shuriken']);
+    expect(rankNames(['Crème Brûlée'], 'creme brul')).toEqual(['Crème Brûlée']);
+  });
+
   it('treats regex characters in the query literally', () => {
     expect(rankNames(['A (b)', 'Ab'], '(b')).toEqual(['A (b)']);
+  });
+});
+
+describe('oneTypoApart', () => {
+  it('accepts one replaced, missing or extra letter, or two neighbouring letters swapped', () => {
+    expect(oneTypoApart('enigme', 'enigma')).toBe(true);
+    expect(oneTypoApart('enigm', 'enigma')).toBe(true);
+    expect(oneTypoApart('enigmaa', 'enigma')).toBe(true);
+    expect(oneTypoApart('xenigma', 'enigma')).toBe(true);
+    expect(oneTypoApart('enigam', 'enigma')).toBe(true);
+    expect(oneTypoApart('nwigma', 'enigma')).toBe(false);
+    expect(oneTypoApart('griffons', 'griffon')).toBe(true);
+  });
+
+  it('rejects equal words and anything two typos away', () => {
+    expect(oneTypoApart('enigma', 'enigma')).toBe(false);
+    expect(oneTypoApart('engiam', 'enigma')).toBe(false);
+    expect(oneTypoApart('enig', 'enigma')).toBe(false);
+    expect(oneTypoApart('eingam', 'enigma')).toBe(false);
+    expect(oneTypoApart('', 'a')).toBe(true);
+  });
+});
+
+describe('didYouMean', () => {
+  const sources = {
+    runewords: ['Enigma', 'Black Enigma', 'Spirit'],
+    uniques: ["Griffon's Eye", 'Shirt of Spirits'],
+    bases: ['Shirt'],
+    guide: [{ name: 'Enigma and friends', id: 'x' }],
+  };
+  const suggest = (query: string) => {
+    const groups = searchHome(query, sources);
+    return didYouMean(query, sources, groups).map((s) => `${s.label}: ${s.name} ${s.href}`);
+  };
+
+  it('lists names with a word one typo away, in category order, below no or few hits', () => {
+    expect(suggest('enigam')).toEqual([
+      'Runewords: Black Enigma /runewords?name=Black%20Enigma',
+      'Runewords: Enigma /runewords?name=Enigma',
+    ]);
+    expect(suggest('griffons')).toEqual(["Uniques: Griffon's Eye /uniques?name=Griffon's%20Eye"]);
+    // "spirt" is one typo from "spirit" and from "shirt"; no ranking beyond the category order
+    expect(suggest('spirt')).toEqual([
+      'Runewords: Spirit /runewords?name=Spirit',
+      'Uniques: Shirt of Spirits /uniques?name=Shirt%20of%20Spirits',
+      'Bases: Shirt /bases?search=%22Shirt%22',
+    ]);
+  });
+
+  it('leaves out the normal hits, guide and help titles, and runs only below 3 hits', () => {
+    // "spirit" finds Spirit and Shirt of Spirits; "spirits" (one typo from "spirit") is a word of a hit
+    expect(suggest('spirit')).toEqual([]);
+    const many = { runewords: ['Shirt A', 'Shirt B', 'Shirt C'], bases: ['Shirts'] };
+    expect(didYouMean('shirt', many, searchHome('shirt', many))).toEqual([]);
+  });
+
+  it('needs a single word of 5 or more letters', () => {
+    expect(suggest('enigm a')).toEqual([]);
+    expect(suggest('spit')).toEqual([]);
+    expect(suggest('enig4')).toEqual([]);
+  });
+
+  it('folds accents like the normal search', () => {
+    const groups = searchHome('fumma', { bases: ['Fūma Shuriken'] });
+    expect(didYouMean('fumma', { bases: ['Fūma Shuriken'] }, groups).map((s) => s.name)).toEqual(['Fūma Shuriken']);
   });
 });
 
@@ -121,6 +204,56 @@ describe('skillSearchNames', () => {
     ]);
     const [group] = searchHome('amplify', { skills: names });
     expect(group?.results.map((r) => r.href)).toEqual(['/skills?skill=Amplify%20Damage', '/skills?skill=Amplify%20Damage%20Aura']);
+  });
+});
+
+describe('perkSearchNames', () => {
+  it('lists every perk title under Perks, after Skills, opening the Specializations page on that perk', () => {
+    const names = perkSearchNames([
+      { slug: 'alchemist', perks: [{ slug: 'hidden-elixirs', title: 'Hidden Elixirs' }] },
+      { slug: 'archaeologist', perks: [{ slug: 'looters-rush', title: 'Looter’s Rush' }] },
+    ]);
+    expect(names).toEqual([
+      { name: 'Hidden Elixirs', id: 'alchemist/hidden-elixirs' },
+      { name: 'Looter’s Rush', id: 'archaeologist/looters-rush' },
+    ]);
+    const groups = searchHome("looter's", { perks: names, skills: [{ name: "Looter's Bane", id: 'x' }] });
+    expect(groups.map((g) => g.label)).toEqual(['Skills', 'Perks']);
+    expect(groups[1]?.results).toEqual([{ name: 'Looter’s Rush', href: '/specializations?tree=archaeologist&perk=looters-rush' }]);
+  });
+});
+
+describe('guide and help names', () => {
+  it('lists guide note titles under Guide, opening the note', () => {
+    const names = guideSearchNames([
+      { slug: 'specializations', title: 'Specializations' },
+      { slug: 'terror-zones', title: 'Terror Zones' },
+    ]);
+    const groups = searchHome('terror', { guide: names, areas: ['Terror Keep'] });
+    expect(groups.map((g) => g.label)).toEqual(['Areas', 'Guide']);
+    expect(groups[1]?.results).toEqual([{ name: 'Terror Zones', href: '/guide/terror-zones' }]);
+  });
+
+  it('lists Help card titles under Help, last, opening the tab with the card as the hash', () => {
+    const entry = (id: string, title: string) => ({ id, title, status: 'open' as const, fields: [], details: [], searchText: '' });
+    const names = helpSearchNames([
+      [
+        'skills',
+        {
+          intro: [],
+          groups: [{ title: 'G', intro: [], entries: [entry('own-class-cap', 'Item skill of your own class: capped at +3?')] }],
+        },
+      ],
+      ['mechanics', { intro: [], groups: [{ title: 'Q', intro: [], entries: [entry('mechanics-4', 'Crushing Blow on bosses')] }] }],
+    ]);
+    expect(names).toEqual([
+      { name: 'Item skill of your own class: capped at +3?', id: 'skills#own-class-cap' },
+      { name: 'Crushing Blow on bosses', id: 'mechanics#mechanics-4' },
+    ]);
+    const groups = searchHome('class', { help: names, guide: [{ name: 'Classes', id: 'classes' }] });
+    expect(groups.map((g) => g.category)).toEqual(['guide', 'help']);
+    expect(groups[1]?.results).toEqual([{ name: 'Item skill of your own class: capped at +3?', href: '/help#own-class-cap' }]);
+    expect(homeResultHref('help', { name: 'x', id: 'mechanics#mechanics-4' })).toBe('/help?tab=mechanics#mechanics-4');
   });
 });
 

@@ -36,7 +36,7 @@ share a pathless layout route (see [Nested sections](#nested-sections)).
 | `/loot-filters`                         | LootFilterLayout        | Loot filter frame: an "Under development" notice above every loot-filter page, then the child route                                                                                               |                                                                                                        |
 | `/loot-filters` (index)                 | LootFilterLibraryScreen | Loot filter library: new, upload, Sully's QoL filter template, download (.json or .zip)                                                                                                           |                                                                                                        |
 | `/loot-filters/:id`                     | LootFilterEditorScreen  | Loot filter editor; unknown id shows "Filter not found"                                                                                                                                           | `tab=rules\|styles\|settings\|json\|test`                                                              |
-| `/specializations`                      | SpecializationsScreen   | The 4 ESR 3.3 perk trees, how to unlock and respec, `?tree=&perk=` deep links ([SPECIALIZATIONS](../features/SPECIALIZATIONS.md))                                                                 | `tree`, `perk`                                                                                         |
+| `/specializations`                      | SpecializationsScreen   | The 4 ESR 3.3 perk trees, how to unlock and respec, perk search, `?tree=&perk=` deep links ([SPECIALIZATIONS](../features/SPECIALIZATIONS.md))                                                    | `tree`, `perk`, `search` (kept in the URL)                                                             |
 | `/weapon-masteries`                     | WeaponMasteriesScreen   | What each weapon mastery does, by class weapon, with recipe and removal, `?cls=&mastery=` deep links ([WEAPON-MASTERIES](../features/WEAPON-MASTERIES.md))                                        | `cls`, `mastery`                                                                                       |
 | `/mercenaries`                          | MercenariesScreen       | Every hireling: act, gold, skill levels and stats at each level band, cards or a comparison table ([MERCENARIES](../features/MERCENARIES.md))                                                     | `hireling`, `type`, `difficulty`, `view`                                                               |
 | `/kill-ledger`                          | KillLedgerScreen        | Every Kill Ledger bonus and how each unlocks: kill and boss tables, reference only ([KILL-LEDGER](../features/KILL-LEDGER.md))                                                                    |
@@ -105,16 +105,28 @@ of the bundles, unrelated to these URLs.
    manifest (`useManifest`) and "Docs data: ESR … (site updated …)" from Dexie metadata (`esrVersion`,
    `docsLastModified`, via `useDocsDataLine`), each left out until it is known.
 2. **Search** (`HomeSearch`): one cmdk input with an inline results list grouped Runewords / Gemwords / Uniques /
-   Mythicals / Sets / Set items / Bases / Skills / Materials / Areas / Cube recipes, max 6 each (`searchHome` /
-   `rankNames` in `utils/homeSearch.ts`: case-insensitive substring over `normaliseItemName`, ranked exact, prefix, word
-   prefix, substring, then alphabetical; duplicates collapse). Nothing loads before the first keystroke; then the Dexie
+   Mythicals / Sets / Set items / Bases / Skills / Perks / Modifiers / Materials / Areas / Cube recipes / Guide / Help, max 6 each (`searchHome` /
+   `rankNames` in `utils/homeSearch.ts`: case-insensitive substring over `searchKey`, which is `normaliseItemName` with
+   the accents folded (NFD, combining marks dropped: `fuma` finds "Fūma Shuriken"; `normaliseItemName` itself keeps
+   them, it also keys `?name=` links and stored names), ranked exact, prefix, word prefix, substring, then alphabetical;
+   duplicates collapse). The page-level search boxes do not fold accents. **Did you mean** (`didYouMean`, below the
+   groups): only when the groups hold fewer than 3 names together and the query is a single word of 5 or more letters,
+   the names with a word exactly one typo away from it (`oneTypoApart`: one letter replaced, missing or extra, or two
+   neighbouring letters swapped; no library, no letters-in-order pass, no two-typo mode), e.g. `enigam` → Enigma,
+   `teleprot` → Teleport. Guide and Help titles are left out (sentences, not names), so are the normal hits. Category
+   order, then alphabetical, at most 6; each row shows its group label and opens the page like a normal hit. Enter's
+   default row does not change (a guess is never picked for you). Nothing loads before the first keystroke; then the Dexie
    name indexes (only once the startup sync has initialized; before that the list says "Runeword and unique data is
    still loading…") and, via `loadGameDataFile` (`useBundleNames`, each file settles on its own), `bases.json`,
    `sets.json`, `skilldetails.json` (skill names, class and item skills; same-named variants get the Skills page's
-   suffix, "Amplify Damage (Aura)"), `materials.json` (item names, plus its `families` labels for Cube recipes, so
-   `cube.json` is not fetched) and `areas.json`. A result opens its page focused on it (`homeResultHref`):
+   suffix, "Amplify Damage (Aura)"), `specializations.json` (perk titles), `materials.json` (item names, plus its `families` labels for Cube recipes, so
+   `cube.json` is not fetched) and `areas.json`, plus the guide page's `guide.json` (`loadGuide`, note titles) and the Help
+   page's own content chunk (`src/features/help/content.ts` and `mechanicsContent.ts`, imported on demand: the card titles
+   of the hand-written tabs and of Mechanics; the generated Skill text tab and hidden-lines list are left out, their
+   titles are skill names and they need the skill bundles). A result opens its page focused on it (`homeResultHref`):
    `?name=<exact name>` on the item list pages, Sets and Materials; Skills `/skills?skill=<id>` (the page picks the class
-   and tab); Cube `/cube-recipes?family=<id>`; Areas open the Campaign Map on the area (`/campaign-map?area=<levels.txt Id>`, its
+   and tab); Perks `/specializations?tree=<tree slug>&perk=<perk slug>`; Guide
+   `/guide/<slug>`; Help `/help?tab=<tab>#<card id>` (the Help page scrolls to the card of the hash); Cube `/cube-recipes?family=<id>`; Areas open the Campaign Map on the area (`/campaign-map?area=<levels.txt Id>`, its
    panel links the Area Levels page row); Bases have no exact-name focus, so `?search="<name>"`. The
    first row, selected by default, is "Search runewords for “…”", so Enter without picking a result goes to
    `/runewords?search=<query>`. The data and the rows (`useHomeSearch`, `HomeSearchRows`) are shared with the
@@ -288,7 +300,7 @@ the input and the results. It searches what the [home page search](#home-page) s
   A failed import closes the request and shows a toast (search could not load, reload the page); the next open tries again. The import
   is by hand, not `React.lazy`, which caches a rejected load and would fail every later open; nothing reaches the root error screen.
 - **Results**: Pages first (`searchPages` in `utils/pageSearch.ts`: `rankNames` over the labels of `getNavEntries`, so Builds
-  stays hidden without Supabase, then over the items' `keywords` (shown with the page's label: "open questions" finds Help with the app), then the pages of the menu groups whose label matches, up to the same limit of 6; the row shows its menu group), then the home search's groups, then "Search runewords for “…”" last.
+  stays hidden without Supabase, then over the items' `keywords` (shown with the page's label: "open questions" finds Help with the app), then the pages of the menu groups whose label matches, up to the same limit of 6; the row shows its menu group), then the home search's groups and its "Did you mean" names, then "Search runewords for “…”" last.
   Data and rows are the home page's: `useHomeSearch` (nothing loads before the first keystroke, each game-data file settles on its
   own, the "still loading" note before the startup sync has initialized) and `HomeSearchResults` / `SearchRunewordsRow` / `HomeSearchRow`
   (`src/features/home/`). Results are computed synchronously from the current query and the names loaded so far, so a slow earlier query cannot

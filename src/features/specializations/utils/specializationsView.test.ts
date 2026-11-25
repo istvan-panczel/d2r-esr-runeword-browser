@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { SpecializationPerk, SpecializationRules, SpecializationsBundle } from '@/features/game-data/engine/schema';
-import { percentText, readSpecializationsState, specializationsParams, tokenPointsByLevel } from './specializationsView';
+import {
+  perkMatchCounts,
+  perkMatchesSearch,
+  percentText,
+  readSpecializationsState,
+  specializationsParams,
+  tokenPointsByLevel,
+} from './specializationsView';
 
 const perk = (slug: string, row = 1): SpecializationPerk => ({
   slug,
@@ -60,6 +67,40 @@ describe('readSpecializationsState', () => {
   it('writes the same URL format back', () => {
     expect(specializationsParams('alchemist', 'hidden-elixirs').toString()).toBe('tree=alchemist&perk=hidden-elixirs');
     expect(specializationsParams('jeweler').toString()).toBe('tree=jeweler');
+    expect(specializationsParams('jeweler', null, 'gem drop').toString()).toBe('tree=jeweler&search=gem+drop');
+    expect(specializationsParams('jeweler', 'my-precious', '  ').toString()).toBe('tree=jeweler&perk=my-precious');
+  });
+});
+
+describe('perk search', () => {
+  const looter = { title: 'Looter’s Rush', description: 'Increases movement speed by 10% after picking up an item.' };
+
+  it('matches every word or "quoted phrase" in the title or description, case-insensitive', () => {
+    expect(perkMatchesSearch(looter, 'RUSH')).toBe(true);
+    expect(perkMatchesSearch(looter, 'movement item')).toBe(true);
+    expect(perkMatchesSearch(looter, '"movement speed"')).toBe(true);
+    expect(perkMatchesSearch(looter, '"speed movement"')).toBe(false);
+    expect(perkMatchesSearch(looter, 'movement potion')).toBe(false);
+  });
+
+  it("unifies apostrophes (looter's finds Looter’s Rush) and matches everything when blank", () => {
+    expect(perkMatchesSearch(looter, "looter's")).toBe(true);
+    expect(perkMatchesSearch(looter, '   ')).toBe(true);
+  });
+
+  it('counts the matches per tree, null while the search is blank', () => {
+    const trees = [
+      { ...BUNDLE.trees[0], perks: [{ ...perk('a'), description: 'potion effect' }, perk('b')] },
+      {
+        ...BUNDLE.trees[1],
+        perks: [
+          { ...perk('c'), description: 'more potion drops' },
+          { ...perk('d'), description: 'potion' },
+        ],
+      },
+    ];
+    expect(perkMatchCounts(trees, 'potion')).toEqual({ alchemist: 1, jeweler: 2 });
+    expect(perkMatchCounts(trees, '')).toBeNull();
   });
 });
 
