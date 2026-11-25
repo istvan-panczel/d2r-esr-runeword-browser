@@ -106,8 +106,10 @@ of the bundles, unrelated to these URLs.
    `docsLastModified`, via `useDocsDataLine`), each left out until it is known.
 2. **Search** (`HomeSearch`): one cmdk input with an inline results list grouped Runewords / Gemwords / Uniques /
    Mythicals / Sets / Set items / Bases / Skills / Perks / Modifiers / Materials / Areas / Cube recipes / Guide / Help, max 6 each (`searchHome` /
-   `rankNames` in `utils/homeSearch.ts`: case-insensitive substring over `normaliseItemName`, ranked exact, prefix, word
-   prefix, substring, then alphabetical; duplicates collapse). Nothing loads before the first keystroke; then the Dexie
+   `rankNames` in `utils/homeSearch.ts`: case-insensitive substring over `searchKey`, which is `normaliseItemName` with
+   the accents folded (NFD, combining marks dropped: `fuma` finds "Fūma Shuriken"; `normaliseItemName` itself keeps
+   them, it also keys `?name=` links and stored names), ranked exact, prefix, word prefix, substring, then alphabetical;
+   duplicates collapse). The page-level search boxes do not fold accents. Nothing loads before the first keystroke; then the Dexie
    name indexes (only once the startup sync has initialized; before that the list says "Runeword and unique data is
    still loading…") and, via `loadGameDataFile` (`useBundleNames`, each file settles on its own), `bases.json`,
    `sets.json`, `skilldetails.json` (skill names, class and item skills; same-named variants get the Skills page's

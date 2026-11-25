@@ -100,17 +100,27 @@ function matchRank(name: string, query: string): number | null {
 }
 
 /**
- * Names containing `query` (case-insensitive, quotes/dashes/whitespace unified), best first: exact, prefix, word prefix,
- * substring; ties alphabetical. Duplicate names (runeword variants, same-named items) collapse to one entry.
+ * The form names and queries are compared in: `normaliseItemName` (case, quotes, dashes, whitespace) with the accents
+ * folded too (NFD, combining marks dropped), so `fuma` finds "Fūma Shuriken". Only for matching: `normaliseItemName`
+ * itself also keys stored names and `?name=` links, so it keeps its accents.
+ */
+export function searchKey(text: string): string {
+  return normaliseItemName(text).normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+/**
+ * Names containing `query` (case-insensitive, accents folded, quotes/dashes/whitespace unified; `searchKey`), best first:
+ * exact, prefix, word prefix, substring; ties alphabetical. Duplicate names (runeword variants, same-named items) collapse
+ * to one entry.
  */
 export function rankNames<T extends HomeSearchName>(names: readonly T[], query: string, limit = HOME_SEARCH_GROUP_LIMIT): T[] {
-  const needle = normaliseItemName(query);
+  const needle = searchKey(query);
   if (needle === '') return [];
   const seen = new Set<string>();
   const ranked: { entry: T; name: string; rank: number }[] = [];
   for (const entry of names) {
     const name = nameOf(entry);
-    const normalised = normaliseItemName(name);
+    const normalised = searchKey(name);
     if (normalised === '' || seen.has(normalised)) continue;
     const rank = matchRank(normalised, needle);
     if (rank === null) continue;

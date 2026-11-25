@@ -33,6 +33,12 @@ describe('rankNames', () => {
     expect(rankNames(['Call to Arms'], '  call   to ')).toEqual(['Call to Arms']);
   });
 
+  it('folds accents on both sides (fuma finds Fūma Shuriken)', () => {
+    expect(rankNames(['Fūma Shuriken', 'Fume'], 'fuma')).toEqual(['Fūma Shuriken']);
+    expect(rankNames(['Fuma Shuriken'], 'FŪMA')).toEqual(['Fuma Shuriken']);
+    expect(rankNames(['Crème Brûlée'], 'creme brul')).toEqual(['Crème Brûlée']);
+  });
+
   it('treats regex characters in the query literally', () => {
     expect(rankNames(['A (b)', 'Ab'], '(b')).toEqual(['A (b)']);
   });
