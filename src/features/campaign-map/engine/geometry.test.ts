@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOT_R, placeLabel, route, segmentHitsBox, viaLabelPoint } from './geometry';
+import { DOT_R, placeLabel, route, segmentHitsBox, segmentsOverlap, viaLabelPoint } from './geometry';
 
 describe('route', () => {
   it('draws aligned and exactly diagonal pairs as one segment', () => {
@@ -21,6 +21,82 @@ describe('route', () => {
       { x: 88, y: 88 },
       { x: 124, y: 88 },
     ]);
+  });
+});
+
+describe('route direct', () => {
+  it('draws one straight segment at any angle', () => {
+    const a = { x: 0, y: 88 };
+    const b = { x: 124, y: 0 };
+    expect(route(a, b)).toHaveLength(3);
+    expect(route(a, b, 'direct')).toEqual([a, b]);
+  });
+});
+
+describe('segmentsOverlap', () => {
+  const line = [
+    { x: 0, y: 0 },
+    { x: 124, y: 0 },
+  ] as const;
+
+  it('finds a segment drawn along part of another one', () => {
+    expect(
+      segmentsOverlap(line, [
+        { x: 0, y: 0 },
+        { x: 36, y: 0 },
+      ])
+    ).toBe(true);
+    expect(
+      segmentsOverlap(line, [
+        { x: 100, y: 0 },
+        { x: 40, y: 0 },
+      ])
+    ).toBe(true);
+    expect(
+      segmentsOverlap(
+        [
+          { x: 0, y: 0 },
+          { x: 50, y: 50 },
+        ],
+        [
+          { x: 20, y: 20 },
+          { x: 80, y: 80 },
+        ]
+      )
+    ).toBe(true);
+  });
+
+  it('ignores segments that only touch, cross, run parallel or continue the line', () => {
+    expect(
+      segmentsOverlap(line, [
+        { x: 124, y: 0 },
+        { x: 248, y: 0 },
+      ])
+    ).toBe(false);
+    expect(
+      segmentsOverlap(line, [
+        { x: 62, y: -40 },
+        { x: 62, y: 40 },
+      ])
+    ).toBe(false);
+    expect(
+      segmentsOverlap(line, [
+        { x: 0, y: 10 },
+        { x: 124, y: 10 },
+      ])
+    ).toBe(false);
+    expect(
+      segmentsOverlap(line, [
+        { x: 36, y: 0 },
+        { x: 124, y: -88 },
+      ])
+    ).toBe(false);
+    expect(
+      segmentsOverlap(line, [
+        { x: 0, y: 0 },
+        { x: 5, y: 0 },
+      ])
+    ).toBe(false);
   });
 });
 

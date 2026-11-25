@@ -31,9 +31,10 @@ export interface ActGrid {
   readonly regions?: readonly { readonly label: string; readonly from: GridPoint; readonly to: GridPoint }[];
   /**
    * Edge routing hints keyed `"a-b"` (area ids): the route is computed from `a` and starts with a 45° segment
-   * ('diagonal-first') instead of the default straight one. Same key without a hint = the default from `a`.
+   * ('diagonal-first') instead of the default straight one, or is one straight line at any angle ('direct', for an edge
+   * that would otherwise run along another edge). Same key without a hint = the default from `a`.
    */
-  readonly routes?: Readonly<Record<string, 'diagonal-first' | 'straight-first'>>;
+  readonly routes?: Readonly<Record<string, 'diagonal-first' | 'straight-first' | 'direct'>>;
 }
 
 /** An edge the tables do not have (outdoor borders, portals, act travel), or a restyle of a Vis passage (one-way) */

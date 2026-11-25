@@ -40,18 +40,19 @@ export const round = (value: number) => Math.round(value * 10) / 10;
 export const cellX = (col: number) => MARGIN_X + col * CELL_W;
 export const cellY = (row: number) => MARGIN_Y + row * CELL_H;
 
-export type RouteMode = 'straight-first' | 'diagonal-first';
+export type RouteMode = 'straight-first' | 'diagonal-first' | 'direct';
 
 /**
  * Octilinear polyline a → b: a horizontal or vertical segment and a 45° segment ('straight-first' starts with the
- * straight one). Aligned or exactly diagonal points give one segment.
+ * straight one). Aligned or exactly diagonal points give one segment. 'direct' is one straight segment at any angle,
+ * for an edge whose straight part would otherwise run along another edge.
  */
 export function route(a: Point, b: Point, mode: RouteMode = 'straight-first'): Point[] {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const adx = Math.abs(dx);
   const ady = Math.abs(dy);
-  if (adx < 0.5 || ady < 0.5 || Math.abs(adx - ady) < 0.5) return [a, b];
+  if (mode === 'direct' || adx < 0.5 || ady < 0.5 || Math.abs(adx - ady) < 0.5) return [a, b];
   const d = Math.min(adx, ady);
   const diagX = Math.sign(dx) * d;
   const diagY = Math.sign(dy) * d;
@@ -109,6 +110,23 @@ export function distanceToSegment(p: Point, [a, b]: Segment): number {
 }
 
 /** Liang–Barsky: does the segment cross the box (or lie inside it)? */
+/**
+ * Whether two segments lie on the same line and share a stretch longer than `min`: one would be drawn on top of the
+ * other, so an edge looks like it branches off the middle of another edge. Touching at an end does not count.
+ */
+export function segmentsOverlap([a0, a1]: Segment, [b0, b1]: Segment, min = DOT_R * 2): boolean {
+  const dx = a1.x - a0.x;
+  const dy = a1.y - a0.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 0.5) return false;
+  const offLine = (p: Point) => Math.abs(dx * (p.y - a0.y) - dy * (p.x - a0.x)) / length;
+  if (offLine(b0) > 0.5 || offLine(b1) > 0.5) return false;
+  const along = (p: Point) => (dx * (p.x - a0.x) + dy * (p.y - a0.y)) / length;
+  const t0 = along(b0);
+  const t1 = along(b1);
+  return Math.min(Math.max(t0, t1), length) - Math.max(Math.min(t0, t1), 0) > min;
+}
+
 export function segmentHitsBox([a, b]: Segment, box: Box): boolean {
   const dx = b.x - a.x;
   const dy = b.y - a.y;

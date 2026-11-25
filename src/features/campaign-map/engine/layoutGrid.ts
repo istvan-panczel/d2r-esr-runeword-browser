@@ -22,6 +22,7 @@ import {
   route,
   round,
   segmentsOf,
+  segmentsOverlap,
   viaLabelPoint,
   type Box,
   type RouteMode,
@@ -154,6 +155,18 @@ export function layoutGridSection(input: GridLayoutInput): { layout: SectionLayo
       if (hit) problem(`edge ${String(edge.from)}–${String(edge.to)} runs over station ${node.cell.ids.join('+')}`);
     }
   }
+
+  // Two edges must not share a stretch of line: the second one would look like a branch off the middle of the first
+  edges.forEach((a, index) => {
+    for (const b of edges.slice(index + 1)) {
+      const along = segmentsOf(a.points).some((first) => segmentsOf(b.points).some((second) => segmentsOverlap(first, second)));
+      if (along) {
+        problem(
+          `edge ${String(a.edge.from)}–${String(a.edge.to)} runs along edge ${String(b.edge.from)}–${String(b.edge.to)} (give one a route hint)`
+        );
+      }
+    }
+  });
 
   // --- size ------------------------------------------------------------------------------------------------------
   const maxCol = Math.max(input.cols - 1, ...nodes.map((node) => node.cell.col));

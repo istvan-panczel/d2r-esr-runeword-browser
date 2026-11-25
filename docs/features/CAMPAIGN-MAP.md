@@ -260,6 +260,9 @@ Plain game-file facts that need no label (the monster table, the waypoint chip) 
   map yet" in the list.
 - `map.problems` (stale curated ids, renamed areas) are never shown to visitors: logged once with `console.warn`; the
   integrity test fails on them.
+- Layout problems are in the same list: an edge running over a station, and two edges sharing a stretch of line (the
+  second looks like a branch off the middle of the first). Fix the second kind with a route hint in `data/grids.ts`
+  (`routes`): `diagonal-first`, or `direct` for one straight line at any angle (Naraku Level 2 to GFraizer's Dome).
 
 ## Links in
 
