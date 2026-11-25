@@ -2062,6 +2062,11 @@ tier badges are a bonus: missing while their bundle loads or when it fails). Ite
   pills (All, Any class, then the classes by name), all in the filter panel; with `?name=` the pills are hidden and the
   exact-name chip sits in the "Showing N of M sets" line under the panel; sets sorted by their highest required level,
   then name (`sortSets`).
+- **Hireling** pills (All, Normal, Nightmare, Hell, each with its set count: 4 in ESR 3.3.04) under the Class pills,
+  shown only when the list without them has a hireling set (Class All or Any class, a search for a hireling set …).
+  A difficulty hides the hireling sets of the other two (`setDifficulty`, the id suffix); sets that are not hireling
+  sets stay, so Class All + Nightmare lists every class and generic set plus the four Nightmare hireling sets. The row
+  label column of the pill rows is `w-14` so "Hireling" fits.
 - The shared **Sort** select at the right of the "Showing N of M sets" line (`ItemSortSelect`, see
   [UI-COMPONENTS.md](../technical/UI-COMPONENTS.md#resultsbar)): `Level (low to high)` (the default, the order above,
   unchanged), `Level (high to low)`, `Name (A–Z)`. A set's level is its **highest required level** (`reqLevel.max`,
@@ -2089,6 +2094,7 @@ URL state (read on every render, written with `replace`; `utils/sets.ts`):
 | `maxlvl` | the whole set is wearable: the set's highest item required level ≤ the value                                                 |
 | `pieces` | number of items in the set (unknown counts show all)                                                                         |
 | `cls`    | class code, or `any` for the sets without a class (unknown codes show all)                                                   |
+| `diff`   | `normal`, `nightmare` or `hell` (any case): the hireling sets of that difficulty only, the other sets unaffected               |
 | `name`   | exact-name focus on a set name or a set item name (that item highlighted); ignores the other filters; the chip's × clears it |
 | `sort`   | `-level` or `name` (`level`, the default, is omitted; unknown values show the default)                                       |
 

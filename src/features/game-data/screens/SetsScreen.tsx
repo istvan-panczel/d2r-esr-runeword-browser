@@ -25,8 +25,11 @@ import {
   EMPTY_SETS_STATE,
   encodeSetsState,
   filterSets,
+  hasHirelingSets,
   pieceOptions,
   readSetsState,
+  SET_DIFFICULTIES,
+  setDifficulty,
   setDocsUrl,
   SET_SORT_KEYS,
   SETS_DEFAULT_SORT,
@@ -48,7 +51,7 @@ export function SetsScreen() {
   return <SetsBrowser bundle={gameData.data.sets} />;
 }
 
-/** The page state lives in the URL (search, level, pieces, class, exact name, sort), so links and the back button keep it. */
+/** The page state lives in the URL (search, level, pieces, class, hireling difficulty, exact name, sort), so links and the back button keep it. */
 function SetsBrowser({ bundle }: { readonly bundle: SetsBundle }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const state = readSetsState(searchParams, bundle);
@@ -78,6 +81,8 @@ function SetsBrowser({ bundle }: { readonly bundle: SetsBundle }) {
 
   const sets = sortItems(sortSets(bundle.sets), state.sort, SETS_DEFAULT_SORT, SET_SORT_KEYS);
   const shown = filterSets(sets, state);
+  // The difficulty pills only when the list without them has a hireling set
+  const showDifficulty = hasHirelingSets(state.difficulty === null ? shown : filterSets(sets, { ...state, difficulty: null }));
   const getShareUrl = () => buildShareUrl(SETS_ROUTE, encodeSetsState({ ...state, search, maxLevel }));
   const pieces = [
     { value: ALL, label: 'All' },
@@ -94,6 +99,14 @@ function SetsBrowser({ bundle }: { readonly bundle: SetsBundle }) {
       value: option.code,
       label: option.name,
       count: sets.filter((set) => set.classCode === option.code).length,
+    })),
+  ];
+  const difficulties = [
+    { value: ALL, label: 'All' },
+    ...SET_DIFFICULTIES.map((difficulty) => ({
+      value: difficulty,
+      label: difficulty,
+      count: sets.filter((set) => setDifficulty(set) === difficulty).length,
     })),
   ];
   const itemCount = bundle.sets.reduce((sum, set) => sum + set.items.length, 0);
@@ -161,6 +174,18 @@ function SetsBrowser({ bundle }: { readonly bundle: SetsBundle }) {
                 }}
               />
             </PillRow>
+            {showDifficulty && (
+              <PillRow label="Hireling">
+                <Pills
+                  label="Hireling set difficulty"
+                  options={difficulties}
+                  value={state.difficulty ?? ALL}
+                  onChange={(value) => {
+                    update({ difficulty: SET_DIFFICULTIES.find((difficulty) => difficulty === value) ?? null }, false);
+                  }}
+                />
+              </PillRow>
+            )}
           </div>
         )}
       </FilterPanel>
@@ -213,7 +238,7 @@ function SetsBrowser({ bundle }: { readonly bundle: SetsBundle }) {
 function PillRow({ label, children }: { readonly label: string; readonly children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-2">
-      <span className="w-12 shrink-0 pt-1.5 text-xs text-muted-foreground">{label}</span>
+      <span className="w-14 shrink-0 pt-1.5 text-xs text-muted-foreground">{label}</span>
       {children}
     </div>
   );

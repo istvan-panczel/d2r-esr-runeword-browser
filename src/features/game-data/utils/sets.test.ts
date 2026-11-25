@@ -8,6 +8,7 @@ import {
   EMPTY_SETS_STATE,
   encodeSetsState,
   filterSets,
+  hasHirelingSets,
   pieceOptions,
   readSetsState,
   reqLevelText,
@@ -75,6 +76,7 @@ describe('sets URL state', () => {
       maxLevel: 30,
       pieces: 4,
       cls: 'sor',
+      difficulty: null,
       name: "Tara's Eye",
       sort: 'level',
     });
@@ -84,8 +86,8 @@ describe('sets URL state', () => {
 
   it('encodes only the set filters and round-trips', () => {
     expect(encodeSetsState(EMPTY_SETS_STATE).toString()).toBe('');
-    const full = state({ search: ' fire bolt ', maxLevel: 30, pieces: 3, cls: 'sor', name: 'X', sort: '-level' });
-    expect(encodeSetsState(full).toString()).toBe('name=X&cls=sor&pieces=3&maxlvl=30&search=fire+bolt&sort=-level');
+    const full = state({ search: ' fire bolt ', maxLevel: 30, pieces: 3, cls: 'sor', difficulty: 'Nightmare', name: 'X', sort: '-level' });
+    expect(encodeSetsState(full).toString()).toBe('name=X&cls=sor&pieces=3&diff=nightmare&maxlvl=30&search=fire+bolt&sort=-level');
     expect(readSetsState(encodeSetsState(full), { sets: SETS })).toEqual({ ...full, search: 'fire bolt' });
   });
 });
@@ -146,6 +148,24 @@ describe('filterSets', () => {
     expect(highlighted({ search: 'all skills' })).toEqual([["Arcanna's Tricks", ["Arcanna's Sign"]]]);
     expect(highlighted({ search: 'staff' })).toEqual([["Arcanna's Tricks", ["Arcanna's Deathwand"]]]);
     expect(shown({ search: 'warlock' })).toEqual(['Harbinger of Ruin']);
+  });
+
+  it('keeps only the hireling sets of the chosen difficulty and every other set', () => {
+    expect(shown({ difficulty: 'Hell' })).toEqual(["Arcanna's Tricks", "Tara's Calling", 'Kit-H', 'Harbinger of Ruin']);
+    expect(shown({ difficulty: 'Normal', cls: ANY_CLASS })).toEqual(['Kit-N']);
+    expect(shown({ difficulty: 'Nightmare', cls: ANY_CLASS })).toEqual([]);
+  });
+
+  it('reads the difficulty in any case and ignores unknown values', () => {
+    expect(readSetsState(new URLSearchParams('diff=hell'), { sets: SETS }).difficulty).toBe('Hell');
+    expect(readSetsState(new URLSearchParams('diff=NightMare'), { sets: SETS }).difficulty).toBe('Nightmare');
+    expect(readSetsState(new URLSearchParams('diff=nm'), { sets: SETS }).difficulty).toBeNull();
+  });
+
+  it('tells whether a list has hireling sets', () => {
+    expect(hasHirelingSets(filterSets(SETS, state({})))).toBe(true);
+    expect(hasHirelingSets(filterSets(SETS, state({ cls: 'sor' })))).toBe(false);
+    expect(hasHirelingSets([])).toBe(false);
   });
 
   it('focuses a set name or an item name and ignores the other filters', () => {
