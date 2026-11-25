@@ -10,6 +10,9 @@ interface CampaignSearchProps {
   readonly map: CampaignMap;
   readonly itemNames: ReadonlyMap<string, string> | null;
   readonly sectionTitle: (key: CampaignSectionKey) => string;
+  /** The box's text: kept by the page, which rings every matching station on the map while it is not empty */
+  readonly query: string;
+  readonly onQueryChange: (query: string) => void;
   /** A result was picked */
   readonly onPick: (id: number) => void;
 }
@@ -21,10 +24,9 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * "Find an area, boss or quest item" combobox (cmdk, our own matching). `/` anywhere on the page focuses it; picking a
- * result hands the area to the page (switch tab, select, pulse).
+ * result hands the area to the page (switch tab, select, pulse) and empties the box.
  */
-export function CampaignSearch({ map, itemNames, sectionTitle, onPick }: CampaignSearchProps) {
-  const [query, setQuery] = useState('');
+export function CampaignSearch({ map, itemNames, sectionTitle, query, onQueryChange, onPick }: CampaignSearchProps) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const hits = searchCampaignMap(map.areas.values(), query, (code) => itemNames?.get(code));
@@ -44,7 +46,7 @@ export function CampaignSearch({ map, itemNames, sectionTitle, onPick }: Campaig
 
   const pick = (id: number) => {
     setOpen(false);
-    setQuery('');
+    onQueryChange('');
     inputRef.current?.blur();
     onPick(id);
   };
@@ -73,7 +75,7 @@ export function CampaignSearch({ map, itemNames, sectionTitle, onPick }: Campaig
           ref={inputRef}
           value={query}
           onValueChange={(value) => {
-            setQuery(value);
+            onQueryChange(value);
             setOpen(true);
           }}
           onFocus={() => {

@@ -10,6 +10,7 @@ import {
   SELECTED_PILL_CLASS,
   SELECTED_PILL_TEXT_CLASS,
   SELECTED_RING_CLASS,
+  SEARCH_MATCH_RING_CLASS,
   TERRAIN_CLASS,
   TERRAIN_LABEL,
 } from './canvasStyles';
@@ -22,6 +23,8 @@ interface StationProps {
   readonly unplaced: boolean;
   readonly selectedId: number | null;
   readonly highlightId: number | null;
+  /** Areas the search box matches (match ring) */
+  readonly matchIds: ReadonlySet<number>;
   readonly areaHref: (id: number) => string;
   /** Click / Enter on a dot (a ghost jumps to its tab instead) */
   readonly onActivate: (id: number) => void;
@@ -112,10 +115,12 @@ interface DotProps {
   readonly ghost: boolean;
   readonly selected: boolean;
   readonly highlighted: boolean;
+  /** The search box's text matches this area */
+  readonly matched: boolean;
 }
 
-/** One dot: town square or terrain circle, waypoint ring, selection and search-hit rings */
-function Dot({ area, at, ghost, selected, highlighted }: DotProps) {
+/** One dot: town square or terrain circle, waypoint ring, selection, search-hit and search-match rings */
+function Dot({ area, at, ghost, selected, highlighted, matched }: DotProps) {
   const town = area?.terrain === 'town';
   const shape = cn(
     'stroke-[1.5px]',
@@ -129,6 +134,8 @@ function Dot({ area, at, ghost, selected, highlighted }: DotProps) {
     <>
       {/* Selection glow, under everything else of the dot */}
       {selected && <circle cx={at.x} cy={at.y} r={DOT_R + 15} className={SELECTED_GLOW_CLASS} />}
+      {/* Search match: a wide dashed ring outside the selection ring, so a selected match shows both */}
+      {matched && <circle cx={at.x} cy={at.y} r={DOT_R + 10} strokeWidth={2.5} className={SEARCH_MATCH_RING_CLASS} />}
       {/* Larger invisible hit area */}
       <circle cx={at.x} cy={at.y} r={DOT_R + 7} fill="transparent" />
       {highlighted && (
@@ -194,7 +201,7 @@ function Label({ station, muted, selected }: LabelProps) {
 }
 
 /** One map station: a plain area, a dungeon stack (a link per level), folded twins, or a ghost of another tab */
-export function Station({ station, areas, ghostTitle, unplaced, selectedId, highlightId, areaHref, onActivate }: StationProps) {
+export function Station({ station, areas, ghostTitle, unplaced, selectedId, highlightId, matchIds, areaHref, onActivate }: StationProps) {
   const ghost = station.ghostOf !== undefined;
   const isStack = station.dots.length > 1 && station.folded !== true;
   const firstId = station.ids.at(0);
@@ -221,6 +228,7 @@ export function Station({ station, areas, ghostTitle, unplaced, selectedId, high
           ghost={ghost}
           selected={selected}
           highlighted={highlightId !== null && station.ids.includes(highlightId)}
+          matched={!ghost && station.ids.some((id) => matchIds.has(id))}
         />
         {area !== undefined &&
           !ghost &&
@@ -264,7 +272,14 @@ export function Station({ station, areas, ghostTitle, unplaced, selectedId, high
               handleClick(event, id, onActivate);
             }}
           >
-            <Dot area={area} at={at} ghost={false} selected={selectedId === id} highlighted={highlightId === id} />
+            <Dot
+              area={area}
+              at={at}
+              ghost={false}
+              selected={selectedId === id}
+              highlighted={highlightId === id}
+              matched={matchIds.has(id)}
+            />
             {short !== '' && (
               <text
                 x={at.x + MEMBER_LABEL_DX}

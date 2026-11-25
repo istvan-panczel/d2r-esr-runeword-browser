@@ -7,6 +7,7 @@ import { areaBosses, areaEyebrow, headsUpLines, levelText } from '../utils/areaF
 import { areaName, entryRoutes } from '../utils/nearestWaypoint';
 import { terrainLabel } from '../utils/sourceLabels';
 import { AreaLink } from './AreaLink';
+import { AreaPlaceLine } from './AreaPlaceLine';
 import { WAYPOINT_CHIP_CLASS } from './mapStyles';
 import { TerrainDot } from './TerrainDot';
 
@@ -100,6 +101,7 @@ function AreaCard({ map, area, selected, eyebrow, href, onMap, onSelect }: AreaC
           )}
         </span>
       </span>
+      {area.place !== undefined && <AreaPlaceLine place={area.place} className="mt-1" />}
       {bosses.length > 0 && (
         <span className="mt-1 block text-xs text-muted-foreground">
           <Skull className="mr-1 inline size-3 align-[-0.1em]" aria-hidden />

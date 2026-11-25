@@ -2,7 +2,7 @@
  * Shapes of the hand-written campaign map data (this folder). The engine (`../engine/buildCampaignMap.ts`) merges it
  * with areas.json; the integrity test checks every id and name against the bundle.
  */
-import type { CampaignNote, CampaignSectionKey, EdgeKind, FactSource, QuestFact } from '../engine/types';
+import type { AreaPlace, CampaignNote, CampaignSectionKey, EdgeKind, FactSource, QuestFact } from '../engine/types';
 
 /** Cell coordinates [column, row] in an act grid; fractions are fine (regions sit between cells) */
 export type GridPoint = readonly [number, number];
@@ -55,6 +55,8 @@ export interface CuratedArea {
   /** Must equal the areas.json name (rename detection) */
   readonly name: string;
   readonly officialName?: string;
+  /** The official Maps page's size and location lines; the same object on every level of the area */
+  readonly place?: AreaPlace;
   /** ESR special area that areas.json does not flag as an Endgame Zone (Naraku depths, Cow Level, uber levels…) */
   readonly special?: true;
   /** Drawn on another tab than its act's (the uber levels live on the portals tab) */

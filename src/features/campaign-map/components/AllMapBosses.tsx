@@ -1,0 +1,78 @@
+import { Link } from 'react-router-dom';
+import { ArrowRight, BookOpen, Skull } from 'lucide-react';
+import type { MapBossTierGroup } from '../utils/mapBossFacts';
+import { AreaLink } from './AreaLink';
+import { FactSourceLabel } from './FactSourceLabel';
+import { MAP_BOSSES_GUIDE_PATH } from './MapBossSection';
+
+const HEADING_ID = 'all-map-bosses';
+
+interface AllMapBossesProps {
+  readonly groups: readonly MapBossTierGroup[];
+  /** Area name by id (the arena links) */
+  readonly nameOf: (id: number) => string;
+  readonly areaHref: (id: number) => string;
+  /** Show the arena on the map: select it and bring it into view */
+  readonly onShow: (id: number) => void;
+}
+
+/**
+ * The Endgame Maps tab's overview list (side column, no area selected): every map boss once, by tier, with the
+ * official page's ability names and a link that opens its arena on the map.
+ */
+export function AllMapBosses({ groups, nameOf, areaHref, onShow }: AllMapBossesProps) {
+  const count = groups.reduce((sum, group) => sum + group.bosses.length, 0);
+  return (
+    <section aria-labelledby={HEADING_ID} className="space-y-3 rounded-lg border bg-card p-4 text-sm shadow-xs">
+      <div>
+        <h2 id={HEADING_ID} className="font-semibold">
+          All map bosses <span className="font-normal text-muted-foreground tabular-nums">({count})</span>
+        </h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Ability names as the official Endgame Maps page writes them; pick an arena for the fight, the rewards and how to hurt the
+          invincible ones.
+        </p>
+      </div>
+      {groups.map((group) => (
+        <div key={group.tier}>
+          <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Tier {group.tier}</h3>
+          <ul className="space-y-2.5">
+            {group.bosses.map((boss) => (
+              <li key={boss.id}>
+                <p className="flex items-start gap-1.5 font-medium">
+                  <Skull className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  {boss.name}
+                </p>
+                {boss.arenaId !== null && (
+                  <AreaLink
+                    id={boss.arenaId}
+                    href={areaHref(boss.arenaId)}
+                    onSelect={onShow}
+                    className="ml-5 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                  >
+                    {boss.zone !== null && !nameOf(boss.arenaId).startsWith(boss.zone) ? `${boss.zone}: ` : ''}
+                    {nameOf(boss.arenaId)}
+                    <ArrowRight className="size-3" aria-hidden />
+                    <span className="sr-only"> (show on the map)</span>
+                  </AreaLink>
+                )}
+                {boss.abilities !== null && (
+                  <p className="ml-5 text-xs text-muted-foreground">
+                    {boss.abilities.names.join(' · ')}
+                    <FactSourceLabel source={boss.abilities.source} />
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p>
+        <Link to={MAP_BOSSES_GUIDE_PATH} className="inline-flex items-center gap-1.5 text-primary hover:underline">
+          <BookOpen className="size-3.5" aria-hidden />
+          Guide: endgame map bosses
+        </Link>
+      </p>
+    </section>
+  );
+}

@@ -15,6 +15,8 @@ import { useManifest } from '@/features/game-data/hooks/useManifest';
 import { cn } from '@/lib/utils';
 import { buildCampaignMap } from '../engine/buildCampaignMap';
 import type { CampaignMap, CampaignSection, CampaignSectionKey } from '../engine/types';
+import { MAP_BOSS_FACTS } from '../data/mapBosses';
+import { AllMapBosses } from '../components/AllMapBosses';
 import { AreaCards } from '../components/AreaCards';
 import { AreaDetailPanel } from '../components/AreaDetailPanel';
 import { AreaList } from '../components/AreaList';
@@ -27,6 +29,8 @@ import { useAreaPeek } from '../hooks/useAreaPeek';
 import { useItemNamesByCode } from '../hooks/useItemNamesByCode';
 import { isWideScreen, usePanelScroll } from '../hooks/usePanelScroll';
 import { twinRepresentative } from '../utils/listGroups';
+import { allMapBosses } from '../utils/mapBossFacts';
+import { searchMatchIds } from '../utils/search';
 import { SECTION_TAB_LABELS } from '../utils/sourceLabels';
 import {
   CAMPAIGN_MAP_ROUTE,
@@ -99,6 +103,9 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
   const [searchParams, setSearchParams] = useSearchParams();
   const state = resolveCampaignMapState(readCampaignMapUrlState(searchParams), map);
   const itemNames = useItemNamesByCode();
+  // The search box's text: every area it matches gets a ring on the map until the box is emptied
+  const [searchQuery, setSearchQuery] = useState('');
+  const matchIds = searchMatchIds(map.areas.values(), searchQuery, (code) => itemNames?.get(code));
   // Arriving with an area in the URL (a link from another page, a shared link) shows it like a search hit
   const [highlightId, setHighlightId] = useState<number | null>(() => state.area);
   // A link to this page from outside it (the global search) leaves it mounted: it counts as arriving, like a fresh visit
@@ -149,6 +156,15 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
     closePeek();
     go(next, next.tab === state.tab);
     if (next.tab !== state.tab) pulse(id, !panelScroll);
+  };
+  /** "All map bosses": select the arena and bring it into view (its station or row; the panel below `lg`) */
+  const show = (anyId: number) => {
+    const id = twinRepresentative(map.areas, anyId);
+    const next = targetFor(id);
+    const panelScroll = requestScroll();
+    closePeek();
+    go(next, next.tab === state.tab);
+    pulse(id, !panelScroll);
   };
   const jump = (key: CampaignSectionKey, anyId: number) => {
     const id = twinRepresentative(map.areas, anyId);
@@ -230,7 +246,14 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
     <div ref={rootRef} className="space-y-3">
       <ToolbarCard>
         <div className="flex flex-wrap items-center gap-2">
-          <CampaignSearch map={map} itemNames={itemNames} sectionTitle={sectionTitle} onPick={pick} />
+          <CampaignSearch
+            map={map}
+            itemNames={itemNames}
+            sectionTitle={sectionTitle}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            onPick={pick}
+          />
           <CopyLinkButton getShareUrl={getShareUrl} />
         </div>
 
@@ -274,6 +297,7 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
                       section={section}
                       selectedId={state.area}
                       highlightId={highlightId}
+                      matchIds={matchIds}
                       areaHref={areaHref}
                       onSelect={select}
                       onJump={jump}
@@ -283,7 +307,7 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
                     {section.title}
                     {version === undefined ? '' : ` · ESR ${version}`} · ESR Runeword Browser
                   </p>
-                  <MapLegend className="mt-2 border-t pt-2" />
+                  <MapLegend className="mt-2 border-t pt-2" searching={matchIds.size > 0} />
                   {peekArea !== undefined && (
                     <PeekPopover peek={peek} anchorRef={peek.anchorRef}>
                       <AreaPeek map={map} area={peekArea} itemNames={itemNames} />
@@ -310,14 +334,24 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
           aria-label="Area details"
         >
           {selectedArea === undefined ? (
-            <SectionNotes
-              section={section}
-              hint={
-                hasLayout
-                  ? 'Pick an area on the map or in the list to see its quests, caveats, waypoints and monsters.'
-                  : 'Pick a card to see the area.'
-              }
-            />
+            <div className="space-y-3">
+              <SectionNotes
+                section={section}
+                hint={
+                  hasLayout
+                    ? 'Pick an area on the map or in the list to see its quests, caveats, waypoints and monsters.'
+                    : 'Pick a card to see the area.'
+                }
+              />
+              {section.key === 'maps' && (
+                <AllMapBosses
+                  groups={allMapBosses(map, mapBosses, MAP_BOSS_FACTS)}
+                  nameOf={(id) => map.areas.get(id)?.name ?? String(id)}
+                  areaHref={areaHref}
+                  onShow={show}
+                />
+              )}
+            </div>
           ) : (
             <AreaDetailPanel
               key={selectedArea.id}

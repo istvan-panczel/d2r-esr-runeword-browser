@@ -47,7 +47,8 @@ PageShell "Campaign Map"   meta: what it covers, ESR version
 - **Special areas** and **Ubers & portals** have no map (`layout: null`): a card grid of the section's areas. A card of
   an area drawn on another tab opens it there ("Show on map →", a normal navigation, so Back returns to the cards); an
   area whose home has no map (the uber levels) is selected in place.
-- **Side column**: the detail panel of the selected area, else the section's notes.
+- **Side column**: the detail panel of the selected area, else the section's notes (on Endgame Maps followed by
+  [All map bosses](#all-map-bosses)).
 - No print button or print styles (owner decision).
 
 ## URL state
@@ -74,7 +75,7 @@ Examples: `/campaign-map?area=93` (Sewers Level 2 on Act III), `/campaign-map?ta
 `components/AreaDetailPanel.tsx`, in this order (empty sections are left out):
 
 1. **Header**: eyebrow (section · tier · zone · terrain), name, the official page's name when it differs ("Official Maps
-   page: Unholy Altar"), chips: Waypoint / No waypoint, bosses (curated plus the map boss of the game files), Special
+   page: Unholy Altar"), the special area's location and size lines (see [Special areas](#special-areas-size-and-location)), chips: Waypoint / No waypoint, bosses (curated plus the map boss of the game files), Special
    area, "One of N identical areas" (twins), "Not curated yet".
 2. **Quest items**: the in-game icon and the item name (`icons.json` `quest`, by item code; the name is the one
    stashnames.json `bases` gives the code: `vip` is "Top of the Horadric Staff"; the quest text when a
@@ -97,6 +98,23 @@ Examples: `/campaign-map?area=93` (Sewers Level 2 on Act III), `/campaign-map?ta
 8. **More**: Area Levels page row (`/area-levels?search="<name>"`), cube recipe families (quest items, map portals,
    Pandemonium keys) when they apply, the official Drop Finder (no deep link: its hash is positional) when the area
    has monsters, the official Maps page (Endgame Maps page for maps), the levels.txt Id and Copy Link of this area.
+
+### Special areas: size and location
+
+The official Maps page's "Special Dungeons/Areas" cards give each special area a size line ("Open Field", "Level 1 and
+Level 2", "Level 1-3") and a location line (where its entrance is: "Act 1 Tamoe Highland"). They are hand-copied in the
+page's own words into `data/areas.ts` (`place`, source `official`, one constant per page card set on every level of the
+area; `AreaPlace` in `engine/types.ts`) and shown as "Location: … · Size: …" with the source label on the Special areas
+cards and in the panel header (`components/AreaPlaceLine.tsx`). Not fetched live: the release review flags changes to the
+page, and a live copy would bring back the two lines the owner found wrong in game (teleport list, the Dimensional Gate
+portal).
+
+- 17 page cards, 24 levels. GFraizer's Dome keeps the page's "Naraku Level 1&2" (the owner confirmed both entrances).
+- The page's "Kurast Bazzar" is spelled right. Nihlathak's Domain has its location only: the page's size "Level 1"
+  does not match the game, which has Level 1 and Level 2.
+- Areas the page does not list (Colossal Summit, Nosliwyaj's Reign, the uber levels) have no line. The integrity test
+  checks that only special areas carry the lines, always from the official page, and that every level of an area
+  carries the same lines.
 
 ### Map bosses
 
@@ -129,7 +147,28 @@ a tiered map zone (the same summary on the entry, the middle levels and the aren
 Rewards and chances are computed at build time from the treasure classes (areas.json `mapBosses`, GAME-DATA.md
 "Areas"); only the fight, damage and uber notes and the page's figures are hand-written (`data/mapBosses.ts`, keyed by
 monstats Id, tagged `endgame` or `tables`). The integrity test fails when a map boss has no entry there or an entry is
-no longer a map boss.
+no longer a map boss, or when an entry has no ability names.
+
+### All map bosses
+
+`components/AllMapBosses.tsx`, data from `utils/mapBossFacts.ts` `allMapBosses` (tested). The Endgame Maps tab's
+overview: in the side column under the section's notes while no area is selected (Close on an area's panel brings it
+back), above the list below `lg`. Every boss of areas.json `mapBosses` once (19 in ESR 3.3.04), grouped by tier, each
+tier in the board's order of the boss's own arena (`arenas[0]`, so the tier 1 bosses are not repeated for Chaos Rift),
+with:
+
+- a link to its own arena ("Eye of the Storm: The Iron Keep Level 2 →"): selects it, pulses it and scrolls it into view
+  (the panel below `lg`), like a search pick on the same tab;
+- its ability names (`abilities` in `data/mapBosses.ts`, source `endgame`): the coloured names that start the lines of
+  its entry on the official Endgame Maps page, including the ways to hurt it (Heaven's Light, Timeless…), in the page's
+  order. Names only: the page's descriptions are not copied and no description is written for them. Left out: the
+  page's "Passives" and "Uber Variant" lines and the abilities of minions and companions (ghouls, valkyries, Kor'nac,
+  the living dead, high priests, fanatics); the Guardians of Time's shared "Invincibility" and "Timeless" go on each of
+  the three. Two page typos are fixed ("Meteor Spirtal", "Withering Efigies").
+
+The page has 18 entries: 17 bosses or boss groups plus "Double Bosses" (Chaos Rift, the tier 1 bosses again). Its
+"Guardians of Time" entry is our Talic, Madawc and Korlic, so both sides have the same 19 bosses. The guide note
+`endgame-bosses` links the list (`page:/campaign-map?tab=maps`).
 
 Guide notes about an area are not linked yet: that needs an `areas:` frontmatter key validated by the guide build (the
 UX proposal), not text matching.
@@ -172,7 +211,13 @@ Plain game-file facts that need no label (the monster table, the waypoint chip) 
   case-insensitive substring over `normaliseItemName` of the area name, official name, quest item name, boss, quest
   and map zone; ranked exact, prefix, word prefix, substring, then by kind (area name first), then map order; one hit per
   area (its best text) and one per twin family, 12 at most. `/` anywhere focuses it. Picking a hit switches to the area's home tab, selects it,
-  scrolls it into view and pulses it for 1.4 s (`highlightId`).
+  scrolls it into view and pulses it for 1.4 s (`highlightId`), and empties the box.
+- **Search matches on the map**: while the search box has text (the page keeps the query), every station of the drawn
+  tab that the text matches gets a match ring (`matchIds`, from `searchMatchIds`: the same matcher as the result list,
+  without its cap of 12, so the list's hits are always ringed). The ring is solid in the theme's primary colour with a
+  faint fill, wider than the amber selection ring (a selected match shows both) and unlike the dashed focus ring; the
+  legend shows "Matches the search" meanwhile. Ghosts get no ring; the list view and the cards have no match mark.
+  Emptying the box (or picking a hit) removes the rings.
 - **Arriving with `?area=`** (a link from another page such as the Ascendancies orb table, or a shared link) does the
   same once per mount: `highlightId` starts as the URL's area, so the map scrolls to it and pulses; below `lg` the
   detail panel is scrolled to instead.
@@ -214,6 +259,8 @@ src/features/campaign-map/
     CampaignMapCanvas.tsx       the SVG map of one section (engine side, see below)
     AreaDetailPanel.tsx         the side panel; AreaLink (select-on-click links), FactSourceLabel
     MapBossSection.tsx          the Boss section of an endgame map zone
+    AllMapBosses.tsx            the Endgame Maps tab's list of every map boss
+    AreaPlaceLine.tsx           a special area's official location and size lines
     SectionNotes.tsx            side column without a selection
     AreaList.tsx                list view / small screens
     AreaCards.tsx               Special areas, Ubers & portals
@@ -222,7 +269,7 @@ src/features/campaign-map/
   hooks/                        useAreaPeek, useItemNamesByCode (icons.json quest names), usePanelScroll
   utils/                        urlState, nearestWaypoint (+ connections, entry routes), search, areaFacts (heads up,
                                 bosses, eyebrow, station kind), sourceLabels (labels, quest gates), listGroups,
-                                mapBossFacts (the Boss section); tests
+                                mapBossFacts (the Boss section, All map bosses); tests
                                 with testMap.mock.ts
   engine/, data/                see "Engine and data"
 src/components/PeekPopover.tsx, useHoverPopover.ts   shared with the guide
@@ -242,7 +289,7 @@ What the page relies on:
   included. An area's `section` is its home (where it is drawn): act areas `act1`…`act5`, tiered and unique maps `maps`,
   the uber levels `portals`. `special` lists every ESR special area by reference wherever it is drawn; `portals` lists
   the Cow Level, uber levels, Hidden Vault… Both have `layout: null`.
-- `CampaignMapCanvas` props: `map`, `section` (with a layout), `selectedId`, `highlightId`, `areaHref`, `onSelect`,
+- `CampaignMapCanvas` props: `map`, `section` (with a layout), `selectedId`, `highlightId`, `matchIds`, `areaHref`, `onSelect`,
   `onJump`. Every station dot carries `data-area-id`; stations are focusable links. The canvas draws the Unplaced strip.
 - Edges: `border` (curated outdoor borders), `passage` (levels.txt Vis, kept when both rows list each other), `portal`
   (red and quest portals), `cube` (cube recipe portals), `act` (act travel); `oneWay`, `via`, `source`, `verify`.

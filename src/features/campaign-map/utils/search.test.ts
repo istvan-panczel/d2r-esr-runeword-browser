@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchCampaignMap } from './search';
+import { SEARCH_RESULT_LIMIT, searchCampaignMap, searchMatchIds } from './search';
 import { mockCampaignArea } from './testMap.mock';
 
 const areas = [
@@ -50,5 +50,18 @@ describe('searchCampaignMap', () => {
 
   it('caps the results', () => {
     expect(searchCampaignMap(areas, 'e', itemName, 2)).toHaveLength(2);
+  });
+});
+
+describe('searchMatchIds', () => {
+  it('returns every match of the result list, uncapped', () => {
+    const many = Array.from({ length: SEARCH_RESULT_LIMIT + 3 }, (_, i) => mockCampaignArea(i + 1, `Cave Level ${String(i + 1)}`, 'act1'));
+    expect(searchCampaignMap(many, 'cave', itemName)).toHaveLength(SEARCH_RESULT_LIMIT);
+    expect(searchMatchIds(many, 'cave', itemName).size).toBe(SEARCH_RESULT_LIMIT + 3);
+    expect([...searchMatchIds(areas, "khalim's", itemName)]).toEqual([80, 93]);
+  });
+
+  it('is empty for an empty box', () => {
+    expect(searchMatchIds(areas, '  ', itemName).size).toBe(0);
   });
 });

@@ -34,6 +34,18 @@ export interface CampaignNote {
   readonly verify?: boolean;
 }
 
+/**
+ * A special area's size and location lines, in the official Maps page's own words; every level of the area carries
+ * the same lines. An area the page does not list has none.
+ */
+export interface AreaPlace {
+  /** How deep it goes: "Open Field", "Level 1 and Level 2", "Level 1-3" */
+  readonly size?: string;
+  /** Where its entrance is: "Act 1 Tamoe Highland" */
+  readonly location?: string;
+  readonly source: FactSource;
+}
+
 export interface QuestFact {
   /** Quest name, e.g. "The Horadric Staff" */
   readonly quest: string;
@@ -64,6 +76,8 @@ export interface CampaignArea {
   readonly special: boolean;
   /** The official Maps page's name when it differs ("Unholy Altar" for Claw Viper Temple Level 2) */
   readonly officialName?: string;
+  /** The official Maps page's size and location lines (special areas it lists) */
+  readonly place?: AreaPlace;
   readonly bosses: readonly string[];
   readonly quests: readonly QuestFact[];
   readonly notes: readonly CampaignNote[];
