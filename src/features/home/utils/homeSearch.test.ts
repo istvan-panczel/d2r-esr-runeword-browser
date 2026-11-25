@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   areaSearchNames,
+  didYouMean,
   guideSearchNames,
   helpSearchNames,
   homeResultHref,
+  oneTypoApart,
   perkSearchNames,
   rankNames,
   runewordsSearchHref,
@@ -41,6 +43,71 @@ describe('rankNames', () => {
 
   it('treats regex characters in the query literally', () => {
     expect(rankNames(['A (b)', 'Ab'], '(b')).toEqual(['A (b)']);
+  });
+});
+
+describe('oneTypoApart', () => {
+  it('accepts one replaced, missing or extra letter, or two neighbouring letters swapped', () => {
+    expect(oneTypoApart('enigme', 'enigma')).toBe(true);
+    expect(oneTypoApart('enigm', 'enigma')).toBe(true);
+    expect(oneTypoApart('enigmaa', 'enigma')).toBe(true);
+    expect(oneTypoApart('xenigma', 'enigma')).toBe(true);
+    expect(oneTypoApart('enigam', 'enigma')).toBe(true);
+    expect(oneTypoApart('nwigma', 'enigma')).toBe(false);
+    expect(oneTypoApart('griffons', 'griffon')).toBe(true);
+  });
+
+  it('rejects equal words and anything two typos away', () => {
+    expect(oneTypoApart('enigma', 'enigma')).toBe(false);
+    expect(oneTypoApart('engiam', 'enigma')).toBe(false);
+    expect(oneTypoApart('enig', 'enigma')).toBe(false);
+    expect(oneTypoApart('eingam', 'enigma')).toBe(false);
+    expect(oneTypoApart('', 'a')).toBe(true);
+  });
+});
+
+describe('didYouMean', () => {
+  const sources = {
+    runewords: ['Enigma', 'Black Enigma', 'Spirit'],
+    uniques: ["Griffon's Eye", 'Shirt of Spirits'],
+    bases: ['Shirt'],
+    guide: [{ name: 'Enigma and friends', id: 'x' }],
+  };
+  const suggest = (query: string) => {
+    const groups = searchHome(query, sources);
+    return didYouMean(query, sources, groups).map((s) => `${s.label}: ${s.name} ${s.href}`);
+  };
+
+  it('lists names with a word one typo away, in category order, below no or few hits', () => {
+    expect(suggest('enigam')).toEqual([
+      'Runewords: Black Enigma /runewords?name=Black%20Enigma',
+      'Runewords: Enigma /runewords?name=Enigma',
+    ]);
+    expect(suggest('griffons')).toEqual(["Uniques: Griffon's Eye /uniques?name=Griffon's%20Eye"]);
+    // "spirt" is one typo from "spirit" and from "shirt"; no ranking beyond the category order
+    expect(suggest('spirt')).toEqual([
+      'Runewords: Spirit /runewords?name=Spirit',
+      'Uniques: Shirt of Spirits /uniques?name=Shirt%20of%20Spirits',
+      'Bases: Shirt /bases?search=%22Shirt%22',
+    ]);
+  });
+
+  it('leaves out the normal hits, guide and help titles, and runs only below 3 hits', () => {
+    // "spirit" finds Spirit and Shirt of Spirits; "spirits" (one typo from "spirit") is a word of a hit
+    expect(suggest('spirit')).toEqual([]);
+    const many = { runewords: ['Shirt A', 'Shirt B', 'Shirt C'], bases: ['Shirts'] };
+    expect(didYouMean('shirt', many, searchHome('shirt', many))).toEqual([]);
+  });
+
+  it('needs a single word of 5 or more letters', () => {
+    expect(suggest('enigm a')).toEqual([]);
+    expect(suggest('spit')).toEqual([]);
+    expect(suggest('enig4')).toEqual([]);
+  });
+
+  it('folds accents like the normal search', () => {
+    const groups = searchHome('fumma', { bases: ['Fūma Shuriken'] });
+    expect(didYouMean('fumma', { bases: ['Fūma Shuriken'] }, groups).map((s) => s.name)).toEqual(['Fūma Shuriken']);
   });
 });
 

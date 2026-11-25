@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { Search } from 'lucide-react';
 import { CommandGroup, CommandItem } from '@/components/ui/command';
 import type { HomeSearchState } from '../hooks/useHomeSearch';
-import { homeSearchRowValue, runewordsSearchHref, SEARCH_RUNEWORDS_VALUE } from '../utils/homeSearch';
+import { didYouMeanRowValue, homeSearchRowValue, runewordsSearchHref, SEARCH_RUNEWORDS_VALUE } from '../utils/homeSearch';
 
 const ITEM_CLASS =
   'data-[selected=true]:bg-accent data-[selected=true]:ring-1 data-[selected=true]:ring-primary/50 data-[selected=true]:ring-inset';
@@ -51,9 +51,9 @@ interface HomeSearchResultsProps {
   readonly rowValue?: (value: string) => string;
 }
 
-/** The result groups and the loading notes around them. */
+/** The result groups, the "Did you mean" names below them and the loading notes around them. */
 export function HomeSearchResults({ search, onSelect, hasOtherResults = false, rowValue = ownValue }: HomeSearchResultsProps) {
-  const { groups, itemsPending, bundlesPending, itemsFailed } = search;
+  const { groups, suggestions, itemsPending, bundlesPending, itemsFailed } = search;
   return (
     <>
       {itemsPending && (
@@ -78,7 +78,23 @@ export function HomeSearchResults({ search, onSelect, hasOtherResults = false, r
           ))}
         </CommandGroup>
       ))}
-      {groups.length === 0 && !hasOtherResults && !itemsPending && !bundlesPending && (
+      {suggestions.length > 0 && (
+        <CommandGroup heading="Did you mean">
+          {suggestions.map((suggestion) => (
+            <HomeSearchRow
+              key={`${suggestion.category}:${suggestion.href}`}
+              value={rowValue(didYouMeanRowValue(suggestion.category, suggestion.href))}
+              onSelect={() => {
+                onSelect(suggestion.href);
+              }}
+            >
+              <span className="min-w-0 truncate">{suggestion.name}</span>
+              <span className="ml-auto shrink-0 text-xs text-muted-foreground">{suggestion.label}</span>
+            </HomeSearchRow>
+          ))}
+        </CommandGroup>
+      )}
+      {groups.length === 0 && suggestions.length === 0 && !hasOtherResults && !itemsPending && !bundlesPending && (
         <p className={NOTE_CLASS}>No names match; Enter searches the runeword bonuses too.</p>
       )}
       {bundlesPending && (

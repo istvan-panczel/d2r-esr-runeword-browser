@@ -109,7 +109,13 @@ of the bundles, unrelated to these URLs.
    `rankNames` in `utils/homeSearch.ts`: case-insensitive substring over `searchKey`, which is `normaliseItemName` with
    the accents folded (NFD, combining marks dropped: `fuma` finds "Fūma Shuriken"; `normaliseItemName` itself keeps
    them, it also keys `?name=` links and stored names), ranked exact, prefix, word prefix, substring, then alphabetical;
-   duplicates collapse). The page-level search boxes do not fold accents. Nothing loads before the first keystroke; then the Dexie
+   duplicates collapse). The page-level search boxes do not fold accents. **Did you mean** (`didYouMean`, below the
+   groups): only when the groups hold fewer than 3 names together and the query is a single word of 5 or more letters,
+   the names with a word exactly one typo away from it (`oneTypoApart`: one letter replaced, missing or extra, or two
+   neighbouring letters swapped; no library, no letters-in-order pass, no two-typo mode), e.g. `enigam` → Enigma,
+   `teleprot` → Teleport. Guide and Help titles are left out (sentences, not names), so are the normal hits. Category
+   order, then alphabetical, at most 6; each row shows its group label and opens the page like a normal hit. Enter's
+   default row does not change (a guess is never picked for you). Nothing loads before the first keystroke; then the Dexie
    name indexes (only once the startup sync has initialized; before that the list says "Runeword and unique data is
    still loading…") and, via `loadGameDataFile` (`useBundleNames`, each file settles on its own), `bases.json`,
    `sets.json`, `skilldetails.json` (skill names, class and item skills; same-named variants get the Skills page's
@@ -293,7 +299,7 @@ the input and the results. It searches what the [home page search](#home-page) s
   A failed import closes the request and shows a toast (search could not load, reload the page); the next open tries again. The import
   is by hand, not `React.lazy`, which caches a rejected load and would fail every later open; nothing reaches the root error screen.
 - **Results**: Pages first (`searchPages` in `utils/pageSearch.ts`: `rankNames` over the labels of `getNavEntries`, so Builds
-  stays hidden without Supabase, then over the items' `keywords` (shown with the page's label: "open questions" finds Help with the app), then the pages of the menu groups whose label matches, up to the same limit of 6; the row shows its menu group), then the home search's groups, then "Search runewords for “…”" last.
+  stays hidden without Supabase, then over the items' `keywords` (shown with the page's label: "open questions" finds Help with the app), then the pages of the menu groups whose label matches, up to the same limit of 6; the row shows its menu group), then the home search's groups and its "Did you mean" names, then "Search runewords for “…”" last.
   Data and rows are the home page's: `useHomeSearch` (nothing loads before the first keystroke, each game-data file settles on its
   own, the "still loading" note before the startup sync has initialized) and `HomeSearchResults` / `SearchRunewordsRow` / `HomeSearchRow`
   (`src/features/home/`). Results are computed synchronously from the current query and the names loaded so far, so a slow earlier query cannot

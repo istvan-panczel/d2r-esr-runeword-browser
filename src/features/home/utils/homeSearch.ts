@@ -68,6 +68,11 @@ export function homeSearchRowValue(category: HomeSearchCategory, href: string): 
   return `${category}:${href}`;
 }
 
+/** cmdk value of a "Did you mean" row */
+export function didYouMeanRowValue(category: HomeSearchCategory, href: string): string {
+  return `did-you-mean:${category}:${href}`;
+}
+
 /**
  * A searchable name: the plain name, or a display name with the id its page link needs (a skill id, a cube family id).
  * Names are what is matched and shown; the id only feeds `homeResultHref`.
@@ -129,6 +134,76 @@ export function rankNames<T extends HomeSearchName>(names: readonly T[], query: 
   }
   ranked.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
   return ranked.slice(0, limit).map((item) => item.entry);
+}
+
+/**
+ * True when `a` and `b` are exactly one typo apart: one letter replaced, missing or extra, or two neighbouring letters
+ * swapped (edit distance 1 with adjacent transposition). Equal words are not. Compares code points.
+ */
+export function oneTypoApart(a: string, b: string): boolean {
+  const [short, long] = [Array.from(a), Array.from(b)].sort((x, y) => x.length - y.length);
+  if (long.length - short.length > 1) return false;
+  let i = 0;
+  while (i < short.length && short[i] === long[i]) i++;
+  /** short from `from` on equals long from `from + skip` on */
+  const tailsEqual = (from: number, skip: number) => short.slice(from).join('') === long.slice(from + skip).join('');
+  // One letter missing (or extra)
+  if (short.length !== long.length) return tailsEqual(i, 1);
+  if (i === short.length) return false;
+  // One letter replaced, or this letter and the next swapped
+  return tailsEqual(i + 1, 0) || (short[i] === long[i + 1] && short[i + 1] === long[i] && tailsEqual(i + 2, 0));
+}
+
+/** Fewer normal hits than this (all groups together) let "Did you mean" run */
+export const DID_YOU_MEAN_BELOW = 3;
+/** "Did you mean" needs the query to be a single word of 5 or more letters */
+const DID_YOU_MEAN_WORD = /^\p{L}{5,}$/u;
+/** Not names: their titles are sentences, so a one-typo word match would be noise */
+const DID_YOU_MEAN_SKIPPED: ReadonlySet<HomeSearchCategory> = new Set(['guide', 'help']);
+
+export interface HomeSearchSuggestion extends HomeSearchResult {
+  readonly category: HomeSearchCategory;
+  /** The group label of the category, shown on the row */
+  readonly label: string;
+}
+
+const nameWords = (key: string): string[] => key.split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '');
+
+/**
+ * "Did you mean": only when the normal search found fewer than DID_YOU_MEAN_BELOW names and the query is one word of
+ * 5 or more letters, the names (not guide or help titles) with a word exactly one typo away from
+ * it (`oneTypoApart`, accents folded like `rankNames`), leaving out the normal hits. In category order, then
+ * alphabetical; duplicates collapse; at most `limit`.
+ */
+export function didYouMean(
+  query: string,
+  sources: HomeSearchSources,
+  groups: readonly HomeSearchGroup[],
+  limit = HOME_SEARCH_GROUP_LIMIT
+): HomeSearchSuggestion[] {
+  const hits = groups.reduce((total, group) => total + group.results.length, 0);
+  const word = searchKey(query);
+  if (hits >= DID_YOU_MEAN_BELOW || !DID_YOU_MEAN_WORD.test(word)) return [];
+  const suggestions: HomeSearchSuggestion[] = [];
+  for (const { key, label } of HOME_SEARCH_CATEGORIES) {
+    const names = sources[key];
+    if (names === undefined || DID_YOU_MEAN_SKIPPED.has(key)) continue;
+    const shown = new Set(groups.find((group) => group.category === key)?.results.map((result) => searchKey(result.name)));
+    const seen = new Set<string>();
+    const matches: { entry: HomeSearchName; name: string }[] = [];
+    for (const entry of names) {
+      const name = nameOf(entry);
+      const normalised = searchKey(name);
+      if (seen.has(normalised) || shown.has(normalised)) continue;
+      if (!nameWords(normalised).some((candidate) => oneTypoApart(word, candidate))) continue;
+      seen.add(normalised);
+      matches.push({ entry, name });
+    }
+    matches.sort((a, b) => a.name.localeCompare(b.name));
+    for (const { entry, name } of matches) suggestions.push({ category: key, label, name, href: homeResultHref(key, entry) });
+    if (suggestions.length >= limit) break;
+  }
+  return suggestions.slice(0, limit);
 }
 
 /** The non-empty result groups, in HOME_SEARCH_CATEGORIES order; categories missing from `sources` are skipped. */

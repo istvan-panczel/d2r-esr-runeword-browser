@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { selectError, selectIsInitialized } from '@/core/store';
-import { searchHome, type HomeSearchGroup, type HomeSearchSources } from '../utils/homeSearch';
+import { didYouMean, searchHome, type HomeSearchGroup, type HomeSearchSources, type HomeSearchSuggestion } from '../utils/homeSearch';
 import { useBundleNames, useItemNames } from './useHomeSearchSources';
 
 export interface HomeSearchState {
   readonly groups: readonly HomeSearchGroup[];
+  /** "Did you mean" names (one typo away) when the groups have fewer than 3 names */
+  readonly suggestions: readonly HomeSearchSuggestion[];
   /** Runeword and unique names are not read yet (the startup sync has not initialized, or the first read is running) */
   readonly itemsPending: boolean;
   /** A static game-data bundle is not fetched yet */
@@ -30,8 +32,10 @@ export function useHomeSearch(query: string): HomeSearchState {
   const bundleNames = useBundleNames(activated);
   const sources: HomeSearchSources = { ...itemNames, ...bundleNames.sources };
 
+  const groups = searchHome(trimmed, sources);
   return {
-    groups: searchHome(trimmed, sources),
+    groups,
+    suggestions: didYouMean(trimmed, sources, groups),
     itemsPending: !isInitialized || itemNames === undefined,
     bundlesPending: bundleNames.pending,
     itemsFailed: syncError !== null && !isInitialized,
