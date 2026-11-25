@@ -43,8 +43,8 @@ export function buildMythicalShareParams(filters: MythicalShareFilters): URLSear
 
 /** True when any mythicals filter param (not `name`) is present, i.e. the URL should drive the filters. */
 export function hasMythicalFilterParams(params: URLSearchParams): boolean {
-  return [FILTER_URL_PARAM_KEYS.SEARCH, FILTER_URL_PARAM_KEYS.MAXLVL, MYTHICAL_URL_PARAM_KEYS.CATS, FILTER_URL_PARAM_KEYS.SORT].some((key) =>
-    params.has(key)
+  return [FILTER_URL_PARAM_KEYS.SEARCH, FILTER_URL_PARAM_KEYS.MAXLVL, MYTHICAL_URL_PARAM_KEYS.CATS, FILTER_URL_PARAM_KEYS.SORT].some(
+    (key) => params.has(key)
   );
 }
 
