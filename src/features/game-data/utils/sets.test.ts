@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sortItems } from '@/core/utils/itemSort';
 import type { BaseTier } from '../constants/bases';
 import type { SetInfo, SetItemInfo } from '../engine/schema';
 import {
@@ -10,9 +11,11 @@ import {
   pieceOptions,
   readSetsState,
   reqLevelText,
+  SET_SORT_KEYS,
   setDifficulty,
   setDocsUrl,
   setTierRange,
+  SETS_DEFAULT_SORT,
   sortSets,
   type SetsState,
 } from './sets';
@@ -73,15 +76,16 @@ describe('sets URL state', () => {
       pieces: 4,
       cls: 'sor',
       name: "Tara's Eye",
+      sort: 'level',
     });
-    expect(readSetsState(new URLSearchParams('pieces=7&cls=ama&maxlvl=0&name=%20'), { sets: SETS })).toEqual(EMPTY_SETS_STATE);
+    expect(readSetsState(new URLSearchParams('pieces=7&cls=ama&maxlvl=0&name=%20&sort=up'), { sets: SETS })).toEqual(EMPTY_SETS_STATE);
     expect(readSetsState(new URLSearchParams(`cls=${ANY_CLASS}`), { sets: SETS }).cls).toBe(ANY_CLASS);
   });
 
   it('encodes only the set filters and round-trips', () => {
     expect(encodeSetsState(EMPTY_SETS_STATE).toString()).toBe('');
-    const full = state({ search: ' fire bolt ', maxLevel: 30, pieces: 3, cls: 'sor', name: 'X' });
-    expect(encodeSetsState(full).toString()).toBe('name=X&cls=sor&pieces=3&maxlvl=30&search=fire+bolt');
+    const full = state({ search: ' fire bolt ', maxLevel: 30, pieces: 3, cls: 'sor', name: 'X', sort: '-level' });
+    expect(encodeSetsState(full).toString()).toBe('name=X&cls=sor&pieces=3&maxlvl=30&search=fire+bolt&sort=-level');
     expect(readSetsState(encodeSetsState(full), { sets: SETS })).toEqual({ ...full, search: 'fire bolt' });
   });
 });
@@ -97,6 +101,26 @@ describe('set options and order', () => {
 
   it('sorts by the highest required level, then name', () => {
     expect(sortSets(SETS).map((entry) => entry.id)).toEqual(["Arcanna's Tricks", 'Kit-N', "Tara's Calling", 'Kit-H', 'Harbinger of Ruin']);
+  });
+
+  it('sorts by the highest required level and the name for the sort control', () => {
+    const ordered = sortSets(SETS);
+    expect(sortItems(ordered, '-level', SETS_DEFAULT_SORT, SET_SORT_KEYS).map((entry) => entry.id)).toEqual([
+      'Harbinger of Ruin',
+      'Kit-H',
+      "Tara's Calling",
+      'Kit-N',
+      "Arcanna's Tricks",
+    ]);
+    // Same-named hireling sets keep the level order
+    expect(sortItems(ordered, 'name', SETS_DEFAULT_SORT, SET_SORT_KEYS).map((entry) => entry.id)).toEqual([
+      "Arcanna's Tricks",
+      'Harbinger of Ruin',
+      'Kit-N',
+      'Kit-H',
+      "Tara's Calling",
+    ]);
+    expect(sortItems(ordered, 'level', SETS_DEFAULT_SORT, SET_SORT_KEYS)).toBe(ordered);
   });
 });
 

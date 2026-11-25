@@ -5,11 +5,13 @@
  *   contain every term; the items whose own texts contain every term are highlighted.
  * - `maxlvl`: the whole set is wearable (its highest item required level ≤ the value).
  * - `pieces`: the number of items in the set; `cls`: a class code, or `any` for the sets any class can use.
+ * - `sort`: `-level` or `name` (itemSort.ts); the default, `level`, is sortSets' order (by the highest required level).
  * - `?name=`: a set name or a set item name (that item is highlighted); the other filters are ignored.
  */
 import { ESR_DOCS_URL } from '@/core/navigation/navConfig';
 import { matchesExactName, parseExactNameParam } from '@/core/utils/exactName';
 import { FILTER_URL_PARAM_KEYS, MAX_REQ_LEVEL_RANGE, parseBoundedIntParam } from '@/core/utils/filterUrlParams';
+import { appendItemSortParam, parseItemSortParam, type ItemSortKeys, type ItemSortOrder } from '@/core/utils/itemSort';
 import { parseSearchTerms } from '@/core/utils/searchTerms';
 import { BASE_TIERS, type BaseTier } from '../constants/bases';
 import { GAME_DATA_URL_PARAM_KEYS } from '../constants/urlParams';
@@ -30,7 +32,15 @@ export interface SetsState {
   readonly cls: string | null;
   /** Exact-name focus (`?name=`): a set or a set item */
   readonly name: string | null;
+  /** List order; SETS_DEFAULT_SORT is sortSets' order */
+  readonly sort: ItemSortOrder;
 }
+
+/** sortSets' order: the highest required level, ascending */
+export const SETS_DEFAULT_SORT: ItemSortOrder = 'level';
+
+/** A set's level for the sort control: its highest required level, the value the Max Req Level filter reads */
+export const SET_SORT_KEYS: ItemSortKeys<SetInfo> = { level: (set) => set.reqLevel.max, name: (set) => set.name };
 
 const KEYS = {
   SEARCH: FILTER_URL_PARAM_KEYS.SEARCH,
@@ -40,7 +50,7 @@ const KEYS = {
   CLS: GAME_DATA_URL_PARAM_KEYS.CLS,
 } as const;
 
-export const EMPTY_SETS_STATE: SetsState = { search: '', maxLevel: null, pieces: null, cls: null, name: null };
+export const EMPTY_SETS_STATE: SetsState = { search: '', maxLevel: null, pieces: null, cls: null, name: null, sort: SETS_DEFAULT_SORT };
 
 /** The item counts that occur, ascending */
 export function pieceOptions(sets: readonly Pick<SetInfo, 'items'>[]): number[] {
@@ -65,6 +75,7 @@ export function readSetsState(params: URLSearchParams, bundle: Pick<SetsBundle, 
     pieces: pieces !== null && pieceOptions(bundle.sets).includes(pieces) ? pieces : null,
     cls: known ? cls : null,
     name: parseExactNameParam(params.get(KEYS.NAME)),
+    sort: parseItemSortParam(params.get(FILTER_URL_PARAM_KEYS.SORT)) ?? SETS_DEFAULT_SORT,
   };
 }
 
@@ -75,6 +86,7 @@ export function encodeSetsState(state: SetsState): URLSearchParams {
   if (state.pieces !== null) params.set(KEYS.PIECES, String(state.pieces));
   if (state.maxLevel !== null) params.set(KEYS.MAXLVL, String(state.maxLevel));
   if (state.search.trim() !== '') params.set(KEYS.SEARCH, state.search.trim());
+  appendItemSortParam(params, state.sort, SETS_DEFAULT_SORT);
   return params;
 }
 

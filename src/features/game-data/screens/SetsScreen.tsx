@@ -3,10 +3,12 @@ import { CopyLinkButton } from '@/components/CopyLinkButton';
 import { CopyLinkHelpButton } from '@/components/CopyLinkHelpButton';
 import { FilterPanel } from '@/components/FilterPanel';
 import { ResultsBar } from '@/components/ResultsBar';
+import { ItemSortSelect } from '@/components/ItemSortSelect';
 import { ExactNameChip } from '@/core/components/ExactNameChip';
 import { NumberFilterInput } from '@/core/components/RecipeCommonFilters';
 import { useDebouncedFilterValue } from '@/core/hooks/useDebouncedFilterValue';
 import { buildShareUrl, MAX_REQ_LEVEL_RANGE } from '@/core/utils/filterUrlParams';
+import { sortItems } from '@/core/utils/itemSort';
 import type { SetsBundle } from '../engine/schema';
 import { DocsLink } from '../components/CubeFamilySection';
 import { EnhanceSearch, Pills } from '../components/EnhanceParts';
@@ -26,6 +28,8 @@ import {
   pieceOptions,
   readSetsState,
   setDocsUrl,
+  SET_SORT_KEYS,
+  SETS_DEFAULT_SORT,
   SETS_ROUTE,
   sortSets,
   type SetsState,
@@ -44,7 +48,7 @@ export function SetsScreen() {
   return <SetsBrowser bundle={gameData.data.sets} />;
 }
 
-/** The page state lives in the URL (search, level, pieces, class, exact name), so links and the back button keep it. */
+/** The page state lives in the URL (search, level, pieces, class, exact name, sort), so links and the back button keep it. */
 function SetsBrowser({ bundle }: { readonly bundle: SetsBundle }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const state = readSetsState(searchParams, bundle);
@@ -72,7 +76,7 @@ function SetsBrowser({ bundle }: { readonly bundle: SetsBundle }) {
     LEVEL_DEBOUNCE_MS
   );
 
-  const sets = sortSets(bundle.sets);
+  const sets = sortItems(sortSets(bundle.sets), state.sort, SETS_DEFAULT_SORT, SET_SORT_KEYS);
   const shown = filterSets(sets, state);
   const getShareUrl = () => buildShareUrl(SETS_ROUTE, encodeSetsState({ ...state, search, maxLevel }));
   const pieces = [
@@ -174,6 +178,15 @@ function SetsBrowser({ bundle }: { readonly bundle: SetsBundle }) {
             />
           )
         }
+        actions={
+          <ItemSortSelect
+            id="sets-sort"
+            value={state.sort}
+            onChange={(order) => {
+              update({ sort: order }, false);
+            }}
+          />
+        }
       />
 
       {shown.length === 0 ? (
@@ -181,7 +194,8 @@ function SetsBrowser({ bundle }: { readonly bundle: SetsBundle }) {
           onReset={() => {
             commitSearch('');
             commitMaxLevel(null);
-            setSearchParams(encodeSetsState(EMPTY_SETS_STATE));
+            // The order is not a filter: keep it
+            setSearchParams(encodeSetsState({ ...EMPTY_SETS_STATE, sort: state.sort }));
           }}
         />
       ) : (
