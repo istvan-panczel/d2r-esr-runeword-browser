@@ -41,10 +41,20 @@ function overlapsLevelRange(affix: Affix, minLvl: number | null, maxLvl: number 
   return affix.lvl <= (maxLvl ?? AFFIX_LEVEL_RANGE.max) && top >= (minLvl ?? AFFIX_LEVEL_RANGE.min);
 }
 
-/** Any selected type is in `itypes` and none is in `etypes` (codes only, no ancestor walk). */
-function matchesTypes(affix: Affix, types: readonly string[]): boolean {
+/** Item type code → its ancestors, the type itself included (types.json `ancestors`) */
+export type TypeAncestors = ReadonlyMap<string, readonly string[]>;
+
+/**
+ * Some selected type can roll the affix the way the game decides it: the type or one of its ancestors is in `itypes`
+ * and neither the type nor an ancestor is in `etypes` (Armor matches the "Any Armor" affixes; Any Shield matches none
+ * that exclude shields). A code without ancestors is matched as itself.
+ */
+function matchesTypes(affix: Affix, types: readonly string[], typeAncestors: TypeAncestors): boolean {
   if (types.length === 0) return true;
-  return types.some((code) => affix.itypes.includes(code)) && !types.some((code) => affix.etypes.includes(code));
+  return types.some((code) => {
+    const ancestors = typeAncestors.get(code) ?? [code];
+    return affix.itypes.some((type) => ancestors.includes(type)) && !affix.etypes.some((type) => ancestors.includes(type));
+  });
 }
 
 function sortValue(affix: Affix, sort: Exclude<AffixSortKey, 'name'>): number {
@@ -71,13 +81,13 @@ function compareAffixes(a: Affix, b: Affix, sort: AffixSortKey, dir: 1 | -1): nu
  * - kinds, rareOnly, cls ('none' = no `classspecific`, a class code = only that class)
  * - minLvl/maxLvl: the affix level span overlaps the range; types: see `matchesTypes`
  */
-export function filterAffixes(affixes: readonly Affix[], filters: AffixFilters): Affix[] {
+export function filterAffixes(affixes: readonly Affix[], filters: AffixFilters, typeAncestors: TypeAncestors): Affix[] {
   const terms = parseSearchTerms(filters.search);
   const result = affixes.filter(
     (affix) =>
       matchesCommon(affix, filters, terms) &&
       overlapsLevelRange(affix, filters.minLvl, filters.maxLvl) &&
-      matchesTypes(affix, filters.types)
+      matchesTypes(affix, filters.types, typeAncestors)
   );
   const dir = filters.sortDir === 'desc' ? -1 : 1;
   return result.sort((a, b) => compareAffixes(a, b, filters.sort, dir));

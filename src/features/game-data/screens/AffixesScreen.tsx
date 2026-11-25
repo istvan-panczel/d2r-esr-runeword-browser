@@ -19,7 +19,7 @@ import { SuperiorAffixesView } from '../components/SuperiorAffixesView';
 import { useGameData } from '../hooks/useGameData';
 import { useAffixesUrlState } from '../hooks/useAffixesUrlState';
 import { selectAffixFilters, setAffixView } from '../store/gameDataSlice';
-import { affixTypeCodes, filterAffixes } from '../utils/filterAffixes';
+import { affixTypeCodes, filterAffixes, type TypeAncestors } from '../utils/filterAffixes';
 
 const AFFIXES_FILES = ['types', 'bases', 'affixes'] as const;
 
@@ -65,6 +65,7 @@ function AffixesBrowser({ typesBundle, bases, superior, affixes }: AffixesBrowse
   const { types, classes } = typesBundle;
 
   const typeNames = new Map(types.map((type) => [type.code, type.name]));
+  const typeAncestors: TypeAncestors = new Map(types.map((type) => [type.code, type.ancestors]));
   const classNames = new Map<string, string>(classes.map((cls) => [cls.code, cls.name]));
   const baseByCode = new Map(bases.map((base) => [base.code, base]));
   const knownTypes = new Set(typeNames.keys());
@@ -124,7 +125,7 @@ function AffixesBrowser({ typesBundle, bases, superior, affixes }: AffixesBrowse
       {base !== undefined && eligible !== null ? (
         <AffixRollResults base={base} eligible={eligible} filters={filters} typeNames={typeNames} classNames={classNames} />
       ) : (
-        <BrowseResults affixes={affixes} typeNames={typeNames} classNames={classNames} />
+        <BrowseResults affixes={affixes} typeAncestors={typeAncestors} typeNames={typeNames} classNames={classNames} />
       )}
     </div>
   );
@@ -132,13 +133,14 @@ function AffixesBrowser({ typesBundle, bases, superior, affixes }: AffixesBrowse
 
 interface BrowseResultsProps {
   readonly affixes: readonly Affix[];
+  readonly typeAncestors: TypeAncestors;
   readonly typeNames: ReadonlyMap<string, string>;
   readonly classNames: ReadonlyMap<string, string>;
 }
 
-function BrowseResults({ affixes, typeNames, classNames }: BrowseResultsProps) {
+function BrowseResults({ affixes, typeAncestors, typeNames, classNames }: BrowseResultsProps) {
   const filters = useSelector(selectAffixFilters);
-  const filtered = filterAffixes(affixes, filters);
+  const filtered = filterAffixes(affixes, filters, typeAncestors);
 
   return (
     <>

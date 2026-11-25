@@ -62,6 +62,14 @@ const shaman = affix({
 const auto = affix({ id: 4, kind: 'a', name: '', lvl: 40, group: 300, itypes: ['weap'], text: ['+1 to Bow and Crossbow Skills'] });
 const all = [sturdy, fox, shaman, auto];
 
+const ANCESTORS = new Map([
+  ['armo', ['armo']],
+  ['tors', ['tors', 'armo']],
+  ['shld', ['shld', 'armo']],
+  ['helm', ['helm', 'armo']],
+  ['pelt', ['pelt', 'helm', 'armo']],
+  ['weap', ['weap']],
+]);
 const filters = (overrides: Partial<AffixFilters>): AffixFilters => ({ ...DEFAULT_AFFIX_FILTERS, ...overrides });
 const ids = (list: readonly Affix[]) => list.map((entry) => entry.id);
 
@@ -93,39 +101,45 @@ describe('affix formatting', () => {
 
 describe('filterAffixes', () => {
   it('returns everything sorted by level by default', () => {
-    expect(ids(filterAffixes(all, DEFAULT_AFFIX_FILTERS))).toEqual([1, 2, 3, 4]);
+    expect(ids(filterAffixes(all, DEFAULT_AFFIX_FILTERS, ANCESTORS))).toEqual([1, 2, 3, 4]);
   });
 
   it('searches names and stat lines with all terms', () => {
-    expect(ids(filterAffixes(all, filters({ search: 'fox' })))).toEqual([2]);
-    expect(ids(filterAffixes(all, filters({ search: 'enhanced defense' })))).toEqual([1]);
-    expect(ids(filterAffixes(all, filters({ search: '"skill levels" druid' })))).toEqual([3]);
-    expect(ids(filterAffixes(all, filters({ search: 'fox defense' })))).toEqual([]);
+    expect(ids(filterAffixes(all, filters({ search: 'fox' }), ANCESTORS))).toEqual([2]);
+    expect(ids(filterAffixes(all, filters({ search: 'enhanced defense' }), ANCESTORS))).toEqual([1]);
+    expect(ids(filterAffixes(all, filters({ search: '"skill levels" druid' }), ANCESTORS))).toEqual([3]);
+    expect(ids(filterAffixes(all, filters({ search: 'fox defense' }), ANCESTORS))).toEqual([]);
   });
 
   it('filters kinds, rare-only and class', () => {
-    expect(ids(filterAffixes(all, filters({ kinds: ['s', 'a'] })))).toEqual([2, 4]);
-    expect(ids(filterAffixes(all, filters({ rareOnly: true })))).toEqual([1, 2, 4]);
-    expect(ids(filterAffixes(all, filters({ cls: 'dru' })))).toEqual([3]);
-    expect(ids(filterAffixes(all, filters({ cls: 'none' })))).toEqual([1, 2, 4]);
+    expect(ids(filterAffixes(all, filters({ kinds: ['s', 'a'] }), ANCESTORS))).toEqual([2, 4]);
+    expect(ids(filterAffixes(all, filters({ rareOnly: true }), ANCESTORS))).toEqual([1, 2, 4]);
+    expect(ids(filterAffixes(all, filters({ cls: 'dru' }), ANCESTORS))).toEqual([3]);
+    expect(ids(filterAffixes(all, filters({ cls: 'none' }), ANCESTORS))).toEqual([1, 2, 4]);
   });
 
   it('keeps affixes whose level span overlaps the range (maxLvl 0 = open-ended)', () => {
-    expect(ids(filterAffixes(all, filters({ minLvl: 20 })))).toEqual([2, 3, 4]);
-    expect(ids(filterAffixes(all, filters({ maxLvl: 9 })))).toEqual([1]);
-    expect(ids(filterAffixes(all, filters({ minLvl: 61, maxLvl: 70 })))).toEqual([2, 4]);
+    expect(ids(filterAffixes(all, filters({ minLvl: 20 }), ANCESTORS))).toEqual([2, 3, 4]);
+    expect(ids(filterAffixes(all, filters({ maxLvl: 9 }), ANCESTORS))).toEqual([1]);
+    expect(ids(filterAffixes(all, filters({ minLvl: 61, maxLvl: 70 }), ANCESTORS))).toEqual([2, 4]);
   });
 
-  it('matches types against itypes and etypes', () => {
-    expect(ids(filterAffixes(all, filters({ types: ['armo'] })))).toEqual([1, 2]);
-    expect(ids(filterAffixes(all, filters({ types: ['weap'] })))).toEqual([2, 4]);
-    expect(ids(filterAffixes(all, filters({ types: ['armo', 'shld'] })))).toEqual([1]);
+  it('matches a type against itypes and etypes through its ancestors, like the game rolls affixes', () => {
+    expect(ids(filterAffixes(all, filters({ types: ['armo'] }), ANCESTORS))).toEqual([1, 2]);
+    // Armor and Pelt get the Any Armor affixes; a shield is excluded from "of the Fox"
+    expect(ids(filterAffixes(all, filters({ types: ['tors'] }), ANCESTORS))).toEqual([1, 2]);
+    expect(ids(filterAffixes(all, filters({ types: ['pelt'] }), ANCESTORS))).toEqual([1, 2, 3]);
+    expect(ids(filterAffixes(all, filters({ types: ['shld'] }), ANCESTORS))).toEqual([1]);
+    expect(ids(filterAffixes(all, filters({ types: ['weap'] }), ANCESTORS))).toEqual([2, 4]);
+    // Any selected type is enough; a code without ancestors matches itself only
+    expect(ids(filterAffixes(all, filters({ types: ['shld', 'weap'] }), ANCESTORS))).toEqual([1, 2, 4]);
+    expect(ids(filterAffixes(all, filters({ types: ['weap'] }), new Map()))).toEqual([2, 4]);
   });
 
   it('sorts by name, group and frequency in both directions', () => {
-    expect(ids(filterAffixes(all, filters({ sort: 'name' })))).toEqual([4, 2, 3, 1]);
-    expect(ids(filterAffixes(all, filters({ sort: 'group' })))).toEqual([2, 3, 1, 4]);
-    expect(ids(filterAffixes(all, filters({ sort: 'freq', sortDir: 'desc' })))).toEqual([1, 4, 2, 3]);
+    expect(ids(filterAffixes(all, filters({ sort: 'name' }), ANCESTORS))).toEqual([4, 2, 3, 1]);
+    expect(ids(filterAffixes(all, filters({ sort: 'group' }), ANCESTORS))).toEqual([2, 3, 1, 4]);
+    expect(ids(filterAffixes(all, filters({ sort: 'freq', sortDir: 'desc' }), ANCESTORS))).toEqual([1, 4, 2, 3]);
   });
 });
 

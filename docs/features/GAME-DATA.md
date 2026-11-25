@@ -1847,8 +1847,11 @@ All filters combine with AND:
 - **kind**, **rare only**.
 - **class**: `none` = affixes without `classspecific`; a class = only that class's affixes.
 - **level range**: the affix span `[lvl, maxLvl]` (maxLvl 0 = up to 99) overlaps `[minLvl, maxLvl]`.
-- **item types**: a flat picker of the types that occur in any affix's itypes. An affix matches when any selected code is
-  in its `itypes` and none is in its `etypes` (codes only, no ancestor walk).
+- **item types**: a flat picker of the types that occur in any affix's itypes. An affix matches when a selected type can
+  roll it the way the game decides: the type or one of its ancestors (types.json `ancestors`, the Equiv tree) is in its
+  `itypes` and neither the type nor an ancestor is in its `etypes` (any selected type is enough). So Armor (`tors`) lists
+  its own affixes and the Any Armor ones (213 → 377 in ESR 3.3.04), and Any Shield drops the affixes that exclude
+  shields.
 - **sort**: name, affix level, group or frequency, ascending/descending; ties by name.
 
 Cards (`components/AffixCard.tsx`) show name, badges, level / required level / group / frequency, the stat lines and
