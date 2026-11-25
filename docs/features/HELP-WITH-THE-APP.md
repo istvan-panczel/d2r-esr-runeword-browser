@@ -130,6 +130,6 @@ the text) and delete the item.
 | Items & sources          | 19                                                 |
 | Mechanics                | 18 (from open-questions.md)                        |
 | Loot filter              | 17                                                 |
-| Ascendancies & endgame   | 15                                                 |
+| Ascendancies & endgame   | 14                                                 |
 | Game data questions      | 18                                                 |
 | Stash & other            | 8                                                  |
