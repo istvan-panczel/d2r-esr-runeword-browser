@@ -15,6 +15,8 @@ import { useManifest } from '@/features/game-data/hooks/useManifest';
 import { cn } from '@/lib/utils';
 import { buildCampaignMap } from '../engine/buildCampaignMap';
 import type { CampaignMap, CampaignSection, CampaignSectionKey } from '../engine/types';
+import { MAP_BOSS_FACTS } from '../data/mapBosses';
+import { AllMapBosses } from '../components/AllMapBosses';
 import { AreaCards } from '../components/AreaCards';
 import { AreaDetailPanel } from '../components/AreaDetailPanel';
 import { AreaList } from '../components/AreaList';
@@ -27,6 +29,7 @@ import { useAreaPeek } from '../hooks/useAreaPeek';
 import { useItemNamesByCode } from '../hooks/useItemNamesByCode';
 import { isWideScreen, usePanelScroll } from '../hooks/usePanelScroll';
 import { twinRepresentative } from '../utils/listGroups';
+import { allMapBosses } from '../utils/mapBossFacts';
 import { searchMatchIds } from '../utils/search';
 import { SECTION_TAB_LABELS } from '../utils/sourceLabels';
 import {
@@ -153,6 +156,15 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
     closePeek();
     go(next, next.tab === state.tab);
     if (next.tab !== state.tab) pulse(id, !panelScroll);
+  };
+  /** "All map bosses": select the arena and bring it into view (its station or row; the panel below `lg`) */
+  const show = (anyId: number) => {
+    const id = twinRepresentative(map.areas, anyId);
+    const next = targetFor(id);
+    const panelScroll = requestScroll();
+    closePeek();
+    go(next, next.tab === state.tab);
+    pulse(id, !panelScroll);
   };
   const jump = (key: CampaignSectionKey, anyId: number) => {
     const id = twinRepresentative(map.areas, anyId);
@@ -322,14 +334,24 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
           aria-label="Area details"
         >
           {selectedArea === undefined ? (
-            <SectionNotes
-              section={section}
-              hint={
-                hasLayout
-                  ? 'Pick an area on the map or in the list to see its quests, caveats, waypoints and monsters.'
-                  : 'Pick a card to see the area.'
-              }
-            />
+            <div className="space-y-3">
+              <SectionNotes
+                section={section}
+                hint={
+                  hasLayout
+                    ? 'Pick an area on the map or in the list to see its quests, caveats, waypoints and monsters.'
+                    : 'Pick a card to see the area.'
+                }
+              />
+              {section.key === 'maps' && (
+                <AllMapBosses
+                  groups={allMapBosses(map, mapBosses, MAP_BOSS_FACTS)}
+                  nameOf={(id) => map.areas.get(id)?.name ?? String(id)}
+                  areaHref={areaHref}
+                  onShow={show}
+                />
+              )}
+            </div>
           ) : (
             <AreaDetailPanel
               key={selectedArea.id}

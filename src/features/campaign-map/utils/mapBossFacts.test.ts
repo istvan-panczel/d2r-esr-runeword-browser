@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Area, MapBoss, MapBossReward } from '@/features/game-data/engine/schema';
 import { PERK_DROPS, type MapBossFacts } from '../data/mapBosses';
-import { bossCard, chanceText, zoneBossSummary } from './mapBossFacts';
+import { allMapBosses, bossCard, chanceText, zoneBossSummary } from './mapBossFacts';
 import { mockCampaignArea, mockMap } from './testMap.mock';
 
 const herald: MapBoss = {
@@ -49,6 +49,7 @@ const lucion: MapBoss = {
 
 const FACTS: Record<string, MapBossFacts> = {
   herald: {
+    abilities: { names: ['Rain of Doom', 'Thunder Storm'], source: 'endgame' },
     fight: [{ text: 'meteors', source: 'endgame' }],
     page: { orb: 15, map: { tier: 4, chance: 25 }, key: { chance: 50 } },
   },
@@ -176,5 +177,31 @@ describe('zoneBossSummary', () => {
   it('says a zone has no boss, with its Hell unique packs', () => {
     expect(summaryOf(143)?.bosses).toEqual([]);
     expect(summaryOf(143)?.noBoss).toEqual({ uniques: [60, 80] });
+  });
+});
+
+describe('allMapBosses', () => {
+  const groups = allMapBosses(map, BOSSES, FACTS);
+
+  it('lists every boss once, by tier, in the board order of its own arena', () => {
+    expect(groups.map((group) => [group.tier, group.bosses.map((boss) => boss.id)])).toEqual([
+      [1, ['whisper']],
+      [2, ['avatar']],
+      [3, ['herald']],
+      [5, ['meph', 'lucion']],
+    ]);
+  });
+
+  it('links each boss to its own arena and zone, not a shared one (Chaos Rift)', () => {
+    const whisperRow = groups[0]?.bosses[0];
+    expect(whisperRow?.arenaId).toBe(149);
+    expect(whisperRow?.zone).toBe('Cellar of Pain');
+    // An arena the map does not know: no zone
+    expect(groups[1]?.bosses[0]).toMatchObject({ arenaId: 162, zone: null });
+  });
+
+  it('carries the official ability names, none for a boss without them', () => {
+    expect(groups[2]?.bosses[0]?.abilities).toEqual({ names: ['Rain of Doom', 'Thunder Storm'], source: 'endgame' });
+    expect(groups[3]?.bosses.map((boss) => boss.abilities)).toEqual([null, null]);
   });
 });

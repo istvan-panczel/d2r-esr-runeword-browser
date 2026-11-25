@@ -90,6 +90,13 @@ describe('campaign map integrity', () => {
     expect(Object.keys(MAP_BOSS_FACTS).filter((id) => !ids.includes(id))).toEqual([]);
   });
 
+  it('gives every map boss its ability names from the official Endgame Maps page', () => {
+    const missing = Object.entries(MAP_BOSS_FACTS)
+      .filter(([, facts]) => facts.abilities === undefined || facts.abilities.names.length === 0 || facts.abilities.source !== 'endgame')
+      .map(([id]) => id);
+    expect(missing).toEqual([]);
+  });
+
   it('gives every boss arena of a tiered map its bosses, each with rewards and generic loot rolls', () => {
     const arenas = areas.filter((area) => area.tier !== undefined && area.boss !== undefined);
     expect(arenas.length).toBeGreaterThan(10);

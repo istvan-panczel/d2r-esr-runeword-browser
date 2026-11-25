@@ -47,7 +47,8 @@ PageShell "Campaign Map"   meta: what it covers, ESR version
 - **Special areas** and **Ubers & portals** have no map (`layout: null`): a card grid of the section's areas. A card of
   an area drawn on another tab opens it there ("Show on map →", a normal navigation, so Back returns to the cards); an
   area whose home has no map (the uber levels) is selected in place.
-- **Side column**: the detail panel of the selected area, else the section's notes.
+- **Side column**: the detail panel of the selected area, else the section's notes (on Endgame Maps followed by
+  [All map bosses](#all-map-bosses)).
 - No print button or print styles (owner decision).
 
 ## URL state
@@ -146,7 +147,28 @@ a tiered map zone (the same summary on the entry, the middle levels and the aren
 Rewards and chances are computed at build time from the treasure classes (areas.json `mapBosses`, GAME-DATA.md
 "Areas"); only the fight, damage and uber notes and the page's figures are hand-written (`data/mapBosses.ts`, keyed by
 monstats Id, tagged `endgame` or `tables`). The integrity test fails when a map boss has no entry there or an entry is
-no longer a map boss.
+no longer a map boss, or when an entry has no ability names.
+
+### All map bosses
+
+`components/AllMapBosses.tsx`, data from `utils/mapBossFacts.ts` `allMapBosses` (tested). The Endgame Maps tab's
+overview: in the side column under the section's notes while no area is selected (Close on an area's panel brings it
+back), above the list below `lg`. Every boss of areas.json `mapBosses` once (19 in ESR 3.3.04), grouped by tier, each
+tier in the board's order of the boss's own arena (`arenas[0]`, so the tier 1 bosses are not repeated for Chaos Rift),
+with:
+
+- a link to its own arena ("Eye of the Storm: The Iron Keep Level 2 →"): selects it, pulses it and scrolls it into view
+  (the panel below `lg`), like a search pick on the same tab;
+- its ability names (`abilities` in `data/mapBosses.ts`, source `endgame`): the coloured names that start the lines of
+  its entry on the official Endgame Maps page, including the ways to hurt it (Heaven's Light, Timeless…), in the page's
+  order. Names only: the page's descriptions are not copied and no description is written for them. Left out: the
+  page's "Passives" and "Uber Variant" lines and the abilities of minions and companions (ghouls, valkyries, Kor'nac,
+  the living dead, high priests, fanatics); the Guardians of Time's shared "Invincibility" and "Timeless" go on each of
+  the three. Two page typos are fixed ("Meteor Spirtal", "Withering Efigies").
+
+The page has 18 entries: 17 bosses or boss groups plus "Double Bosses" (Chaos Rift, the tier 1 bosses again). Its
+"Guardians of Time" entry is our Talic, Madawc and Korlic, so both sides have the same 19 bosses. The guide note
+`endgame-bosses` links the list (`page:/campaign-map?tab=maps`).
 
 Guide notes about an area are not linked yet: that needs an `areas:` frontmatter key validated by the guide build (the
 UX proposal), not text matching.
@@ -237,6 +259,8 @@ src/features/campaign-map/
     CampaignMapCanvas.tsx       the SVG map of one section (engine side, see below)
     AreaDetailPanel.tsx         the side panel; AreaLink (select-on-click links), FactSourceLabel
     MapBossSection.tsx          the Boss section of an endgame map zone
+    AllMapBosses.tsx            the Endgame Maps tab's list of every map boss
+    AreaPlaceLine.tsx           a special area's official location and size lines
     SectionNotes.tsx            side column without a selection
     AreaList.tsx                list view / small screens
     AreaCards.tsx               Special areas, Ubers & portals
@@ -245,7 +269,7 @@ src/features/campaign-map/
   hooks/                        useAreaPeek, useItemNamesByCode (icons.json quest names), usePanelScroll
   utils/                        urlState, nearestWaypoint (+ connections, entry routes), search, areaFacts (heads up,
                                 bosses, eyebrow, station kind), sourceLabels (labels, quest gates), listGroups,
-                                mapBossFacts (the Boss section); tests
+                                mapBossFacts (the Boss section, All map bosses); tests
                                 with testMap.mock.ts
   engine/, data/                see "Engine and data"
 src/components/PeekPopover.tsx, useHoverPopover.ts   shared with the guide

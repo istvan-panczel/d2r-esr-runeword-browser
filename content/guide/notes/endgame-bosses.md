@@ -46,7 +46,7 @@ officialDocs:
 sources: [official-docs, esr-txt, esr-loader, patchnotes]
 ---
 
-Each of the five map tiers has four maps, and 14 of the 20 have a boss; the other six are horde maps whose loot comes from their many unique packs. The [Campaign Map](page:/campaign-map?tab=maps) shows every zone with its boss, rewards and fight notes. The fight descriptions below come from the official Endgame Maps page, in our words; the drop chances come from the game files, so they can differ from the page.
+Each of the five map tiers has four maps, and 14 of the 20 have a boss; the other six are horde maps whose loot comes from their many unique packs. The [Campaign Map](page:/campaign-map?tab=maps) shows every zone with its boss, rewards and fight notes. Its Endgame Maps tab also has [all map bosses](page:/campaign-map?tab=maps) in one list, with the ability names the official page uses and a link to each arena. The fight descriptions below come from the official Endgame Maps page, in our words; the drop chances come from the game files, so they can differ from the page.
 
 ### What they drop
 

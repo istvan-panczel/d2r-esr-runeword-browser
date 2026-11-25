@@ -4,7 +4,7 @@
  * page says otherwise. Pure (the component only renders it).
  */
 import type { MapBoss, MapBossReward } from '@/features/game-data/engine/schema';
-import { PERK_DROPS, type MapBossFacts, type OfficialBossRewards } from '../data/mapBosses';
+import { PERK_DROPS, type MapBossFacts, type OfficialAbilities, type OfficialBossRewards } from '../data/mapBosses';
 import type { CampaignArea, CampaignMap, CampaignNote } from '../engine/types';
 
 export interface BossRewardLine {
@@ -222,4 +222,56 @@ export function zoneBossSummary(
     pick,
     noBoss: cards.length === 0 ? { uniques } : null,
   };
+}
+
+/** One row of the Endgame Maps tab's "All map bosses" list */
+export interface MapBossListEntry {
+  readonly id: string;
+  readonly name: string;
+  /** Its own arena (the first of `arenas`: Chaos Rift is not repeated for the tier 1 bosses); null when there is none */
+  readonly arenaId: number | null;
+  /** The map zone of that arena ("Eye of the Storm") */
+  readonly zone: string | null;
+  /** The official page's ability names; null for a boss without hand-written facts */
+  readonly abilities: OfficialAbilities | null;
+}
+
+export interface MapBossTierGroup {
+  readonly tier: number;
+  readonly bosses: readonly MapBossListEntry[];
+}
+
+/**
+ * Every map boss of areas.json once, grouped by tier (ascending), each tier in the Endgame Maps board's order of the
+ * bosses' own arenas (bosses sharing an arena keep the bundle's order).
+ */
+export function allMapBosses(
+  map: CampaignMap,
+  bosses: readonly MapBoss[],
+  facts: Readonly<Record<string, MapBossFacts>>
+): MapBossTierGroup[] {
+  const boardOrder = map.sections.find((section) => section.key === 'maps')?.areaIds ?? [];
+  const position = (id: number | null) => {
+    const index = id === null ? -1 : boardOrder.indexOf(id);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  const entries = bosses.map((boss, index) => {
+    const arenaId = boss.arenas.at(0) ?? null;
+    const entry: MapBossListEntry = {
+      id: boss.id,
+      name: boss.name,
+      arenaId,
+      zone: (arenaId === null ? undefined : map.areas.get(arenaId)?.area.group) ?? null,
+      abilities: (Object.hasOwn(facts, boss.id) ? facts[boss.id].abilities : undefined) ?? null,
+    };
+    return { entry, tier: boss.tier, position: position(arenaId), index };
+  });
+  entries.sort((a, b) => a.tier - b.tier || a.position - b.position || a.index - b.index);
+  const groups: { tier: number; bosses: MapBossListEntry[] }[] = [];
+  for (const { entry, tier } of entries) {
+    const last = groups.at(-1);
+    if (last?.tier === tier) last.bosses.push(entry);
+    else groups.push({ tier, bosses: [entry] });
+  }
+  return groups;
 }
