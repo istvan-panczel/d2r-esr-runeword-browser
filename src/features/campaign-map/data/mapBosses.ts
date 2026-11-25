@@ -25,7 +25,7 @@ export interface OfficialBossRewards {
  * its entry ("Eternal Fires - …"), also the ways to hurt it (Heaven's Light, Timeless…), in the page's order. Names
  * only: the page's descriptions are not copied; the fight notes say what we know. Two page typos are fixed ("Meteor
  * Spirtal", "Withering Efigies"). Left out: the page's "Passives" lines (a sentence each, no name) and its "Uber
- * Variant" lines (headed by the monster they empower, not by a name).
+ * Variant" lines (headed by the monster they empower, not by a name: restated in `uber` instead).
  */
 export interface OfficialAbilities {
   readonly names: readonly string[];
@@ -51,7 +51,11 @@ export interface MapBossFacts {
   readonly fight: readonly CampaignNote[];
   /** How to make an invincible boss take damage */
   readonly damage?: CampaignNote;
-  /** The players-8 (uber) variant: what changes, what it gives */
+  /**
+   * The uber variant (the page: playing the fight on /players 8 activates it): one note per line of the page's "Uber
+   * Variant" block (what each monster gains, numbers as the page gives them), then its "Rewards (uber variant)". Shown
+   * in the "All map bosses" list and the boss's panel
+   */
   readonly uber?: readonly CampaignNote[];
   readonly page: OfficialBossRewards;
 }
@@ -299,14 +303,20 @@ export const MAP_BOSS_FACTS: Readonly<Record<string, MapBossFacts>> = {
     },
     uber: [
       {
-        text: 'Three times the ghouls and abominations, ghouls that grow stronger with every hit, six valkyries with double damage.',
+        text: 'The Lich King calls up 3 times more ghouls and abominations.',
+        source: 'endgame',
+      },
+      { text: 'Ghouls enrage on every hit, each stack adding 25% physical and cold damage.', source: 'endgame' },
+      { text: 'He summons 6 valkyries instead of 2, and they deal two times more damage.', source: 'endgame' },
+      {
+        text: 'Kill him on players 8: your ascendancy’s tier 3 and 4 scaling bonuses grow by 10%, once.',
         source: 'endgame',
       },
       {
         // ESR 3.3.04: no cube step any more (celestialrayone.ascendancies.toml `lich_king` trigger, monster 980 above
         // 2,000,000,000 max life, credited to every living player in the level; skills.txt reads lichkingbonus × 10%)
-        text: 'Kill him on players 8: your ascendancy’s tier 3 and 4 scaling bonuses grow by 10%, once. Since 3.3.04 the kill gives it by itself to everyone in the level, with no cube recipe.',
-        source: 'endgame',
+        text: 'Since 3.3.04 the kill gives it by itself to everyone in the level, with no cube recipe.',
+        source: 'tables',
       },
     ],
     page: T5_FINAL_PAGE(),
@@ -337,9 +347,14 @@ export const MAP_BOSS_FACTS: Readonly<Record<string, MapBossFacts>> = {
     },
     uber: [
       {
-        text: 'Rathma enrages at a quarter of his life (shockwaves, faster casting, meteors); the raised dead charge much harder; Kor’nac ramps up twice as fast.',
+        text: 'At 25% of his life Rathma enrages: area-wide shockwaves, faster casting and meteors that deal physical and fire damage.',
         source: 'endgame',
       },
+      {
+        text: 'The Living Dead get 500% bonus damage while charging, and their charge lasts three times longer.',
+        source: 'endgame',
+      },
+      { text: 'Kor’nac enrages twice as fast.', source: 'endgame' },
       {
         text: 'Kill Rathma and Kor’nac on players 8 within 60 seconds of each other, then cube Rathma’s Eternal Skull by itself before that minute runs out: +5% magic resist, +5% to maximum poison resist and +10–20 to Raise Kor’nac, once per skull.',
         source: 'tables',
@@ -375,9 +390,11 @@ export const MAP_BOSS_FACTS: Readonly<Record<string, MapBossFacts>> = {
     },
     uber: [
       {
-        text: 'An aura that adds damage and speed to him and his allies every 20 seconds, with no cap; stronger priest buffs; twice the fanatics.',
+        text: 'Every 20 seconds his demonic aura gives him and his allies 5% more damage and 2% more attack and cast speed, stacking with no limit.',
         source: 'endgame',
       },
+      { text: 'The high priests’ buff doubles: 6% damage and attack/cast speed instead of 3%.', source: 'endgame' },
+      { text: 'He summons 20 religious fanatics instead of 10.', source: 'endgame' },
       { text: 'Killed on players 8, he also drops Lucion’s Essence, a stronger socketing consumable.', source: 'tables' },
     ],
     page: T5_FINAL_PAGE(["Lucion's Relic of Sanctification"]),

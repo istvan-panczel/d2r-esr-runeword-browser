@@ -135,7 +135,7 @@ a tiered map zone (the same summary on the entry, the middle levels and the aren
   table", labelled unconfirmed, none in ESR 3.3 since Lucion got his own; the official page dropped its terror paragraph
   in ESR 3.3.03, so nothing is compared), a loot table shared with another
   zone's boss (`sameTableAs`; none in ESR 3.3: Herald of Doom has his own Endless Abyss table since then), the launcher
-  plugin set drop (Eternal Hourglass), and the players 8 (uber) variant.
+  plugin set drop (Eternal Hourglass), and the uber variant (below).
 - Where the official page lists another figure or name, the reward row says "Official page: …" (amber text): computed
   at runtime by comparing the files' chances with the page figures kept in `data/mapBosses.ts` (`page`), so the note
   disappears by itself when ESR fixes the files or the page. A page item name the files lack ("Mephisto's Demonic
@@ -170,12 +170,24 @@ with:
   abilities, each under the page's heading for it: The Lich King (Abominations: Heaven's Light; Valkyries: Light's
   Hope), Rathma (Kor'nac: Devastating Slam, Rising Hatred; Living Dead: Burning Soul) and Lucion (High Priests: Fiery
   Ball, Demonic Empowerment, Light Empowerment; Religious Fanatics: Glacial Spike/Lightning). The Lich King's ghouls
-  have no named ability and are left out.
+  have no named ability and are left out;
+- an "Uber variant (/players 8)" group for the three bosses whose page entry has an "Uber Variant" block (below).
 
 Not listed: the page's "Passives" lines (Avatar of the Night, Herald of Doom, Baal's Harbinger, the three Eye of the
-Storm bosses, Korlic) are a sentence each with no name, and its "Uber Variant" lines (Lich King, Rathma, Lucion) are
-headed by the monster they empower, not by a name; the zone panel's uber notes say what changes. The integrity test
-checks that every listed name is non-empty and that no boss repeats a name across its abilities and minions.
+Storm bosses, Korlic) are a sentence each with no name. The integrity test checks that every listed name is non-empty
+and that no boss repeats a name across its abilities and minions.
+
+### Uber variants
+
+The page's "Uber Variant" blocks (The Lich King, Rathma, Lucion) say that playing the fight on /players 8 activates the
+uber variant and empowers all enemies, then give one line per monster; nothing about solo or party play. `uber` in
+`data/mapBosses.ts` restates each line as one short note in our own words (who gets what, numbers as the page gives
+them, source `endgame`), then the "Rewards (uber variant)": the Lich King's +10% to the ascendancy's tier 3 and 4
+scaling (`endgame`, with a `tables` note that since 3.3.04 the kill gives it by itself, no cube recipe), Rathma's skull
+transmute and Lucion's Essence (`tables`). The activation is said once, in the group heading "Uber variant (/players
+8)"; the same notes (`UberNotes` in `MapBossSection.tsx`) show in the "All map bosses" list and in the boss's card of
+the zone panel. The integrity test checks that exactly these three bosses have notes, at least one from the page, none
+empty and none repeated within a boss.
 
 The page has 18 entries: 17 bosses or boss groups plus "Double Bosses" (Chaos Rift, the tier 1 bosses again). Its
 "Guardians of Time" entry is our Talic, Madawc and Korlic, so both sides have the same 19 bosses. The guide note

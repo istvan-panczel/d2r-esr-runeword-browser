@@ -111,6 +111,27 @@ describe('campaign map integrity', () => {
     }
   });
 
+  it('gives an uber variant to the bosses whose official page entry has one, notes non-empty and none repeated within a boss', () => {
+    // The Endgame Maps page has an "Uber Variant" block for these three only
+    const withUber = Object.entries(MAP_BOSS_FACTS).filter(([, facts]) => (facts.uber ?? []).length > 0);
+    expect(withUber.map(([id]) => id).sort()).toEqual(['lucion', 'rathma', 'thelichking']);
+    for (const [id, facts] of withUber) {
+      const texts = (facts.uber ?? []).map((note) => note.text);
+      expect(
+        texts.filter((text) => text.trim() === ''),
+        id
+      ).toEqual([]);
+      expect(
+        texts.filter((text, index) => texts.indexOf(text) !== index),
+        id
+      ).toEqual([]);
+      expect(
+        (facts.uber ?? []).some((note) => note.source === 'endgame'),
+        id
+      ).toBe(true);
+    }
+  });
+
   it('gives every boss arena of a tiered map its bosses, each with rewards and generic loot rolls', () => {
     const arenas = areas.filter((area) => area.tier !== undefined && area.boss !== undefined);
     expect(arenas.length).toBeGreaterThan(10);
