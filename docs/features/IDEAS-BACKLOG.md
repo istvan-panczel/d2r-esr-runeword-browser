@@ -56,9 +56,13 @@ order:
 1. keep the other languages' strings in the game-data generator (`src/features/game-data/build/strings.ts`) instead
    of only English;
 2. render the bundles per language at build time;
-3. move the HTM-parsed browse pages (runewords, gemwords, uniques, mythicals, socketables) to txt bundles, since the
-   official docs pages are English only. This is the blocker and a migration of its own; the Sets and Cube pages
-   already show it can be done;
+3. feed the HTM-parsed browse pages (runewords, gemwords, uniques, mythicals, socketables) in other languages. The
+   official docs pages exist in 12 more languages since ESR 3.3.04 (`docs/<code>/` in the ESR repository: deDE, esES,
+   esMX, frFR, itIT, jaJP, koKR, plPL, ptBR, ruRU, zhCN, zhTW; each folder has every English page except
+   `changelogs.html`), but our HTM parsers (`src/features/data-sync/parsers/`) match English words such as
+   `(N Socket)` and `Req Lvl`. Using the translated pages needs parsers that read the page structure instead of
+   English words; the other route is to move these pages to txt bundles, a migration of its own that the Sets and
+   Cube pages already show can be done. This is the blocker;
 4. add a small UI string dictionary;
 5. build per-language search text at build time;
 6. put the language in the URL so links keep it.
