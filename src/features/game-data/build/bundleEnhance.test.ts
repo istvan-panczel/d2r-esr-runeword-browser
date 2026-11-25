@@ -634,3 +634,24 @@ describe('buildEnhanceBundle: Standard of Heroes', () => {
     expect(bundle.standardOfHeroesOutcomes).toEqual([]);
   });
 });
+
+describe('buildEnhanceBundle: official pages', () => {
+  const rows: Row[] = [{ cond: [16, 504, 0], inputs: ['weap,uni', 'wss'], output: 'useitem', mods: [['corrupted_dummy', 1, 4]] }];
+  const tables = (pages: { specialCraftPage?: string | null; vesselPage?: string | null }) =>
+    buildEnhanceBundle({ cubemain: parseTsv(cubemain(rows)), uniqueitems: parseTsv(UNIQUES), ...pages }, ctx);
+
+  it('compares nothing without the pages, and warns when the clone lacks them', () => {
+    expect(tables({}).bundle.pageDiffs).toEqual([]);
+    expect(tables({ specialCraftPage: null, vesselPage: null }).warnings).toEqual([
+      'enhance: docs/special_crafting_outcomes.htm missing in the ESR clone: no page comparison',
+      'enhance: docs/vessel_of_souls.htm missing in the ESR clone: no page comparison',
+    ]);
+  });
+
+  it("passes the parsers' own warnings on", () => {
+    expect(tables({ vesselPage: '<p>nothing</p>' }).warnings).toEqual([
+      'enhance: docs/vessel_of_souls.htm: no tier tables found',
+      'enhance: docs/vessel_of_souls.htm: no completion rows found',
+    ]);
+  });
+});

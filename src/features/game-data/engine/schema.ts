@@ -648,10 +648,26 @@ export interface EnhanceBundle {
   };
   standardOfHeroesOutcomes: StandardOfHeroesOutcome[];
   /**
+   * Where the official pages (docs/special_crafting_outcomes.htm, docs/vessel_of_souls.htm) read differently from the
+   * files (the files win); empty when the pages are missing
+   */
+  pageDiffs: EnhancePageDiff[];
+  /**
    * skills.txt row → `skill` id of every skill property param the outcomes and recipes use (cubemain names skills by
    * row): the skill peek links a same-name line ("Lower Resist") to the exact skill. Omitted by builds without it
    */
   skills?: Record<string, string>;
+}
+
+export interface EnhancePageDiff {
+  /** What is compared ("Unique Charm anointment roll 3", "Vessel completion: number of mythical weapon bases") */
+  subject: string;
+  files: string;
+  page: string;
+  /** The Enhance tab it belongs to */
+  tab: MaterialEnhanceTab;
+  /** The row it is about (engine/enhanceRows.ts keys); omitted when it is about the tab as a whole */
+  row?: string;
 }
 
 // --- cube.json ----------------------------------------------------------------------------------------------------

@@ -4,9 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DROP_FINDER_URL } from '@/core/navigation/navConfig';
 import { cn } from '@/lib/utils';
 import type { EnhanceBundle } from '../engine/schema';
-import { STANDARD_CUBE_HREF, filterStandardOutcomes } from '../utils/enhance';
+import { standardRowKey } from '../engine/enhanceRows';
+import { STANDARD_CUBE_HREF, filterStandardOutcomes, pageDiffsOfRow } from '../utils/enhance';
 import { CellIcon, IngredientIcons } from './CellIcon';
-import { BonusLines, NoMatches } from './EnhanceParts';
+import { BonusLines, NoMatches, RowPageDiffs } from './EnhanceParts';
 import { enhanceSkillHints } from '../utils/skillHints';
 import { LIST_CARD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
 
@@ -72,7 +73,10 @@ export function EnhanceStandard({ bundle, search }: EnhanceStandardProps) {
                 <CellIcon item={{ kind: 'unique', name: outcome.charm.name }} />
                 <span className="min-w-0">{outcome.charm.name}</span>
               </div>
-              <BonusLines lines={outcome.lines} className="min-w-0" hints={enhanceSkillHints(outcome.mods, bundle.skills)} />
+              <div className="min-w-0 space-y-1">
+                <BonusLines lines={outcome.lines} hints={enhanceSkillHints(outcome.mods, bundle.skills)} />
+                <RowPageDiffs diffs={pageDiffsOfRow(bundle, standardRowKey(outcome.charm.code))} />
+              </div>
             </li>
           ))}
         </ul>

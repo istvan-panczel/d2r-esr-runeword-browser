@@ -19,6 +19,7 @@ import {
   type SkillCalcOptions,
 } from './engine/skillCalc/index.ts';
 import { formulaSkillKey } from '../loot-filter/engine/formula.ts';
+import { anointmentRowKey, vesselRecipeRowKey, vesselTransformRowKey } from './engine/enhanceRows.ts';
 import { decodeSkillLevelLayer, decodeTabLayer, MAX_STAT_PARAM, statLayerKind } from './engine/statLayers.ts';
 import { readSuperiorAffixes, superiorRollsFor, superiorRollsForBase } from './engine/superiorAffixes.ts';
 import {
@@ -794,6 +795,32 @@ describe('committed game-data bundles', () => {
     expect(enhance.vesselTransforms.map((transform) => transform.tinkering)).toEqual(
       enhance.vesselTransforms.map(() => ({ min: 50, max: 75 }))
     );
+  });
+
+  it('list the known differences from the official Special Crafting and Vessel of Souls pages (ESR 3.3.04)', () => {
+    // The corruption thorns row is not compared (the page prints the raw thorns/lvl parameter, 80 for 10 per level)
+    expect(enhance.pageDiffs.map(({ subject, files, page }) => [subject, files, page])).toEqual([
+      ['Unique Charm anointment roll 3', '+(5 to 6)% Bonus to All Attributes', '+(8 to 10)% Bonus to All Attributes'],
+      ['Amulet and Ring sanctification', 'needs the Jeweler perk Hallowed Accessories', 'names no perk'],
+      // cubemain has no "max 2 trap" row for the magic damage recipe; every other tier 3 recipe has one
+      ['Vessel tier 3: 2× Heart + Brain + Soul + Spleen limit', 'no limit row', 'max 2× (every tier 3 recipe)'],
+      ['Vessel tier 4: 2× Heart + Jawbone + Soul + Scalp soul cost', '2', '1'],
+      ['Vessel completion: number of mythical weapon bases', '29', '8'],
+      // The page repeats the Balanced Hatchet's gems; cubemain: gpr gpk gpg
+      [
+        'Vessel completion: Mythical Balanced Dagger materials',
+        'Blemished Ruby + Blemished Obsidian + Blemished Emerald',
+        'Blemished Diamond + Blemished Emerald + Blemished Amethist',
+      ],
+    ]);
+    expect(manifest.counts.enhancePageDiffs).toBe(enhance.pageDiffs.length);
+    // Every row a difference names exists on the page
+    const rows = new Set([
+      ...enhance.anointmentOutcomes.map((outcome) => anointmentRowKey(outcome.pool, outcome.roll)),
+      ...enhance.vesselRecipes.map(vesselRecipeRowKey),
+      ...enhance.vesselTransforms.map((transform) => vesselTransformRowKey(transform.output.code)),
+    ]);
+    for (const diff of enhance.pageDiffs) if (diff.row !== undefined) expect(rows.has(diff.row), diff.subject).toBe(true);
   });
 
   it('list every cube family with rows, few fallback rows and the enhance rows hidden', () => {

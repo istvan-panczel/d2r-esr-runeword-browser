@@ -236,6 +236,7 @@ describe('releaseDiff', () => {
       '=== 5. Official docs pages (docs/) ===',
       '',
       '[M] docs/vessel_of_souls.htm (-10 bytes) [HAND-WRITTEN]',
+      '    app [generated]: enhance.json pageDiffs (the page compared with the files; build/vesselPage.ts, build/enhancePageDiffs.ts); the Enhance page Vessel of Souls tab comes from cubemain and shows the differences',
       '',
       '=== 6. Launcher configs (d2rloader/) ===',
       '',

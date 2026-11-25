@@ -5928,6 +5928,14 @@
     {"charm":{"code":"Eternal Hourglass","name":"Eternal Hourglass of the Timeless Sands"},"mods":[{"code":"item-skill-cooldown","param":null,"min":6,"max":9}],"lines":["+(6 to 9)% Skill Cooldown Reduction"]},
     {"charm":{"code":"Rathma Eternal Skull","name":"Rathma's Eternal Skull"},"mods":[{"code":"curse-res","param":null,"min":10,"max":15}],"lines":["Curse Duration Reduced by (10 to 15)%"]}
   ],
+  "pageDiffs": [
+    {"subject":"Unique Charm anointment roll 3","files":"+(5 to 6)% Bonus to All Attributes","page":"+(8 to 10)% Bonus to All Attributes","tab":"anointment","row":"anointment:charm:3"},
+    {"subject":"Amulet and Ring sanctification","files":"needs the Jeweler perk Hallowed Accessories","page":"names no perk","tab":"sanctification"},
+    {"subject":"Vessel tier 3: 2× Heart + Brain + Soul + Spleen limit","files":"no limit row","page":"max 2× (every tier 3 recipe)","tab":"vessel","row":"vessel:3:hrt*2+brz*1+sol*1+spe*1"},
+    {"subject":"Vessel tier 4: 2× Heart + Jawbone + Soul + Scalp soul cost","files":"2","page":"1","tab":"vessel","row":"vessel:4:hrt*2+jaw*1+sol*1+scz*1"},
+    {"subject":"Vessel completion: number of mythical weapon bases","files":"29","page":"8","tab":"vessel"},
+    {"subject":"Vessel completion: Mythical Balanced Dagger materials","files":"Blemished Ruby + Blemished Obsidian + Blemished Emerald","page":"Blemished Diamond + Blemished Emerald + Blemished Amethist","tab":"vessel","row":"completion:m27"}
+  ],
   "skills": {
     "7": "Conduit Proc",
     "37": "Iron Salvo",

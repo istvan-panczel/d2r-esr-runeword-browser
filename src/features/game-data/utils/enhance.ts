@@ -12,6 +12,7 @@ import {
   type CorruptionOutcome,
   type CorruptionSlot,
   type EnhanceBundle,
+  type EnhancePageDiff,
   type EnhanceQuality,
   type SanctificationOutcome,
   type StandardOfHeroesOutcome,
@@ -209,6 +210,16 @@ export function qualityList(qualities: readonly EnhanceQuality[]): string {
 function joinWords(words: readonly string[]): string {
   if (words.length <= 1) return words.join('');
   return `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
+}
+
+/** The official page differences of a tab (with and without a row): listed under the tab */
+export function pageDiffsOfTab(bundle: Pick<EnhanceBundle, 'pageDiffs'>, tab: EnhanceTab): EnhancePageDiff[] {
+  return bundle.pageDiffs.filter((diff) => diff.tab === tab);
+}
+
+/** The official page differences of one row (engine/enhanceRows.ts key): noted on the row */
+export function pageDiffsOfRow(bundle: Pick<EnhanceBundle, 'pageDiffs'>, row: string): EnhancePageDiff[] {
+  return bundle.pageDiffs.filter((diff) => diff.row === row);
 }
 
 /** "2× Heart" or "Heart" */

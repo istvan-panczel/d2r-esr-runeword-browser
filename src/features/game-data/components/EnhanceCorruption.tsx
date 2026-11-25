@@ -1,8 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { EnhanceBundle } from '../engine/schema';
-import { brickSummary, filterCorruptionOutcomes, formatRate, missingQualities, qualityList } from '../utils/enhance';
-import { BonusLines, ComputedRate, NoMatches, Pills } from './EnhanceParts';
+import { corruptionRowKey } from '../engine/enhanceRows';
+import { brickSummary, filterCorruptionOutcomes, formatRate, missingQualities, pageDiffsOfRow, qualityList } from '../utils/enhance';
+import { BonusLines, ComputedRate, NoMatches, Pills, RowPageDiffs } from './EnhanceParts';
 import { enhanceSkillHints } from '../utils/skillHints';
 import { LIST_CARD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
 import { IngredientIcons } from './CellIcon';
@@ -99,6 +100,7 @@ export function EnhanceCorruption({ bundle, slot: slotId, search, onSlot }: Enha
                     <span className="text-blue-700 dark:text-blue-400">{variant.lines.join(', ')}</span>
                   </div>
                 ))}
+                <RowPageDiffs diffs={pageDiffsOfRow(bundle, corruptionRowKey(outcome.slot, outcome.roll))} />
               </div>
             </li>
           ))}

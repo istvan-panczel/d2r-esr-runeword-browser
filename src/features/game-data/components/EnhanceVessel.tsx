@@ -2,17 +2,19 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { EnhanceBundle, VesselMaterial } from '../engine/schema';
+import { vesselRecipeRowKey, vesselTransformRowKey } from '../engine/enhanceRows';
 import {
   VESSEL_COMPLETION,
   filterVesselRecipes,
   filterVesselTransforms,
   materialText,
+  pageDiffsOfRow,
   sharedTinkeringText,
   tinkeringText,
 } from '../utils/enhance';
 import { CELL_ICON_SIZE, IconList } from './CellIcon';
 import { ItemIcon } from './ItemIcon';
-import { BonusLines, NoMatches, Pills } from './EnhanceParts';
+import { BonusLines, NoMatches, Pills, RowPageDiffs } from './EnhanceParts';
 import { enhanceSkillHints } from '../utils/skillHints';
 import { LIST_CARD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
 
@@ -45,7 +47,7 @@ export function EnhanceVessel({ bundle, tier, search, onTier }: EnhanceVesselPro
       {tierInfo !== undefined ? (
         <VesselTierList bundle={bundle} tier={tierInfo.tier} search={search} />
       ) : (
-        <VesselCompletion transforms={vesselTransforms} item={vessel.item} search={search} />
+        <VesselCompletion bundle={bundle} search={search} />
       )}
     </div>
   );
@@ -98,7 +100,7 @@ function VesselTierList({ bundle, tier, search }: { readonly bundle: EnhanceBund
                 )}
                 <MaterialList materials={recipe.materials} />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 space-y-1">
                 {recipe.storesAnointment === true ? (
                   <p>
                     Stores an anointment. It is applied when the Vessel is transformed into a mythical weapon, rolling that weapon type's
@@ -107,6 +109,7 @@ function VesselTierList({ bundle, tier, search }: { readonly bundle: EnhanceBund
                 ) : (
                   <BonusLines lines={recipe.lines} hints={enhanceSkillHints(recipe.mods, bundle.skills)} />
                 )}
+                <RowPageDiffs diffs={pageDiffsOfRow(bundle, vesselRecipeRowKey(recipe))} />
               </div>
             </li>
           ))}
@@ -127,12 +130,13 @@ function MaterialList({ materials, className }: { readonly materials: readonly V
 }
 
 interface VesselCompletionProps {
-  readonly transforms: EnhanceBundle['vesselTransforms'];
-  readonly item: string;
+  readonly bundle: EnhanceBundle;
   readonly search: string;
 }
 
-function VesselCompletion({ transforms, item, search }: VesselCompletionProps) {
+function VesselCompletion({ bundle, search }: VesselCompletionProps) {
+  const transforms = bundle.vesselTransforms;
+  const { item } = bundle.vessel;
   const shown = filterVesselTransforms(transforms, search);
   // Said once in the header when every transform adds the same; otherwise on each row
   const sharedTinkering = sharedTinkeringText(transforms);
@@ -155,14 +159,17 @@ function VesselCompletion({ transforms, item, search }: VesselCompletionProps) {
           {shown.map((transform) => (
             <li key={transform.output.code} className="flex flex-col gap-1 px-3 py-2 text-sm sm:flex-row sm:gap-4">
               <MaterialList materials={transform.materials} className="sm:w-72 sm:shrink-0" />
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <span aria-hidden="true">→</span>
-                <ItemIcon item={{ kind: 'item', code: transform.output.code }} size={CELL_ICON_SIZE} />
-                {transform.output.name}
-              </span>
-              {sharedTinkering === null && tinkeringText(transform) !== null && (
-                <span className="text-blue-700 dark:text-blue-400">{tinkeringText(transform)}</span>
-              )}
+              <div className="min-w-0 space-y-1">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <span aria-hidden="true">→</span>
+                  <ItemIcon item={{ kind: 'item', code: transform.output.code }} size={CELL_ICON_SIZE} />
+                  {transform.output.name}
+                </span>
+                {sharedTinkering === null && tinkeringText(transform) !== null && (
+                  <p className="text-blue-700 dark:text-blue-400">{tinkeringText(transform)}</p>
+                )}
+                <RowPageDiffs diffs={pageDiffsOfRow(bundle, vesselTransformRowKey(transform.output.code))} />
+              </div>
             </li>
           ))}
         </ul>

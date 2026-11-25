@@ -10,6 +10,8 @@ import { MASTERY_PAGE_FILE } from './masteryPage.ts';
 import { SKILL_INFO_PAGE_FILE } from './skillInfoPage.ts';
 import { ITEM_NOTES_FILE } from './skillItemTexts.ts';
 import { KILL_LEDGER_PAGE_FILE } from './killLedgerPage.ts';
+import { SPECIAL_CRAFT_PAGE_FILE } from './specialCraftPage.ts';
+import { VESSEL_PAGE_FILE } from './vesselPage.ts';
 import { SPECIALIZATIONS_PAGE_FILE } from './specializationsPage.ts';
 import type { StringsFile } from './strings.ts';
 
@@ -153,6 +155,9 @@ export interface EsrSources {
   specializations: SpecializationsSources;
   /** Raw docs/kill_ledger.htm (killledger.json `pageDiffs`); null when the file is missing */
   killLedgerPage: string | null;
+  /** Raw docs/special_crafting_outcomes.htm and docs/vessel_of_souls.htm (enhance.json `pageDiffs`); null when missing */
+  specialCraftPage: string | null;
+  vesselPage: string | null;
   /** charsheet.json: the loader plugin configs / patches it reads (raw text; null when the file is missing) */
   charSheet: { archaeology: string | null; charmDedup: string | null; charmInventory: string | null; resistFloorDisplay: string | null };
 }
@@ -235,6 +240,8 @@ export function readEsrSources(esrDir: string): EsrSources {
     itemNotesPage: optional(ITEM_NOTES_FILE),
     specializations,
     killLedgerPage: optional(KILL_LEDGER_PAGE_FILE),
+    specialCraftPage: optional(SPECIAL_CRAFT_PAGE_FILE),
+    vesselPage: optional(VESSEL_PAGE_FILE),
     charSheet: {
       archaeology: optional(CHAR_SHEET_FILES.archaeology),
       charmDedup: optional(CHAR_SHEET_FILES.charmDedup),

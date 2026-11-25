@@ -3,8 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { EnhanceBundle } from '../engine/schema';
 import { specializationHref } from '../engine/specializationLinks';
-import { ANOINTMENT_EXTRA_POOLS, anointmentGroups, filterAnointmentOutcomes, qualityList } from '../utils/enhance';
-import { BonusLines, NoMatches, Pills } from './EnhanceParts';
+import { anointmentRowKey } from '../engine/enhanceRows';
+import { ANOINTMENT_EXTRA_POOLS, anointmentGroups, filterAnointmentOutcomes, pageDiffsOfRow, qualityList } from '../utils/enhance';
+import { BonusLines, NoMatches, Pills, RowPageDiffs } from './EnhanceParts';
 import { enhanceSkillHints } from '../utils/skillHints';
 import { LIST_CARD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
 import { IngredientIcons } from './CellIcon';
@@ -143,6 +144,7 @@ export function EnhanceAnointment({ bundle, pool, search, onPool }: EnhanceAnoin
                     </p>
                   )}
                   <BonusLines lines={outcome.lines} hints={enhanceSkillHints(outcome.mods, bundle.skills)} />
+                  <RowPageDiffs diffs={pageDiffsOfRow(bundle, anointmentRowKey(outcome.pool, outcome.roll))} />
                 </div>
               </li>
             );

@@ -9,6 +9,8 @@ import {
   filterStandardOutcomes,
   filterVesselRecipes,
   formatRate,
+  pageDiffsOfRow,
+  pageDiffsOfTab,
   readEnhanceState,
   sharedTinkeringText,
   tinkeringText,
@@ -144,6 +146,17 @@ describe('enhance search and texts', () => {
     expect(sharedTinkeringText([range, {}])).toBeNull();
     expect(sharedTinkeringText([range, { tinkering: { min: 10, max: 20 } }])).toBeNull();
     expect(sharedTinkeringText([{}, {}])).toBeNull();
+  });
+
+  it('picks the official page differences of a tab and of a row', () => {
+    const pageDiffs = [
+      { subject: 'a', files: '1', page: '2', tab: 'vessel' as const, row: 'vessel:4:hrt*2' },
+      { subject: 'b', files: '1', page: '2', tab: 'vessel' as const },
+      { subject: 'c', files: '1', page: '2', tab: 'anointment' as const, row: 'anointment:charm:3' },
+    ];
+    expect(pageDiffsOfTab({ pageDiffs }, 'vessel').map((diff) => diff.subject)).toEqual(['a', 'b']);
+    expect(pageDiffsOfRow({ pageDiffs }, 'anointment:charm:3').map((diff) => diff.subject)).toEqual(['c']);
+    expect(pageDiffsOfRow({ pageDiffs }, 'anointment:charm:4')).toEqual([]);
   });
 
   it('formats computed rates', () => {

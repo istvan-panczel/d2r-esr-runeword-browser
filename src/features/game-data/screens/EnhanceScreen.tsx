@@ -9,14 +9,22 @@ import { cn } from '@/lib/utils';
 import type { EnhanceBundle } from '../engine/schema';
 import { EnhanceAnointment } from '../components/EnhanceAnointment';
 import { EnhanceCorruption } from '../components/EnhanceCorruption';
-import { EnhanceSearch } from '../components/EnhanceParts';
+import { EnhanceSearch, PageDiffList } from '../components/EnhanceParts';
 import { EnhanceSanctification } from '../components/EnhanceSanctification';
 import { EnhanceStandard } from '../components/EnhanceStandard';
 import { EnhanceVessel } from '../components/EnhanceVessel';
 import { GameDataError } from '../components/GameDataError';
 import { GameDataLoading } from '../components/GameDataLoading';
 import { useGameData } from '../hooks/useGameData';
-import { ENHANCE_TABS, ENHANCE_TAB_LABELS, encodeEnhanceState, readEnhanceState, slotOptions, type EnhanceState } from '../utils/enhance';
+import {
+  ENHANCE_TABS,
+  ENHANCE_TAB_LABELS,
+  encodeEnhanceState,
+  pageDiffsOfTab,
+  readEnhanceState,
+  slotOptions,
+  type EnhanceState,
+} from '../utils/enhance';
 
 const ENHANCE_FILES = ['enhance'] as const;
 const ENHANCE_ROUTE = 'enhance';
@@ -134,6 +142,7 @@ function EnhanceBrowser({ bundle }: { readonly bundle: EnhanceBundle }) {
         />
       )}
       {state.tab === 'standard' && <EnhanceStandard bundle={bundle} search={state.search} />}
+      <PageDiffList diffs={pageDiffsOfTab(bundle, state.tab)} />
     </div>
   );
 }

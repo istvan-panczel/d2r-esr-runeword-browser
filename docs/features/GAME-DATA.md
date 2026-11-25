@@ -460,7 +460,8 @@ file did not bump `GAME_DATA_SCHEMA`: older clients ignore files they do not loa
 line): `corruption` (reagent, notes) + `corruptionSlots` + `corruptionOutcomes`, `anointment` (reagent, rules, charm
 reagents, vessel item) + `anointmentSlots` + `anointmentOutcomes`, `sanctification` (reagent, item, roll range, once) +
 `sanctificationOutcomes` + `sanctificationBonuses`, `vessel` (item, start souls) + `vesselTiers` + `vesselRecipes` +
-`vesselTransforms`, `standardOfHeroes` (reagent, once) + `standardOfHeroesOutcomes` (charm, mods, lines). Every outcome and recipe has its visible `mods` (raw cubemain properties, with
+`vesselTransforms`, `standardOfHeroes` (reagent, once) + `standardOfHeroesOutcomes` (charm, mods, lines), `pageDiffs`
+(the official pages compared, see "Official page comparison" below). Every outcome and recipe has its visible `mods` (raw cubemain properties, with
 `chance` when the `mod N chance` column is below 100) and the `lines` rendered by the stat renderer; a property with a
 chance gets its own line ending in "(25% chance)". Mods the renderer warns about are dropped with a warning. `skills`:
 skills.txt row → `skill` id for every skill property param of the outcomes and recipes (cubemain names skills by row),
@@ -531,6 +532,39 @@ Derivation (rows are classified by their data, not their descriptions):
     propertygroups.txt group whose entries all apply (PickMode 0: ESR 3.3.04 `vessel-transform-crossbow` and
     `vessel-transform-throwing` on the Marksman Crossbow, Balanced Hatchet and Balanced Dagger rows); omitted when none.
 
+**Official page comparison** (`pageDiffs`, `build/enhancePageDiffs.ts`): `docs/special_crafting_outcomes.htm`
+(`build/specialCraftPage.ts`: the four "… Outcomes" tables, inputs and bonus lines without "Same Item" and the markers,
+the corruption rates of the intro) and `docs/vessel_of_souls.htm` (`build/vesselPage.ts`: start souls, one table per
+tier with its cost and "maximum of two times" note, each row's materials, bonus, "-N Souls" and "(Only works once)",
+the completion sentence "1 out of N" and its rows) are parsed and compared with the built bundle; the files win. Each
+entry: `subject`, `files`, `page`, `tab` and `row` (an `engine/enhanceRows.ts` key of the row it is about; omitted for a
+tab-wide one). Compared, and only so:
+
+- Bonus rows by their distinct numbers (the page and our renderer word and split lines differently: "+1% to All
+  Maximum Resists" is one line here, five on the page). The corruption "Attacker Takes Damage … (Based on Character
+  Level)" line is left out: the page prints the raw `thorns/lvl` parameter (80), our renderer the per-level 10.
+- Corruption per slot (the page's item label after the qualities, "… Normal Weapon" → Weapon), the unique charm
+  anointments (the equipment row only says "Random highest tier suffix") and sanctification per item ("Any Amulet")
+  as sets: page rows take a files row with the same numbers (a corruption row may also match its quality variant, or
+  main plus variant, as the page writes them into one row); one leftover on each side is that row read differently
+  (named, with its `row`), more leftovers are listed together ("… not on both"). Corruption success and brick rates
+  against the intro's percents, a difference of a whole point or more (the page rounds 2/3 to 66%). Sanctification:
+  when `perkItems` is set and the page never names the perk.
+- Standard of Heroes by charm name; Vessel recipes by tier and materials (a material listed twice on the page, "Quill
+  / Quill", is summed): the cost (the row's "-N Souls", else the tier's), the bonus, whether it stores an anointment,
+  and a limit the page states ("(Only works once)" or the tier's "maximum of two times") that differs from the files'
+  `maxTimes` (none without a cap row). The start souls, the "1 out of N" bases against the transforms, and per transform
+  (by weapon name) its gems (a page typo, "Amethist", "Saphire", resolves to the one file name at most two letters
+  away; an unresolved name skips the row with a warning) and the tinkering points.
+- A page row that matches nothing, or a files row with no page row, is an `enhance:` warning, never a difference.
+
+ESR 3.3.04, 6 differences (pinned in `bundleIntegrity.test.ts`): the unique charm anointment roll 3 (files +(5 to 6)%,
+page +(8 to 10)% Bonus to All Attributes), amulet and ring sanctification (files: the Jeweler perk Hallowed
+Accessories, the page names no perk), the tier 3 magic damage recipe (2× Heart + Brain + Soul + Spleen: no "max 2 trap"
+row in cubemain, the page says every tier 3 recipe is max 2×), tier 4 Cannot Be Frozen (2× Heart + Jawbone + Soul +
+Scalp: files 2 souls, page 1), the completion's "1 out of 8 mythical weapon bases" (29 transforms, its own table lists 29) and the Mythical Balanced Dagger's gems (files Ruby + Obsidian + Emerald, page Diamond + Emerald + "Amethist", the
+Balanced Hatchet's). No warnings.
+
 Counts (`enhance*` in the manifest), ESR 3.3: 11 corruption slots with 272 outcomes (weapon and quiver 30 of 40
 rolls, unique charm 20 of 30, the others 24 of 32: 75 % success, unique charm 66.7 %); 4,793 equipment anointments in
 63 item type pools (33 weapon types, 4 helm, 4 shield, 9 ring and 9 amulet types, body, gloves, belt, boots; e.g. axe
@@ -538,7 +572,7 @@ rolls, unique charm 20 of 30, the others 24 of 32: 75 % success, unique charm 66
 anointments (the Vessel has had no pool of its own since 3.3.03; 178 in 3.3.02); 217 jewel sanctifications (rolls 1–217, three bonuses each: a maximum resist or Physical
 Resist, an attribute bonus and one other; `+1 to All Skills` in 7, each single maximum resist in 36; the same 217 for
 amulets and rings with the perk); 382 Vessel recipes (tier 1: 202 × 350 + 17 × 700 souls, tier 2: 36 × 42, tier 3: 23 × 7, tier 4:
-6 × 1, 74 × 2, 4 × 3, 20 × 5 including the anointment recipe), 63 with a cap, and 29 transforms (each +50 to 75 tinkering points). Adding the file did
+6 × 1, 74 × 2, 4 × 3, 20 × 5 including the anointment recipe), 63 with a cap, and 29 transforms (each +50 to 75 tinkering points), 6 `enhancePageDiffs` (ESR 3.3.04). Adding the file did
 not bump `GAME_DATA_SCHEMA`.
 
 ### Cube recipes
@@ -1928,6 +1962,9 @@ under the panel, with each tab's content):
   icons → the mythical weapon's icon). The tinkering points (`tinkeringText`) are said once in the header when every
   transform adds the same ("Each transform also adds +(50 to 75) tinkering points", `sharedTinkeringText`), otherwise
   on each row.
+- **Official page differs**: under every tab, `PageDiffList` lists that tab's `pageDiffs` (`pageDiffsOfTab`: "subject:
+  the files say …, the page …"); a difference with a `row` is also noted on that row (`RowPageDiffs`, an amber note
+  "The official page reads differently: …. The game files: …", `pageDiffsOfRow`). The rows show the files.
 - **Standard of Heroes** (`components/EnhanceStandard.tsx`): no pills; a header "Unique Charm + Standard of Heroes", the
   once-per-charm rule, a source line linking the official Drop Finder with the hint that ESR's configs have the uber
   bosses drop it, a link to the charm family on the Cube page; then one row per charm (icon, name, bonus lines).
@@ -2213,7 +2250,8 @@ src/features/game-data/
   engine/browser/loadGameData.ts         browser-only loader (fetch, import.meta.env)
   build/       build only: tsv.ts, strings.ts, model.ts, esrSources.ts, bundleTypes.ts, bundleBases.ts,
                bundleRunewords.ts, bundleAffixes.ts, bundleSources.ts (+ treasureClasses.ts, pluginUniques.ts,
-               itemNames.ts), bundleLootFilter.ts (+ bundleLootFilterSkills.ts), bundleEnhance.ts, bundleCube.ts, bundleMaterials.ts, bundleSets.ts,
+               itemNames.ts), bundleLootFilter.ts (+ bundleLootFilterSkills.ts), bundleEnhance.ts (+ specialCraftPage.ts, vesselPage.ts,
+               enhancePageDiffs.ts; engine/enhanceRows.ts row keys), bundleCube.ts, bundleMaterials.ts, bundleSets.ts,
                bundleSkills.ts, bundleSkillDetails.ts, bundleSkillCalc.ts, skillIcons.ts, bundleCrafting.ts, bundleTiers.ts (+ tiers.ts), bundleAreas.ts (+ bundleMapBosses.ts, treasureClassOdds.ts), itemIcons.ts,
                bundleModifiers.ts (+ toml.ts, data/vanillaReference.ts), bundleSuperior.ts,
                generateBundles.ts,
@@ -2327,7 +2365,10 @@ utils/sets.ts                          URL state, options, order, search / focus
 - Build: `build/tsv.test.ts`, `build/strings.test.ts`, `build/bundleEnhance.test.ts` (two-step dummy pattern, dedupe
   across qualities with variants, rates, chance lines, subtype bricks, repeatable note, anointment labels and rules,
   Vessel op=15/op=18 dedupe, tiers from gates, cap join, trap/disabled-row exclusion, transforms, sanctification roll
-  range, outcomes, bonus counts and the once blocker), `build/bundleCube.test.ts`
+  range, outcomes, bonus counts and the once blocker, transform tinkering points, merged materials, the page wiring),
+  `build/specialCraftPage.test.ts`, `build/vesselPage.test.ts` (the parsers), `build/enhancePageDiffs.test.ts` (number
+  keys, typo resolution, single and listed leftovers, rates, the unnamed perk, Vessel costs, limits, bases, gems and
+  tinkering), `build/bundleCube.test.ts`
   (hide rules, family precedence, fallback grouping, raw vs merged rows, rem / lvl=, readable conditions, D-stoning
   caps, the sanctification Enhance link), `build/cube/dstoneCaps.test.ts` (op 16 / op 15 caps, two condition stats,
   cap mods without stats, no cap: no condition, op 18, endless),
