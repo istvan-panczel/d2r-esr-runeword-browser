@@ -141,6 +141,10 @@ export const BASIC_PLUMBING: ReadonlySet<string> = new Set([
 export function skillGrantCounts(bundle: SkillDetailsBundle): Record<string, number> {
   const grants = bundle.skills.flatMap((skill) => skill.grantedBy ?? []);
   const ofKind = (kind: SkillGrantItemKind) => grants.filter((grant) => bundle.items[grant.item]?.kind === kind).length;
+  const isAnointment = (grant: SkillGrant) => {
+    const item = bundle.items.at(grant.item);
+    return item?.kind === 'cube' && item.name === 'Anointment';
+  };
   return {
     skillGrantsSetBonus: ofKind('setBonus'),
     skillGrantsAffix: ofKind('affix'),
@@ -148,6 +152,9 @@ export function skillGrantCounts(bundle: SkillDetailsBundle): Record<string, num
     skillGrantsAscendancy: ofKind('ascendancy'),
     skillGrantsMercenary: ofKind('mercenary'),
     skillGrantsPool: grants.filter((grant) => grant.pool !== undefined).length,
+    skillGrantsAnointment: grants.filter((grant) => isAnointment(grant)).length,
+    skillGrantsAnointmentNoSlot: grants.filter((grant) => isAnointment(grant) && grant.slots === undefined).length,
+    skillDetailsWithAnointments: bundle.skills.filter((skill) => (skill.grantedBy ?? []).some(isAnointment)).length,
     skillGrantsRandom: bundle.randomGrants?.length ?? 0,
     skillItemPowersRead: bundle.powers?.length ?? 0,
   };
@@ -676,7 +683,8 @@ function textLines(text: string, topDown = false): string[] {
 /**
  * The listed skills' grants with their item indexes: exact duplicates dropped; grants from `merge` sources (the
  * tiers of an affix, the rows of a cube family) of one skill with the same how / chance / charges / flags become one
- * level range. Sorted by item, how, then the grant.
+ * level range; an anointment's grants (`slots`) with the same level too, their item types joined. Sorted by item,
+ * how, then the grant.
  */
 function mergeGrants(entries: readonly PendingGrant[], itemIndex: ReadonlyMap<SkillGrantItem, number>): SkillGrant[] {
   const out = new Map<string, SkillGrant>();
@@ -685,6 +693,15 @@ function mergeGrants(entries: readonly PendingGrant[], itemIndex: ReadonlyMap<Sk
     const full: SkillGrant = { item: index, ...grant };
     if (!merge) {
       out.set(JSON.stringify(full), full);
+      continue;
+    }
+    // An anointment's rows on other item types with the same grant are one row listing the types (`slots`)
+    if (full.slots !== undefined) {
+      const { slots, ...same } = full;
+      const key = `slots\t${JSON.stringify(same)}`;
+      const known = out.get(key);
+      if (known === undefined) out.set(key, { ...full, slots: [...slots] });
+      else known.slots = [...new Set([...(known.slots ?? []), ...slots])];
       continue;
     }
     const { level, ...rest } = full;

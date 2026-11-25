@@ -797,6 +797,7 @@ function GrantGroup({
                 </InfoMark>
               )}
               <div className="text-xs">{grantText(grant)}</div>
+              {grant.slots !== undefined && <div className="text-xs text-muted-foreground">On: {grant.slots.join(', ')}</div>}
               <GrantValues
                 grant={grant}
                 headlines={headlines}

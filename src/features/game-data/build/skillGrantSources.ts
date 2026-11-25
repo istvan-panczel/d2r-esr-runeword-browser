@@ -31,7 +31,7 @@ export interface GrantSource {
   /** SkillGrantItem.href */
   href?: string;
   /** Fields every grant from this source carries */
-  extra?: Pick<SkillGrant, 'pieces' | 'full' | 'tier' | 'merc'>;
+  extra?: Pick<SkillGrant, 'pieces' | 'full' | 'tier' | 'merc' | 'slots'>;
   /** Grants of one skill (same how / chance / charges) from all sources of this item merge into one level range */
   merge?: true;
   /**
@@ -158,22 +158,63 @@ export function cubeFamilyOf(description: string, family: { id: string; label: s
   return { name, href: `/cube-recipes?family=${encodeURIComponent(family.id)}` };
 }
 
-/** cubemain.txt outputs (enabled rows) as merge sources named after their family */
+/** The anointment's name in an anointment row's description: "Anointment - Ring 87 (of Skill Master - Venom Veil)" */
+const ANOINTMENT_NAME = /\(([^()]+)\)\s*$/;
+const ANOINTMENT_FAMILY = 'Anointment';
+
+/**
+ * cubemain.txt outputs (enabled rows) as merge sources named after their family. An anointment row is its own item:
+ * `detail` = the anointment's name ("of Berserk"), and its grants carry the item type it is on (`slots`: the label of
+ * the pool whose outcome rows take that input cell, `poolOf`); a row whose input cell is no pool's has no `slots`
+ */
 export function readCubeSources(
   rows: readonly {
     description: string;
+    inputs?: readonly string[];
     outputs: readonly { mods: readonly { mod: string; param: string; min: number; max: number }[] }[];
   }[],
-  familyOf: (row: number) => CubeFamilyRef | null
+  familyOf: (row: number) => CubeFamilyRef | null,
+  poolOf: (cell: string) => string | undefined = () => undefined
 ): GrantSource[] {
-  return rows.flatMap((row, i) => {
+  return rows.flatMap((row, i): GrantSource[] => {
     const family = familyOf(i);
     if (family === null) return [];
     const mods = row.outputs.flatMap((output) =>
       output.mods.map((mod) => ({ code: mod.mod, param: mod.param === '' ? null : mod.param, min: mod.min, max: mod.max }))
     );
-    return mods.length === 0 ? [] : [{ kind: 'cube' as const, name: family.name, href: family.href, mods, merge: true as const }];
+    if (mods.length === 0) return [];
+    const source: GrantSource = { kind: 'cube', name: family.name, href: family.href, mods, merge: true };
+    if (family.name !== ANOINTMENT_FAMILY) return [source];
+    const name = ANOINTMENT_NAME.exec(row.description)?.[1]?.trim();
+    const slot = poolOf(row.inputs?.at(0) ?? '');
+    return [{ ...source, ...(name === undefined ? {} : { detail: name }), ...(slot === undefined ? {} : { extra: { slots: [slot] } }) }];
   });
+}
+
+/** A group of anointment item types (the Enhance page's slot groups: weapon, helm, ring, …) */
+export interface SlotGroup {
+  /** What a grant on every type of the group says ("all 33 weapon item types") */
+  name: string;
+  /** The item type labels, in the Enhance page's order */
+  slots: readonly string[];
+}
+
+/**
+ * An anointment grant's item types for display, in group order: a group of more than two types the grant covers
+ * whole becomes its name ("all 9 ring item types"), more than half of it the name with the missing ones ("all 33
+ * weapon item types (except Bow, Crossbow)"), else the types it covers; types in no group come last
+ */
+export function compactSlots(slots: readonly string[], groups: readonly SlotGroup[]): string[] {
+  const has = new Set(slots);
+  const out: string[] = [];
+  for (const group of groups) {
+    const inGroup = group.slots.filter((slot) => has.has(slot));
+    const missing = group.slots.filter((slot) => !has.has(slot));
+    if (group.slots.length <= 2 || inGroup.length * 2 <= group.slots.length) out.push(...inGroup);
+    else out.push(missing.length === 0 ? group.name : `${group.name} (except ${missing.join(', ')})`);
+  }
+  const grouped = new Set(groups.flatMap((group) => group.slots));
+  return [...out, ...slots.filter((slot) => !grouped.has(slot))];
 }
 
 /** The toml's stand-in for the class skill property of the character's own class (no skill) */

@@ -126,7 +126,7 @@ skill('Shiver Armor'.blvl)+skill('Shock Armor'.blvl))==60`). `blvl` is the base 
   calculator's "hard points"), capped at `maxlvl` 20, so both need 20 hard points: +skills from items do not count.
   Other dsc3 texts without placeholders are `notes` (none in ESR 3.3).
 - **icon**: `<class prefix>-<IconCel>` or `gen-<IconCel>` (see "Icons").
-- **grantedBy**: `{ item, how, level, chance?, charges?, partial?, pieces?, full?, tier?, hidden?, pool?, merc? }` per
+- **grantedBy**: `{ item, how, level, chance?, charges?, partial?, pieces?, full?, tier?, hidden?, pool?, merc?, slots? }` per
   grant (deduplicated):
 
 | `how`                                                                                                                 | Columns                      | Shown as                                                |
@@ -160,6 +160,19 @@ Sources (`readGrantSources` in bundleSkillDetails.ts, the rest in `build/skillGr
 | `perk`       | celestialrayone.archaeology.toml `[mass_dig]` (`perk_stat` → the perk, `skill_id` as a usable skill)                                                                                                                                                                                                                                     | the perk title, `detail` its tree                                                                                                                                                                                                                                                                                                                                                                  |
 | `scroll`     | celestialrayone.archaeology.toml `[skill_scrolls]` ("item code,skill id,level")                                                                                                                                                                                                                                                          | the misc item; `detail` its misc.txt `name` when the display name is shared (the five Alien Artefacts are all "Alien Artefact": "Alien Artefact 1" … 5); its `spelldescstr` is the skill's `itemText`                                                                                                                                                                                              |
 | `basic`      | charstats.txt (see `origin`)                                                                                                                                                                                                                                                                                                             | "Every character"                                                                                                                                                                                                                                                                                                                                                                                  |
+
+**Anointments** (owner request 2026-11-25, the gap the ESR Wiki Overlay comparison found): each anointment is its own
+item, `{ kind: 'cube', name: 'Anointment', detail: 'of Berserk', href: '/enhance?tab=anointment' }` (the name in the
+row's description, "Anointment - Bow 3 (of Berserk)", as the Enhance page labels it), and its grants carry `slots`:
+the item types it is on. A row's item type is the pool whose outcome rows take the row's input cell (`amul,nru` →
+Amulet; bundleEnhance.ts `anointmentPoolCells`, the Enhance page's own pools); a row whose cell is no pool's gets no
+`slots` rather than a guessed type (none in ESR 3.3.04: `skillGrantsAnointmentNoSlot` 0). The rows of one anointment
+with the same grant (how, chance, level) are one grant with their types joined (`mergeGrants`); a different level is
+another grant ("of Damage Amplification" gives Amplify Damage at level 30 on rings, 40 on bows, crossbows, missile potions and amulets, 50 on the other weapons except wands, staves and orbs, and on gloves). For display the generator writes a whole Enhance page slot group of more than two types as
+"all 9 ring item types", more than half of one as "all 33 weapon item types (except Amazon Bow, Wand, …)", else the
+types (`compactSlots`, in the Enhance page's order). ESR 3.3.04: 240 anointment grants on 163 skills
+(`skillGrantsAnointment`, `skillDetailsWithAnointments`) from 195 anointment items; before, one "Anointment" item with
+one level range per skill (225 grants).
 
 A propertygroups.txt code in any of these is resolved (`expandGroups`): PickMode 0 adds every entry, 1 / 2 pick one
 (weighted by `Chance`), and a numeric ParMin < ParMax picks one param of the range, also inside a PickMode 0 group
@@ -205,11 +218,12 @@ Counts (manifest, ESR 3.3.04): `skillDetails` 497, `skillDetailsItemSkills` 212 
 `skillDetailsBasic` 3, `skillDetailsMercenary` 2, `skillDetailsInternalNames` 6, `skillDetailsWithGrants` 485,
 `skillDetailsWithSynergies` 235, `skillComboBonuses` 65, `skillDetailsWithoutDescription` 112 (mostly item skills: ESR's
 surges, masteries, trophies; 63 get the skill information page's text, see below, 28 an `itemText`),
-`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 357 (the others are passives and proc-only skills without fixed facts), `skillFactsCastOnCast` 166, `skillFactsCastOnCastAura` 42, `skillDetailsModifiedBy` 138, `skillGrantItems` 1430, `skillGrants` 4454
-(`skillGrantsSetBonus` 91, `skillGrantsAffix` 426, `skillGrantsCube` 552, `skillGrantsAscendancy` 27,
+`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 357 (the others are passives and proc-only skills without fixed facts), `skillFactsCastOnCast` 166, `skillFactsCastOnCastAura` 42, `skillDetailsModifiedBy` 138, `skillGrantItems` 1624, `skillGrants` 4469
+(`skillGrantsSetBonus` 91, `skillGrantsAffix` 426, `skillGrantsCube` 567, `skillGrantsAnointment` 240, `skillGrantsAnointmentNoSlot` 0, `skillDetailsWithAnointments` 163, `skillGrantsAscendancy` 27,
 `skillGrantsMercenary` 138, `skillGrantsPool` 36, `skillGrantsHidden` 5), `skillGrantsRandom` 21, `skillItemPowers` 402,
 `skillItemPowersRead` 56, `skillItemPowersUnexplained` 6, `skillIcons` 331. Before 2026-11-14: 468 skills, 1194 items,
-3170 grants. Size: 588,003 bytes, 85,650 bytes gzip -6 (584,217 / 85,262 before `castOnCast`, 2026-11-25;
+3170 grants. Size: 633,447 bytes, 90,040 bytes gzip -6 (588,003 / 85,650 before the anointment rows, 2026-11-25;
+584,217 / 85,262 before `castOnCast`;
 559,042 / 83,056 before the facts, 2026-11-15; 430,397 /
 66,928 bytes before 2026-11-14: mostly the grants of the new kinds and the items list; not split: the peek index loads
 it once on idle, and a split would be a peek-only slice of id / name / cls / grantedBy).
@@ -842,7 +856,8 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     "(internal name)" and "(by the skill's formula)" are `InfoMark` buttons: the explanation opens in a popover, so
     touch and keyboard reach it, as `NotCheckedMark`), and the grant text with
     its condition ("(2 set pieces)", "(full set)", "(tier 5)", "(25% of the random pool rolls)", "Level 5-25 ·
-    Lightning, Normal"). Then **Random skill (N)** on class skills (`randomGrantsOf`: the class's and the any-class
+    Lightning, Normal"); an anointment ("Anointment · Cube recipe · of Berserk") adds a muted line with its item types,
+    "On: all 33 weapon item types (except Amazon Bow, Wand, …)" (`slots`). Then **Random skill (N)** on class skills (`randomGrantsOf`: the class's and the any-class
     `randomGrants`, "+5 to a random Sorceress skill (class only)") and **Modified by (N)**: the hidden item powers of
     `modifiedBy`, per source the item, the power's skills.txt id as a muted badge and the item's text (the paragraphs
     that name the skill, `paragraphsAbout`), or "No text in the game files explains it". "Nothing in the game files
@@ -1230,8 +1245,8 @@ peek texts / levels / URLs, the attribute round trip, the class names against sk
   question).
 - Random skill properties are shown per class (`randomGrants`), not on the item skills; `oskill-rand` has no uses.
 - Merged sources lose their per-row detail: an affix lists the level range over its tiers (not per item level), a cube
-  family the range over its rows (anointments per jewellery type, vessel tiers), a mercenary the range over its level
-  bands. The pages they link show the rows.
+  family the range over its rows (vessel tiers), a mercenary the range over its level bands. The pages they link show
+  the rows. Anointments are listed per anointment and item type (see "Anointments").
 - Pool chances (`pool`) are per roll of the pool; a pool rolled more than once ("1-2 of the following") is not summed.
 - A grant with level 0 is dropped (Fortune's `gethit-skill Time Lapse 0 0`, probably a data slip; mod-author question).
 - The "Used by mercenaries" line comes from the ESR skill information page (which hireling uses which skill) and links

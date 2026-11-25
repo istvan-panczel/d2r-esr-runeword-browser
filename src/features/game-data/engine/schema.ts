@@ -1070,6 +1070,11 @@ export interface SkillGrant {
   pool?: number;
   /** `mercenary`: the hireling row */
   merc?: SkillGrantMercenary;
+  /**
+   * An anointment: the item types it is on (enhance.json pool labels, "Amulet", "Bow"; a whole slot group of the
+   * Enhance page as "all 33 weapon item types"); omitted when the row's item type is no anointment pool
+   */
+  slots?: string[];
 }
 
 /**

@@ -67,6 +67,7 @@ import {
   readAscendancySources,
   readBasicSources,
   readCubeSources,
+  compactSlots,
   readMercenarySources,
   readSetBonusSources,
 } from './skillGrantSources.ts';
@@ -384,10 +385,14 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       }),
       ...readSetBonusSources(table('sets'), strings),
       ...readAffixSources(affixes.bundle.affixes, (code) => skillTypeNames.get(code) ?? code, realTypes, autoBases),
-      ...readCubeSources(cubeTables.cube, (i) => {
-        const row = cubeTables.cube.at(i);
-        return row === undefined ? null : cubeFamilyOf(row.description, cubeFamilies.get(row));
-      }),
+      ...readCubeSources(
+        cubeTables.cube,
+        (i) => {
+          const row = cubeTables.cube.at(i);
+          return row === undefined ? null : cubeFamilyOf(row.description, cubeFamilies.get(row));
+        },
+        (cell) => enhance.anointmentPoolCells.get(cell)
+      ),
       ...readAscendancySources(sources.plugins.ascendancies, strings),
       ...readMercenarySources(table('hireling')),
       ...readBasicSources(table('charstats'), BASIC_PLUMBING),
@@ -408,6 +413,13 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     mythicalKey: (param) => (/^\d+$/.test(param) ? (statTables.monsterNames[Number(param)] ?? null) : null),
     itemNotes: sources.itemNotesPage === null ? undefined : readItemNotes(sources.itemNotesPage),
   });
+  // An anointment grant's item types: an Enhance page slot group it covers whole or mostly by its name (compactSlots)
+  const slotGroups = [...new Set(enhance.bundle.anointmentSlots.map((slot) => slot.group))].map((group) => {
+    const slots = enhance.bundle.anointmentSlots.filter((slot) => slot.group === group).map((slot) => slot.label);
+    return { name: `all ${String(slots.length)} ${group} item types`, slots };
+  });
+  for (const skill of skillDetails.bundle.skills)
+    for (const grant of skill.grantedBy ?? []) if (grant.slots !== undefined) grant.slots = compactSlots(grant.slots, slotGroups);
   // ESR's skill information page: hand-written oskill descriptions and the mercenaries' skills
   const skillInfoPage = sources.skillInfoPage === null ? null : parseSkillInfoPage(sources.skillInfoPage);
   const skillInfo =
