@@ -11,9 +11,10 @@ import { FavoritesToggleButton } from '@/core/components/FavoritesToggleButton';
 import { useItemFavorites } from '@/features/favorites';
 import { buildRecipeFavoriteId } from '@/core/utils/recipeFavorites';
 import type { Gemword } from '@/core/db/models';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { ExactNameChip } from '@/core/components/ExactNameChip';
-import { selectExactName } from '../store/gemwordsSlice';
+import { ItemSortSelect } from '@/components/ItemSortSelect';
+import { selectExactName, selectSort, setSort } from '../store/gemwordsSlice';
 
 const getGemwordFavoriteId = (gemword: Gemword) => buildRecipeFavoriteId('gemword', gemword);
 
@@ -21,6 +22,8 @@ export function GemwordsScreen() {
   const { nameFromUrl, clearExactName } = useUrlInitialize();
   const gemwords = useFilteredGemwords();
   const exactName = useSelector(selectExactName);
+  const sort = useSelector(selectSort);
+  const dispatch = useDispatch();
   const gemBonusMap = useGemBonusMap();
   // Loaded once for the whole screen and shared by all gem badges/tooltips
   const socketableLookup = useSocketableLookupQuery();
@@ -49,13 +52,22 @@ export function GemwordsScreen() {
         summary={`Showing ${String(filteredGemwords.length)} gemwords`}
         chips={exactName !== null && <ExactNameChip name={exactName} onClear={clearExactName} scrollOnMount={nameFromUrl} />}
         actions={
-          favorites.isAuthenticated && (
-            <FavoritesToggleButton
-              favoriteCount={favorites.favoriteCount}
-              showFavoritesOnly={favorites.showFavoritesOnly}
-              onToggle={favorites.toggleShowFavoritesOnly}
+          <div className="flex flex-wrap items-center gap-3">
+            <ItemSortSelect
+              id="gemwords-sort"
+              value={sort}
+              onChange={(order) => {
+                dispatch(setSort(order));
+              }}
             />
-          )
+            {favorites.isAuthenticated && (
+              <FavoritesToggleButton
+                favoriteCount={favorites.favoriteCount}
+                showFavoritesOnly={favorites.showFavoritesOnly}
+                onToggle={favorites.toggleShowFavoritesOnly}
+              />
+            )}
+          </div>
         }
       />
 

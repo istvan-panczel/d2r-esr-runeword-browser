@@ -12,8 +12,11 @@ import {
   selectRuneMatchMode,
   selectMaxTierPoints,
   selectExactName,
+  selectSort,
 } from '../store/runewordsSlice';
+import { RECIPE_DEFAULT_SORT } from '@/core/store/itemTypeFilter';
 import { applyExactNameFocus } from '@/core/utils/exactName';
+import { sortItems } from '@/core/utils/itemSort';
 import { parseSearchTerms } from '@/core/utils/searchTerms';
 import {
   matchesSearch,
@@ -50,6 +53,7 @@ export function useFilteredRunewords(lookup: SocketableLookup | undefined): read
   const runeMatchMode = useSelector(selectRuneMatchMode);
   const maxTierPoints = useSelector(selectMaxTierPoints);
   const exactName = useSelector(selectExactName);
+  const sort = useSelector(selectSort);
 
   const runewords = useLiveQuery(queryRunewordsInDisplayOrder, []);
 
@@ -65,8 +69,8 @@ export function useFilteredRunewords(lookup: SocketableLookup | undefined): read
 
   const searchTerms = parseSearchTerms(searchText);
 
-  // Jewel folding, column expansion, exact-name focus and filtering all preserve the query's order
-  return applyExactNameFocus(expandedRunewords, exactName, (list) =>
+  // Jewel folding, column expansion, exact-name focus and filtering all preserve the query's order (the default sort)
+  const filtered = applyExactNameFocus(expandedRunewords, exactName, (list) =>
     list.filter((runeword) => {
       if (!matchesSearch(runeword, searchTerms, runeBonusMap, gemBonusMap)) return false;
       if (!matchesSockets(runeword, socketRange)) return false;
@@ -77,4 +81,7 @@ export function useFilteredRunewords(lookup: SocketableLookup | undefined): read
       return true;
     })
   );
+  return sortItems(filtered, sort, RECIPE_DEFAULT_SORT, RUNEWORD_SORT_KEYS);
 }
+
+const RUNEWORD_SORT_KEYS = { level: (runeword: Runeword) => runeword.reqLevel, name: (runeword: Runeword) => runeword.name };

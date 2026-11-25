@@ -3,6 +3,7 @@ import { createSelector } from 'reselect';
 import type { SocketRange } from '@/core/utils/socketRange';
 import { createItemTypeFilterSelectors, itemTypeFilterInitialState, itemTypeFilterReducers } from '@/core/store/itemTypeFilter';
 import type { RootState } from '@/core/store/store';
+import type { ItemSortOrder } from '@/core/utils/itemSort';
 
 interface GemwordsState {
   readonly searchText: string;
@@ -10,6 +11,7 @@ interface GemwordsState {
   readonly maxReqLevel: number | null;
   readonly selectedItemTypes: Record<string, boolean>;
   readonly exactName: string | null;
+  readonly sort: ItemSortOrder;
   readonly selectedGems: Record<string, boolean>;
 }
 
@@ -54,6 +56,7 @@ export const {
   setExactName,
   setSocketRange,
   setMaxReqLevel,
+  setSort,
   toggleItemType,
   setAllItemTypes,
   selectAllItemTypes,
@@ -70,7 +73,7 @@ export default gemwordsSlice.reducer;
 
 const selectGemwordsState = (state: RootState) => state.gemwords;
 
-export const { selectSearchText, selectSocketRange, selectMaxReqLevel, selectSelectedItemTypes, selectExactName } =
+export const { selectSearchText, selectSocketRange, selectMaxReqLevel, selectSelectedItemTypes, selectExactName, selectSort } =
   createItemTypeFilterSelectors(selectGemwordsState);
 
 export const selectSelectedGems = createSelector([selectGemwordsState], (gemwords) => gemwords.selectedGems);

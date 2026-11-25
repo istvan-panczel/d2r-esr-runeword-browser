@@ -10,6 +10,8 @@ import {
   hasExactNameParam,
 } from '@/core/utils/filterUrlParams';
 import { parseExactNameParam } from '@/core/utils/exactName';
+import { parseItemSortParam } from '@/core/utils/itemSort';
+import { RECIPE_DEFAULT_SORT } from '@/core/store/itemTypeFilter';
 import { useUrlArrival } from '@/core/hooks/useUrlArrival';
 import { useExactNameFromUrl, type ExactNameFromUrl } from '@/core/hooks/useExactNameFromUrl';
 import { useRuneGroups } from './useRuneGroups';
@@ -23,6 +25,7 @@ import {
   setAllItemTypes,
   setMaxTierPoints,
   setRuneMatchMode,
+  setSort,
 } from '../store/runewordsSlice';
 
 const RUNEWORD_FILTER_PARAM_KEYS = [
@@ -33,6 +36,7 @@ const RUNEWORD_FILTER_PARAM_KEYS = [
   FILTER_URL_PARAM_KEYS.RUNES,
   FILTER_URL_PARAM_KEYS.TIERPTS,
   FILTER_URL_PARAM_KEYS.RUNEMODE,
+  FILTER_URL_PARAM_KEYS.SORT,
 ];
 
 function hasRunewordFilterParams(params: URLSearchParams): boolean {
@@ -109,6 +113,9 @@ export function useUrlInitialize(): ExactNameFromUrl {
         if (runeMatchMode !== null) {
           dispatch(setRuneMatchMode(runeMatchMode));
         }
+
+        // Omitted = the default order, so a shared link shows the sender's order
+        dispatch(setSort(parseItemSortParam(searchParams.get(FILTER_URL_PARAM_KEYS.SORT)) ?? RECIPE_DEFAULT_SORT));
 
         // Tier points: parse "esrRunes:1=64,lodRunes:2=128" format
         if (urlTierPts) {
