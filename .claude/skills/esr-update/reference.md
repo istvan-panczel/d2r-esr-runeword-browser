@@ -168,7 +168,14 @@ Void Shard stops at 300 on those, its own condition reads a stat nothing raises;
 Blackmoor + Key on armor; `build/cube/dstoneCaps.ts`): a changed cap shows in `bundle.crafting` and
 `builds.crafts` (saved builds show the cap next to their D-stoning). A cap condition with another op, or one that
 never stops, leaves the D-stoning uncapped with a `crafting: D-stoning "…": …` warning (a finding to explain). The official `docs/special_crafting_outcomes.htm` (corruptions, anointments,
-sanctifications) is a cross-check only.
+sanctifications, Standard of Heroes) and `docs/vessel_of_souls.htm` are parsed and compared: enhance.json `pageDiffs`
+(`build/enhancePageDiffs.ts`, the files win) lists every difference, the Enhance page shows them under the tab and on the
+row, `esr:review` keys them by subject. `bundleIntegrity.test.ts` pins the 6 of 3.3.04 (charm anointment roll 3, the
+unnamed Hallowed Accessories perk, the uncapped tier 3 magic damage recipe, Cannot Be Frozen 2 vs 1 souls, "1 out of 8"
+bases, the Balanced Dagger's gems): a new one fails the pin (a question for the mod author; re-read the row first), a
+gone one means the page or the files caught up. `enhance:` warnings "matches no recipe / slot / charm / transform" or
+"no … row for" → the page reworded or reshaped a row the parser cannot pair (check `specialCraftPage.ts` /
+`vesselPage.ts`), never a difference by itself.
 
 **Standard of Heroes**: enhance.json `standardOfHeroes` / `standardOfHeroesOutcomes` come from the two-input cubemain
 rows with output `useitem` adding the hidden `item-upgraded` (`std` plus a unique charm, 12 rows). An `enhance:` warning

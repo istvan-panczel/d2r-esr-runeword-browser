@@ -143,6 +143,8 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
     vesselTransforms: list((entry) => `${codes(entry.materials)} → ${field(entry, 'output', 'code')}`),
     standardOfHeroes: VALUE,
     standardOfHeroesOutcomes: list((entry) => field(entry, 'charm', 'code')),
+    // where the official Special Crafting / Vessel of Souls pages differ: a changed entry changes a row's "official page" note
+    pageDiffs: byField('subject'),
     // the skill hints of the enhance outcomes (outcome key → skill id): a changed id links another skill in the peek
     skills: MAP,
   },

@@ -9,7 +9,11 @@ import {
   filterStandardOutcomes,
   filterVesselRecipes,
   formatRate,
+  pageDiffsOfRow,
+  pageDiffsOfTab,
   readEnhanceState,
+  sharedTinkeringText,
+  tinkeringText,
   VESSEL_COMPLETION,
 } from './enhance';
 
@@ -131,6 +135,28 @@ describe('enhance search and texts', () => {
   it('matches vessel recipes by material name or bonus', () => {
     expect(filterVesselRecipes(bundle.vesselRecipes, 'brain').map((recipe) => recipe.lines[0])).toEqual(['+5 to Dexterity']);
     expect(filterVesselRecipes(bundle.vesselRecipes, 'strength heart')).toHaveLength(1);
+  });
+
+  it('writes the tinkering points once when every transform shares them, else per transform', () => {
+    const range = { tinkering: { min: 50, max: 75 } };
+    expect(tinkeringText(range)).toBe('+(50 to 75) tinkering points');
+    expect(tinkeringText({ tinkering: { min: 50, max: 50 } })).toBe('+50 tinkering points');
+    expect(tinkeringText({})).toBeNull();
+    expect(sharedTinkeringText([range, range])).toBe('+(50 to 75) tinkering points');
+    expect(sharedTinkeringText([range, {}])).toBeNull();
+    expect(sharedTinkeringText([range, { tinkering: { min: 10, max: 20 } }])).toBeNull();
+    expect(sharedTinkeringText([{}, {}])).toBeNull();
+  });
+
+  it('picks the official page differences of a tab and of a row', () => {
+    const pageDiffs = [
+      { subject: 'a', files: '1', page: '2', tab: 'vessel' as const, row: 'vessel:4:hrt*2' },
+      { subject: 'b', files: '1', page: '2', tab: 'vessel' as const },
+      { subject: 'c', files: '1', page: '2', tab: 'anointment' as const, row: 'anointment:charm:3' },
+    ];
+    expect(pageDiffsOfTab({ pageDiffs }, 'vessel').map((diff) => diff.subject)).toEqual(['a', 'b']);
+    expect(pageDiffsOfRow({ pageDiffs }, 'anointment:charm:3').map((diff) => diff.subject)).toEqual(['c']);
+    expect(pageDiffsOfRow({ pageDiffs }, 'anointment:charm:4')).toEqual([]);
   });
 
   it('formats computed rates', () => {

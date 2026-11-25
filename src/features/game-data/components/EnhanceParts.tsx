@@ -4,6 +4,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { Label } from '@/components/ui/label';
 import { SearchHelpButton } from '@/components/SearchHelpButton';
 import { cn } from '@/lib/utils';
+import type { EnhancePageDiff } from '../engine/schema';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
 import type { SkillRefHints, SkillRefItem } from '@/features/skills/utils/skillRefs';
 
@@ -148,4 +149,35 @@ export function ComputedRate({ children }: { readonly children: React.ReactNode 
 
 export function NoMatches() {
   return <p className="py-6 text-center text-sm text-muted-foreground">Nothing matches the search.</p>;
+}
+
+const PAGE_DIFF_NOTE = 'rounded-md border border-amber-600/40 bg-amber-500/10 px-2 py-1 text-xs';
+
+/** On a row: where the official page reads differently (the row shows the game files) */
+export function RowPageDiffs({ diffs }: { readonly diffs: readonly EnhancePageDiff[] }) {
+  return diffs.map((diff) => (
+    <p key={diff.subject} className={PAGE_DIFF_NOTE}>
+      The official page reads differently: &ldquo;{diff.page}&rdquo;. The game files: &ldquo;{diff.files}&rdquo;.
+    </p>
+  ));
+}
+
+/** Under a tab: every place where its official page reads differently */
+export function PageDiffList({ diffs }: { readonly diffs: readonly EnhancePageDiff[] }) {
+  if (diffs.length === 0) return null;
+  return (
+    <section aria-labelledby="enhance-page-diffs" className="space-y-2 text-sm">
+      <h2 id="enhance-page-diffs" className="font-semibold">
+        Official page differs
+      </h2>
+      <p className="text-muted-foreground">Where the official page reads differently, this page follows the game files.</p>
+      <ul className="list-disc space-y-1 pl-5">
+        {diffs.map((diff) => (
+          <li key={diff.subject}>
+            {diff.subject}: the files say &ldquo;{diff.files}&rdquo;, the page &ldquo;{diff.page}&rdquo;.
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }

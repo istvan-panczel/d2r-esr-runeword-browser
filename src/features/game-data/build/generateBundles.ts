@@ -280,8 +280,17 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   );
 
   const enhance = buildEnhanceBundle(
-    { cubemain: table('cubemain'), uniqueitems: table('uniqueitems') },
-    { ...enhanceContext(strings, items, types.bundle, statTables.properties, rowTable('itemstatcost'), renderMods), skillIdOf }
+    {
+      cubemain: table('cubemain'),
+      uniqueitems: table('uniqueitems'),
+      specialCraftPage: sources.specialCraftPage,
+      vesselPage: sources.vesselPage,
+    },
+    {
+      ...enhanceContext(strings, items, types.bundle, statTables.properties, rowTable('itemstatcost'), renderMods),
+      skillIdOf,
+      propertyGroups: statTables.groups,
+    }
   );
   const { corruptionSlots, corruptionOutcomes, anointmentOutcomes, vesselRecipes, vesselTransforms } = enhance.bundle;
   const countPool = (pool: string) => anointmentOutcomes.filter((outcome) => outcome.pool === pool).length;
@@ -907,6 +916,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       enhanceStandardOfHeroesOutcomes: enhance.bundle.standardOfHeroesOutcomes.length,
       enhanceVesselRecipes: vesselRecipes.length,
       enhanceVesselTransforms: vesselTransforms.length,
+      enhancePageDiffs: enhance.bundle.pageDiffs.length,
       cubeRecipes: cube.bundle.families.reduce((sum, family) => sum + family.rowCount, 0),
       cubeFamilies: cube.bundle.families.length,
       cubeFallbackFamilies: cube.fallback.length,

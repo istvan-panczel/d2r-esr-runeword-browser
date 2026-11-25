@@ -24,6 +24,8 @@ import { PERK_CONFIG_FILES, SPECIALIZATIONS_CONFIG_FILE } from '../../src/featur
 import { MASTERY_PAGE_FILE } from '../../src/features/game-data/build/masteryPage.ts';
 import { SKILL_INFO_PAGE_FILE } from '../../src/features/game-data/build/skillInfoPage.ts';
 import { KILL_LEDGER_PAGE_FILE } from '../../src/features/game-data/build/killLedgerPage.ts';
+import { SPECIAL_CRAFT_PAGE_FILE } from '../../src/features/game-data/build/specialCraftPage.ts';
+import { VESSEL_PAGE_FILE } from '../../src/features/game-data/build/vesselPage.ts';
 import { ITEM_NOTES_FILE } from '../../src/features/game-data/build/skillItemTexts.ts';
 import { SPECIALIZATIONS_PAGE_FILE } from '../../src/features/game-data/build/specializationsPage.ts';
 
@@ -58,12 +60,6 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
     kind: 'hand-kept',
     follows:
       'build/cube/cubeCatalog.ts CUBE_SECTIONS (section anchors; `notes` rewritten from the page footnotes) and FAMILY_NOTES on the Cube page',
-  },
-  {
-    path: 'docs/special_crafting_outcomes.htm',
-    kind: 'hand-kept',
-    follows:
-      'the Enhance page lists (corruption, anointment, sanctification, Standard of Heroes) come from cubemain: compare the page with bundle.enhance; the Enhance page and guide wording that paraphrases its rules',
   },
   {
     path: 'docs/Eastern Sun Resurrected Maps.html',
@@ -107,6 +103,18 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
     kind: 'generated',
     follows:
       'specializations.json pageDiffs (the page compared with the files) and the tree summaries (build/specializationsPage.ts); the Specializations page shows both',
+  },
+  {
+    path: SPECIAL_CRAFT_PAGE_FILE,
+    kind: 'generated',
+    follows:
+      'enhance.json pageDiffs (the page compared with the files; build/specialCraftPage.ts, build/enhancePageDiffs.ts); the Enhance page lists (corruption, anointment, sanctification, Standard of Heroes) come from cubemain and show the differences',
+  },
+  {
+    path: VESSEL_PAGE_FILE,
+    kind: 'generated',
+    follows:
+      'enhance.json pageDiffs (the page compared with the files; build/vesselPage.ts, build/enhancePageDiffs.ts); the Enhance page Vessel of Souls tab comes from cubemain and shows the differences',
   },
   {
     path: KILL_LEDGER_PAGE_FILE,

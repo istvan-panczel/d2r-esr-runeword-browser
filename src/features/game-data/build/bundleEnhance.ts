@@ -7,6 +7,8 @@
  * Standard of Heroes has no roll: "charm + Standard" directly adds the charm's own bonus.
  * Rows whose output is `void` are blockers ("already corrupted", traps). Everything is derived from row data; the
  * descriptions are only read for anointment labels ("(of Abyss)") and the vessel cap counts ("max 2 trap").
+ * The official Special Crafting Outcomes and Vessel of Souls pages are parsed and compared (`enhancePageDiffs.ts`);
+ * differences go to `pageDiffs`, the files win.
  */
 import {
   ENHANCE_QUALITIES,
@@ -28,15 +30,25 @@ import {
   type VesselTier,
   type VesselTransform,
 } from '../engine/schema.ts';
+import { compareSpecialCraftPage, compareVesselPage } from './enhancePageDiffs.ts';
 import { skillRowIds, type SkillIdOf } from './skillHints.ts';
+import { parseSpecialCraftPage, SPECIAL_CRAFT_PAGE_FILE } from './specialCraftPage.ts';
+import { parseVesselPage, VESSEL_PAGE_FILE } from './vesselPage.ts';
 import type { ModsRenderer } from './bundleRunewords.ts';
 import type { Perk } from './cube/perks.ts';
+import type { PropertyGroupDef } from './stats/tables.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
 
 export interface EnhanceTables {
   cubemain: TsvTable;
   /** For the Vessel's starting souls (`soul-counter` property of its unique row) */
   uniqueitems: TsvTable;
+  /**
+   * Raw docs/special_crafting_outcomes.htm and docs/vessel_of_souls.htm, only compared with the files (`pageDiffs`);
+   * null when missing (a warning), omitted: no comparison
+   */
+  specialCraftPage?: string | null;
+  vesselPage?: string | null;
 }
 
 export interface EnhanceContext {
@@ -51,6 +63,8 @@ export interface EnhanceContext {
   perkOf?: (statId: number) => Perk | null;
   /** skills.txt row / name → `skill` id (the bundle's `skills` map for the skill peek); omitted: no map */
   skillIdOf?: SkillIdOf;
+  /** propertygroups.txt by code (a Vessel transform's tinkering points can sit inside a group); omitted: no groups */
+  propertyGroups?: ReadonlyMap<string, PropertyGroupDef>;
 }
 
 export interface EnhanceBuildResult {
@@ -71,6 +85,7 @@ const HIDDEN_MODS = new Set([
   'soul-counter',
   'mythicaldesc',
   'unusable-item',
+  // Tinkering points: read on their own (a Vessel transform's `tinkering`)
   'tinkerflag2',
   'craftflag',
   'craftflag2',
@@ -82,6 +97,8 @@ const ANOINT_DUMMY = 'anointed_dummy';
 const SANCTIFY_DUMMY = 'sanctified-dummy';
 const SOUL_COUNTER = 'soul-counter';
 const UPGRADE_MARKER = 'item-upgraded';
+/** The item's extra tinkering points (itemstatcost `item_tinkerflag2`) */
+const TINKER_POINTS = 'tinkerflag2';
 
 /** Equipment slots by cubemain item type, in display order */
 const SLOTS: readonly { typeCode: string; slot: string; label: string }[] = [
@@ -693,8 +710,37 @@ function startSoulsOf(uniqueitems: TsvTable, item: string): number | null {
   return null;
 }
 
+/** Every input but the Vessel; a material listed more than once (`eye`, `eye`) is one entry with the summed count */
 function materialsOf(recipe: CubeRecipe, ctx: EnhanceContext): VesselMaterial[] {
-  return recipe.inputs.slice(1).map((input) => ({ code: input.code, name: ctx.nameOf(input.code), qty: input.qty }));
+  const materials = new Map<string, VesselMaterial>();
+  for (const input of recipe.inputs.slice(1)) {
+    const known = materials.get(input.code);
+    if (known === undefined) materials.set(input.code, { code: input.code, name: ctx.nameOf(input.code), qty: input.qty });
+    else known.qty += input.qty;
+  }
+  return [...materials.values()];
+}
+
+/**
+ * The tinkering points a row adds: its `tinkerflag2` mod, or one inside a propertygroups.txt group whose entries all
+ * apply (PickMode 0; ESR 3.3.04 `vessel-transform-crossbow` / `-throwing` carry it next to their own extra). Null when none.
+ */
+function tinkeringOf(mods: readonly EnhanceMod[], groups: EnhanceContext['propertyGroups']): { min: number; max: number } | null {
+  const find = (code: string, min: number, max: number, depth: number): { min: number; max: number } | null => {
+    if (code === TINKER_POINTS) return { min, max };
+    const group = groups?.get(code);
+    if (group === undefined || group.pickMode !== 0 || depth >= 5) return null;
+    for (const entry of group.entries) {
+      const found = find(entry.prop, entry.modMin, entry.modMax, depth + 1);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+  for (const mod of mods) {
+    const found = find(mod.code, mod.min, mod.max, 0);
+    if (found !== null) return found;
+  }
+  return null;
 }
 
 const materialKey = (recipe: CubeRecipe) =>
@@ -817,10 +863,12 @@ function buildVessel(
     )
     .map((recipe): VesselTransform => {
       const output = parseInput(recipe.output);
+      const tinkering = tinkeringOf(recipe.mods, ctx.propertyGroups);
       return {
         materials: materialsOf(recipe, ctx),
         output: { code: output.code, name: ctx.nameOf(output.code) },
         keepsMods: output.qualifiers.includes('mod'),
+        ...(tinkering === null ? {} : { tinkering }),
       };
     });
 
@@ -856,43 +904,58 @@ export function buildEnhanceBundle(tables: EnhanceTables, ctx: EnhanceContext): 
   const sanctification = buildSanctification(recipes, ctx, renderLines, warnings);
   const standard = buildStandardOfHeroes(recipes, ctx, renderLines, warnings);
 
-  return {
-    bundle: {
-      corruption: corruption.corruption,
-      corruptionSlots: corruption.slots,
-      corruptionOutcomes: corruption.outcomes,
-      anointment: anointment.anointment,
-      anointmentSlots: anointment.slots,
-      anointmentOutcomes: anointment.outcomes,
-      sanctification: sanctification?.sanctification ?? {
-        reagent: { code: '', name: '' },
-        item: { code: '', name: '' },
-        rollRange: 0,
-        once: false,
-      },
-      sanctificationOutcomes: sanctification?.outcomes ?? [],
-      sanctificationBonuses: sanctification?.bonuses ?? [],
-      vessel: vessel.vessel,
-      vesselTiers: vessel.tiers,
-      vesselRecipes: vessel.recipes,
-      vesselTransforms: vessel.transforms,
-      standardOfHeroes: standard.standardOfHeroes,
-      standardOfHeroesOutcomes: standard.outcomes,
-      ...(ctx.skillIdOf === undefined
-        ? {}
-        : {
-            skills: skillRowIds(
-              [
-                ...corruption.outcomes.flatMap((outcome) => [outcome, ...(outcome.variants ?? [])]),
-                ...anointment.outcomes,
-                ...(sanctification?.outcomes ?? []),
-                ...vessel.recipes,
-                ...standard.outcomes,
-              ].flatMap((bonus) => bonus.mods),
-              ctx.skillIdOf
-            ),
-          }),
+  const bundle: EnhanceBundle = {
+    corruption: corruption.corruption,
+    corruptionSlots: corruption.slots,
+    corruptionOutcomes: corruption.outcomes,
+    anointment: anointment.anointment,
+    anointmentSlots: anointment.slots,
+    anointmentOutcomes: anointment.outcomes,
+    sanctification: sanctification?.sanctification ?? {
+      reagent: { code: '', name: '' },
+      item: { code: '', name: '' },
+      rollRange: 0,
+      once: false,
     },
-    warnings: [...warnings],
+    sanctificationOutcomes: sanctification?.outcomes ?? [],
+    sanctificationBonuses: sanctification?.bonuses ?? [],
+    vessel: vessel.vessel,
+    vesselTiers: vessel.tiers,
+    vesselRecipes: vessel.recipes,
+    vesselTransforms: vessel.transforms,
+    standardOfHeroes: standard.standardOfHeroes,
+    standardOfHeroesOutcomes: standard.outcomes,
+    pageDiffs: [],
+    ...(ctx.skillIdOf === undefined
+      ? {}
+      : {
+          skills: skillRowIds(
+            [
+              ...corruption.outcomes.flatMap((outcome) => [outcome, ...(outcome.variants ?? [])]),
+              ...anointment.outcomes,
+              ...(sanctification?.outcomes ?? []),
+              ...vessel.recipes,
+              ...standard.outcomes,
+            ].flatMap((bonus) => bonus.mods),
+            ctx.skillIdOf
+          ),
+        }),
   };
+
+  // The official pages: only compared, the files win
+  const warn = (message: string) => warnings.add(`enhance: ${message}`);
+  if (tables.specialCraftPage === null) warn(`${SPECIAL_CRAFT_PAGE_FILE} missing in the ESR clone: no page comparison`);
+  else if (tables.specialCraftPage !== undefined) {
+    const page = parseSpecialCraftPage(tables.specialCraftPage);
+    for (const message of page.warnings) warn(message);
+    bundle.pageDiffs.push(...compareSpecialCraftPage(page, bundle, warn));
+  }
+  if (tables.vesselPage === null) warn(`${VESSEL_PAGE_FILE} missing in the ESR clone: no page comparison`);
+  else if (tables.vesselPage !== undefined) {
+    const page = parseVesselPage(tables.vesselPage);
+    for (const message of page.warnings) warn(message);
+    bundle.pageDiffs.push(...compareVesselPage(page, bundle, warn));
+  }
+
+  return { bundle, warnings: [...warnings] };
 }

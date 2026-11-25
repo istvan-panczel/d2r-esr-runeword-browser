@@ -100,7 +100,8 @@ const ctx: EnhanceContext = {
   }),
 };
 
-const build = (rows: Row[]) => buildEnhanceBundle({ cubemain: parseTsv(cubemain(rows)), uniqueitems: parseTsv(UNIQUES) }, ctx);
+const build = (rows: Row[], context: EnhanceContext = ctx) =>
+  buildEnhanceBundle({ cubemain: parseTsv(cubemain(rows)), uniqueitems: parseTsv(UNIQUES) }, context);
 
 /** Step 2 corruption row: marker + clear the dummy + bonus */
 const corrupt = (input: string, value: number, bonus: Mod[], output = 'useitem'): Row => ({
@@ -395,6 +396,16 @@ describe('buildEnhanceBundle: Vessel of Souls', () => {
     expect(bundle.vesselRecipes.at(-1)?.anointmentRolls).toBe(178);
   });
 
+  it('merges a material listed more than once into one entry with the summed count ("2× Eye", not "Eye + Eye")', () => {
+    const merged = build([recipe(18, 90, 10, ['eye', 'hrt,qty=2', 'eye'], [['str', 5, 10]], true)]).bundle.vesselRecipes;
+    expect(merged.map((entry) => entry.materials.map((material) => [material.code, material.qty]))).toEqual([
+      [
+        ['eye', 2],
+        ['hrt', 2],
+      ],
+    ]);
+  });
+
   it('flags a fixed anointment roll as stored instead of giving a roll count (ESR 3.3.03)', () => {
     const stored = build([
       recipe(18, 90, 10, ['hrt'], [['str', 5, 10]], true),
@@ -424,9 +435,40 @@ describe('buildEnhanceBundle: Vessel of Souls', () => {
         materials: [{ code: 'gpw', name: 'Blemished Diamond', qty: 1 }],
         output: { code: 'm21', name: 'Mythical Razor Axe' },
         keepsMods: true,
+        tinkering: { min: 50, max: 75 },
       },
     ]);
     expect(bundle.corruption.notes).toEqual(['Vessel of Souls cannot be corrupted while it still has souls.']);
+  });
+
+  it('reads the tinkering points of a transform from an always-on property group too (ESR 3.3.04 throwing weapons)', () => {
+    const group = (code: string, pickMode: number) => ({
+      code,
+      pickMode,
+      entries: [
+        { prop: 'tinkerflag2', parMin: '', parMax: '', modMin: 50, modMax: 75, chance: 0 },
+        { prop: 'noconsume', parMin: '', parMax: '', modMin: 100, modMax: 100, chance: 0 },
+      ],
+    });
+    const transform = (output: string, mods: Mod[]): Row => ({ cond: [18, 507, 0], inputs: [V, 'gpw'], output, mods });
+    const rows = [
+      recipe(18, 90, 10, ['hrt'], [['str', 5, 10]], true),
+      transform('m21,mod', [['vessel-transform-throwing', 1, 1]]),
+      transform('m22,mod', [['vessel-transform-picked', 1, 1]]),
+      transform('m23,mod', [['unusable-item', -1, -1]]),
+    ];
+    const groups = new Map([
+      ['vessel-transform-throwing', group('vessel-transform-throwing', 0)],
+      // A group that picks one entry may not give the points: not read
+      ['vessel-transform-picked', group('vessel-transform-picked', 1)],
+    ]);
+    const transforms = build(rows, { ...ctx, propertyGroups: groups }).bundle.vesselTransforms;
+    expect(transforms.map((entry) => [entry.output.code, entry.tinkering])).toEqual([
+      ['m21', { min: 50, max: 75 }],
+      ['m22', undefined],
+      ['m23', undefined],
+    ]);
+    expect(build(rows).bundle.vesselTransforms.every((entry) => entry.tinkering === undefined)).toBe(true);
   });
 });
 
@@ -590,5 +632,26 @@ describe('buildEnhanceBundle: Standard of Heroes', () => {
     const { bundle } = build([]);
     expect(bundle.standardOfHeroes).toEqual({ reagent: { code: '', name: '' }, once: false });
     expect(bundle.standardOfHeroesOutcomes).toEqual([]);
+  });
+});
+
+describe('buildEnhanceBundle: official pages', () => {
+  const rows: Row[] = [{ cond: [16, 504, 0], inputs: ['weap,uni', 'wss'], output: 'useitem', mods: [['corrupted_dummy', 1, 4]] }];
+  const tables = (pages: { specialCraftPage?: string | null; vesselPage?: string | null }) =>
+    buildEnhanceBundle({ cubemain: parseTsv(cubemain(rows)), uniqueitems: parseTsv(UNIQUES), ...pages }, ctx);
+
+  it('compares nothing without the pages, and warns when the clone lacks them', () => {
+    expect(tables({}).bundle.pageDiffs).toEqual([]);
+    expect(tables({ specialCraftPage: null, vesselPage: null }).warnings).toEqual([
+      'enhance: docs/special_crafting_outcomes.htm missing in the ESR clone: no page comparison',
+      'enhance: docs/vessel_of_souls.htm missing in the ESR clone: no page comparison',
+    ]);
+  });
+
+  it("passes the parsers' own warnings on", () => {
+    expect(tables({ vesselPage: '<p>nothing</p>' }).warnings).toEqual([
+      'enhance: docs/vessel_of_souls.htm: no tier tables found',
+      'enhance: docs/vessel_of_souls.htm: no completion rows found',
+    ]);
   });
 });

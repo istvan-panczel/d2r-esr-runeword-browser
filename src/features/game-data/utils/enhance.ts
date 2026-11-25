@@ -12,6 +12,7 @@ import {
   type CorruptionOutcome,
   type CorruptionSlot,
   type EnhanceBundle,
+  type EnhancePageDiff,
   type EnhanceQuality,
   type SanctificationOutcome,
   type StandardOfHeroesOutcome,
@@ -211,9 +212,34 @@ function joinWords(words: readonly string[]): string {
   return `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
 }
 
+/** The official page differences of a tab (with and without a row): listed under the tab */
+export function pageDiffsOfTab(bundle: Pick<EnhanceBundle, 'pageDiffs'>, tab: EnhanceTab): EnhancePageDiff[] {
+  return bundle.pageDiffs.filter((diff) => diff.tab === tab);
+}
+
+/** The official page differences of one row (engine/enhanceRows.ts key): noted on the row */
+export function pageDiffsOfRow(bundle: Pick<EnhanceBundle, 'pageDiffs'>, row: string): EnhancePageDiff[] {
+  return bundle.pageDiffs.filter((diff) => diff.row === row);
+}
+
 /** "2× Heart" or "Heart" */
 export function materialText(material: VesselMaterial): string {
   return material.qty > 1 ? `${String(material.qty)}× ${material.name}` : material.name;
+}
+
+/** "+(50 to 75) tinkering points", "+50 tinkering points"; null when the transform adds none */
+export function tinkeringText(transform: Pick<VesselTransform, 'tinkering'>): string | null {
+  const { tinkering } = transform;
+  if (tinkering === undefined) return null;
+  const amount = tinkering.min === tinkering.max ? String(tinkering.min) : `(${String(tinkering.min)} to ${String(tinkering.max)})`;
+  return `+${amount} tinkering points`;
+}
+
+/** The tinkering text every transform shares (said once in the header); null when they differ or none has one */
+export function sharedTinkeringText(transforms: readonly Pick<VesselTransform, 'tinkering'>[]): string | null {
+  const texts = new Set(transforms.map(tinkeringText));
+  const [only] = texts;
+  return texts.size === 1 ? (only ?? null) : null;
 }
 
 /**
