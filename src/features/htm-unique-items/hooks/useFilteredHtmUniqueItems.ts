@@ -3,7 +3,17 @@ import { useSelector } from 'react-redux';
 import { db } from '@/core/db';
 import type { HtmUniqueItem } from '@/core/db';
 import type { BaseTiersState } from '@/features/game-data/hooks/useBaseTiers';
-import { selectSearchText, selectExactName, selectMaxReqLevel, selectSelectedCategories, selectAcquisition, selectTiers } from '../store';
+import {
+  selectSearchText,
+  selectExactName,
+  selectMaxReqLevel,
+  selectSelectedCategories,
+  selectAcquisition,
+  selectTiers,
+  selectSort,
+} from '../store';
+import { sortItems } from '@/core/utils/itemSort';
+import { HTM_DEFAULT_SORT } from '../utils/urlParams';
 import { applyExactNameFocus } from '@/core/utils/exactName';
 import { parseSearchTerms } from '@/core/utils/searchTerms';
 import { matchesCategory } from '@/core/store/categorySelection';
@@ -22,6 +32,7 @@ export function useFilteredHtmUniqueItems(baseTiers: BaseTiersState): readonly H
   const acquisition = useSelector(selectAcquisition);
   const exactName = useSelector(selectExactName);
   const tiers = useSelector(selectTiers);
+  const sort = useSelector(selectSort);
 
   const allItems = useLiveQuery(() => db.htmUniqueItems.toArray());
 
@@ -41,7 +52,7 @@ export function useFilteredHtmUniqueItems(baseTiers: BaseTiersState): readonly H
       .filter((item) => matchesSearch(item, searchTerms))
   );
 
-  // Sort by reqLevel ascending, then by name alphabetically
+  // The page's own order (the sort control's default): reqLevel ascending, then by name alphabetically
   filtered.sort((a, b) => {
     if (a.reqLevel !== b.reqLevel) {
       return a.reqLevel - b.reqLevel;
@@ -49,8 +60,10 @@ export function useFilteredHtmUniqueItems(baseTiers: BaseTiersState): readonly H
     return a.name.localeCompare(b.name);
   });
 
-  return filtered;
+  return sortItems(filtered, sort, HTM_DEFAULT_SORT, UNIQUE_SORT_KEYS);
 }
+
+const UNIQUE_SORT_KEYS = { level: (item: HtmUniqueItem) => item.reqLevel, name: (item: HtmUniqueItem) => item.name };
 
 function matchesSearch(item: HtmUniqueItem, searchTerms: readonly string[]): boolean {
   if (searchTerms.length === 0) return true;

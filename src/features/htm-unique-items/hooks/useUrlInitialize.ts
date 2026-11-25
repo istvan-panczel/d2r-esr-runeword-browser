@@ -4,8 +4,8 @@ import { FILTER_URL_PARAM_KEYS, hasExactNameParam } from '@/core/utils/filterUrl
 import { parseExactNameParam } from '@/core/utils/exactName';
 import { useExactNameFromUrl, type ExactNameFromUrl } from '@/core/hooks/useExactNameFromUrl';
 import { useUrlArrival } from '@/core/hooks/useUrlArrival';
-import { setSearchText, setExactName, setMaxReqLevel, setSelectedCategories, setAcquisition, setTiers } from '../store';
-import { hasHtmFilterParams, parseHtmUrlParams } from '../utils/urlParams';
+import { setSearchText, setExactName, setMaxReqLevel, setSelectedCategories, setAcquisition, setTiers, setSort } from '../store';
+import { HTM_DEFAULT_SORT, hasHtmFilterParams, parseHtmUrlParams } from '../utils/urlParams';
 
 /**
  * Initializes HTM unique items filter state from URL query parameters (on mount and on a later arrival, see useUrlArrival).
@@ -50,6 +50,9 @@ export function useUrlInitialize(): ExactNameFromUrl {
         if (filters.tiers !== null) {
           dispatch(setTiers(filters.tiers));
         }
+
+        // Omitted = the default order, so a shared link shows the sender's order
+        dispatch(setSort(filters.sort ?? HTM_DEFAULT_SORT));
 
         // Clean the URL after initialization
         setSearchParams({}, { replace: true });

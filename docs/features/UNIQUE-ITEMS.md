@@ -147,6 +147,16 @@ filter), and a tier badge next to the base name on every card (`TierBadge` from 
 - URL: `tier=normal,elite` (the Bases page format, Normal → Mythical order, unknown values dropped; omitted when none
   is checked).
 
+### Sort
+
+The shared **Sort** select (`ItemSortSelect`, at the right of the "Showing N unique items" line, see
+[UI-COMPONENTS.md](../technical/UI-COMPONENTS.md#resultsbar)): `Level (low to high)` (the default: the page's order
+before the control, required level then name, unchanged), `Level (high to low)` and `Name (A–Z)`. Level is the
+required level (`reqLevel`, the `Lvl` badge). The two others re-sort the filtered list stably (`sortItems`, last step
+of `useFilteredHtmUniqueItems`), so equal levels stay in name order. The page has no category groups (one grid), so
+the whole list is sorted. URL: `sort=-level` or `sort=name` (`HTM_DEFAULT_SORT` = `level` is omitted); a filter URL
+without it resets the order to the default.
+
 ## Redux State
 
 ```typescript
@@ -157,6 +167,7 @@ interface HtmUniqueItemsState {
   readonly acquisition: AcquisitionFilter; // 'all' | 'coupon' | 'gamble' | 'drop' | 'nocoupon'
   readonly exactName: string | null; // `?name=` focus
   readonly tiers: readonly BaseTier[]; // Empty = all tiers; kept in Normal → Mythical order
+  readonly sort: ItemSortOrder; // 'level' (default) | '-level' | 'name'
 }
 ```
 
@@ -166,7 +177,7 @@ interface HtmUniqueItemsState {
 - `['__none__']` = no categories selected (show nothing)
 - `['Bow', 'Sword', 'Ring']` = only show items in these categories
 
-**Actions:** `setSearchText`, `setMaxReqLevel`, `toggleCategory`, `toggleGroup`, `selectAllCategories`, `deselectAllCategories`, `setAcquisition`, `toggleTier`, `setTiers`
+**Actions:** `setSearchText`, `setMaxReqLevel`, `toggleCategory`, `toggleGroup`, `selectAllCategories`, `deselectAllCategories`, `setAcquisition`, `toggleTier`, `setTiers`, `setSort`
 
 ## Mythical Uniques Filters
 
@@ -177,6 +188,10 @@ Items (`MaxReqLevelInput`, same `maxlvl` URL key, same 1-999 range and debounce)
 - Every mythical currently has a "Required Level" (40 at 90, one jewel at 60). An item without one is parsed as
   `reqLevel: 0` and is always visible, so a missing value never hides it.
 - URL encode/decode is in `utils/urlParams.ts` (`buildMythicalShareParams` / `parseMythicalUrlParams`).
+- **Sort**: the same `ItemSortSelect` as Unique Items. The default is `Name (A–Z)`, the page's order before the
+  control (`localeCompare`, unchanged); `Level (low to high)` / `Level (high to low)` sort by the required level, ties
+  in name order (with 40 of the 41 at level 90 it mostly moves the level 60 jewel). URL `sort=level` / `sort=-level`
+  (`MYTHICAL_DEFAULT_SORT` = `name` is omitted).
 
 ## Ancient Coupon Detection
 

@@ -4,8 +4,8 @@ import { FILTER_URL_PARAM_KEYS, hasExactNameParam } from '@/core/utils/filterUrl
 import { parseExactNameParam } from '@/core/utils/exactName';
 import { useExactNameFromUrl, type ExactNameFromUrl } from '@/core/hooks/useExactNameFromUrl';
 import { useUrlArrival } from '@/core/hooks/useUrlArrival';
-import { setSearchText, setExactName, setMaxReqLevel, setSelectedCategories } from '../store';
-import { hasMythicalFilterParams, parseMythicalUrlParams } from '../utils/urlParams';
+import { setSearchText, setExactName, setMaxReqLevel, setSelectedCategories, setSort } from '../store';
+import { MYTHICAL_DEFAULT_SORT, hasMythicalFilterParams, parseMythicalUrlParams } from '../utils/urlParams';
 
 /**
  * Initializes mythical uniques filter state from URL query parameters (on mount and on a later arrival, see useUrlArrival).
@@ -41,6 +41,9 @@ export function useUrlInitialize(): ExactNameFromUrl {
         if (filters.categories !== null) {
           dispatch(setSelectedCategories(filters.categories));
         }
+
+        // Omitted = the default order, so a shared link shows the sender's order
+        dispatch(setSort(filters.sort ?? MYTHICAL_DEFAULT_SORT));
 
         // Clean the URL after initialization
         setSearchParams({}, { replace: true });

@@ -4,6 +4,7 @@ import { NO_CATEGORIES_MARKER } from '@/core/constants/categoryFilter';
 import htmUniqueItemsReducer, {
   deselectAllCategories,
   selectAllCategories,
+  setSort,
   setTiers,
   toggleCategory,
   toggleGroup,
@@ -75,5 +76,12 @@ describe('htmUniqueItemsSlice tiers', () => {
   it('sets tiers in order without duplicates', () => {
     expect(reduce(setTiers(['mythical', 'exceptional', 'mythical'])).tiers).toEqual(['exceptional', 'mythical']);
     expect(reduce(toggleTier('elite'), setTiers([])).tiers).toEqual([]);
+  });
+});
+
+describe('htmUniqueItemsSlice sort', () => {
+  it('starts with the page order (level) and keeps the chosen order', () => {
+    expect(reduce({ type: '@@INIT' }).sort).toBe('level');
+    expect(reduce(setSort('name')).sort).toBe('name');
   });
 });

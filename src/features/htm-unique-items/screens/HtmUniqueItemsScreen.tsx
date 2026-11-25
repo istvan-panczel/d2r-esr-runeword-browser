@@ -9,9 +9,10 @@ import { ResultsBar } from '@/components/ResultsBar';
 import { FavoritesToggleButton } from '@/core/components/FavoritesToggleButton';
 import { useItemFavorites } from '@/features/favorites';
 import type { HtmUniqueItem } from '@/core/db';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { ItemSortSelect } from '@/components/ItemSortSelect';
 import { ExactNameChip } from '@/core/components/ExactNameChip';
-import { selectAcquisition, selectExactName } from '../store';
+import { selectAcquisition, selectExactName, selectSort, setSort } from '../store';
 import { ACQUISITION_OPTIONS } from '../utils/acquisition';
 import { useItemSources } from '@/features/game-data/hooks/useItemSources';
 import { useBaseTiers } from '@/features/game-data/hooks/useBaseTiers';
@@ -23,6 +24,8 @@ export function HtmUniqueItemsScreen() {
   const items = useFilteredHtmUniqueItems(baseTiers);
   const exactName = useSelector(selectExactName);
   const acquisition = useSelector(selectAcquisition);
+  const sort = useSelector(selectSort);
+  const dispatch = useDispatch();
   const acquisitionLabel = ACQUISITION_OPTIONS.find((option) => option.value === acquisition)?.label;
   const sourceIndex = useItemSources();
   const favorites = useItemFavorites<HtmUniqueItem>({
@@ -50,13 +53,22 @@ export function HtmUniqueItemsScreen() {
         summary={`Showing ${String(filteredItems.length)} unique items`}
         chips={exactName !== null && <ExactNameChip name={exactName} onClear={clearExactName} scrollOnMount={nameFromUrl} />}
         actions={
-          favorites.isAuthenticated && (
-            <FavoritesToggleButton
-              favoriteCount={favorites.favoriteCount}
-              showFavoritesOnly={favorites.showFavoritesOnly}
-              onToggle={favorites.toggleShowFavoritesOnly}
+          <div className="flex flex-wrap items-center gap-3">
+            <ItemSortSelect
+              id="uniques-sort"
+              value={sort}
+              onChange={(order) => {
+                dispatch(setSort(order));
+              }}
             />
-          )
+            {favorites.isAuthenticated && (
+              <FavoritesToggleButton
+                favoriteCount={favorites.favoriteCount}
+                showFavoritesOnly={favorites.showFavoritesOnly}
+                onToggle={favorites.toggleShowFavoritesOnly}
+              />
+            )}
+          </div>
         }
       />
 

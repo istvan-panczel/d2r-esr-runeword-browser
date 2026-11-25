@@ -11,6 +11,7 @@ export {
   setAcquisition,
   toggleTier,
   setTiers,
+  setSort,
   selectSearchText,
   selectExactName,
   selectMaxReqLevel,
@@ -19,4 +20,5 @@ export {
   selectIsAllCategoriesSelected,
   selectAcquisition,
   selectTiers,
+  selectSort,
 } from './htmUniqueItemsSlice';

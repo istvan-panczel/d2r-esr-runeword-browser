@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Action } from '@reduxjs/toolkit';
 import { NO_CATEGORIES_MARKER } from '@/core/constants/categoryFilter';
-import mythicalUniquesReducer, { deselectAllCategories, selectAllCategories, toggleCategory } from './mythicalUniquesSlice';
+import mythicalUniquesReducer, { deselectAllCategories, selectAllCategories, setSort, toggleCategory } from './mythicalUniquesSlice';
 
 type MythicalUniquesStateShape = ReturnType<typeof mythicalUniquesReducer>;
 
@@ -39,5 +39,12 @@ describe('mythicalUniquesSlice toggleCategory', () => {
   it('yields the none marker when the last selected category is deselected', () => {
     expect(reduce(deselectAllCategories(), toggle('A'), toggle('A')).selectedCategories).toEqual([NO_CATEGORIES_MARKER]);
     expect(reduce(toggle('A'), toggle('B'), toggle('C')).selectedCategories).toEqual([NO_CATEGORIES_MARKER]);
+  });
+});
+
+describe('mythicalUniquesSlice sort', () => {
+  it('starts with the page order (name) and keeps the chosen order', () => {
+    expect(reduce({ type: '@@INIT' }).sort).toBe('name');
+    expect(reduce(setSort('-level')).sort).toBe('-level');
   });
 });

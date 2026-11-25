@@ -2,8 +2,9 @@ import { MythicalUniqueFilters } from '../components/MythicalUniqueFilters';
 import { MythicalUniqueCard } from '../components/MythicalUniqueCard';
 import { useFilteredMythicalUniques } from '../hooks/useFilteredMythicalUniques';
 import { useUrlInitialize } from '../hooks/useUrlInitialize';
-import { selectExactName } from '../store';
-import { useSelector } from 'react-redux';
+import { selectExactName, selectSort, setSort } from '../store';
+import { useDispatch, useSelector } from 'react-redux';
+import { ItemSortSelect } from '@/components/ItemSortSelect';
 import { ExactNameChip } from '@/core/components/ExactNameChip';
 import { Spinner } from '@/components/ui/spinner';
 import { PageShell } from '@/components/PageShell';
@@ -14,6 +15,8 @@ export function MythicalUniquesScreen() {
   const { nameFromUrl, clearExactName } = useUrlInitialize();
   const items = useFilteredMythicalUniques();
   const exactName = useSelector(selectExactName);
+  const sort = useSelector(selectSort);
+  const dispatch = useDispatch();
   const sourceIndex = useItemSources();
 
   // Loading state
@@ -32,6 +35,15 @@ export function MythicalUniquesScreen() {
       <ResultsBar
         summary={`Showing ${String(items.length)} mythical uniques`}
         chips={exactName !== null && <ExactNameChip name={exactName} onClear={clearExactName} scrollOnMount={nameFromUrl} />}
+        actions={
+          <ItemSortSelect
+            id="mythicals-sort"
+            value={sort}
+            onChange={(order) => {
+              dispatch(setSort(order));
+            }}
+          />
+        }
       />
 
       {items.length === 0 ? (

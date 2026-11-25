@@ -3,6 +3,8 @@ import { createSelector } from 'reselect';
 import type { RootState } from '@/core/store/store';
 import { NO_CATEGORIES_MARKER } from '@/core/constants/categoryFilter';
 import { createCategorySelectionSelectors, toggleCategoryInSelection } from '@/core/store/categorySelection';
+import type { ItemSortOrder } from '@/core/utils/itemSort';
+import { MYTHICAL_DEFAULT_SORT } from '../utils/urlParams';
 
 /**
  * State for mythical uniques feature.
@@ -15,6 +17,8 @@ interface MythicalUniquesState {
   readonly selectedCategories: readonly string[];
   /** Exact-name focus from the `name` URL param; set only by URL init, never by the search box */
   readonly exactName: string | null;
+  /** List order (the sort control) */
+  readonly sort: ItemSortOrder;
 }
 
 const initialState: MythicalUniquesState = {
@@ -22,6 +26,7 @@ const initialState: MythicalUniquesState = {
   maxReqLevel: null,
   selectedCategories: [], // Empty = all selected
   exactName: null,
+  sort: MYTHICAL_DEFAULT_SORT,
 };
 
 const mythicalUniquesSlice = createSlice({
@@ -56,6 +61,9 @@ const mythicalUniquesSlice = createSlice({
     setSelectedCategories(state, action: PayloadAction<readonly string[]>) {
       state.selectedCategories = [...action.payload];
     },
+    setSort(state, action: PayloadAction<ItemSortOrder>) {
+      state.sort = action.payload;
+    },
   },
 });
 
@@ -67,6 +75,7 @@ export const {
   selectAllCategories,
   deselectAllCategories,
   setSelectedCategories,
+  setSort,
 } = mythicalUniquesSlice.actions;
 export default mythicalUniquesSlice.reducer;
 
@@ -78,6 +87,8 @@ export const selectSearchText = createSelector([selectMythicalUniquesState], (s)
 export const selectExactName = createSelector([selectMythicalUniquesState], (s) => s.exactName);
 
 export const selectMaxReqLevel = createSelector([selectMythicalUniquesState], (s) => s.maxReqLevel);
+
+export const selectSort = createSelector([selectMythicalUniquesState], (s) => s.sort);
 
 export const selectSelectedCategoriesRaw = createSelector([selectMythicalUniquesState], (s) => s.selectedCategories);
 
