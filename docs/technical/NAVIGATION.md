@@ -36,7 +36,7 @@ share a pathless layout route (see [Nested sections](#nested-sections)).
 | `/loot-filters`                         | LootFilterLayout        | Loot filter frame: an "Under development" notice above every loot-filter page, then the child route                                                                                               |                                                                                                        |
 | `/loot-filters` (index)                 | LootFilterLibraryScreen | Loot filter library: new, upload, Sully's QoL filter template, download (.json or .zip)                                                                                                           |                                                                                                        |
 | `/loot-filters/:id`                     | LootFilterEditorScreen  | Loot filter editor; unknown id shows "Filter not found"                                                                                                                                           | `tab=rules\|styles\|settings\|json\|test`                                                              |
-| `/specializations`                      | SpecializationsScreen   | The 4 ESR 3.3 perk trees, how to unlock and respec, `?tree=&perk=` deep links ([SPECIALIZATIONS](../features/SPECIALIZATIONS.md))                                                                 | `tree`, `perk`                                                                                         |
+| `/specializations`                      | SpecializationsScreen   | The 4 ESR 3.3 perk trees, how to unlock and respec, perk search, `?tree=&perk=` deep links ([SPECIALIZATIONS](../features/SPECIALIZATIONS.md))                                                    | `tree`, `perk`, `search` (kept in the URL)                                                             |
 | `/weapon-masteries`                     | WeaponMasteriesScreen   | What each weapon mastery does, by class weapon, with recipe and removal, `?cls=&mastery=` deep links ([WEAPON-MASTERIES](../features/WEAPON-MASTERIES.md))                                        | `cls`, `mastery`                                                                                       |
 | `/mercenaries`                          | MercenariesScreen       | Every hireling: act, gold, skill levels and stats at each level band, cards or a comparison table ([MERCENARIES](../features/MERCENARIES.md))                                                     | `hireling`, `type`, `difficulty`, `view`                                                               |
 | `/kill-ledger`                          | KillLedgerScreen        | Every Kill Ledger bonus and how each unlocks: kill and boss tables, reference only ([KILL-LEDGER](../features/KILL-LEDGER.md))                                                                    |
@@ -105,16 +105,16 @@ of the bundles, unrelated to these URLs.
    manifest (`useManifest`) and "Docs data: ESR … (site updated …)" from Dexie metadata (`esrVersion`,
    `docsLastModified`, via `useDocsDataLine`), each left out until it is known.
 2. **Search** (`HomeSearch`): one cmdk input with an inline results list grouped Runewords / Gemwords / Uniques /
-   Mythicals / Sets / Set items / Bases / Skills / Materials / Areas / Cube recipes, max 6 each (`searchHome` /
+   Mythicals / Sets / Set items / Bases / Skills / Perks / Modifiers / Materials / Areas / Cube recipes, max 6 each (`searchHome` /
    `rankNames` in `utils/homeSearch.ts`: case-insensitive substring over `normaliseItemName`, ranked exact, prefix, word
    prefix, substring, then alphabetical; duplicates collapse). Nothing loads before the first keystroke; then the Dexie
    name indexes (only once the startup sync has initialized; before that the list says "Runeword and unique data is
    still loading…") and, via `loadGameDataFile` (`useBundleNames`, each file settles on its own), `bases.json`,
    `sets.json`, `skilldetails.json` (skill names, class and item skills; same-named variants get the Skills page's
-   suffix, "Amplify Damage (Aura)"), `materials.json` (item names, plus its `families` labels for Cube recipes, so
+   suffix, "Amplify Damage (Aura)"), `specializations.json` (perk titles), `materials.json` (item names, plus its `families` labels for Cube recipes, so
    `cube.json` is not fetched) and `areas.json`. A result opens its page focused on it (`homeResultHref`):
    `?name=<exact name>` on the item list pages, Sets and Materials; Skills `/skills?skill=<id>` (the page picks the class
-   and tab); Cube `/cube-recipes?family=<id>`; Areas open the Campaign Map on the area (`/campaign-map?area=<levels.txt Id>`, its
+   and tab); Perks `/specializations?tree=<tree slug>&perk=<perk slug>`; Cube `/cube-recipes?family=<id>`; Areas open the Campaign Map on the area (`/campaign-map?area=<levels.txt Id>`, its
    panel links the Area Levels page row); Bases have no exact-name focus, so `?search="<name>"`. The
    first row, selected by default, is "Search runewords for “…”", so Enter without picking a result goes to
    `/runewords?search=<query>`. The data and the rows (`useHomeSearch`, `HomeSearchRows`) are shared with the

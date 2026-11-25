@@ -5,6 +5,8 @@ import type {
   SpecializationTree,
 } from '@/features/game-data/engine/schema';
 import { SPECIALIZATIONS_URL_PARAMS } from '@/features/game-data/engine/specializationLinks';
+import { normaliseItemName } from '@/core/utils/itemName';
+import { parseSearchTerms } from '@/core/utils/searchTerms';
 
 /** The route path without the leading slash (buildShareUrl) */
 export const SPECIALIZATIONS_ROUTE = 'specializations';
@@ -41,11 +43,29 @@ export function readSpecializationsState(params: URLSearchParams, bundle: Specia
   return { tree: named ?? first, perk: null, unknown: null };
 }
 
-/** `?tree=…[&perk=…]` */
-export function specializationsParams(tree: string, perk: string | null = null): URLSearchParams {
+/** `?tree=…[&perk=…][&search=…]` (a blank search is left out) */
+export function specializationsParams(tree: string, perk: string | null = null, search = ''): URLSearchParams {
   const params = new URLSearchParams({ [SPECIALIZATIONS_URL_PARAMS.TREE]: tree });
   if (perk !== null) params.set(SPECIALIZATIONS_URL_PARAMS.PERK, perk);
+  if (search.trim() !== '') params.set(SPECIALIZATIONS_URL_PARAMS.SEARCH, search);
   return params;
+}
+
+/**
+ * Whether a perk's title or description has every word or "quoted phrase" of the page search (case-insensitive, quotes
+ * and dashes unified like the item names, so `looter's` finds "Looter’s Rush"). A blank search matches every perk.
+ */
+export function perkMatchesSearch(perk: Pick<SpecializationPerk, 'title' | 'description'>, search: string): boolean {
+  const terms = parseSearchTerms(search).map(normaliseItemName);
+  if (terms.length === 0) return true;
+  const text = normaliseItemName(`${perk.title} · ${perk.description}`);
+  return terms.every((term) => text.includes(term));
+}
+
+/** Perks of each tree (by slug) matching the page search; null when the search is blank */
+export function perkMatchCounts(trees: readonly SpecializationTree[], search: string): Record<string, number> | null {
+  if (parseSearchTerms(search).length === 0) return null;
+  return Object.fromEntries(trees.map((tree) => [tree.slug, tree.perks.filter((perk) => perkMatchesSearch(perk, search)).length]));
 }
 
 /** DOM id of a perk card */

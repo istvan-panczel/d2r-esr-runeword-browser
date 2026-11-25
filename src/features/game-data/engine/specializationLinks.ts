@@ -7,7 +7,7 @@
  */
 
 export const SPECIALIZATIONS_PATH = '/specializations';
-export const SPECIALIZATIONS_URL_PARAMS = { TREE: 'tree', PERK: 'perk' } as const;
+export const SPECIALIZATIONS_URL_PARAMS = { TREE: 'tree', PERK: 'perk', SEARCH: 'search' } as const;
 
 /** "Looter’s Rush" → `looters-rush`, "Six Peas in a Pod" → `six-peas-in-a-pod` */
 export function specializationSlug(name: string): string {

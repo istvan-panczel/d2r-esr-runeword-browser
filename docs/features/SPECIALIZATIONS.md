@@ -75,14 +75,21 @@ Counts: `specializationTrees` 4, `specializationPerks` 60, `specializationIcons`
   (link to the Cube family), points by the level the Tesseract is used at, who drops the shards (chance per kill,
   links to the campaign map areas), the one-tree / one-perk-per-row rules and the unlearn cost in respec points, Tokens
   of Absolution and Dragon Stones; links to the guide note `/guide/specializations` and the official page.
-- A toolbar card with one tab per tree (its first perk's icon) and Copy Link.
+- A toolbar card with one tab per tree (its first perk's icon), Copy Link and a perk search (`perkMatchesSearch`):
+  every word or "quoted phrase" must be in the perk's title or description (case-insensitive, quotes and dashes
+  unified with `normaliseItemName`, so `looter's` finds "Looter’s Rush"). Perks that do not match are dimmed, not
+  hidden, so the rows keep their shape; each tree tab shows its match count (`perkMatchCounts`) and a line under the
+  box says how many of the open tree's perks match. The search is `?search=`, kept by the tree tabs, the perk title
+  links and Copy Link; a `?perk=` focus still rings and scrolls to its perk (dimmed if the search does not match it).
+- The global search (home page and the search dialog) has a Perks group: perk titles, each opening
+  `/specializations?tree=&perk=` on that perk (`perkSearchNames` / `homeResultHref` in `src/features/home/utils/homeSearch.ts`).
 - The tree: its summary, then the five rows, each with its three perk cards: icon, title (a link to the perk's own
   URL), row and position, description, then the file facts (plugin section and settings, cube families, drops with
   their shares, formulas, skills.txt rows, Enhance and weapon mastery links), the notes and any official page
   difference about the perk.
 - Footer: whether the official page agrees with the files, else the differences that are not about one perk.
 
-URL: `/specializations?tree=<tree slug>&perk=<perk slug>`, slugs being the lower-case kebab English names
+URL: `/specializations?tree=<tree slug>&perk=<perk slug>[&search=<text>]`, slugs being the lower-case kebab English names
 (`?tree=alchemist&perk=hidden-elixirs`, `looters-rush`, `ones-favorite`). The tree defaults to the first; a perk
 without (or with the wrong) tree opens the tree that has it; the focused perk is ringed and scrolled into view; an
 unknown slug shows a note. Other pages and the guide link to this format (`specializationHref`), so keep it stable.

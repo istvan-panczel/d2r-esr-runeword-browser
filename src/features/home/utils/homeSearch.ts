@@ -5,7 +5,8 @@
 import { NAME_FOCUS_PAGES } from '@/features/guide/engine/linkSchemes';
 import { normaliseItemName } from '@/core/utils/itemName';
 import { GAME_DATA_URL_PARAM_KEYS } from '@/features/game-data/constants/urlParams';
-import type { Area, SkillDetail } from '@/features/game-data/engine/schema';
+import type { Area, SkillDetail, SpecializationPerk, SpecializationTree } from '@/features/game-data/engine/schema';
+import { SPECIALIZATIONS_PATH, SPECIALIZATIONS_URL_PARAMS } from '@/features/game-data/engine/specializationLinks';
 import { disambiguation, duplicateNames, SKILLS_ROUTE, SKILLS_URL_PARAMS } from '@/features/skills/utils/skills';
 import { campaignMapAreaPath } from '@/features/campaign-map/utils/urlState';
 import { MODIFIERS_ROUTE, MODIFIERS_URL_PARAMS } from '@/features/modifiers/utils/modifierRoutes';
@@ -21,6 +22,7 @@ export type HomeSearchCategory =
   | 'setItems'
   | 'bases'
   | 'skills'
+  | 'perks'
   | 'modifiers'
   | 'materials'
   | 'areas'
@@ -41,6 +43,7 @@ export const HOME_SEARCH_CATEGORIES: readonly HomeSearchCategoryInfo[] = [
   { key: 'setItems', label: 'Set items' },
   { key: 'bases', label: 'Bases' },
   { key: 'skills', label: 'Skills' },
+  { key: 'perks', label: 'Perks' },
   { key: 'modifiers', label: 'Modifiers' },
   { key: 'materials', label: 'Materials' },
   { key: 'areas', label: 'Areas' },
@@ -122,7 +125,7 @@ export function searchHome(query: string, sources: HomeSearchSources, limit = HO
   });
 }
 
-const NAME_FOCUS_PATHS: Record<Exclude<HomeSearchCategory, 'bases' | 'skills' | 'modifiers' | 'areas' | 'cube'>, string> = {
+const NAME_FOCUS_PATHS: Record<Exclude<HomeSearchCategory, 'bases' | 'skills' | 'perks' | 'modifiers' | 'areas' | 'cube'>, string> = {
   runewords: NAME_FOCUS_PAGES.rw,
   gemwords: NAME_FOCUS_PAGES.gw,
   uniques: NAME_FOCUS_PAGES.unique,
@@ -135,7 +138,8 @@ const NAME_FOCUS_PATHS: Record<Exclude<HomeSearchCategory, 'bases' | 'skills' | 
 
 /**
  * Page link of a picked result. The list pages and Materials focus the exact name (`?name=`); Skills focuses the skill id
- * (`?skill=`, the page picks its class and tab), Modifiers a modifier kind (`?kind=`) and the Cube page a family id (`?family=`), falling back to the name
+ * (`?skill=`, the page picks its class and tab), a perk its tree and perk slugs (`/specializations?tree=&perk=`, id
+ * `<tree>/<perk>`), Modifiers a modifier kind (`?kind=`) and the Cube page a family id (`?family=`), falling back to the name
  * when the entry carries no id. An area with its levels.txt id opens the Campaign Map on it (`/campaign-map?area=<id>`,
  * whose detail panel links the Areas page row); without an id it falls back to the Areas page. Bases (and id-less
  * areas) have no exact-name focus, so they get a quoted phrase search (`?search=`, the same link the guide's `base:`
@@ -153,6 +157,11 @@ export function homeResultHref(category: HomeSearchCategory, entry: HomeSearchNa
         : campaignMapAreaPath(Number(entry.id));
     case 'skills':
       return `/${SKILLS_ROUTE}?${SKILLS_URL_PARAMS.SKILL}=${encodeURIComponent(id)}`;
+    case 'perks': {
+      const [tree = '', perk = ''] = id.split('/');
+      const params = new URLSearchParams({ [SPECIALIZATIONS_URL_PARAMS.TREE]: tree, [SPECIALIZATIONS_URL_PARAMS.PERK]: perk });
+      return `${SPECIALIZATIONS_PATH}?${params.toString()}`;
+    }
     case 'modifiers':
       return `/${MODIFIERS_ROUTE}?${MODIFIERS_URL_PARAMS.KIND}=${encodeURIComponent(id)}`;
     case 'cube':
@@ -172,6 +181,13 @@ export function skillSearchNames(skills: readonly Pick<SkillDetail, 'id' | 'name
     const variant = disambiguation(skill, duplicates);
     return { name: variant === null ? skill.name : `${skill.name} (${variant})`, id: skill.id };
   });
+}
+
+type PerkTree = Pick<SpecializationTree, 'slug'> & { readonly perks: readonly Pick<SpecializationPerk, 'slug' | 'title'>[] };
+
+/** Perk search names: each perk's title with `<tree slug>/<perk slug>` (its `/specializations?tree=&perk=` link) */
+export function perkSearchNames(trees: readonly PerkTree[]): HomeSearchName[] {
+  return trees.flatMap((tree) => tree.perks.map((perk) => ({ name: perk.title, id: `${tree.slug}/${perk.slug}` })));
 }
 
 const ACT_NUMERALS = ['I', 'II', 'III', 'IV', 'V'];

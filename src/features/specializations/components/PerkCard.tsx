@@ -82,6 +82,10 @@ interface PerkCardProps {
   readonly tree: SpecializationTree;
   readonly perk: SpecializationPerk;
   readonly focused: boolean;
+  /** The page search does not match the perk */
+  readonly dimmed: boolean;
+  /** The page search, kept by the title link */
+  readonly search: string;
   /** The official page's differences about this perk */
   readonly diffs: readonly SpecializationPageDiff[];
 }
@@ -91,8 +95,8 @@ interface PerkCardProps {
  * what the files say about it: plugin settings, cube recipes, drops behind the perk, formulas, Enhance and weapon
  * mastery links, notes, and where the official page reads differently.
  */
-export function PerkCard({ tree, perk, focused, diffs }: PerkCardProps) {
-  const href = `?${specializationsParams(tree.slug, perk.slug).toString()}`;
+export function PerkCard({ tree, perk, focused, dimmed, search, diffs }: PerkCardProps) {
+  const href = `?${specializationsParams(tree.slug, perk.slug, search).toString()}`;
   const items = perk.items ?? [];
   const facts: ReactNode[] = [];
   if (perk.plugin !== undefined) {
@@ -189,8 +193,9 @@ export function PerkCard({ tree, perk, focused, diffs }: PerkCardProps) {
       id={perkAnchor(perk.slug)}
       aria-current={focused ? 'true' : undefined}
       className={cn(
-        'flex h-full scroll-mt-24 flex-col gap-2 rounded-xl border bg-card p-3 shadow-sm transition-shadow',
-        focused && 'ring-2 ring-primary'
+        'flex h-full scroll-mt-24 flex-col gap-2 rounded-xl border bg-card p-3 shadow-sm transition-[box-shadow,opacity]',
+        focused && 'ring-2 ring-primary',
+        dimmed && 'opacity-40'
       )}
     >
       <header className="flex items-center gap-3">

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { areaSearchNames, homeResultHref, rankNames, runewordsSearchHref, searchHome, skillSearchNames } from './homeSearch';
+import {
+  areaSearchNames,
+  homeResultHref,
+  perkSearchNames,
+  rankNames,
+  runewordsSearchHref,
+  searchHome,
+  skillSearchNames,
+} from './homeSearch';
 
 describe('rankNames', () => {
   const names = ['Black Enigma', 'Enigma', 'Enigmatic Ring', 'Stenigma', 'Oath', 'Mosaic'];
@@ -121,6 +129,22 @@ describe('skillSearchNames', () => {
     ]);
     const [group] = searchHome('amplify', { skills: names });
     expect(group?.results.map((r) => r.href)).toEqual(['/skills?skill=Amplify%20Damage', '/skills?skill=Amplify%20Damage%20Aura']);
+  });
+});
+
+describe('perkSearchNames', () => {
+  it('lists every perk title under Perks, after Skills, opening the Specializations page on that perk', () => {
+    const names = perkSearchNames([
+      { slug: 'alchemist', perks: [{ slug: 'hidden-elixirs', title: 'Hidden Elixirs' }] },
+      { slug: 'archaeologist', perks: [{ slug: 'looters-rush', title: 'Looter’s Rush' }] },
+    ]);
+    expect(names).toEqual([
+      { name: 'Hidden Elixirs', id: 'alchemist/hidden-elixirs' },
+      { name: 'Looter’s Rush', id: 'archaeologist/looters-rush' },
+    ]);
+    const groups = searchHome("looter's", { perks: names, skills: [{ name: "Looter's Bane", id: 'x' }] });
+    expect(groups.map((g) => g.label)).toEqual(['Skills', 'Perks']);
+    expect(groups[1]?.results).toEqual([{ name: 'Looter’s Rush', href: '/specializations?tree=archaeologist&perk=looters-rush' }]);
   });
 });
 
