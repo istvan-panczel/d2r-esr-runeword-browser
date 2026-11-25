@@ -172,7 +172,7 @@ remaining in the output) is a build error, as is formatting inside a `[[slug|lab
 write the label pipe escaped, `[[slug\|label]]`: the generator would escape a bare pipe for the build, but Prettier
 formats the notes too and splits the cell at a bare pipe. `page:` only accepts the app's routes (`APP_PAGES` in `build/links.ts`: `/` (the home page),
 `/runewords`, `/gemwords`, `/socketables`, `/uniques`, `/mythicals`, `/ascendancies`, `/skills`, `/modifiers`,
-`/bases`, `/sets`, `/best-base`, `/affixes`, `/item-types`, `/enhance`, `/cube-recipes`, `/materials`, `/area-levels`, `/campaign-map`, `/guide`; a query string
+`/bases`, `/sets`, `/best-base`, `/affixes`, `/item-types`, `/enhance`, `/cube-recipes`, `/materials`, `/area-levels`, `/campaign-map`, `/loot-filters`, `/guide`; a query string
 is allowed). A `page:/modifiers?kind=<key>` link must name a kind key of `public/game-data/modifiers.json` (the page
 resolves a kind key to the entry that explains it, e.g. `resist-fire` → the resists entry). A page that is not a route yet (the
 `specializations` and `elixirs` notes wait for `/specializations` and `/elixirs`) is linked in an HTML comment marked

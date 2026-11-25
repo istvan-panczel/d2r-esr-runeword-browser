@@ -33,6 +33,6 @@ Since 3.3.03 cubing more Dragon Stones at once makes two or three Tokens. Akara'
 
 Most early decisions can be reversed, which makes experimenting cheap:
 
-- A Key in the cube pops every socketable out of an item and keeps both ([[socketing]]).
+- A Key in the cube pops every socketable out of an item and keeps both, except from gemwords whose bonuses are rolled at random ([[socketing]]).
 - 3 :term[Thawing Potion]s remove a Forging and return its stones or runes; an Aura Stone is lost ([[forging]]).
 - Runewords are removed the same way as other socketables, so trying one costs nothing ([[runewords-gemwords]]).

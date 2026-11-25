@@ -63,12 +63,6 @@ status: open
 question: The auto-waypoint plugin is no longer shipped (its config file is still there), without a patch note. Is that intended?
 look: Do waypoints still activate on their own?
 
-### The in-game wiki's ascendancies page
-
-id: end-wiki-overlay-page
-status: open
-question: The in-game wiki overlay still ships the old ascendancies page (it mentions the Ascendancy Stone throughout, the current official page does not). Will it be updated?
-
 ### Ascendancy Stone outside the Charm Inventory
 
 id: end-stone-conversion

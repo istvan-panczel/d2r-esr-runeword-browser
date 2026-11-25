@@ -11,7 +11,9 @@ repeated here. Sizes: S = a day or less, M = a few days, L = a week or more. Che
 
 Guide notes for the Act 2, 3 and 5 quest lines: where each quest area is in ESR (some are moved or changed), what the
 quest needs, and what to skip. New players lose time on these more than on anything the data pages answer. Written in
-our own words, with our own diagrams, and checked in game before they leave draft.
+our own words, with our own diagrams, and checked in game before they leave draft. The in-game ESR Wiki Overlay's
+Welcome tab has a short campaign route ("Campaign Progression"), which is the first step of this idea: one short note
+with the route and links to the Campaign Map.
 
 Touches: `content/guide/notes/` (new notes), `content/guide/spine.yml` (a spine step), the `/guide` overview,
 and links to the Areas page (`/area-levels`) for area levels and connections. Needs an owner decision on scope and
@@ -56,9 +58,13 @@ order:
 1. keep the other languages' strings in the game-data generator (`src/features/game-data/build/strings.ts`) instead
    of only English;
 2. render the bundles per language at build time;
-3. move the HTM-parsed browse pages (runewords, gemwords, uniques, mythicals, socketables) to txt bundles, since the
-   official docs pages are English only. This is the blocker and a migration of its own; the Sets and Cube pages
-   already show it can be done;
+3. feed the HTM-parsed browse pages (runewords, gemwords, uniques, mythicals, socketables) in other languages. The
+   official docs pages exist in 12 more languages since ESR 3.3.04 (`docs/<code>/` in the ESR repository: deDE, esES,
+   esMX, frFR, itIT, jaJP, koKR, plPL, ptBR, ruRU, zhCN, zhTW; each folder has every English page except
+   `changelogs.html`), but our HTM parsers (`src/features/data-sync/parsers/`) match English words such as
+   `(N Socket)` and `Req Lvl`. Using the translated pages needs parsers that read the page structure instead of
+   English words; the other route is to move these pages to txt bundles, a migration of its own that the Sets and
+   Cube pages already show can be done. This is the blocker;
 4. add a small UI string dictionary;
 5. build per-language search text at build time;
 6. put the language in the URL so links keep it.
@@ -74,6 +80,79 @@ so each screen can set its own.
 
 Touches: the screens under `src/features/*/screens/`, `index.html` (the fallback title), and
 [NAVIGATION.md](../technical/NAVIGATION.md).
+
+### Stat text in the global search (M)
+
+The global search (Ctrl+K) matches names only; stat text is reached only through its "Search runewords for …" row. Add
+a group after the name groups for runewords, uniques, mythicals and set items whose stat lines hold every word, each row
+showing the matching line, at most 6 per group like the others, opening the item with `?name=`. Names stay first.
+"Which item has Cannot Be Frozen" is a common question that today is answered page by page. From the comparison with
+the in-game ESR Wiki Overlay in November 2026, whose search shows the matching line.
+
+Touches: `src/features/home/utils/homeSearch.ts`, `src/features/home/hooks/useHomeSearchSources.ts`,
+`src/features/home/components/HomeSearchRows.tsx`, `src/features/global-search/components/GlobalSearchDialog.tsx` and
+`homeSearch.test.ts`.
+
+### Exclusions in every search box (M)
+
+Let `-word` and `-"phrase"` leave items out, for example `fire -cold` on the runewords or uniques page. Today every
+search box splits the query with `parseSearchTerms` and then checks each term with `includes`, in 22 files. One shared
+matcher (`parseSearchTerms` returning required and excluded terms, plus a `matchesSearch(text, query)`) would replace
+that pattern everywhere, and the search help popover gets a line for the new syntax. Once the shared matcher exists,
+the empty states can say which word failed ("No runeword has all of: x, y"), a small follow-up. From the comparison with
+the in-game ESR Wiki Overlay in November 2026.
+
+Touches: `src/core/utils/searchTerms.ts`, `src/components/SearchHelpButton.tsx`, the 22 files that import
+`searchTerms`, and for the follow-up the screens' empty-state lines.
+
+### Skills search beyond the name (S)
+
+The Skills page search matches skill names only, and its results replace the trees. Match the description, the tree
+name, Passive / Aura and the names of the items that grant the skill too, and inside a class dim the tiles that do not
+match instead of replacing the trees, so the tree stays in view. From the comparison with the in-game ESR Wiki Overlay
+in November 2026.
+
+Touches: `src/features/skills/utils/skills.ts` (`searchSkills`), `src/features/skills/screens/SkillsScreen.tsx`,
+`components/SkillTile.tsx`, `components/SkillTreeTab.tsx` and [SKILLS.md](./SKILLS.md).
+
+### Highlighted matches and a result count in the search dialog (S)
+
+The global search dialog's rows show plain names, and each group stops at 6 rows without saying how many matched. Mark
+the matched part of each row and show the number of results, so a reader sees why a row matched and that more exist.
+From the comparison with the in-game ESR Wiki Overlay in November 2026.
+
+Touches: `src/features/home/components/HomeSearchRows.tsx`, `src/features/global-search/components/GlobalSearchDialog.tsx`
+and `src/features/global-search/utils/pageSearch.ts`.
+
+### Every level in the skill "All levels" table (S)
+
+The skill card's All levels dialog lists levels 1 to 20, then every 5th level up to 110, plus the chosen level. A toggle
+for every level from 1 to 110 shows the levels in between without stepping the level bar one by one. From the comparison
+with the in-game ESR Wiki Overlay in November 2026.
+
+Touches: `src/features/skills/components/SkillLevelValues.tsx` and [SKILLS.md](./SKILLS.md) ("All levels").
+
+### +skills inputs for skills that other skills read by level (M)
+
+Some skill formulas read another skill's level (`.lvl`), which in game includes +skills. On the Skills page that level
+is the other skill's hard points, with no +skills input (builds and My Character pass their real levels). Add a +skills
+value for each skill the shown lines read by level. Already a known gap: [SKILLS.md](./SKILLS.md#known-gaps), first
+bullet. From the comparison with the in-game ESR Wiki Overlay in November 2026.
+
+Touches: `src/features/game-data/engine/skillCalc/index.ts` (`skillLevels`),
+`src/features/skills/components/SkillLevelValues.tsx` and `src/features/game-data/build/bundleSkillCalc.ts` (mark which
+inputs are read by `.lvl`).
+
+### Synergy inputs on item skills that read class skills (M)
+
+Only class skills get inputs for the skills their formulas read (`unlistedSynergies` takes same-class skills only), but
+some item skills read class skills too: the item copies of Phoenix Strike (`Phoenix Strike Discharge`, `Phoenix Strike
+Cold Discharge`) read the Assassin's Fists of Fire, Claws of Thunder, Blades of Ice and Blade Nova points, and the
+comparison found the same for the item Amplify Damage, Weaken, Mythical Decrepify and Shout. Give those item skills the same point inputs, so their values can be set like a class skill's. From the
+comparison with the in-game ESR Wiki Overlay in November 2026.
+
+Touches: `src/features/game-data/build/bundleSkillCalc.ts` (`unlistedSynergies` for item skills, reads of class
+skills), `src/features/game-data/engine/skillCalc/index.ts` (`synergyInputs`) and [SKILLS.md](./SKILLS.md).
 
 ### My Character and build stats: left out on purpose (2026-11-11)
 
