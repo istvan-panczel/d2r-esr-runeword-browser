@@ -1983,6 +1983,13 @@ menu entry "Cube Recipes".
   N outcomes on the Enhance page" in the Enhance page link style). Families
   with raw rows offer "Show all N cubemain rows" (every row with its outputs, bonus lines, conditions, description and
   line number, the item level under an output); a filter that only matches raw rows shows them directly.
+- **Class crafts by slot**: the class craft family (`class-craft`, one group per class) has a "By class | By slot"
+  switch in its header (`craft=slot` in the URL; by class is the default). By slot (`classCraftSlots` in
+  `utils/cube.ts`) lists one block per slot, Helm … Weapon in the first class's row order, with the eight classes' rows
+  for it, each under its class name. A row's slot is its first input (the magic base) when several classes share it,
+  else "Class weapon" (Magic Amazon Bow / Spear / Javelin, Magic Druid Club, …); the slots come from the family's
+  unfiltered rows, so a search that keeps one class does not move its rows. Conditions every class group has ("No
+  forging mod") show on the slot header, any other group condition on the row.
 - **Icons** (28 px, `components/CellIcon.tsx` around `ItemIcon`): each ingredient and result of a merged or raw row
   gets the icon of what it names, through cube.json `icons` (`engine/cubeIcons.ts`). The build
   (`bundleCube.ts` `cubeIconMap`) keys the cell texts of every listed row, without their count (inputs as
@@ -2008,6 +2015,7 @@ URL state (read on every render, `utils/cube.ts`):
 | `q`      | Result qualities, comma-separated (`unique,set,rare,magic,crafted`); a row is kept when one of its `qualities` is selected; unknown values are dropped                                                                                                                                  |
 | `search` | Legacy (old links; the page has no box for it, a notice with "Clear" shows it): AND terms over either side; a family whose label matches every term stays whole, else a group whose header (shape, names, conditions) matches, else merged rows and raw recipes are filtered one by one |
 | `family` | focused family id (unknown ids show all); shows only that family, scrolls to it, "← Show all families"                                                                                                                                                                                  |
+| `craft`  | `slot`: the class crafts per slot (any other value, or none, is per class)                                                                                                                                                                                                              |
 
 The guide's `::recipes[family]` and `::secret-recipes` blocks link to `/cube-recipes?family=<id>` ("All N recipes on
 the Cube Recipes page", N = the family's rows in cube.json).

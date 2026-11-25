@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { CubeBundle, CubeQuality, CubeRecipe } from '../engine/schema';
+import type { CubeBundle, CubeGroup, CubeMergedRow, CubeQuality, CubeRecipe } from '../engine/schema';
 import {
   buildCubeTree,
+  classCraftSlots,
   encodeCubeState,
   familyAnchor,
   filterCubeTree,
@@ -9,6 +10,7 @@ import {
   readCubeState,
   sectionDocsUrl,
   shownRowCount,
+  type CubeFamilyView,
   type CubeFilters,
 } from './cube';
 
@@ -87,18 +89,29 @@ describe('cube URL state', () => {
       output: 'unique',
       qualities: ['unique', 'set'],
       family: 'dragon',
+      craftBy: 'class',
     });
-    expect(readCubeState(new URLSearchParams('family=nope'), BUNDLE)).toEqual({ ...NO_FILTERS, family: null });
+    expect(readCubeState(new URLSearchParams('family=nope'), BUNDLE)).toEqual({ ...NO_FILTERS, family: null, craftBy: 'class' });
+    expect(readCubeState(new URLSearchParams('craft=slot'), BUNDLE).craftBy).toBe('slot');
+    expect(readCubeState(new URLSearchParams('craft=nope'), BUNDLE).craftBy).toBe('class');
   });
 
   it('encodes only what is set', () => {
-    expect(encodeCubeState({ ...NO_FILTERS, search: '  ', family: null }).toString()).toBe('');
-    expect(encodeCubeState({ ...NO_FILTERS, search: ' gem ', family: 'other:weapons-crate' }).toString()).toBe(
+    expect(encodeCubeState({ ...NO_FILTERS, search: '  ', family: null, craftBy: 'class' }).toString()).toBe('');
+    expect(encodeCubeState({ ...NO_FILTERS, search: ' gem ', family: 'other:weapons-crate', craftBy: 'class' }).toString()).toBe(
       'family=other%3Aweapons-crate&search=gem'
     );
-    expect(encodeCubeState({ search: '', input: ' key ', output: 'bow', qualities: ['unique', 'set'], family: null }).toString()).toBe(
-      'in=key&out=bow&q=unique%2Cset'
-    );
+    expect(
+      encodeCubeState({
+        search: '',
+        input: ' key ',
+        output: 'bow',
+        qualities: ['unique', 'set'],
+        family: null,
+        craftBy: 'class',
+      }).toString()
+    ).toBe('in=key&out=bow&q=unique%2Cset');
+    expect(encodeCubeState({ ...NO_FILTERS, family: 'class-craft', craftBy: 'slot' }).toString()).toBe('family=class-craft&craft=slot');
   });
 });
 
@@ -180,5 +193,64 @@ describe('cube tree', () => {
     );
     expect(sectionDocsUrl({ id: 'other', label: 'Other', doc: null, anchor: null })).toBeNull();
     expect(familyAnchor('other:weapons-crate')).toBe('cube-family-other-weapons-crate');
+  });
+});
+
+describe('classCraftSlots', () => {
+  const group = (id: number, label: string, conditions: string[]): CubeGroup => ({
+    id,
+    family: 'class-craft',
+    label,
+    rowCount: 3,
+    conditions,
+  });
+  const row = (groupId: number, input: string, output: string, variants = 1): CubeMergedRow => ({
+    family: 'class-craft',
+    group: groupId,
+    inputs: [input, 'Jewel'],
+    output,
+    variants,
+    qualities: ['crafted'],
+  });
+  const amazon = group(0, 'Amazon craft', ['No forging mod']);
+  const druid = group(1, 'Druid craft', ['No forging mod', 'Hell only']);
+  const rows = [
+    row(0, 'Any Magic Helm', 'Amazon helm', 2),
+    row(0, 'Magic Amazon Bow / Magic Amazon Spear', 'Amazon bow'),
+    row(0, 'Magic Weapon', 'Amazon weapon'),
+    row(1, 'Any Magic Helm', 'Druid helm'),
+    row(1, 'Magic Druid Club', 'Druid club'),
+    row(1, 'Magic Weapon', 'Druid weapon'),
+  ];
+  const familyView = (groups: CubeFamilyView['groups']): CubeFamilyView => ({
+    family: { id: 'class-craft', label: 'Class crafts', section: 'new', order: 0, rowCount: 7, raw: false },
+    groups,
+  });
+  const full = familyView([
+    { group: amazon, rows: rows.slice(0, 3), recipes: [] },
+    { group: druid, rows: rows.slice(3), recipes: [] },
+  ]);
+
+  it("lists every class's row per slot, the class weapons together, in the first class's order", () => {
+    const slots = classCraftSlots(full, rows);
+    expect(slots.map((slot) => [slot.group.label, slot.group.rowCount, slot.tags, slot.rows.map((entry) => entry.output)])).toEqual([
+      ['Helm', 3, ['Amazon', 'Druid'], ['Amazon helm', 'Druid helm']],
+      ['Class weapon', 2, ['Amazon', 'Druid'], ['Amazon bow', 'Druid club']],
+      ['Weapon', 2, ['Amazon', 'Druid'], ['Amazon weapon', 'Druid weapon']],
+    ]);
+  });
+
+  it('puts the conditions every class has on the slot and the others on the row', () => {
+    const [helm] = classCraftSlots(full, rows);
+    expect(helm?.group.conditions).toEqual(['No forging mod']);
+    expect(helm?.rows.map((entry) => entry.conditions)).toEqual([undefined, ['Hell only']]);
+  });
+
+  it('keeps the slots of the unfiltered family when a filter leaves one class', () => {
+    const filtered = familyView([{ group: amazon, rows: [rows[0], rows[1]].filter((entry) => entry !== undefined), recipes: [] }]);
+    expect(classCraftSlots(filtered, rows).map((slot) => [slot.group.label, slot.rows.length])).toEqual([
+      ['Helm', 1],
+      ['Class weapon', 1],
+    ]);
   });
 });

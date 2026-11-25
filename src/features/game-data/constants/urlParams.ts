@@ -35,6 +35,8 @@ export const GAME_DATA_URL_PARAM_KEYS = {
   FAMILY: 'family',
   IN: 'in',
   OUT: 'out',
+  /** `craft=slot`: the class crafts per slot */
+  CRAFT: 'craft',
   // Materials
   GROUP: 'group',
   // Sets (CLS above is reused for the set's class)

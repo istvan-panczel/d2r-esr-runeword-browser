@@ -2,11 +2,23 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, ExternalLink } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { cubeCellIcon, type CubeIconRef } from '../engine/cubeIcons';
 import { parsePerkCheck, specializationHref } from '../engine/specializationLinks';
 import type { CubeMergedRow, CubeRecipe, CubeSection } from '../engine/schema';
-import { enhanceTabHref, familyAnchor, formatCount, sectionDocsUrl, type CubeFamilyView, type CubeGroupView } from '../utils/cube';
+import {
+  CLASS_CRAFT_VIEW_LABELS,
+  CLASS_CRAFT_VIEWS,
+  classCraftSlots,
+  enhanceTabHref,
+  familyAnchor,
+  formatCount,
+  sectionDocsUrl,
+  type ClassCraftView,
+  type CubeFamilyView,
+  type CubeGroupView,
+} from '../utils/cube';
 import { CellIcon } from './CellIcon';
 import { BonusLines } from './EnhanceParts';
 import { LIST_CARD_CLASS, LIST_CARD_HEADER_CLASS, LIST_CARD_SUBHEAD_CLASS, ROW_LIST_COLUMNS } from './rowListColumns';
@@ -162,10 +174,11 @@ function Arrow() {
   );
 }
 
-function MergedRow({ row, icons }: { readonly row: CubeMergedRow; readonly icons: CubeIcons }) {
+function MergedRow({ row, icons, tag }: { readonly row: CubeMergedRow; readonly icons: CubeIcons; readonly tag?: string }) {
   const output = cubeCellIcon(row.output, icons);
   return (
     <li className={ROW_GRID}>
+      {tag !== undefined && <p className="col-span-full text-xs font-medium">{tag}</p>}
       <Inputs inputs={row.inputs} icons={icons} />
       <Arrow />
       <div>
@@ -247,17 +260,21 @@ function GroupBlock({
   expanded,
   icons,
 }: {
-  readonly view: CubeGroupView;
+  /** `tags`: a label per merged row (the class of a class craft listed per slot) */
+  readonly view: CubeGroupView & { readonly tags?: readonly string[] };
   readonly showHeader: boolean;
   readonly expanded: boolean;
   readonly icons: CubeIcons;
 }) {
-  const { group, rows, recipes } = view;
+  const { group, rows, recipes, tags } = view;
   return (
     <div>
       {showHeader && (
         <div className={cn('flex flex-wrap items-baseline gap-x-2 gap-y-1', LIST_CARD_SUBHEAD_CLASS)}>
-          <p className="text-xs font-medium text-muted-foreground" title="The recipe shape, from the cubemain.txt descriptions">
+          <p
+            className="text-xs font-medium text-muted-foreground"
+            title={tags === undefined ? 'The recipe shape, from the cubemain.txt descriptions' : undefined}
+          >
             {group.label}
           </p>
           {/* A single merged row already counts its cubemain rows */}
@@ -280,7 +297,7 @@ function GroupBlock({
         rows.length > 0 && (
           <ul className={cn('divide-y', ROW_LIST_COLUMNS)}>
             {rows.map((row, i) => (
-              <MergedRow key={`${String(i)}-${row.output}`} row={row} icons={icons} />
+              <MergedRow key={`${String(i)}-${row.output}`} row={row} icons={icons} tag={tags?.[i]} />
             ))}
           </ul>
         )
@@ -304,11 +321,42 @@ interface CubeFamilySectionProps {
   readonly icons: CubeIcons;
   /** Guide notes that show this family (the section's are listed above it); empty without the guide bundle */
   readonly guideNotes: readonly CubeGuideNote[];
+  /** The class craft family only: per class or per slot, its switch and the family's unfiltered rows */
+  readonly classCrafts?: {
+    readonly view: ClassCraftView;
+    readonly onChange: (view: ClassCraftView) => void;
+    readonly allRows: readonly CubeMergedRow[];
+  };
+}
+
+const isClassCraftView = (value: string): value is ClassCraftView => (CLASS_CRAFT_VIEWS as readonly string[]).includes(value);
+
+/** "By class | By slot" on the class craft family */
+function ClassCraftSwitch({ view, onChange }: { readonly view: ClassCraftView; readonly onChange: (view: ClassCraftView) => void }) {
+  return (
+    <Tabs
+      value={view}
+      onValueChange={(value) => {
+        if (isClassCraftView(value)) onChange(value);
+      }}
+      className="basis-full"
+    >
+      <TabsList aria-label="List the class crafts" className="h-8">
+        {CLASS_CRAFT_VIEWS.map((entry) => (
+          <TabsTrigger key={entry} value={entry} className="px-3">
+            {CLASS_CRAFT_VIEW_LABELS[entry]}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
 }
 
 /** One family: its header, the merged rows per group and (small families) every cubemain row behind "Show all". */
-export function CubeFamilySection({ view, section, searching, onFocus, icons, guideNotes }: CubeFamilySectionProps) {
-  const { family, groups } = view;
+export function CubeFamilySection({ view, section, searching, onFocus, icons, guideNotes, classCrafts }: CubeFamilySectionProps) {
+  const { family } = view;
+  const groups: readonly (CubeGroupView & { readonly tags?: readonly string[] })[] =
+    classCrafts?.view === 'slot' ? classCraftSlots(view, classCrafts.allRows) : view.groups;
   const [showAll, setShowAll] = useState(false);
   const docs = sectionDocsUrl(section);
   const rawCount = groups.reduce((sum, group) => sum + group.recipes.length, 0);
@@ -343,6 +391,7 @@ export function CubeFamilySection({ view, section, searching, onFocus, icons, gu
         </div>
         {family.notes !== undefined && <CubeNotes notes={family.notes} className="basis-full" />}
         <GuideLinks notes={guideNotes} className="basis-full" />
+        {classCrafts !== undefined && <ClassCraftSwitch view={classCrafts.view} onChange={classCrafts.onChange} />}
       </header>
       <div className="divide-y">
         {groups.map((group) => (
