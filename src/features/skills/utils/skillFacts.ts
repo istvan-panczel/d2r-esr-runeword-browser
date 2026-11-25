@@ -74,6 +74,11 @@ export function factRows(skill: Pick<SkillDetail, 'facts' | 'type'>, restrictedF
     rows.push({ label: 'Can target', value: facts.targets.map((target) => (target === 'corpse' ? 'Corpses' : 'Allies')).join(', ') });
   if (facts.notAllSkills === true) rows.push({ label: '+All Skills', value: 'Not raised' });
   if (facts.summon !== undefined) rows.push({ label: 'Summons', value: facts.summon });
+  if (facts.castOnCast !== undefined)
+    rows.push({
+      label: 'Triggers “on Casting a Skill”',
+      value: facts.castOnCast ? 'Yes (cast animation, pays a mana cost; cast-on-cast.toml)' : 'No (auras never do; cast-on-cast.toml)',
+    });
   return rows;
 }
 

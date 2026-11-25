@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { factTable, indexSkillCalc, type SkillCalcOptions } from '@/features/game-data/engine/skillCalc';
 import type { SkillCalcBundle, SkillDetail, SkillDetailsBundle } from '@/features/game-data/engine/schema';
+import { isProcOnly } from '@/features/game-data/build/skillFacts';
 import { factRows, manaAtLevel, peekFactsLine } from './skillFacts';
 
 const bundle = <T>(name: string): T =>
@@ -35,7 +36,12 @@ describe('the fixed facts (skilldetails.json `facts`)', () => {
   });
 
   it('Fire Ball: cast rate, not in town, not shapeshifted; no ambiguous proc target', () => {
-    expect(rows('Fire Ball')).toEqual(['Speed: Cast rate (FCR)', 'Usable in town: No', 'Forms: Not in Werewolf, Werebear, Elemental Form']);
+    expect(rows('Fire Ball')).toEqual([
+      'Speed: Cast rate (FCR)',
+      'Usable in town: No',
+      'Forms: Not in Werewolf, Werebear, Elemental Form',
+      'Triggers “on Casting a Skill”: Yes (cast animation, pays a mana cost; cast-on-cast.toml)',
+    ]);
     // ItemTarget 4 ("the attacker") reads as yourself for an on-striking proc: left out
     expect(skill('Fire Ball').facts?.procTarget).toBeUndefined();
     expect(skill('Teleport').facts?.procTarget).toBe(2);
@@ -58,12 +64,31 @@ describe('the fixed facts (skilldetails.json `facts`)', () => {
       'Forms: Any form',
       'Can target: Corpses',
       'Summons: Skeleton',
+      'Triggers “on Casting a Skill”: Yes (cast animation, pays a mana cost; cast-on-cast.toml)',
     ]);
   });
 
   it('auras: active in town, no forms (restrict-state-block.toml: auras and passives are never blocked)', () => {
-    expect(rows('Fanaticism')).toEqual(['Active in town: Yes']);
-    expect(rows('Holy Shock')).toEqual(['Active in town: Yes']);
+    expect(rows('Fanaticism')).toEqual(['Active in town: Yes', 'Triggers “on Casting a Skill”: No (auras never do; cast-on-cast.toml)']);
+    expect(rows('Holy Shock')).toEqual(['Active in town: Yes', 'Triggers “on Casting a Skill”: No (auras never do; cast-on-cast.toml)']);
+  });
+
+  it('cast-on-cast.toml: yes for a cast in the cast animation that costs mana, no for an aura, else not said', () => {
+    const castOnCast = (id: string) => skill(id).facts?.castOnCast;
+    // anim SC, mana > 0 at every level (class skills and oskills)
+    expect(['Fire Ball', 'Battle Orders', 'Blizzard', 'Starfall', 'Rift Shot'].map(castOnCast)).toEqual([true, true, true, true, true]);
+    // "the skill is not an aura": class and item auras
+    expect(['Fanaticism', 'Conviction', 'Fire Damage Aura'].map(castOnCast)).toEqual([false, false, false]);
+    // Not settled by the files: a 0-mana cast (Unsummon, Omnipotence, the skill scrolls), a cost that reaches 0
+    // (Teleport: lvlmana −1), an attack (Zeal), a sequence (Whirlwind, Conduit: seqtrans SC), a passive, a skill only procs cast
+    for (const id of ['Unsummon', 'Omnipotence', 'Alien Artefact 1', 'Teleport', 'Zeal', 'Whirlwind', 'Conduit', 'Fire Mastery'])
+      expect(castOnCast(id), id).toBeUndefined();
+    expect(details.skills.filter((entry) => entry.facts?.castOnCast === true)).toHaveLength(166);
+    expect(details.skills.filter((entry) => entry.facts?.castOnCast === false)).toHaveLength(42);
+    // A skill only item procs cast never gets it (item procs never trigger it)
+    const procOnly = details.skills.filter(isProcOnly);
+    expect(procOnly.length).toBeGreaterThan(0);
+    expect(procOnly.filter((entry) => entry.facts?.castOnCast !== undefined)).toEqual([]);
   });
 
   it('Fire Mastery: a passive without fixed facts', () => {

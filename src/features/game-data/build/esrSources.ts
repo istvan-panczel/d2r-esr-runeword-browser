@@ -61,11 +61,12 @@ export const CHAR_SHEET_FILES = {
 } as const;
 /**
  * Loader configs that change what skills.txt columns mean, read by the skill facts (build/skillFacts.ts): restrict 4
- * and the item procs' ItemUseRestrict, the weapons of weapon block
+ * and the item procs' ItemUseRestrict, the weapons of weapon block, which casts fire "on Casting a Skill" procs
  */
 export const SKILL_FACT_PLUGIN_FILES = {
   restrictStateBlock: 'd2rloader/config/celestialrayone.restrict-state-block.toml',
   weaponBlockRules: 'd2rloader/config/celestialrayone.weapon-block-rules.toml',
+  castOnCast: 'd2rloader/config/celestialrayone.cast-on-cast.toml',
 } as const;
 export type SkillFactPlugin = keyof typeof SKILL_FACT_PLUGIN_FILES;
 export const modifierConfigFile = (name: EsrModifierConfig) => `d2rloader/config/celestialrayone.${name}.toml`;
@@ -226,6 +227,7 @@ export function readEsrSources(esrDir: string): EsrSources {
     skillFactPlugins: {
       restrictStateBlock: optional(SKILL_FACT_PLUGIN_FILES.restrictStateBlock),
       weaponBlockRules: optional(SKILL_FACT_PLUGIN_FILES.weaponBlockRules),
+      castOnCast: optional(SKILL_FACT_PLUGIN_FILES.castOnCast),
     },
     modifierConfigs,
     modifierPatches,

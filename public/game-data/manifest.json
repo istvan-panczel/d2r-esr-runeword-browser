@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-15T10:20:27.636Z",
+  "generatedAt": "2026-11-25T16:29:30.744Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -51,8 +51,8 @@
       "bytes": 32008
     },
     "skilldetails": {
-      "hash": "16654d95410336daf108475bdd5f16340503156d3681f629639e0de2725e5185",
-      "bytes": 584217
+      "hash": "6d29d7643fb01772feeaafc4e207843d0df9ecbc044c2ec52d5d44ee82b55d26",
+      "bytes": 588003
     },
     "skillcalc": {
       "hash": "b6d8798253db3f67ad55646f27912ba87a325c337cb9806a2b6be51a88fc6cd3",
@@ -214,6 +214,8 @@
     "skillDetailsBasic": 3,
     "skillDetailsWithItemText": 28,
     "skillDetailsWithFacts": 357,
+    "skillFactsCastOnCast": 166,
+    "skillFactsCastOnCastAura": 42,
     "skillDetailsModifiedBy": 138,
     "skillDetailsWithGrants": 485,
     "skillDetailsWithSynergies": 235,

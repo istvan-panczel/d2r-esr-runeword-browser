@@ -205,11 +205,12 @@ Counts (manifest, ESR 3.3.04): `skillDetails` 497, `skillDetailsItemSkills` 212 
 `skillDetailsBasic` 3, `skillDetailsMercenary` 2, `skillDetailsInternalNames` 6, `skillDetailsWithGrants` 485,
 `skillDetailsWithSynergies` 235, `skillComboBonuses` 65, `skillDetailsWithoutDescription` 112 (mostly item skills: ESR's
 surges, masteries, trophies; 63 get the skill information page's text, see below, 28 an `itemText`),
-`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 357 (the others are passives and proc-only skills without fixed facts), `skillDetailsModifiedBy` 138, `skillGrantItems` 1430, `skillGrants` 4454
+`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 357 (the others are passives and proc-only skills without fixed facts), `skillFactsCastOnCast` 166, `skillFactsCastOnCastAura` 42, `skillDetailsModifiedBy` 138, `skillGrantItems` 1430, `skillGrants` 4454
 (`skillGrantsSetBonus` 91, `skillGrantsAffix` 426, `skillGrantsCube` 552, `skillGrantsAscendancy` 27,
 `skillGrantsMercenary` 138, `skillGrantsPool` 36, `skillGrantsHidden` 5), `skillGrantsRandom` 21, `skillItemPowers` 402,
 `skillItemPowersRead` 56, `skillItemPowersUnexplained` 6, `skillIcons` 331. Before 2026-11-14: 468 skills, 1194 items,
-3170 grants. Size: 584,231 bytes, 85,256 bytes gzip -6 (559,042 / 83,056 before the facts, 2026-11-15; 430,397 /
+3170 grants. Size: 588,003 bytes, 85,650 bytes gzip -6 (584,217 / 85,262 before `castOnCast`, 2026-11-25;
+559,042 / 83,056 before the facts, 2026-11-15; 430,397 /
 66,928 bytes before 2026-11-14: mostly the grants of the new kinds and the items list; not split: the peek index loads
 it once on idle, and a split would be a peek-only slice of id / name / cls / grantedBy).
 
@@ -607,6 +608,7 @@ after checking.
 | Kick                                         | any               | +All Skills (fact)                | Not raised (enhanceable 0)                                                                      | +All Skills items leave it at its level |        |
 | Whirlwind                                    | any               | Interrupted by hits (fact)        | No (interrupt blank)                                                                            | hits do not stop the spin               |        |
 | Raise Skeleton + 5 Raise Skeletal Mage       | 20                | Summon skill (fact)               | Raise Skeletal Mage, level 5                                                                    | the skeletons use the mage's skill at 5 |        |
+| Unsummon (0 mana) + on-casting proc item     | any               | Triggers “on Casting a Skill”     | not said (0 mana: does a cost of 0 "pay its cost"?); Fire Ball: Yes                             | the proc fires on Unsummon or not       |        |
 
 What the rows test: type-36 decimals (one decimal at most, rounded) and the singular text at exactly 1 are from vanilla
 memory and the Data Guide; the line functions 5 / 6 / 67 and the line order (dsc2 / desc bottom-up, dsc3 top-down) from
@@ -652,6 +654,7 @@ trap limit, faster cast rate), the same convention as every calculator line.
 | `notAllSkills`     | `enhanceable` 0                                          | +All Skills: Not raised                                                                                                                                                         | 4      |
 | `summon`           | `summon` → monstats.txt `NameStr` (not pettype `none`)   | Summons: Valkyrie                                                                                                                                                               | 31     |
 | `procTarget`       | `ItemTarget` 1-3 (with an ItemEffect or a proc grant)    | Items tab: "Item procs target: You (the caster)" (1) / A random location within a radius of 20 (2) / A random nearby corpse (3)                                                 | 42     |
+| `castOnCast`       | `anim`, `aura`, `mana`, `lvlmana` + cast-on-cast.toml    | Triggers “on Casting a Skill”: Yes (cast animation, pays a mana cost; cast-on-cast.toml) / No (auras never do; cast-on-cast.toml)                                               | 208    |
 
 ESR 3.3.04, of 497 skills; 357 have at least one (the others: passives, and skills only item procs cast, have none
 and say "No other fixed facts in skills.txt."). Left out on purpose:
@@ -665,6 +668,15 @@ and say "No other fixed facts in skills.txt."). Left out on purpose:
   and shapeshift are player rules).
 - skills.txt `range` (h2h / rng / both): the Data Guide says "requires a melee / ranged weapon", but traps, Conduit,
   Kick, Find Treasure and the wereform attacks show it is not that in game (round-2 review 2026-11-15).
+- **`castOnCast`** only where the config settles it (see "ESR's loader plugins"): `true` on 166 skills (anim SC = the
+  cast animation, mode 10; not an aura or passive; a mana cost above 0 at every level 1..110), `false` on the 42 auras
+  (class and item auras). No line for a 0-mana cast (Unsummon, Omnipotence, Life Pact, the skill scrolls: whether a
+  cost of 0 "pays its cost" is open, an in-game check), a cost that reaches 0 (Teleport: mana 80, lvlmana −1, 0 from
+  level 81; `minmana` is not read), sequences (anim SQ, also seqtrans SC: the caster plays the sequence mode, not
+  mode 10), attacks, throws, kicks and special animations (the config only names the cast animation; MODIFIERS.md keeps
+  attack skills as a caveat), passives, skills only item procs cast ("item procs … never trigger it") and hireling
+  copies. Only the "on casting" half: whether using a skill fires on-striking procs stays unsaid (see `itemTriggerInfo`).
+  Charges are not told apart: a charged cast spends a charge, not mana, and the fact is per skill.
 - `ItemTarget` 0 / blank and 4 ("the attacker"): for an on-striking proc it reads as yourself. Bone Wall / Bone
   Prison's `summon` (pettype `none`, "an evil force" is a placeholder). Not `UseAttackRate` (it only updates the attack
   speed after the skill). A form is named by the skill whose `aurastate` the state is (wolf → Werewolf).
@@ -731,7 +743,7 @@ targets (Judgement's resist drop needs the Judgement + Conviction combo), and th
 
 ### ESR's loader plugins
 
-ESR's d2rloader plugins (`d2rloader/config/*.toml`) change what some of these columns do. The generator reads two
+ESR's d2rloader plugins (`d2rloader/config/*.toml`) change what some of these columns do. The generator reads three
 (`SKILL_FACT_PLUGIN_FILES` in esrSources.ts, `readSkillFactPlugins`; also tracked by `esr:diff` through
 esrReferences.ts); a missing file or `enabled = false` is the stock rule:
 
@@ -739,6 +751,13 @@ esrReferences.ts); a missing file or `enabled = false` is the stock rule:
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `restrict-state-block.toml` | restrict 4 = not while a State1-3 state is on; auras and passives are never blocked; item procs follow restrict only with `ItemUseRestrict` = 1 | `forms` `{ notWhile }` (no row uses 4 yet); no `forms` on auras or on skills only item procs cast                  |
 | `weapon-block-rules.toml`   | any class weapon blocks with a claw in each hand, a sword in each hand or one two-handed sword                                                  | no `weapon` fact on a skill that sets `passive_weaponblock` (Weapon Block's Hand to Hand columns do not decide it) |
+| `cast-on-cast.toml`         | a finished cast fires the `doactive` item event (stat 422 "on Casting a Skill"); `enabled` and `cast_trigger` must both be on                   | `castOnCast` (Yes / No, see "Fixed facts"); none without the file or with either switch off                        |
+
+cast-on-cast.toml states the rule in its header comment, quoted as written: "A cast triggers doactive only when all of
+these hold: - the caster is in the cast animation (mode 10) - the skill is not an aura - it is a real cast that pays its
+cost, so item procs and aura pulses never trigger it and a proc cannot chain into itself". Mode 10 is the player cast
+mode, skills.txt `anim` SC. Owner decision 2026-11-25: shipped from the config before the in-game check (see "In-game
+checks", Unsummon).
 
 Read as documentation (rules in the code): `bound-demon-scaling.toml` (Bind Demon's calc1 and passivestats are added
 to the bound demon: no stat facts on Bind Demon), `aura-zero-results.toml` (srvdofunc 65 sets aurastat on the caster

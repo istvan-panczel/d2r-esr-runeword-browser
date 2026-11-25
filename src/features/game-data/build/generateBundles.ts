@@ -936,6 +936,8 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       skillDetailsBasic: skillDetailCount((skill) => skill.origin === 'basic'),
       skillDetailsWithItemText: skillDetailCount((skill) => skill.itemText !== undefined),
       skillDetailsWithFacts: skillDetailCount((skill) => skill.facts !== undefined),
+      skillFactsCastOnCast: skillDetailCount((skill) => skill.facts?.castOnCast === true),
+      skillFactsCastOnCastAura: skillDetailCount((skill) => skill.facts?.castOnCast === false),
       skillDetailsModifiedBy: skillDetailCount((skill) => skill.modifiedBy !== undefined),
       skillDetailsWithGrants: skillDetailCount((skill) => skill.grantedBy !== undefined),
       skillDetailsWithSynergies: skillDetailCount((skill) => skill.synergies !== undefined),

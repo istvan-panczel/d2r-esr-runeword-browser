@@ -1265,6 +1265,12 @@ export interface SkillFacts {
   procTarget?: 1 | 2 | 3;
   /** The summoned monster's name (`summon` → monstats.txt NameStr) */
   summon?: string;
+  /**
+   * ESR's cast-on-cast.toml: whether casting it fires "on Casting a Skill" procs (the doactive item event). true = a
+   * cast in the cast animation (`anim` SC, mode 10) with a mana cost at every level; false = an aura ("the skill is not
+   * an aura"); omitted where the files do not settle it (0 mana, sequences, attacks, passives, procs, hireling copies)
+   */
+  castOnCast?: boolean;
 }
 
 /** An Oskills entry of ESR's skill information page */
