@@ -64,6 +64,8 @@ export function HtmUniqueItemCard({
           </div>
         </div>
         {item.isAncientCoupon && <p className="text-xs text-purple-600 dark:text-purple-400 font-medium">Ancient Coupon Unique</p>}
+        {/* The site's "Item Level"; 0 = not on the page */}
+        {item.itemLevel > 0 && <p className="text-xs text-muted-foreground">Item level {item.itemLevel}</p>}
         {item.gambleItem && <p className="text-xs text-muted-foreground">Gamble: {item.gambleItem}</p>}
       </CardHeader>
 

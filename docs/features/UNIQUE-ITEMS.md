@@ -184,6 +184,14 @@ Some unique items cannot be obtained as drops - they are created using Ancient C
 
 **UI Display:** Ancient Coupon items show a distinct visual indicator on the card.
 
+## Item Level
+
+The unique and mythical cards show `Item level N` in the header, under the base line and above the `Gamble:` line
+(muted `text-xs`, like the coupon and gamble lines). It is the site's "Item Level" from the stats cell, parsed into
+`itemLevel` next to "Required Level" (the `Lvl` badge). Every unique (1065) and every mythical (41: 40 at 100, one at
+130) has one in the ESR 3.3.04 pages; an item without one is parsed as `itemLevel: 0` and gets no line. The cards show
+it wherever they are used (guide, builds, stash coupons).
+
 ## Source Line
 
 The Unique Items and Mythical Uniques screens each load the game-data `sources` bundle once (`useItemSources()`)

@@ -47,6 +47,8 @@ export function MythicalUniqueCard({ item, sourceIndex }: MythicalUniqueCardProp
             <Badge variant="outline">Lvl {item.reqLevel}</Badge>
           </div>
         </div>
+        {/* The site's "Item Level"; 0 = not on the page */}
+        {item.itemLevel > 0 && <p className="text-xs text-muted-foreground">Item level {item.itemLevel}</p>}
       </CardHeader>
 
       <CardContent className="space-y-3">
