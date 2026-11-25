@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ESR_WIKI_OVERLAY_DLL } from '../esrReferences.ts';
 import { citationsIn, isReferenceCandidate, referencesCheck } from './references.ts';
 
 describe('isReferenceCandidate', () => {
@@ -36,6 +37,19 @@ describe('referencesCheck', () => {
     const check = referencesCheck(['docs/endgame_maps.htm'], new Map());
     expect(check.status).toBe('finding');
     expect(check.details[0]).toMatch(/^docs\/endgame_maps\.htm: \[hand-kept\] .*mapBosses\.ts/);
+  });
+
+  it('is a finding for the skill fact plugin configs, whose rules are hand-coded from their comments', () => {
+    const check = referencesCheck(['d2rloader/config/celestialrayone.cast-on-cast.toml'], new Map());
+    expect(check.status).toBe('finding');
+    expect(check.details[0]).toMatch(/^d2rloader\/config\/celestialrayone\.cast-on-cast\.toml: \[hand-kept\] .*SKILLS\.md/);
+  });
+
+  it('is a finding for a changed bundled wiki overlay, naming the community tools card', () => {
+    expect(isReferenceCandidate(ESR_WIKI_OVERLAY_DLL)).toBe(true);
+    const check = referencesCheck([ESR_WIKI_OVERLAY_DLL], new Map());
+    expect(check.status).toBe('finding');
+    expect(check.details[0]).toMatch(/^d2rloader\/plugins\/d2rl-esr-wiki-overlay\.dll: \[hand-kept\] .*COMMUNITY_TOOLS/);
   });
 
   it('is a finding for a launcher config a note cites, listing at most five notes', () => {

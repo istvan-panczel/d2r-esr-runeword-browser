@@ -224,6 +224,8 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
     randomGrants: list((entry) => `${field(entry, 'item')}:${field(entry, 'how')}:${field(entry, 'cls')}`),
     // hidden item powers other skills' formulas read (modifiedBy): a changed text changes the "Modified by" cards
     powers: byField('id'),
+    // the skills skill_information.htm describes, in its order (the Item skills tab's Oskills list): added / removed ids
+    infoPageOrder: VALUES,
     // the forms a human-only skill is not usable in (states.txt restrict): a change moves the About tab's form fact
     restrictedForms: VALUES,
   },

@@ -78,6 +78,11 @@ Arrow joined Frenzy and Mirrored Blades), `ln43`, `ps10` / `ps11` (Bind Demon), 
 `m2eo`/`m2ey`/`me3o`/`me3y` codes, the mastery code `mael`, Plague Javelin's missing descmissile `m1en`/`m1ex`, since 3.3.04 `skill:Lumberjack Passive` (Hatchet Flurry reads a skill that does not exist; a question for the mod author); plus the
 missing strings `shurikennumber`, `StrSkillManaCostPerSecond`, `physicaldamagewhilewwdesc`): a new one is a follow-up
 for the owner, never a code mapped by guess. `skillcalc: the cut rows change …` means the row cutting lost a column: a generator bug, report it.
+"Weaker without hard points" (`noHardPoints` on a line, `weakerWithoutHardPoints` on the skill, `build/bundleSkillCalc.ts`):
+a line whose value steps at the first hard point and is lower in every number with 0 hard points;
+`skillCalcWeakerWithoutHardPoints` 15 at 3.3.04, the list pinned in `src/features/skills/utils/skillFacts.test.ts`. A
+`skillcalc: … differs with 0 hard points but is not lower in every number there` warning (none at 3.3.04) is a step the
+tag cannot word: report it, never tag by guess.
 The integrity test pins Fire Ball, Blizzard, Fanaticism, Might, Raise Skeleton, Whirlwind, Hellfire Lance, Rift Shot,
 Cloak of Shadows and Sharpened Focus (compiler quirks), Weaken and Werewolf (unlisted synergies, ESR 3.3: 72 skills /
 234 inputs) and `skillcalc.json` < 450 KB (ESR 3.3: 396,951 bytes). A changed value needs the release diff's formula
@@ -93,8 +98,19 @@ change as its source. data-review: in the `skillcalc.json` entry diff, list ever
   skill: a reworded string drops its link, a new skill-specific stat string may need an entry.
 - Facts: `skillDetailsWithFacts`, `skillCalcFact*` and the `skillFacts.test.ts` pins move with skills.txt / states.txt
   and the loader TOMLs in `SKILL_FACT_PLUGIN_FILES` (`esrSources.ts`): re-read their diffs (esr:diff section 6); a new
-  key or switch is a generator change for the owner. `skillfacts:` warnings: a skill gone from skills.txt (rename), an
+  key or switch is a generator change for the owner. The generator reads only their switches; the rules are hand-coded
+  in `build/skillFacts.ts` from the header comments, so `refs.followed` lists them as hand-kept: a reworded rule (e.g.
+  cast-on-cast.toml's "cast animation (mode 10) / not an aura / pays its cost", quoted in SKILLS.md "ESR's loader
+  plugins") is a generator change for the owner too, and the quote is updated with it. `castOnCast` (Yes on 166 casts,
+  No on 42 auras at 3.3.04: `skillFactsCastOnCast`, `skillFactsCastOnCastAura`, pinned in `skillFacts.test.ts`) moves
+  with skills.txt `anim` / `aura` / `mana` / `lvlmana`; it vanishes when `enabled` or `cast_trigger` is off or the file
+  is gone. `skillfacts:` warnings: a skill gone from skills.txt (rename), an
   unknown `ItemTarget` (owner), a summon without a name string (left out; 3.3.04: Wake of Destruction Sentry).
+- Anointment grants (SKILLS.md "Anointments"): each `Anointment` cube row is its own item, named from the description's
+  last `( … )`, its grants on the item type (`slots`) of the Enhance pool whose outcome rows take the row's input cell
+  (`anointmentPoolCells`, `build/bundleEnhance.ts`; grouped by `compactSlots`). `skillGrantsAnointment` 240,
+  `skillDetailsWithAnointments` 163 and `skillGrantsAnointmentNoSlot` 0 at 3.3.04: above 0 means rows whose input cell
+  is no pool's (a reshaped pool or description), a generator follow-up; never guess a type.
 - Item text: a new item skill without a description shows no text until `ITEM_TEXT_STRINGS` (its mythicaldesc key) or
   `ITEM_TEXT_NOTES` (its docs item note) in `skillItemTexts.ts` names it (`skillDetailsWithItemText`); "has a
   description now" → drop the entry; "item text of …" → the key or note moved.
@@ -129,7 +145,8 @@ templates (`src/features/modifiers/data/modifierRefs.json`) regenerate from modi
 new string for a key kind: check the "Modifier peek" coverage). See `docs/features/MODIFIERS.md`.
 
 **Skill information page**: `docs/skill_information.htm` (the official "Mercenary and Oskill Information" page) feeds
-skilldetails.json's `infoPage` (hand-written oskill descriptions) and `mercenaries` (`build/skillInfoPage.ts`,
+skilldetails.json's `infoPage` (hand-written oskill descriptions), `infoPageOrder` (the described skills' ids in the
+page's order, the Item skills tab's Oskills list; `bundle.skilldetails` lists added and removed ids) and `mercenaries` (`build/skillInfoPage.ts`,
 `docs/features/SKILLS.md` "ESR skill information page"). Explain changes of the `skillInfo*` counts (Entries, Names, Skills,
 OnlyDescription, MercenaryRows / Skills / Links, Unmatched) with the page's diff (`esr:diff` docs section). A `skilldetails: skill_information.htm … names "<name>": no such skill` warning is a
 renamed skill or a new entry whose name differs from the game's: find the skill in skills.txt / the strings and, only
@@ -195,7 +212,10 @@ the owner's OK.
   treasure classes (`build/bundleMapBosses.ts`, `build/treasureClassOdds.ts`; `NAME_OVERRIDES` in
   `build/treasureClasses.ts` names ids without a string, such as `diabloclone`), the set drop from
   `celestialrayone.boss-set-unique-drop.toml`. Hand-written in `src/features/campaign-map/data/mapBosses.ts`: fight,
-  damage and uber notes and the page's `page` figures. A new or renamed boss fails `campaignMapIntegrity.test.ts`; an
+  damage and uber notes, the page's `page` figures and its ability names (`abilities`, with `minions` under the page's
+  heading for each; names only, in the page's order, typos "Meteor Spirtal" / "Withering Efigies" fixed; the All map
+  bosses list, CAMPAIGN-MAP.md). A new or renamed boss fails `campaignMapIntegrity.test.ts` (also when a boss has no
+  ability names); a renamed, added or removed ability on the page is a data edit; an
   `areas:` map boss warning (no monstats row, no generic loot roll, a set-drop unique not in uniqueitems.txt) is a
   finding. ESR 3.3.03 and 3.3.04: 30 known differences (3.3: 49; 3.2.24: 32, owner-checks questions 24–28; 3.3 added the 19 "Alien Artefact
   2% in the files, page: Archaeologist perk only" lines and fixed Herald of Doom's orb and map and Lucion's missing
@@ -318,6 +338,14 @@ the owner's OK.
   bosses (owner-confirmed), and Ignore Target's Defense on bosses (unknown, flagged on the page). A patch note or a
   loader plugin about `/players`, monster scaling per player or target defense → re-read these and the Combat notes in
   `HitChanceView.tsx`.
+- **Enhance pages** (`docs/special_crafting_outcomes.htm`, `docs/vessel_of_souls.htm`): parsed and compared into
+  enhance.json `pageDiffs` ("Sanctification and D-stoning caps" above; 6 pinned at 3.3.04): a new difference is a
+  question for the mod author, a gone one means the page or the files caught up. The Vessel transforms' mods come from
+  cubemain, also through propertygroups.txt groups whose entries all apply (PickMode 0; 3.3.04:
+  `vessel-transform-crossbow` / `-throwing` on the Marksman Crossbow, Balanced Hatchet and Balanced Dagger rows):
+  `tinkering` is the `tinkerflag2` min..max, compared with the page's "+(50 to 75) Tinkering Points" and pinned on all 29
+  transforms in `bundleIntegrity.test.ts`. A renamed group or another PickMode drops the group's mods without a
+  warning; the pin or a new `pageDiffs` entry shows it.
 - **Elixirs** (`docs/specializations.htm` Alchemist perks): elixirs.json comes from misc.txt type `upot`, the
   `Utility Elixir` treasure classes, the Gem Infusion cube rows and `celestialrayone.alchemy.toml`
   (`build/bundleElixirs.ts`; `ESR_ALCHEMY_FILE`, `shrines` in `TABLES`). A changed formula, drop chance or perk fact
@@ -325,13 +353,21 @@ the owner's OK.
   `elixirs:` warnings: a line that renders without its value (a stat whose descfunc divides or hides it), a
   ConditionCalc that is no perk check, a missing root class or config → read the change, then propose a rule.
 - **Cube page** (`docs/Eastern Sun Resurrected Cube Recipes.html`): `CUBE_SECTIONS` in `build/cube/cubeCatalog.ts` (the
-  page's anchors, `notes` rewritten from its footnotes, guide slugs) and `FAMILY_NOTES`. A renamed anchor breaks the
+  page's anchors, `notes` rewritten from its footnotes, guide slugs) and `FAMILY_NOTES`; `TYPE_NAMES` in
+  `build/cube/cubeRows.ts` gives itemtypes.txt types the page's words (`tors` "Body Armor", `mmap` "Endgame Map" for
+  the string-less "Mythical Map"; `bundleIntegrity.test.ts` pins "Any Endgame Map + Key"). A renamed anchor breaks the
   "Official: <section>" links. The page lagged the files in about 31 places at 3.2.24 (cube audit 2026-11-07), so read
   a page change against the cubemain diff before editing the notes.
 - **Modifiers**: `ESR_MODIFIER_CONFIGS` / `ESR_MODIFIER_PATCHES` are `hand-kept` (the prose quotes them); configs that
   `content/modifiers/modifiers.md` cites without the generator reading them (damage-overflow-fix, immunity-dot-clear,
   summon-resist-cap, skill-line-merge, …) show up through the citations.
-- **Campaign Maps page, ascendancies**: SKILL steps 5.6 and 5.7. Since ESR 3.3.04 `docs/ascendancies.htm` has no recipe
+- **Campaign Maps page, ascendancies**: SKILL steps 5.6 and 5.7. From `docs/Eastern Sun Resurrected Maps.html`, besides
+  the notes and links sourced `official`: the special areas' `place` lines in `data/areas.ts` (17 page cards on 24
+  levels; the page's words, "Kurast Bazzar" spelled right, Nihlathak's "Level 1" size left out; the integrity test keeps
+  them on special areas only and the same on every level) and `SUPERUNIQUE_LEVELS` in `build/bundleAreas.ts` (levels
+  where only a superunique stands, which get their `MonLvlEx` area level: Dimensional Gate 121 Pindleskin; the files place
+  superuniques per act only). Its `areas:` warnings (the superunique or level is gone, no `MonLvlEx`, monsters of its
+  own) and a page card moving a superunique → propose the constant. Since ESR 3.3.04 `docs/ascendancies.htm` has no recipe
   tables: the parser keeps the tier challenges and every other `<h3>` with a description table as a section (the Lich
   King Bonus); the how-to panel's summary (orb → panel → tiers on the kills) is hand-written in
   `AscendancyHowToPanel.tsx`, and the cube family `ascendancy` is the one Orb of Creation row. A page that brings
@@ -347,7 +383,8 @@ the owner's OK.
 
 A new feature that follows an official page or launcher config adds it to `ESR_REFERENCES` (SKILL step 8).
 
-**Questions for the mod author**: page-vs-files differences (`mapbosses.page`, the cube page), genuine data warnings
+**Questions for the mod author**: page-vs-files differences (`mapbosses.page`, the cube page, new `pageDiffs` entries of
+enhance, killledger, specializations and masteries), genuine data warnings
 (`masteries:`, `superior:`, `modifiers:`) and other upstream data bugs are not fixed in the app. The owner keeps them in
 "Questions for the mod author" of the latest `owner-notes/owner-checks-*.md` (gitignored) (the owner's file: do not edit it). In the
 final report, list new questions ready to paste and the existing ones this release answers (the difference or warning
@@ -369,7 +406,10 @@ not check." Then:
    doc-count updates (file, old → new, source of the new number).
 2. **guide-review** → `guide-edits.md` plus a unified diff `guide-edits.patch` against `content/guide/`. Read
    `$S/summary.md`, the review's `guide.*` checks, `npm run guide:report`, and every note named there or touching a
-   changed system (`grep -rn -i '<term>' content/guide`). Follow "Guide rules" below. Number every edit with a
+   changed system (`grep -rn -i '<term>' content/guide`), and every note whose `<!-- verify: … -->` comment names a
+   table the release diff marks as changed (`grep -ln 'runes.txt' content/guide/notes/*.md`; socketing.md rests on
+   the runes.txt `unsocketable` rows and the cubemain "Unsocketable Trap" row): no staleness check reads those
+   comments. Follow "Guide rules" below. Number every edit with a
    one-line description. Do not apply the patch.
 3. **external-review** → `external-review.md`. Read the review's `lootfilter.*`, `net.*` and `versions.launcher`
    checks and the release diff's launcher and `LootFilters/` sections. For a newer Sully template: list the upstream
@@ -401,7 +441,12 @@ not check." Then:
   version or prompt change run `npm run loot-filter:agent-pack` (a Sully template refresh alone does not change it); commit the pack with the bundles (it carries the ESR
   version, so every release changes it).
 - **Official links**: `OFFICIAL_LINKS` / URL constants in `src/core/navigation/navConfig.ts`, `OFFICIAL_REFERENCES` in
-  `src/features/guide/utils/guideHome.ts`, `docs:` links in `content/guide`. Community tools: report only.
+  `src/features/guide/utils/guideHome.ts`, `docs:` links in `content/guide`. Community tools: report only. ESR bundles
+  Sully's ESR Wiki Overlay (`d2rloader/plugins/d2rl-esr-wiki-overlay.dll` and its data in `esr-wiki-overlay/`; v1.5.1
+  from 3.3 to 3.3.04 by DLL hash, upstream github.com/Thisisnotsully/ESR-Wiki-Overlay): a changed DLL is a
+  `refs.followed` line (the `wiki-overlay` card in `COMMUNITY_TOOLS`, `navConfig.ts`). Tell the owner players get a
+  newer in-game wiki, with the version when the DLL hash matches an upstream release, and the files added to the folder
+  (esr:diff section 6); the card text stays as it is unless the owner asks (decision 2026-11-25).
 
 ### Guide rules
 
