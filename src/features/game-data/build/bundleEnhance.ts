@@ -31,6 +31,7 @@ import {
 import { skillRowIds, type SkillIdOf } from './skillHints.ts';
 import type { ModsRenderer } from './bundleRunewords.ts';
 import type { Perk } from './cube/perks.ts';
+import type { PropertyGroupDef } from './stats/tables.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
 
 export interface EnhanceTables {
@@ -51,6 +52,8 @@ export interface EnhanceContext {
   perkOf?: (statId: number) => Perk | null;
   /** skills.txt row / name → `skill` id (the bundle's `skills` map for the skill peek); omitted: no map */
   skillIdOf?: SkillIdOf;
+  /** propertygroups.txt by code (a Vessel transform's tinkering points can sit inside a group); omitted: no groups */
+  propertyGroups?: ReadonlyMap<string, PropertyGroupDef>;
 }
 
 export interface EnhanceBuildResult {
@@ -71,6 +74,7 @@ const HIDDEN_MODS = new Set([
   'soul-counter',
   'mythicaldesc',
   'unusable-item',
+  // Tinkering points: read on their own (a Vessel transform's `tinkering`)
   'tinkerflag2',
   'craftflag',
   'craftflag2',
@@ -82,6 +86,8 @@ const ANOINT_DUMMY = 'anointed_dummy';
 const SANCTIFY_DUMMY = 'sanctified-dummy';
 const SOUL_COUNTER = 'soul-counter';
 const UPGRADE_MARKER = 'item-upgraded';
+/** The item's extra tinkering points (itemstatcost `item_tinkerflag2`) */
+const TINKER_POINTS = 'tinkerflag2';
 
 /** Equipment slots by cubemain item type, in display order */
 const SLOTS: readonly { typeCode: string; slot: string; label: string }[] = [
@@ -697,6 +703,28 @@ function materialsOf(recipe: CubeRecipe, ctx: EnhanceContext): VesselMaterial[] 
   return recipe.inputs.slice(1).map((input) => ({ code: input.code, name: ctx.nameOf(input.code), qty: input.qty }));
 }
 
+/**
+ * The tinkering points a row adds: its `tinkerflag2` mod, or one inside a propertygroups.txt group whose entries all
+ * apply (PickMode 0; ESR 3.3.04 `vessel-transform-crossbow` / `-throwing` carry it next to their own extra). Null when none.
+ */
+function tinkeringOf(mods: readonly EnhanceMod[], groups: EnhanceContext['propertyGroups']): { min: number; max: number } | null {
+  const find = (code: string, min: number, max: number, depth: number): { min: number; max: number } | null => {
+    if (code === TINKER_POINTS) return { min, max };
+    const group = groups?.get(code);
+    if (group === undefined || group.pickMode !== 0 || depth >= 5) return null;
+    for (const entry of group.entries) {
+      const found = find(entry.prop, entry.modMin, entry.modMax, depth + 1);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+  for (const mod of mods) {
+    const found = find(mod.code, mod.min, mod.max, 0);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
 const materialKey = (recipe: CubeRecipe) =>
   recipe.inputs
     .slice(1)
@@ -817,10 +845,12 @@ function buildVessel(
     )
     .map((recipe): VesselTransform => {
       const output = parseInput(recipe.output);
+      const tinkering = tinkeringOf(recipe.mods, ctx.propertyGroups);
       return {
         materials: materialsOf(recipe, ctx),
         output: { code: output.code, name: ctx.nameOf(output.code) },
         keepsMods: output.qualifiers.includes('mod'),
+        ...(tinkering === null ? {} : { tinkering }),
       };
     });
 

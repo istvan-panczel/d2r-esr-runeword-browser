@@ -281,7 +281,11 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
 
   const enhance = buildEnhanceBundle(
     { cubemain: table('cubemain'), uniqueitems: table('uniqueitems') },
-    { ...enhanceContext(strings, items, types.bundle, statTables.properties, rowTable('itemstatcost'), renderMods), skillIdOf }
+    {
+      ...enhanceContext(strings, items, types.bundle, statTables.properties, rowTable('itemstatcost'), renderMods),
+      skillIdOf,
+      propertyGroups: statTables.groups,
+    }
   );
   const { corruptionSlots, corruptionOutcomes, anointmentOutcomes, vesselRecipes, vesselTransforms } = enhance.bundle;
   const countPool = (pool: string) => anointmentOutcomes.filter((outcome) => outcome.pool === pool).length;

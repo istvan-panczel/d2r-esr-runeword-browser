@@ -216,6 +216,21 @@ export function materialText(material: VesselMaterial): string {
   return material.qty > 1 ? `${String(material.qty)}× ${material.name}` : material.name;
 }
 
+/** "+(50 to 75) tinkering points", "+50 tinkering points"; null when the transform adds none */
+export function tinkeringText(transform: Pick<VesselTransform, 'tinkering'>): string | null {
+  const { tinkering } = transform;
+  if (tinkering === undefined) return null;
+  const amount = tinkering.min === tinkering.max ? String(tinkering.min) : `(${String(tinkering.min)} to ${String(tinkering.max)})`;
+  return `+${amount} tinkering points`;
+}
+
+/** The tinkering text every transform shares (said once in the header); null when they differ or none has one */
+export function sharedTinkeringText(transforms: readonly Pick<VesselTransform, 'tinkering'>[]): string | null {
+  const texts = new Set(transforms.map(tinkeringText));
+  const [only] = texts;
+  return texts.size === 1 ? (only ?? null) : null;
+}
+
 /**
  * Where a brick lands: the most common result, then the exceptions — qualities that keep their quality
  * ("Crafted stays Crafted") and more specific item rows ("Odd Charm → Rare Grand Charm").

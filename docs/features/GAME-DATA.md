@@ -475,7 +475,7 @@ Derivation (rows are classified by their data, not their descriptions):
   stat id is read from the outcome rows (the ones with a negative dummy mod). `void` outputs are blockers.
 - **Hidden mods**: `corrupted`, `anointed`, `sanctified`, `sanctified-jewelry`, the three dummies, `soul-counter`, `mythicaldesc`, `unusable-item`,
   `tinkerflag2`, `craftflag`, `craftflag2`, `item-upgraded`. `trap-limit` is a real Vessel bonus ("+1 to trap limit")
-  and stays visible.
+  and stays visible. `tinkerflag2` (tinkering points) is read on its own: a Vessel transform's `tinkering`.
 - **Corruption** (`wss`): one slot per item type in the fixed slot list (weapon, shield, body, helm, gloves, belt,
   boots, ring, amulet, quiver, unique charm). ESR 3.3.03 has one roll row per slot group without a quality (`weap,nru`,
   `armo,nru`, `ring,nru`, `amul,nru`, `misl,nru`; `rollsOfSlot` reads it as one roll per quality on the slot's own cell),
@@ -526,7 +526,9 @@ Derivation (rows are classified by their data, not their descriptions):
     numbers) sets `maxTimes` from its description ("max 2 trap"). The "Anoint Trap" rows of the transforms are skipped.
     Disabled rows are skipped; traps are found by `void` output, never by name (the real recipes "trap-limit" and
     "oskill shuriken trap" contain the word). Completion: `op=18`, value 0 rows whose output is an item (`m21,mod`, the
-    `,mod` qualifier = `keepsMods`).
+    `,mod` qualifier = `keepsMods`); `tinkering` = the row's `tinkerflag2` min..max, also when it sits inside a
+    propertygroups.txt group whose entries all apply (PickMode 0: ESR 3.3.04 `vessel-transform-crossbow` and
+    `vessel-transform-throwing` on the Marksman Crossbow, Balanced Hatchet and Balanced Dagger rows); omitted when none.
 
 Counts (`enhance*` in the manifest), ESR 3.3: 11 corruption slots with 272 outcomes (weapon and quiver 30 of 40
 rolls, unique charm 20 of 30, the others 24 of 32: 75 % success, unique charm 66.7 %); 4,793 equipment anointments in
@@ -535,7 +537,7 @@ rolls, unique charm 20 of 30, the others 24 of 32: 75 % success, unique charm 66
 anointments (the Vessel has had no pool of its own since 3.3.03; 178 in 3.3.02); 217 jewel sanctifications (rolls 1–217, three bonuses each: a maximum resist or Physical
 Resist, an attribute bonus and one other; `+1 to All Skills` in 7, each single maximum resist in 36; the same 217 for
 amulets and rings with the perk); 382 Vessel recipes (tier 1: 202 × 350 + 17 × 700 souls, tier 2: 36 × 42, tier 3: 23 × 7, tier 4:
-6 × 1, 74 × 2, 4 × 3, 20 × 5 including the anointment recipe), 63 with a cap, and 29 transforms. Adding the file did
+6 × 1, 74 × 2, 4 × 3, 20 × 5 including the anointment recipe), 63 with a cap, and 29 transforms (each +50 to 75 tinkering points). Adding the file did
 not bump `GAME_DATA_SCHEMA`.
 
 ### Cube recipes
@@ -1922,7 +1924,9 @@ under the panel, with each tab's content):
 - **Vessel of Souls** (`components/EnhanceVessel.tsx`): tier pills plus Completion; a tier header (start → end souls,
   costs), one row per recipe: soul cost badge, "max N×" badge, materials (each with its 22 px icon) → bonus lines (the
   tier 4 anointment recipe reads that it stores an anointment, applied when the Vessel is transformed into a mythical weapon); Completion lists the 29 transforms (Blemished gem
-  icons → the mythical weapon's icon).
+  icons → the mythical weapon's icon). The tinkering points (`tinkeringText`) are said once in the header when every
+  transform adds the same ("Each transform also adds +(50 to 75) tinkering points", `sharedTinkeringText`), otherwise
+  on each row.
 - **Standard of Heroes** (`components/EnhanceStandard.tsx`): no pills; a header "Unique Charm + Standard of Heroes", the
   once-per-charm rule, a source line linking the official Drop Finder with the hint that ESR's configs have the uber
   bosses drop it, a link to the charm family on the Cube page; then one row per charm (icon, name, bonus lines).

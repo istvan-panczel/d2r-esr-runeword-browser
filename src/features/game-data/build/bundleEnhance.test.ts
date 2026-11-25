@@ -100,7 +100,8 @@ const ctx: EnhanceContext = {
   }),
 };
 
-const build = (rows: Row[]) => buildEnhanceBundle({ cubemain: parseTsv(cubemain(rows)), uniqueitems: parseTsv(UNIQUES) }, ctx);
+const build = (rows: Row[], context: EnhanceContext = ctx) =>
+  buildEnhanceBundle({ cubemain: parseTsv(cubemain(rows)), uniqueitems: parseTsv(UNIQUES) }, context);
 
 /** Step 2 corruption row: marker + clear the dummy + bonus */
 const corrupt = (input: string, value: number, bonus: Mod[], output = 'useitem'): Row => ({
@@ -424,9 +425,40 @@ describe('buildEnhanceBundle: Vessel of Souls', () => {
         materials: [{ code: 'gpw', name: 'Blemished Diamond', qty: 1 }],
         output: { code: 'm21', name: 'Mythical Razor Axe' },
         keepsMods: true,
+        tinkering: { min: 50, max: 75 },
       },
     ]);
     expect(bundle.corruption.notes).toEqual(['Vessel of Souls cannot be corrupted while it still has souls.']);
+  });
+
+  it('reads the tinkering points of a transform from an always-on property group too (ESR 3.3.04 throwing weapons)', () => {
+    const group = (code: string, pickMode: number) => ({
+      code,
+      pickMode,
+      entries: [
+        { prop: 'tinkerflag2', parMin: '', parMax: '', modMin: 50, modMax: 75, chance: 0 },
+        { prop: 'noconsume', parMin: '', parMax: '', modMin: 100, modMax: 100, chance: 0 },
+      ],
+    });
+    const transform = (output: string, mods: Mod[]): Row => ({ cond: [18, 507, 0], inputs: [V, 'gpw'], output, mods });
+    const rows = [
+      recipe(18, 90, 10, ['hrt'], [['str', 5, 10]], true),
+      transform('m21,mod', [['vessel-transform-throwing', 1, 1]]),
+      transform('m22,mod', [['vessel-transform-picked', 1, 1]]),
+      transform('m23,mod', [['unusable-item', -1, -1]]),
+    ];
+    const groups = new Map([
+      ['vessel-transform-throwing', group('vessel-transform-throwing', 0)],
+      // A group that picks one entry may not give the points: not read
+      ['vessel-transform-picked', group('vessel-transform-picked', 1)],
+    ]);
+    const transforms = build(rows, { ...ctx, propertyGroups: groups }).bundle.vesselTransforms;
+    expect(transforms.map((entry) => [entry.output.code, entry.tinkering])).toEqual([
+      ['m21', { min: 50, max: 75 }],
+      ['m22', undefined],
+      ['m23', undefined],
+    ]);
+    expect(build(rows).bundle.vesselTransforms.every((entry) => entry.tinkering === undefined)).toBe(true);
   });
 });
 

@@ -10,6 +10,8 @@ import {
   filterVesselRecipes,
   formatRate,
   readEnhanceState,
+  sharedTinkeringText,
+  tinkeringText,
   VESSEL_COMPLETION,
 } from './enhance';
 
@@ -131,6 +133,17 @@ describe('enhance search and texts', () => {
   it('matches vessel recipes by material name or bonus', () => {
     expect(filterVesselRecipes(bundle.vesselRecipes, 'brain').map((recipe) => recipe.lines[0])).toEqual(['+5 to Dexterity']);
     expect(filterVesselRecipes(bundle.vesselRecipes, 'strength heart')).toHaveLength(1);
+  });
+
+  it('writes the tinkering points once when every transform shares them, else per transform', () => {
+    const range = { tinkering: { min: 50, max: 75 } };
+    expect(tinkeringText(range)).toBe('+(50 to 75) tinkering points');
+    expect(tinkeringText({ tinkering: { min: 50, max: 50 } })).toBe('+50 tinkering points');
+    expect(tinkeringText({})).toBeNull();
+    expect(sharedTinkeringText([range, range])).toBe('+(50 to 75) tinkering points');
+    expect(sharedTinkeringText([range, {}])).toBeNull();
+    expect(sharedTinkeringText([range, { tinkering: { min: 10, max: 20 } }])).toBeNull();
+    expect(sharedTinkeringText([{}, {}])).toBeNull();
   });
 
   it('formats computed rates', () => {

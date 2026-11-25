@@ -784,6 +784,11 @@ describe('committed game-data bundles', () => {
     expect(enhance.vesselRecipes.filter((recipe) => recipe.maxTimes !== undefined)).toHaveLength(63);
     expect(enhance.vesselTransforms).toHaveLength(29);
     expect(enhance.vesselTransforms.every((transform) => transform.keepsMods && transform.output.name.startsWith('Mythical '))).toBe(true);
+    // cubemain tinkerflag2 50–75 on every transform (Marksman Crossbow and the two throwing weapons inside a property
+    // group); vessel_of_souls.htm "+(50 to 75) Tinkering Points"
+    expect(enhance.vesselTransforms.map((transform) => transform.tinkering)).toEqual(
+      enhance.vesselTransforms.map(() => ({ min: 50, max: 75 }))
+    );
   });
 
   it('list every cube family with rows, few fallback rows and the enhance rows hidden', () => {

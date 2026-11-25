@@ -2,7 +2,14 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { EnhanceBundle, VesselMaterial } from '../engine/schema';
-import { VESSEL_COMPLETION, filterVesselRecipes, filterVesselTransforms, materialText } from '../utils/enhance';
+import {
+  VESSEL_COMPLETION,
+  filterVesselRecipes,
+  filterVesselTransforms,
+  materialText,
+  sharedTinkeringText,
+  tinkeringText,
+} from '../utils/enhance';
 import { CELL_ICON_SIZE, IconList } from './CellIcon';
 import { ItemIcon } from './ItemIcon';
 import { BonusLines, NoMatches, Pills } from './EnhanceParts';
@@ -127,6 +134,8 @@ interface VesselCompletionProps {
 
 function VesselCompletion({ transforms, item, search }: VesselCompletionProps) {
   const shown = filterVesselTransforms(transforms, search);
+  // Said once in the header when every transform adds the same; otherwise on each row
+  const sharedTinkering = sharedTinkeringText(transforms);
   return (
     <div className="space-y-3">
       <Card className="gap-2 py-4">
@@ -135,6 +144,7 @@ function VesselCompletion({ transforms, item, search }: VesselCompletionProps) {
           <p className="text-sm text-muted-foreground">
             {transforms.length} transforms: the {item} plus three Blemished gems turns into the mythical weapon the gems pick
             {transforms.every((transform) => transform.keepsMods) && ', keeping its Vessel bonuses'}.
+            {sharedTinkering !== null && ` Each transform also adds ${sharedTinkering}.`}
           </p>
         </CardHeader>
       </Card>
@@ -150,6 +160,9 @@ function VesselCompletion({ transforms, item, search }: VesselCompletionProps) {
                 <ItemIcon item={{ kind: 'item', code: transform.output.code }} size={CELL_ICON_SIZE} />
                 {transform.output.name}
               </span>
+              {sharedTinkering === null && tinkeringText(transform) !== null && (
+                <span className="text-blue-700 dark:text-blue-400">{tinkeringText(transform)}</span>
+              )}
             </li>
           ))}
         </ul>

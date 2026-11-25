@@ -591,6 +591,8 @@ export interface VesselTransform {
   output: EnhanceItemRef;
   /** `,mod` output: the weapon keeps the Vessel's bonuses */
   keepsMods: boolean;
+  /** Tinkering points the transform adds (`tinkerflag2`, also inside an always-on propertygroups.txt group); omitted when none */
+  tinkering?: { min: number; max: number };
 }
 
 /**
