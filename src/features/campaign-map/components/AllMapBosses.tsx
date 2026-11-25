@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Skull } from 'lucide-react';
+import type { OfficialAbilities } from '../data/mapBosses';
 import type { MapBossTierGroup } from '../utils/mapBossFacts';
 import { AreaLink } from './AreaLink';
 import { FactSourceLabel } from './FactSourceLabel';
@@ -29,8 +30,8 @@ export function AllMapBosses({ groups, nameOf, areaHref, onShow }: AllMapBossesP
           All map bosses <span className="font-normal text-muted-foreground tabular-nums">({count})</span>
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Ability names as the official Endgame Maps page writes them; pick an arena for the fight, the rewards and how to hurt the
-          invincible ones.
+          Ability names (also of the minions) as the official Endgame Maps page writes them; pick an arena for the fight, the rewards and
+          how to hurt the invincible ones.
         </p>
       </div>
       {groups.map((group) => (
@@ -56,12 +57,7 @@ export function AllMapBosses({ groups, nameOf, areaHref, onShow }: AllMapBossesP
                     <span className="sr-only"> (show on the map)</span>
                   </AreaLink>
                 )}
-                {boss.abilities !== null && (
-                  <p className="ml-5 text-xs text-muted-foreground">
-                    {boss.abilities.names.join(' · ')}
-                    <FactSourceLabel source={boss.abilities.source} />
-                  </p>
-                )}
+                {boss.abilities !== null && <BossAbilities abilities={boss.abilities} />}
               </li>
             ))}
           </ul>
@@ -74,5 +70,26 @@ export function AllMapBosses({ groups, nameOf, areaHref, onShow }: AllMapBossesP
         </Link>
       </p>
     </section>
+  );
+}
+
+/** The ability names, then a "Minions:" line for a boss whose minions have named abilities; the source chip ends both */
+function BossAbilities({ abilities }: { readonly abilities: OfficialAbilities }) {
+  const minions = abilities.minions ?? [];
+  const source = <FactSourceLabel source={abilities.source} />;
+  return (
+    <div className="ml-5 space-y-0.5 text-xs text-muted-foreground">
+      <p>
+        {abilities.names.join(' · ')}
+        {minions.length === 0 && source}
+      </p>
+      {minions.length > 0 && (
+        <p>
+          <span className="font-medium text-foreground/80">Minions:</span>{' '}
+          {minions.map((minion) => `${minion.name} (${minion.names.join(', ')})`).join(' · ')}
+          {source}
+        </p>
+      )}
+    </div>
   );
 }

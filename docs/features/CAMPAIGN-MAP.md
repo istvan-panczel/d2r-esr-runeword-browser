@@ -163,10 +163,19 @@ with:
   (the panel below `lg`), like a search pick on the same tab;
 - its ability names (`abilities` in `data/mapBosses.ts`, source `endgame`): the coloured names that start the lines of
   its entry on the official Endgame Maps page, including the ways to hurt it (Heaven's Light, Timeless…), in the page's
-  order. Names only: the page's descriptions are not copied and no description is written for them. Left out: the
-  page's "Passives" and "Uber Variant" lines and the abilities of minions and companions (ghouls, valkyries, Kor'nac,
-  the living dead, high priests, fanatics); the Guardians of Time's shared "Invincibility" and "Timeless" go on each of
-  the three. Two page typos are fixed ("Meteor Spirtal", "Withering Efigies").
+  order. Names only: the page's descriptions are not copied and no description is written for them. The Guardians of
+  Time's shared "Invincibility" and "Timeless" go on each of the three. Two page typos are fixed ("Meteor Spirtal",
+  "Withering Efigies");
+- a "Minions:" line (`abilities.minions`) for the three bosses whose minions or companions the page gives named
+  abilities, each under the page's heading for it: The Lich King (Abominations: Heaven's Light; Valkyries: Light's
+  Hope), Rathma (Kor'nac: Devastating Slam, Rising Hatred; Living Dead: Burning Soul) and Lucion (High Priests: Fiery
+  Ball, Demonic Empowerment, Light Empowerment; Religious Fanatics: Glacial Spike/Lightning). The Lich King's ghouls
+  have no named ability and are left out.
+
+Not listed: the page's "Passives" lines (Avatar of the Night, Herald of Doom, Baal's Harbinger, the three Eye of the
+Storm bosses, Korlic) are a sentence each with no name, and its "Uber Variant" lines (Lich King, Rathma, Lucion) are
+headed by the monster they empower, not by a name; the zone panel's uber notes say what changes. The integrity test
+checks that every listed name is non-empty and that no boss repeats a name across its abilities and minions.
 
 The page has 18 entries: 17 bosses or boss groups plus "Double Bosses" (Chaos Rift, the tier 1 bosses again). Its
 "Guardians of Time" entry is our Talic, Madawc and Korlic, so both sides have the same 19 bosses. The guide note
