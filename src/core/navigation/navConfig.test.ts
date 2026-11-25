@@ -161,6 +161,12 @@ describe('navConfig', () => {
       expect(link.href.startsWith('https://')).toBe(true);
       expect(link.description.trim()).not.toBe('');
     });
+
+    it('links the Data File Guide on the official site, after the Frame Table', () => {
+      const keys = OFFICIAL_LINKS.map((link) => link.key);
+      expect(OFFICIAL_LINKS.find((link) => link.key === 'data-guide')?.href).toBe('https://easternsunresurrected.com/data-guide/');
+      expect(keys.indexOf('data-guide')).toBe(keys.indexOf('frame-table') + 1);
+    });
   });
 
   describe('COMMUNITY_TOOLS', () => {

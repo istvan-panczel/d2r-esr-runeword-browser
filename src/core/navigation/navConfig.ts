@@ -28,6 +28,8 @@ export { DROP_FINDER_URL };
 export const FRAME_TABLE_URL = officialDocsUrl('ias-calculator.html');
 /** The official "Mercenary and Oskill Information" page (skilldetails.json `infoPage` / `mercenaries` come from it). */
 export const ESR_SKILL_INFO_URL = officialDocsUrl('skill_information.htm');
+/** The Diablo II: Resurrected Data File Guide on the official site (`docs/data-guide/` in the ESR repository, added 2026-11-25). */
+export const ESR_DATA_GUIDE_URL = `${ESR_DOCS_URL}data-guide/`;
 
 /** An official ESR link, listed in the header's external-links menu and on the home page. */
 export interface OfficialLink {
@@ -67,6 +69,12 @@ export const OFFICIAL_LINKS: readonly OfficialLink[] = [
     label: 'Frame Table',
     href: FRAME_TABLE_URL,
     description: 'Attack and cast speed breakpoints (IAS and FCR) per class, shapeshift form, skill and weapon.',
+  },
+  {
+    key: 'data-guide',
+    label: 'Data File Guide',
+    href: ESR_DATA_GUIDE_URL,
+    description: 'For modders: the documentation of the Diablo II: Resurrected data files and their fields.',
   },
   {
     key: 'patch-notes',

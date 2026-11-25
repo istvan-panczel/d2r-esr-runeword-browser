@@ -130,7 +130,8 @@ of the bundles, unrelated to these URLs.
    2026-11-04 (commented out in `HomeScreen.tsx`, the component is kept) until the section is reworked.
 6. **Official ESR links** (`HomeOfficialLinks`): compact cards (label linking out, description) for `OFFICIAL_LINKS` in
    `navConfig.ts`, the same list as the header's ESR links menu: Official site, Installation Guide, Documentation, Drop Finder,
-   Frame Table, Patch notes, Changelog (stops at 3.2.02), Releases, ESR Discord, ESR on GitHub.
+   Frame Table, Data File Guide (the Diablo II: Resurrected data file documentation for modders, `data-guide/` on the
+   official site since 2026-11-25), Patch notes, Changelog (stops at 3.2.02), Releases, ESR Discord, ESR on GitHub.
 7. **Community tools** (`HomeCommunityTools`): a card per fan-made ESR tool from `COMMUNITY_TOOLS` in `navConfig.ts`
    (label linking out, author, a kind badge, a one-sentence description, a dot-separated line of short feature labels, caveat,
    "Source on GitHub" when the project has one), with a note that they are not affiliated with this site or the mod. The descriptions were
@@ -256,7 +257,7 @@ cards render from the same config (group `description`, link `homeLinks`):
   Tab move through the items, Escape closes; choosing a link closes the menu.
 - **Right side**: the [global search](#global-search) magnifier (every width), the Help with the app icon (desktop nav
   only), ESR links dropdown (book icon, desktop nav only: the `OFFICIAL_LINKS` Official site, Installation Guide, Documentation, Drop Finder,
-  Frame Table, Patch notes, Changelog, Releases, ESR Discord, ESR on GitHub, then a "Community tools" label with ESR Wiki Overlay, ESR Docs,
+  Frame Table, Data File Guide, Patch notes, Changelog, Releases, ESR Discord, ESR on GitHub, then a "Community tools" label with ESR Wiki Overlay, ESR Docs,
   ESR Tools, Unofficial ESR Wiki from `COMMUNITY_TOOLS`, then "Source on GitHub"), the page width menu (↔ `MoveHorizontal` icon, desktop nav only,
   `PageWidthMenu.tsx`: a radio list Standard 1280 px / Wide 1920 px / Full screen, the same setting as the Settings
   drawer), theme toggle, GitHub link,
