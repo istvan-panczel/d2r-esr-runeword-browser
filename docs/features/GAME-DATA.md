@@ -531,6 +531,10 @@ Derivation (rows are classified by their data, not their descriptions):
     `,mod` qualifier = `keepsMods`); `tinkering` = the row's `tinkerflag2` min..max, also when it sits inside a
     propertygroups.txt group whose entries all apply (PickMode 0: ESR 3.3.04 `vessel-transform-crossbow` and
     `vessel-transform-throwing` on the Marksman Crossbow, Balanced Hatchet and Balanced Dagger rows); omitted when none.
+    The groups' other entries are not shown: `crossbow-passive` 1 (crossbow group) and `noconsume` 100 (throwing group)
+    set `item_crossbowpassive` / `item_noconsume`, whose itemstatcost.txt rows have no `descfunc` or description
+    string, so the game prints no tooltip line and the renderer gives none (ESR 3.3.04). The same two stats come with
+    the automagic.txt `xbow` row and the throwing-weapon automagic rows, also without text.
 
 **Official page comparison** (`pageDiffs`, `build/enhancePageDiffs.ts`): `docs/special_crafting_outcomes.htm`
 (`build/specialCraftPage.ts`: the four "… Outcomes" tables, inputs and bonus lines without "Same Item" and the markers,
