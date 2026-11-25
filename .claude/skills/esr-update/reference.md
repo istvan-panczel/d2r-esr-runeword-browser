@@ -52,6 +52,11 @@ numbers and ids that matter.
 | `docs.old-version`                                   | files quoting the old version                                                                                                                                                                                                 | update them (below)                                                                                                                                                                                             |
 | `self.coverage`, `self.commits`                      | data the review does not know / feature commits since the skill changed                                                                                                                                                       | SKILL step 8                                                                                                                                                                                                    |
 
+**Review coverage**: `self.coverage` also runs as a unit test (`scripts/lib/esrReview/coverageGuard.test.ts`) on
+the committed `public/game-data/` files, so a feature that adds a bundle file, section, count key or warning class
+without registering it (`BUNDLE_SPECS`, `KNOWN_COUNT_PREFIXES`, `KNOWN_WARNING_CLASSES` plus an explanation here) fails
+`npm run test` when it is built, not at the next ESR update.
+
 **Terror zones**: `terrorzones.json` regenerates from `data/hd/global/excel/desecratedzones.json` (not a `.txt` table,
 so `esr:diff` lists it under "other files"; names from levels.txt / levelgroups.txt / areas.json). A changed seed, start,
 duration, zone list or zone order (`bundle.terrorzones.json` `config` / `zones`) changes **every** slot of the schedule:

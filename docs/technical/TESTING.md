@@ -63,6 +63,9 @@ Test full flows at feature level: parse → store → query. Use real HTML fixtu
 - `statRenderer.oracle.test.ts` compares the rendered runeword stats with the docs page lines, prints the identical
   share and the most frequent mismatches, and asserts a floor.
 - Both skip when a fixture or bundle is missing.
+- `scripts/lib/esrReview/coverageGuard.test.ts` runs the `esr:review` self-check (`self.coverage`) on the committed
+  bundles and manifest: a new bundle file, section, count key or warning class that is not registered in `BUNDLE_SPECS`,
+  `KNOWN_COUNT_PREFIXES` or `KNOWN_WARNING_CLASSES` fails the test suite when the feature is built.
 
 ## Key Patterns
 
