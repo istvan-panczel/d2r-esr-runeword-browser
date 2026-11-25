@@ -819,7 +819,7 @@ holds every set with its items and the rendered bonus lines (`renderMods`, the s
   hireling sets share their name across the -N / -NM / -H difficulties), `classCode` / `className` from `UIClass`
   through types.json's classes (blank = any class), `reqLevel` = min / max of the items' `lvl req`.
 - **Item** (setitems.txt order): name, base `code`, `baseName`, `category` (the base type's name: Staff, Belt …),
-  `lvl`, `lvl req`, `lines` (prop1..9) and `partial`: aprop{N}a and aprop{N}b merged into one group needing **N + 1**
+  `level` (`lvl`, the item level: shown as "Item level N" next to the required level), `reqLevel` (`lvl req`), `lines` (prop1..9) and `partial`: aprop{N}a and aprop{N}b merged into one group needing **N + 1**
   items (every ESR row has `add func` 2, which counts the set's items worn; another value is a build warning).
 - **Set-wide**: `partial` from PCode{N}a/b (needs **N** items, a and b merged), `full` from FCode1..8. Empty groups are
   left out. `skills` (omitted when none): the exact skills those bonuses name (`build/skillHints.ts` `skillHintsOf`,
@@ -2142,7 +2142,7 @@ tier badges are a bonus: missing while their bundle loads or when it fails). Ite
   highest otherwise; `setTierRange` in `utils/sets.ts` skips rings and amulets, no badge when no item has a tier), "Req Lvl
   a–b", an "Official page" link (docs/sets.htm at the class anchor, the page top for classless sets) and a Copy Link
   of `?name=<set>`. The 12 hireling sets also get a Normal / Nightmare / Hell badge from their id suffix (`-N`, `-NM`,
-  `-H`; `setDifficulty`), which the search reads too. Items as rows: name, "base [tier badge] · category · Lvl N · Req Lvl N" (the Bases page badge via `TierBadge`; none for rings and amulets), own lines (blue), the source line,
+  `-H`; `setDifficulty`), which the search reads too. Items as rows: name, "base [tier badge] · category · Item level N · Req Lvl N" (muted, the unique card's "Item level" wording; the Bases page badge via `TierBadge`; none for rings and amulets), own lines (blue), the source line,
   and the per-item partial bonuses under green "2 items" pills (a second column from `sm`). Set-wide amber boxes "2
   items" … and "Full set" sit right of the items from `lg`, below them on narrow screens.
 - Highlighted items (amber background and left bar): the items matching the search on their own, or the item named by
