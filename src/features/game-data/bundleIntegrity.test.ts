@@ -863,8 +863,8 @@ describe('committed game-data bundles', () => {
     // ESR 3.3.02: all 12 rows check it, so the condition moved to the group
     expect(cube.groups.find((group) => group.family === 'tyrael-boon')).toMatchObject({ rowCount: 12, conditions: ['Not upgraded yet'] });
     expect(rowsOf('tyrael-boon').every((row) => row.conditions === undefined)).toBe(true);
-    // Returned ingredients: Mythical Map + Key gives the Key back
-    expect(find('map-portals', (text) => text.startsWith('Mythical Map + Key'))?.returned).toBe('Key');
+    // Returned ingredients: Any Endgame Map + Key gives the Key back (itemtypes.txt mmap "Mythical Map", renamed)
+    expect(find('map-portals', (text) => text.startsWith('Any Endgame Map + Key'))?.returned).toBe('Key');
     // Readable stocker and roll conditions, no raw labels
     const conditionTexts = [...cube.groups.flatMap((group) => group.conditions), ...cube.rows.flatMap((row) => row.conditions ?? [])];
     expect(conditionTexts.filter((text) => /Stocker count|Randomize counter|junk_|item_\d/.test(text))).toEqual([]);

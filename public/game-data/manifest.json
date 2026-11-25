@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-25T16:28:38.262Z",
+  "generatedAt": "2026-11-25T16:47:05.321Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -35,8 +35,8 @@
       "bytes": 1191952
     },
     "cube": {
-      "hash": "65e6ab466390c8edc6c239a615a17d0d5a8b5d29a947c91587aaaa56b803d504",
-      "bytes": 795158
+      "hash": "0bcf7b5db9336d1ccbf917d70cf6966ffaca34f3012f4657c451c6bffbdfb1e7",
+      "bytes": 795170
     },
     "materials": {
       "hash": "725a9badf2b3d8ef98f14bd70e9d71ef12bc8fd5f655d1022a603238211ae3e0",

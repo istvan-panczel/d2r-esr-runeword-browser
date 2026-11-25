@@ -664,8 +664,9 @@ be corrupted again". Other negative bonuses stay maluses ("-2 to Light Radius").
 
 **Item types as ingredients** (`formatInput`, `CubeNames.anyType`): a type that reads like an item ("Helm", "Healing
 Potion", "Club", "Boots"; a type whose items all share one name, such as the Multi Stocker's, keeps that name), a
-renamed one (`tors` "Body Armor", itemtypes.txt's "Armor") or "Any Armor" reads "Any …" with the qualities after "Any":
-"Any Magic Helm", "Any Ethereal Rare Armor", "Any Set item". The D-stoning "Any Armor" rows come after the body armor,
+renamed one (`tors` "Body Armor", itemtypes.txt's "Armor"; `mmap` "Endgame Map", the official page's word for
+itemtypes.txt's internal "Mythical Map", which has no string: the map recycle row reads "Any Endgame Map + Key") or
+"Any Armor" reads "Any …" with the qualities after "Any": "Any Magic Helm", "Any Ethereal Rare Armor", "Any Set item". The D-stoning "Any Armor" rows come after the body armor,
 helm and shield rows with the same reagents, so they read "Gloves, Belt or Boots (the Any Armor rows)". The icon map
 keys follow (`cubeIconMap` keys `formatInput`'s text), so "Any Helm" gets the `helm` type and "Helm" the item.
 

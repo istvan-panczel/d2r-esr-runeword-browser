@@ -265,9 +265,11 @@ export function readCubeItem(row: TsvRow, kind: CubeItem['kind'], strings: Reado
 
 /**
  * Item types whose itemtypes.txt name misleads in a recipe: `tors` is "Armor" there, but it is only body armor (the
- * official page's "Torso"; `armo` is "Any Armor").
+ * official page's "Torso"; `armo` is "Any Armor"). `mmap` is "Mythical Map" there (an internal name: no string, and
+ * the maps' own names carry no type word), the official Cube Recipes page's "Endgame Map": the tier maps and the
+ * unique map.
  */
-const TYPE_NAMES: Readonly<Partial<Record<string, string>>> = { tors: 'Body Armor' };
+const TYPE_NAMES: Readonly<Partial<Record<string, string>>> = { tors: 'Body Armor', mmap: 'Endgame Map' };
 
 /** Item, item type and string-key names for the cube cells */
 export function buildCubeNames(items: readonly CubeItem[], itemtypes: TsvTable, strings: ReadonlyMap<string, string>): CubeNames {
