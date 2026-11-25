@@ -6,6 +6,7 @@
  * Sources: 'official' = official ESR Maps page, 'vanilla' = unchanged Diablo II behaviour (not confirmed in ESR),
  * 'tables' = read from the txt files, 'owner' = confirmed in game. `verify` = still to confirm in game.
  */
+import type { AreaPlace } from '../engine/types';
 import type { CuratedArea } from './types';
 
 /** The official Maps page lists five levels with no teleport across the walls; the owner confirmed you can teleport there */
@@ -14,6 +15,35 @@ const TELEPORT_OK_NOTE = {
   source: 'owner',
 } as const;
 const PANDEMONIUM = 'Cube a Key of Terror, a Key of Hate and a Key of Destruction in Harrogath: one of three portals opens';
+
+/**
+ * The official Maps page's "Special Dungeons/Areas" cards: each one's size line and location line, in the page's own
+ * words (only "Kurast Bazzar" is spelled right), on every level of the area. Hand-copied, not fetched: the release
+ * review flags changes to the page. Left out: the "Level 1" size of Nihlathak's Domain (the game has Level 1 and 2).
+ */
+const place = (size: string | undefined, location: string): AreaPlace => ({
+  ...(size === undefined ? {} : { size }),
+  location,
+  source: 'official',
+});
+const COW_LEVEL = place('Open Field', 'Act 1 The Secret Cow Level');
+const BLOOD_RAVENS_WORKSHOP = place('Level 1 and Level 2', 'Act 1 Tamoe Highland');
+const DARK_MAGICIANS_CHAMBER = place('Level 1 and Level 2', 'Act 2 Rocky Waste');
+const ANDARIELS_DRESSING_ROOM = place('Level 1', 'Act 2 Lost City');
+const LOST_FARM = place('Open Field', 'Act 2 Lost City');
+const MARSH_OF_PAIN = place('Open Field', 'Act 3 Great Marsh');
+const BOOKSTORE_SARINA = place('Level 1 and Level 2', 'Act 3 Kurast Bazaar');
+const HARPIES_NEST = place('Level 1 and Level 2', 'Act 3 Kurast Causeway');
+const MOONSHINE_DISTILLERY = place('Level 1', 'Act 5 Frigid Highland');
+const FAKE_NOTE_FACTORY = place('Level 1', 'Act 5 Arreat Plateau');
+const POPPY_FARM = place('Level 1', 'Act 5 Frozen Tundra');
+const NARAKU = place('Level 1-3', 'Act 5 Ancients’ Way');
+/** The game files link Naraku Level 1 only; the owner confirmed the Level 2 entrance too */
+const GFRAIZER_DOME = place('Level 1', 'Act 5 Naraku Level 1&2');
+const BILL_ROPER_BALLPARK = place('Level 1', 'Act 5 Naraku Level 2');
+const DEAD_END = place('Level 1', 'Act 5 Naraku Level 3');
+const NOWHERE = place('Level 1', 'Act 5 Dead End');
+const NIHLATHAKS_DOMAIN = place(undefined, 'Act 5 Nowhere');
 
 export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   // --- Act I ---------------------------------------------------------------------------------------------------------
@@ -43,9 +73,10 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   },
   12: {
     name: "Blood Raven's Workshop Level 1 (Endgame Zone)",
+    place: BLOOD_RAVENS_WORKSHOP,
     officialName: "Blood Raven's Workshop",
-    notes: [{ text: 'Special area. Location: Act 1 Tamoe Highland', source: 'official' }],
   },
+  16: { name: "Blood Raven's Workshop Level 2 (Endgame Zone)", place: BLOOD_RAVENS_WORKSHOP },
   17: {
     name: 'Burial Grounds',
     bosses: ['Blood Raven'],
@@ -85,6 +116,7 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   },
   39: {
     name: 'The Secret Cow Level',
+    place: COW_LEVEL,
     special: true,
     bosses: ['The Cow King'],
     notes: [
@@ -102,11 +134,9 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   },
   44: {
     name: 'Lost Farm (Endgame Zone)',
+    place: LOST_FARM,
     officialName: 'Lost Farm (formerly Lost City)',
-    notes: [
-      { text: 'Special area. Location: Act 2 Lost City', source: 'official' },
-      { text: 'You can get the Viper Amulet without visiting Lost Farm', source: 'official' },
-    ],
+    notes: [{ text: 'You can get the Viper Amulet without visiting Lost Farm', source: 'official' }],
   },
   49: {
     name: 'Sewers Level 2',
@@ -123,9 +153,10 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   },
   55: {
     name: "Dark Magician's Chamber Level 1 (Endgame Zone)",
+    place: DARK_MAGICIANS_CHAMBER,
     officialName: "Dark Magician's Chamber",
-    notes: [{ text: 'Special area. Location: Act 2 Rocky Waste', source: 'official' }],
   },
+  59: { name: "Dark Magician's Chamber Level 2 (Endgame Zone)", place: DARK_MAGICIANS_CHAMBER },
   60: {
     name: 'Halls of the Dead Level 2',
     officialName: 'Hall of the Dead Level 2',
@@ -161,7 +192,8 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   },
   65: {
     name: "Andariel's Dressing Room (Endgame Zone)",
-    notes: [{ text: 'Special area. Location: Act 2 Lost City (now Lost Farm)', source: 'official' }],
+    place: ANDARIELS_DRESSING_ROOM,
+    notes: [{ text: 'Lost City is now Lost Farm', source: 'official' }],
   },
   66: {
     name: "Tal Rasha's Tomb",
@@ -190,8 +222,8 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   // --- Act III -------------------------------------------------------------------------------------------------------
   77: {
     name: 'Marsh of Pain (Endgame Zone)',
+    place: MARSH_OF_PAIN,
     officialName: 'Marsh of Pain (formerly Great Marsh)',
-    notes: [{ text: 'Special area. Location: Act 3 Great Marsh', source: 'official' }],
   },
   78: {
     name: 'Flayer Jungle',
@@ -229,14 +261,15 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   },
   86: {
     name: 'Bookstore Sarina Level 1 (Endgame Zone)',
+    place: BOOKSTORE_SARINA,
     officialName: 'Bookstore Sarina (formerly Ruined Temple)',
-    notes: [{ text: 'Special area. Location: Act 3 Kurast Bazaar', source: 'official' }],
   },
   87: {
     name: "Harpie's Nest Level 1 (Endgame Zone)",
+    place: HARPIES_NEST,
     officialName: "Harpie's Nest",
-    notes: [{ text: 'Special area. Location: Act 3 Kurast Causeway', source: 'official' }],
   },
+  84: { name: "Harpie's Nest Level 2 (Endgame Zone)", place: HARPIES_NEST },
   91: {
     name: 'Flayer Dungeon Level 2',
     quests: [{ quest: "Khalim's Will", how: "Khalim's Brain is in a chest", itemCode: 'qbr', source: 'official' }],
@@ -258,6 +291,7 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   },
   94: {
     name: 'Bookstore Sarina Level 2 (Endgame Zone)',
+    place: BOOKSTORE_SARINA,
     quests: [{ quest: "Lam Esen's Tome", how: 'The tome is on a bookshelf', itemCode: 'bbb', source: 'official' }],
     notes: [{ text: 'You can come back for the book after you beat Baal', source: 'official' }],
   },
@@ -313,27 +347,26 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   },
   113: {
     name: 'Nowhere',
+    place: NOWHERE,
     special: true,
-    notes: [{ text: 'Special area. Location: Act 5 Dead End', source: 'official' }],
   },
   115: {
     name: 'Naraku Level 1 (Endgame Zone)',
+    place: NARAKU,
     officialName: 'Naraku',
     bosses: ['Treant King'],
-    notes: [
-      { text: 'Special area. Location: Act 5 Ancients’ Way', source: 'official' },
-      { text: 'Naraku and below are extremely difficult areas for super rich experts', source: 'official', warning: true },
-    ],
+    notes: [{ text: 'Naraku and below are extremely difficult areas for super rich experts', source: 'official', warning: true }],
   },
   116: {
     name: "Bill Roper's Memorial Ball Park",
+    place: BILL_ROPER_BALLPARK,
     officialName: 'Bill Roper Memorial Ballpark',
     special: true,
     bosses: ['Reporb'],
-    notes: [{ text: 'Special area. Location: Act 5 Naraku Level 2', source: 'official' }],
   },
   119: {
     name: "GFraizer's Dome",
+    place: GFRAIZER_DOME,
     officialName: 'GFraizer Dome',
     special: true,
     bosses: ['Reziarfg'],
@@ -357,45 +390,46 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
   },
   122: {
     name: 'The Dead End',
+    place: DEAD_END,
     officialName: 'Dead End',
     special: true,
     notes: [
-      { text: 'Special area. Location: Act 5 Naraku Level 3', source: 'official' },
       { text: 'The downstairs are hidden, but there always exists a landmark', source: 'official', warning: true },
       { text: 'Hint: Sp***ling C***t', source: 'official', spoiler: true },
     ],
   },
   123: {
     name: "Nihlathak's Domain Level 1",
+    place: NIHLATHAKS_DOMAIN,
     special: true,
-    notes: [{ text: 'Special area. Location: Act 5 Nowhere', source: 'official' }],
   },
   124: {
     name: "Nihlathak's Domain Level 2",
+    place: NIHLATHAKS_DOMAIN,
     special: true,
     bosses: ['Nihlathak'],
     notes: [{ text: "You don't need to kill Nihlathak to clear a difficulty", source: 'official' }],
   },
   125: {
     name: 'Moonshine Distillery (Endgame Zone)',
-    notes: [{ text: 'Special area. Location: Act 5 Frigid Highland', source: 'official' }],
+    place: MOONSHINE_DISTILLERY,
     entry: 'Red portal in the Frigid Highlands',
   },
   126: {
     name: 'Fake Note Factory (Endgame Zone)',
-    notes: [{ text: 'Special area. Location: Act 5 Arreat Plateau', source: 'official' }],
+    place: FAKE_NOTE_FACTORY,
     entry: 'Red portal on the Arreat Plateau',
   },
   127: {
     name: 'Poppy Farm (Endgame Zone)',
-    notes: [{ text: 'Special area. Location: Act 5 Frozen Tundra', source: 'official' }],
+    place: POPPY_FARM,
     entry: 'Red portal in the Frozen Tundra',
   },
   129: {
     name: 'Worldstone Keep Level 2',
     notes: [{ text: 'Leads straight to the Throne of Destruction: ESR removed Worldstone Keep Level 3', source: 'official' }],
   },
-  130: { name: 'Naraku Level 3', special: true },
+  130: { name: 'Naraku Level 3', special: true, place: NARAKU },
   132: {
     name: 'The Worldstone Chamber',
     officialName: 'Worldstone Chamber',
@@ -424,7 +458,7 @@ export const CURATED_AREAS: Readonly<Record<number, CuratedArea>> = {
     bosses: ['Nosliwyaj'],
     notes: [{ text: 'Boss name from the string table', source: 'tables', verify: true }],
   },
-  214: { name: 'Naraku Level 2', special: true },
+  214: { name: 'Naraku Level 2', special: true, place: NARAKU },
 
   // --- Uber levels (drawn on the portals tab) ------------------------------------------------------------------------
   133: {

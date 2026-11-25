@@ -10,6 +10,7 @@ import { CURATED_AREAS } from './data/areas';
 import { CURATED_LINKS } from './data/links';
 import { MAP_BOSS_FACTS } from './data/mapBosses';
 import { buildCampaignMap, ROGUE_ENCAMPMENT_ID } from './engine/buildCampaignMap';
+import { baseName } from './engine/text';
 
 const GAME_DATA = resolve(__dirname, '../../../public/game-data');
 const { areas, mapBosses } = JSON.parse(readFileSync(resolve(GAME_DATA, 'areas.json'), 'utf-8')) as AreasBundle;
@@ -38,6 +39,20 @@ describe('campaign map integrity', () => {
       expect(byId.has(link.to), `link to ${String(link.to)}`).toBe(true);
     }
     for (const [id, curated] of Object.entries(CURATED_AREAS)) expect(byId.get(Number(id))?.name, `area ${id}`).toBe(curated.name);
+  });
+
+  it('gives the official size and location lines only to special areas, and to every level of each', () => {
+    const placed = [...map.areas.values()].filter((area) => area.place !== undefined);
+    expect(placed.length).toBeGreaterThan(15);
+    for (const area of placed) {
+      expect(area.special, area.name).toBe(true);
+      expect(area.place?.source, area.name).toBe('official');
+      expect(area.place?.location, area.name).toBeDefined();
+      const levels = [...map.areas.values()].filter(
+        (other) => other.area.act === area.area.act && baseName(other.name) === baseName(area.name)
+      );
+      for (const level of levels) expect(level.place, `${level.name} (level of ${area.name})`).toBe(area.place);
+    }
   });
 
   it('uses quest item codes that exist', () => {

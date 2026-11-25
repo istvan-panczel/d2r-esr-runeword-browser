@@ -74,7 +74,7 @@ Examples: `/campaign-map?area=93` (Sewers Level 2 on Act III), `/campaign-map?ta
 `components/AreaDetailPanel.tsx`, in this order (empty sections are left out):
 
 1. **Header**: eyebrow (section · tier · zone · terrain), name, the official page's name when it differs ("Official Maps
-   page: Unholy Altar"), chips: Waypoint / No waypoint, bosses (curated plus the map boss of the game files), Special
+   page: Unholy Altar"), the special area's location and size lines (see [Special areas](#special-areas-size-and-location)), chips: Waypoint / No waypoint, bosses (curated plus the map boss of the game files), Special
    area, "One of N identical areas" (twins), "Not curated yet".
 2. **Quest items**: the in-game icon and the item name (`icons.json` `quest`, by item code; the name is the one
    stashnames.json `bases` gives the code: `vip` is "Top of the Horadric Staff"; the quest text when a
@@ -97,6 +97,23 @@ Examples: `/campaign-map?area=93` (Sewers Level 2 on Act III), `/campaign-map?ta
 8. **More**: Area Levels page row (`/area-levels?search="<name>"`), cube recipe families (quest items, map portals,
    Pandemonium keys) when they apply, the official Drop Finder (no deep link: its hash is positional) when the area
    has monsters, the official Maps page (Endgame Maps page for maps), the levels.txt Id and Copy Link of this area.
+
+### Special areas: size and location
+
+The official Maps page's "Special Dungeons/Areas" cards give each special area a size line ("Open Field", "Level 1 and
+Level 2", "Level 1-3") and a location line (where its entrance is: "Act 1 Tamoe Highland"). They are hand-copied in the
+page's own words into `data/areas.ts` (`place`, source `official`, one constant per page card set on every level of the
+area; `AreaPlace` in `engine/types.ts`) and shown as "Location: … · Size: …" with the source label on the Special areas
+cards and in the panel header (`components/AreaPlaceLine.tsx`). Not fetched live: the release review flags changes to the
+page, and a live copy would bring back the two lines the owner found wrong in game (teleport list, the Dimensional Gate
+portal).
+
+- 17 page cards, 24 levels. GFraizer's Dome keeps the page's "Naraku Level 1&2" (the owner confirmed both entrances).
+- The page's "Kurast Bazzar" is spelled right. Nihlathak's Domain has its location only: the page's size "Level 1"
+  does not match the game, which has Level 1 and Level 2.
+- Areas the page does not list (Colossal Summit, Nosliwyaj's Reign, the uber levels) have no line. The integrity test
+  checks that only special areas carry the lines, always from the official page, and that every level of an area
+  carries the same lines.
 
 ### Map bosses
 

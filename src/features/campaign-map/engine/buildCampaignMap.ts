@@ -148,6 +148,7 @@ export function buildCampaignMap(areas: readonly Area[], data: CampaignMapData =
       terrain: area.terrain,
       special: area.endgameZone === true || hasEndgameZoneSuffix(area.name) || curated?.special === true,
       ...(curated?.officialName === undefined ? {} : { officialName: curated.officialName }),
+      ...(curated?.place === undefined ? {} : { place: curated.place }),
       bosses,
       quests: curated?.quests ?? [],
       notes: curated?.notes ?? [],

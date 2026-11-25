@@ -17,6 +17,7 @@ import { zoneBossSummary } from '../utils/mapBossFacts';
 import { areaConnections, areaName, entryRoutes, nearestWaypoints, type AreaConnection } from '../utils/nearestWaypoint';
 import { EDGE_KIND_LABELS, terrainLabel } from '../utils/sourceLabels';
 import { AreaLink } from './AreaLink';
+import { AreaPlaceLine } from './AreaPlaceLine';
 import { FactSourceLabel } from './FactSourceLabel';
 import { MapBossSection } from './MapBossSection';
 import { EDGE_TEXT_CLASS, ONE_WAY_TEXT_CLASS, WARNING_BOX_CLASS, WAYPOINT_CHIP_CLASS } from './mapStyles';
@@ -80,6 +81,7 @@ export function AreaDetailPanel({
             Official Maps page: <span className="text-foreground">{area.officialName}</span>
           </p>
         )}
+        {area.place !== undefined && <AreaPlaceLine place={area.place} />}
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           {area.area.waypoint ? (
             <span className={cn('rounded px-1.5 text-xs leading-5 font-semibold', WAYPOINT_CHIP_CLASS)}>Waypoint</span>
