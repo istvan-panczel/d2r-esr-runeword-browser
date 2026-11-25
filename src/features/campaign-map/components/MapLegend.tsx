@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import type { AreaTerrain } from '@/features/game-data/engine/schema';
 import type { EdgeKind } from '../engine/types';
 import { EDGE_KIND_LABELS, terrainLabel } from '../utils/sourceLabels';
-import { EDGE_STYLE } from './canvas/canvasStyles';
+import { EDGE_STYLE, SEARCH_MATCH_RING_CLASS } from './canvas/canvasStyles';
 import { TerrainDot } from './TerrainDot';
 
 const TERRAINS: readonly AreaTerrain[] = ['town', 'outdoor', 'cave', 'tomb', 'dungeon', 'temple', 'tower', 'special'];
@@ -11,9 +11,10 @@ const EDGES: readonly EdgeKind[] = ['border', 'passage', 'portal', 'cube', 'act'
 
 /**
  * The legend under the map, drawn with the canvas's own classes (`canvas/canvasStyles.ts`, the station marks of
- * `canvas/Station.tsx`), so the two cannot drift apart. Shapes only; the words carry the meaning.
+ * `canvas/Station.tsx`), so the two cannot drift apart. Shapes only; the words carry the meaning. The search match mark
+ * shows only while the search box has text.
  */
-export function MapLegend({ className }: { readonly className?: string }) {
+export function MapLegend({ className, searching = false }: { readonly className?: string; readonly searching?: boolean }) {
   return (
     <div className={cn('space-y-1.5 px-1 text-xs text-muted-foreground', className)} aria-label="Legend" role="group">
       <LegendRow title="Areas">
@@ -72,6 +73,14 @@ export function MapLegend({ className }: { readonly className?: string }) {
             <circle r="4" className="fill-orange-500 dark:fill-orange-400" />
           </svg>
         </LegendItem>
+        {searching && (
+          <LegendItem label="Matches the search">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
+              <circle cx="9" cy="9" r="7.5" strokeWidth="2" className={SEARCH_MATCH_RING_CLASS} />
+              <circle cx="9" cy="9" r="4" strokeWidth="1.5" className="fill-card stroke-muted-foreground" />
+            </svg>
+          </LegendItem>
+        )}
         <LegendItem label="Drawn on another tab (click to go there)">
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
             <circle cx="7" cy="7" r="5" strokeWidth="1.5" className="fill-card stroke-muted-foreground [stroke-dasharray:2_2]" />

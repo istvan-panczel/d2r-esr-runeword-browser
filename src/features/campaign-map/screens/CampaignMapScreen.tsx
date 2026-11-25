@@ -27,6 +27,7 @@ import { useAreaPeek } from '../hooks/useAreaPeek';
 import { useItemNamesByCode } from '../hooks/useItemNamesByCode';
 import { isWideScreen, usePanelScroll } from '../hooks/usePanelScroll';
 import { twinRepresentative } from '../utils/listGroups';
+import { searchMatchIds } from '../utils/search';
 import { SECTION_TAB_LABELS } from '../utils/sourceLabels';
 import {
   CAMPAIGN_MAP_ROUTE,
@@ -99,6 +100,9 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
   const [searchParams, setSearchParams] = useSearchParams();
   const state = resolveCampaignMapState(readCampaignMapUrlState(searchParams), map);
   const itemNames = useItemNamesByCode();
+  // The search box's text: every area it matches gets a ring on the map until the box is emptied
+  const [searchQuery, setSearchQuery] = useState('');
+  const matchIds = searchMatchIds(map.areas.values(), searchQuery, (code) => itemNames?.get(code));
   // Arriving with an area in the URL (a link from another page, a shared link) shows it like a search hit
   const [highlightId, setHighlightId] = useState<number | null>(() => state.area);
   // A link to this page from outside it (the global search) leaves it mounted: it counts as arriving, like a fresh visit
@@ -230,7 +234,14 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
     <div ref={rootRef} className="space-y-3">
       <ToolbarCard>
         <div className="flex flex-wrap items-center gap-2">
-          <CampaignSearch map={map} itemNames={itemNames} sectionTitle={sectionTitle} onPick={pick} />
+          <CampaignSearch
+            map={map}
+            itemNames={itemNames}
+            sectionTitle={sectionTitle}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            onPick={pick}
+          />
           <CopyLinkButton getShareUrl={getShareUrl} />
         </div>
 
@@ -274,6 +285,7 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
                       section={section}
                       selectedId={state.area}
                       highlightId={highlightId}
+                      matchIds={matchIds}
                       areaHref={areaHref}
                       onSelect={select}
                       onJump={jump}
@@ -283,7 +295,7 @@ function CampaignMapBrowser({ map, mapBosses, version }: CampaignMapBrowserProps
                     {section.title}
                     {version === undefined ? '' : ` · ESR ${version}`} · ESR Runeword Browser
                   </p>
-                  <MapLegend className="mt-2 border-t pt-2" />
+                  <MapLegend className="mt-2 border-t pt-2" searching={matchIds.size > 0} />
                   {peekArea !== undefined && (
                     <PeekPopover peek={peek} anchorRef={peek.anchorRef}>
                       <AreaPeek map={map} area={peekArea} itemNames={itemNames} />

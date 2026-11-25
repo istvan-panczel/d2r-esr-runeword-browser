@@ -76,6 +76,19 @@ export function searchCampaignMap(
   return hits.slice(0, limit).map((entry) => entry.hit);
 }
 
+/**
+ * Every area the search box's text matches (no cap), for the map's match rings: the same matcher as the result list,
+ * so the list's hits are always among them. Twins: the family's first id, the one its station carries. Empty when the
+ * box is empty.
+ */
+export function searchMatchIds(
+  areas: Iterable<CampaignArea>,
+  query: string,
+  itemName: (code: string) => string | undefined
+): ReadonlySet<number> {
+  return new Set(searchCampaignMap(areas, query, itemName, Number.POSITIVE_INFINITY).map((hit) => hit.id));
+}
+
 export const SEARCH_KIND_LABELS: Record<SearchMatchKind, string> = {
   area: 'Area',
   official: 'Official name',

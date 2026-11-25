@@ -12,6 +12,8 @@ export interface CampaignMapCanvasProps {
   selectedId: number | null;
   /** Pulse/highlight (search hit) */
   highlightId?: number | null;
+  /** Areas the search box's text matches: each gets a match ring (empty while the box is empty) */
+  matchIds?: ReadonlySet<number>;
   /**
    * App path of an area's station (`/campaign-map?tab=…&area=…`, as a router `to`); stations are focusable SVG <a>
    * elements, so the canvas adds the router basename itself
@@ -52,7 +54,18 @@ function unplacedFrame(stations: readonly MapStation[]): { x: number; y: number;
  * labels, stations (terrain fill, waypoint ring, town square, boss / quest / caution marks), ghosts of other tabs and
  * the "not placed yet" strip. Legend, panel and peek belong to the page; every station link carries `data-area-id`.
  */
-export function CampaignMapCanvas({ map, section, selectedId, highlightId = null, areaHref, onSelect, onJump }: CampaignMapCanvasProps) {
+const NO_MATCHES: ReadonlySet<number> = new Set();
+
+export function CampaignMapCanvas({
+  map,
+  section,
+  selectedId,
+  highlightId = null,
+  matchIds = NO_MATCHES,
+  areaHref,
+  onSelect,
+  onJump,
+}: CampaignMapCanvasProps) {
   const markerPrefix = `campaign-map-${useId().replace(/:/g, '')}`;
   // Raw SVG links bypass <Link>: prefix the basename (production serves the app under /d2r-esr-runeword-browser/)
   const basePath = useHref('/').replace(/\/$/, '');
@@ -161,6 +174,7 @@ export function CampaignMapCanvas({ map, section, selectedId, highlightId = null
                 unplaced={isUnplaced(station)}
                 selectedId={selectedId}
                 highlightId={highlightId}
+                matchIds={matchIds}
                 areaHref={stationHref}
                 onActivate={(id) => {
                   if (ghostOf === undefined) onSelect(id);

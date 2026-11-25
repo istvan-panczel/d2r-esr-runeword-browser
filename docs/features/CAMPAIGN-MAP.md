@@ -189,7 +189,13 @@ Plain game-file facts that need no label (the monster table, the waypoint chip) 
   case-insensitive substring over `normaliseItemName` of the area name, official name, quest item name, boss, quest
   and map zone; ranked exact, prefix, word prefix, substring, then by kind (area name first), then map order; one hit per
   area (its best text) and one per twin family, 12 at most. `/` anywhere focuses it. Picking a hit switches to the area's home tab, selects it,
-  scrolls it into view and pulses it for 1.4 s (`highlightId`).
+  scrolls it into view and pulses it for 1.4 s (`highlightId`), and empties the box.
+- **Search matches on the map**: while the search box has text (the page keeps the query), every station of the drawn
+  tab that the text matches gets a match ring (`matchIds`, from `searchMatchIds`: the same matcher as the result list,
+  without its cap of 12, so the list's hits are always ringed). The ring is solid in the theme's primary colour with a
+  faint fill, wider than the amber selection ring (a selected match shows both) and unlike the dashed focus ring; the
+  legend shows "Matches the search" meanwhile. Ghosts get no ring; the list view and the cards have no match mark.
+  Emptying the box (or picking a hit) removes the rings.
 - **Arriving with `?area=`** (a link from another page such as the Ascendancies orb table, or a shared link) does the
   same once per mount: `highlightId` starts as the URL's area, so the map scrolls to it and pulses; below `lg` the
   detail panel is scrolled to instead.
@@ -259,7 +265,7 @@ What the page relies on:
   included. An area's `section` is its home (where it is drawn): act areas `act1`…`act5`, tiered and unique maps `maps`,
   the uber levels `portals`. `special` lists every ESR special area by reference wherever it is drawn; `portals` lists
   the Cow Level, uber levels, Hidden Vault… Both have `layout: null`.
-- `CampaignMapCanvas` props: `map`, `section` (with a layout), `selectedId`, `highlightId`, `areaHref`, `onSelect`,
+- `CampaignMapCanvas` props: `map`, `section` (with a layout), `selectedId`, `highlightId`, `matchIds`, `areaHref`, `onSelect`,
   `onJump`. Every station dot carries `data-area-id`; stations are focusable links. The canvas draws the Unplaced strip.
 - Edges: `border` (curated outdoor borders), `passage` (levels.txt Vis, kept when both rows list each other), `portal`
   (red and quest portals), `cube` (cube recipe portals), `act` (act travel); `oneWay`, `via`, `source`, `verify`.
