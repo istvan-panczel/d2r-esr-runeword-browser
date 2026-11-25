@@ -43,24 +43,27 @@ export function HtmUniqueItemCard({
               <p className="text-sm text-muted-foreground">
                 {item.baseItem}
                 {item.baseItemCode ? ` (${item.baseItemCode})` : ''}
-                {tier !== undefined && <TierBadge tier={tier} className="ml-1.5 align-middle" />}
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-            {onToggleFavorite && (
-              <FavoriteButton
-                isFavorite={isFavorite}
-                count={favoriteCount}
-                pending={favoritePending}
-                label={item.name}
-                onToggle={() => {
-                  onToggleFavorite(item);
-                }}
-              />
-            )}
-            <Badge variant="secondary">{item.category}</Badge>
-            <Badge variant="outline">Lvl {item.reqLevel}</Badge>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <div className="flex flex-wrap items-center justify-end gap-1">
+              {onToggleFavorite && (
+                <FavoriteButton
+                  isFavorite={isFavorite}
+                  count={favoriteCount}
+                  pending={favoritePending}
+                  label={item.name}
+                  onToggle={() => {
+                    onToggleFavorite(item);
+                  }}
+                />
+              )}
+              <Badge variant="secondary">{item.category}</Badge>
+              <Badge variant="outline">Lvl {item.reqLevel}</Badge>
+            </div>
+            {/* The base tier on its own row under the badges: after the base name it wrapped onto a new line */}
+            {tier !== undefined && <TierBadge tier={tier} />}
           </div>
         </div>
         {item.isAncientCoupon && <p className="text-xs text-purple-600 dark:text-purple-400 font-medium">Ancient Coupon Unique</p>}

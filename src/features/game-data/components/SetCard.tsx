@@ -56,11 +56,14 @@ function SetItemRow({
       <div className="min-w-0 space-y-1">
         <div className="flex items-start gap-2.5">
           <ItemIcon item={{ kind: 'set', name: item.name, code: item.code }} size={36} className="rounded-md bg-muted/50" />
-          <div className="min-w-0">
-            <p className={cn('font-medium', SET_NAME)}>{item.name}</p>
+          <div className="min-w-0 flex-1">
+            {/* The base tier at the right end of the name row: after the base name it wrapped onto a new line */}
+            <div className="flex items-start justify-between gap-2">
+              <p className={cn('min-w-0 font-medium', SET_NAME)}>{item.name}</p>
+              {tier !== undefined && <TierBadge tier={tier} className="shrink-0 px-1.5 py-0 text-[0.7rem]" />}
+            </div>
             <p className="text-xs text-muted-foreground">
               {item.baseName}
-              {tier !== undefined && <TierBadge tier={tier} className="ml-1 px-1.5 py-0 align-middle text-[0.7rem]" />}
               {item.category !== '' && item.category !== item.baseName && ` · ${item.category}`}
               {/* setitems.txt `lvl`, worded like the unique card's item level */}
               {' · '}Item level {item.level} · Req Lvl {item.reqLevel}

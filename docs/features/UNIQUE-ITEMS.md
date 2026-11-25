@@ -131,7 +131,7 @@ replaced the exclude-only "Include Coupon Items" checkbox. The logic is in `util
 ### Base Tier
 
 Checkbox row `Base tier: Normal | Exceptional | Elite` (`components/TierFilter.tsx`, the Bases page tier
-filter), and a tier badge next to the base name on every card (`TierBadge` from game-data, the Bases / Best Base badge).
+filter), and a tier badge on every card, on its own right-aligned row under the category and level badges (it wrapped when it sat after the base name) (`TierBadge` from game-data, the Bases / Best Base badge).
 
 - The tier comes from the game-data `tiers` bundle (`useBaseTiers()`, see GAME-DATA.md → Tiers), looked up by
   `baseItemCode` (lowercased; `utils/tierFilter.ts`: `uniqueBaseTier`, `matchesTiers`). bases.json is not enough:

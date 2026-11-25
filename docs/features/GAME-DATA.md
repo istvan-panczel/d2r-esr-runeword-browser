@@ -2147,7 +2147,7 @@ tier badges are a bonus: missing while their bundle loads or when it fails). Ite
   highest otherwise; `setTierRange` in `utils/sets.ts` skips rings and amulets, no badge when no item has a tier), "Req Lvl
   a–b", an "Official page" link (docs/sets.htm at the class anchor, the page top for classless sets) and a Copy Link
   of `?name=<set>`. The 12 hireling sets also get a Normal / Nightmare / Hell badge from their id suffix (`-N`, `-NM`,
-  `-H`; `setDifficulty`), which the search reads too. Items as rows: name, "base [tier badge] · category · Item level N · Req Lvl N" (muted, the unique card's "Item level" wording; the Bases page badge via `TierBadge`; none for rings and amulets), own lines (blue), the source line,
+  `-H`; `setDifficulty`), which the search reads too. Items as rows: name with the tier badge at the right end of the name row, then "base · category · Item level N · Req Lvl N" (muted, the unique card's "Item level" wording; the Bases page badge via `TierBadge`; none for rings and amulets), own lines (blue), the source line,
   and the per-item partial bonuses under green "2 items" pills (a second column from `sm`). Set-wide amber boxes "2
   items" … and "Full set" sit right of the items from `lg`, below them on narrow screens.
 - Highlighted items (amber background and left bar): the items matching the search on their own, or the item named by
