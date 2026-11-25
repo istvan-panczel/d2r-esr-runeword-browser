@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { getRelevantCategories, getItemCategory, getCategoryLabel, wrappableCategoryLabel } from './itemCategoryMapping';
+import {
+  categoryGroupLabel,
+  getRelevantCategories,
+  getItemCategory,
+  getCategoryLabel,
+  wrappableCategoryLabel,
+} from './itemCategoryMapping';
 
 describe('getRelevantCategories', () => {
   describe('single item type', () => {
@@ -186,10 +192,32 @@ describe('getCategoryLabel', () => {
   });
 });
 
+describe('categoryGroupLabel', () => {
+  it('names a single column by its label', () => {
+    expect(categoryGroupLabel(['weaponsGloves'])).toBe('Weapons/Gloves');
+  });
+
+  it('joins two columns in column order', () => {
+    expect(categoryGroupLabel(['armorShieldsBelts', 'helmsBoots'])).toBe(
+      'Helms/Boots/Staves/Wands/Orbs/Jewelry/Charms/Shields/Body Armor/Belts'
+    );
+    expect(categoryGroupLabel(['weaponsGloves', 'armorShieldsBelts'])).toBe('Weapons/Gloves/Shields/Body Armor/Belts');
+  });
+
+  it('calls all three columns "All items"', () => {
+    expect(categoryGroupLabel(['weaponsGloves', 'helmsBoots', 'armorShieldsBelts'])).toBe('All items');
+  });
+});
+
 describe('wrappableCategoryLabel', () => {
   it('puts spaces around every slash so the long 3.3 label can wrap', () => {
-    expect(wrappableCategoryLabel('helmsBoots')).toBe('Helms / Boots / Staves / Wands / Orbs / Jewelry / Charms');
-    expect(wrappableCategoryLabel('armorShieldsBelts')).toBe('Shields / Body Armor / Belts');
-    expect(wrappableCategoryLabel('weaponsGloves')).toBe('Weapons / Gloves');
+    expect(wrappableCategoryLabel(['helmsBoots'])).toBe('Helms / Boots / Staves / Wands / Orbs / Jewelry / Charms');
+    expect(wrappableCategoryLabel(['armorShieldsBelts'])).toBe('Shields / Body Armor / Belts');
+    expect(wrappableCategoryLabel(['weaponsGloves'])).toBe('Weapons / Gloves');
+    expect(wrappableCategoryLabel(['weaponsGloves', 'armorShieldsBelts'])).toBe('Weapons / Gloves / Shields / Body Armor / Belts');
+  });
+
+  it('keeps "All items" as it is', () => {
+    expect(wrappableCategoryLabel(['weaponsGloves', 'helmsBoots', 'armorShieldsBelts'])).toBe('All items');
   });
 });

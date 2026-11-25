@@ -64,11 +64,20 @@ Each socketable displays:
 - Category badge (Gem, ESR, LoD, Kanji, Crystal)
 - Required level
 - Bonuses for each gems.htm column, labelled with the short `CATEGORY_LABELS` (`core/utils/itemCategoryMapping.ts`,
-  shared with the rune and gem tooltips; the card shows them with spaces around each "/", `wrappableCategoryLabel`, so the
-  long label wraps). ESR 3.3 headers in brackets:
+  shared with the rune and gem tooltips; the card and the tooltips show them with spaces around each "/",
+  `wrappableCategoryLabel`, so the long label wraps). ESR 3.3 headers in brackets:
   - Weapons/Gloves ("Weapon (except Orb, Staff, Wand) / Gloves / Missile / Mythical Arcane Staff")
   - Helms/Boots/Staves/Wands/Orbs/Jewelry/Charms ("Helm / Boots / Staff / Wand / Orb / Amulet / Ring / Charm")
   - Shields/Body Armor/Belts ("Any Shield / Body Armor / Belt")
+
+  Equal columns are shown once (`groupEqualColumns` in `core/utils/columnAffixes.ts`, also used by `RuneTooltip` and
+  `GemTooltip`): columns with exactly the same lines in the same order form one block, labelled "All items" when all
+  three are equal (Shi Rune: "+5 to Mana after each Kill" once) or with the two column labels joined
+  ("Helms / … / Charms / Shields / Body Armor / Belts", `categoryGroupLabel`); the third column stays its own block.
+  A block sits at the place of its first column; empty columns are left out. ESR 3.3.04: 30 socketables show one
+  block (17 ESR, 9 LoD, 4 Kanji runes), 87 show two (every crystal, 21 ESR, 20 LoD and 10 Kanji runes; 84 of them
+  merge the helm and armor columns, 3 the weapon and armor columns), the 48 gems and 12 runes keep three.
+
 - Source line (see below)
 
 ### Source Line
