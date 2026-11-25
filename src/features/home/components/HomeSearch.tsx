@@ -6,8 +6,9 @@ import { HomeSearchResults, SearchRunewordsRow } from './HomeSearchRows';
 
 /**
  * One input over every name list: runewords, gemwords, uniques and mythicals (Dexie, once the startup sync is done) and
- * bases, sets, skills, specialization perks, modifiers, materials, areas and cube recipe families (static bundles, fetched on the first keystroke). Picking
- * a result opens its page focused on it; Enter on the first row (selected by default) runs the runewords free-text search.
+ * bases, sets, skills, specialization perks, modifiers, materials, areas, cube recipe families, guide notes and Help questions
+ * (static bundles, fetched on the first keystroke). Picking a result opens its page focused on it; Enter on the first row
+ * (selected by default) runs the runewords free-text search.
  */
 export function HomeSearch() {
   const navigate = useNavigate();

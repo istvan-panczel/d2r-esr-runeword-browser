@@ -3,7 +3,17 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/core/db';
 import { loadGameDataFile } from '@/features/game-data/engine/browser/loadGameData';
 import type { ModifierRefsData } from '@/features/modifiers/utils/modifierRefs';
-import { areaSearchNames, perkSearchNames, skillSearchNames, type HomeSearchSources } from '../utils/homeSearch';
+import type { HelpTabView } from '@/features/help/engine/helpEntries';
+import { HELP_TABS, type HelpTab } from '@/features/help/engine/helpTabs';
+import { loadGuide } from '@/features/guide/engine/browser/loadGuide';
+import {
+  areaSearchNames,
+  guideSearchNames,
+  helpSearchNames,
+  perkSearchNames,
+  skillSearchNames,
+  type HomeSearchSources,
+} from '../utils/homeSearch';
 
 type ItemSources = Required<Pick<HomeSearchSources, 'runewords' | 'gemwords' | 'uniques' | 'mythicals'>>;
 
@@ -29,8 +39,11 @@ export function useItemNames(enabled: boolean): ItemSources | undefined {
   }, [enabled]);
 }
 
-/** The static bundles the search reads, fetched in parallel on the first keystroke (`modifiers`: modifierRefs.json) */
-const NAMES_BUNDLES = ['bases', 'sets', 'skilldetails', 'specializations', 'modifiers', 'materials', 'areas'] as const;
+/**
+ * The static bundles the search reads, fetched in parallel on the first keystroke (`modifiers`: modifierRefs.json;
+ * `guide`: the guide page's guide.json; `help`: the Help page's own content chunk)
+ */
+const NAMES_BUNDLES = ['bases', 'sets', 'skilldetails', 'specializations', 'modifiers', 'materials', 'areas', 'guide', 'help'] as const;
 type NamesBundle = (typeof NAMES_BUNDLES)[number];
 
 /** The search names each static bundle contributes (materials.json also carries the cube family labels and ids) */
@@ -69,6 +82,24 @@ const NAME_LOADERS: Record<NamesBundle, () => Promise<HomeSearchSources>> = {
     const bundle = await loadGameDataFile('areas');
     return { areas: areaSearchNames(bundle.areas) };
   },
+  guide: async () => {
+    const { bundle } = await loadGuide();
+    return { guide: guideSearchNames(bundle.notes) };
+  },
+  // The hand-written tabs and the Mechanics questions; the Skill text tab is generated from skill bundles (titles are skill names)
+  help: async () => {
+    const [{ HELP_CONTENT }, { MECHANICS_QUESTIONS }, { contentTabView, mechanicsTabView }] = await Promise.all([
+      import('@/features/help/content'),
+      import('@/features/help/mechanicsContent'),
+      import('@/features/help/engine/helpEntries'),
+    ]);
+    const views = HELP_TABS.flatMap((tab): (readonly [HelpTab, HelpTabView])[] => {
+      if (tab.kind === 'content') return [[tab.id, contentTabView(HELP_CONTENT[tab.id])] as const];
+      if (tab.kind === 'mechanics') return [[tab.id, mechanicsTabView(MECHANICS_QUESTIONS)] as const];
+      return [];
+    });
+    return { help: helpSearchNames(views) };
+  },
 };
 
 export interface BundleNamesState {
@@ -81,7 +112,8 @@ export interface BundleNamesState {
 type Settled = Partial<Record<NamesBundle, HomeSearchSources | 'error'>>;
 
 /**
- * Names from the static game-data bundles (bases, sets, skills, specialization perks, modifier kinds, materials and cube families, areas), each fetched once
+ * Names from the static game-data bundles (bases, sets, skills, specialization perks, modifier kinds, materials and cube families, areas),
+ * the guide note titles and the Help question titles, each fetched once
  * `enabled` (on the first keystroke). A bundle that fails to load is logged and left out; the others still search.
  */
 export function useBundleNames(enabled: boolean): BundleNamesState {

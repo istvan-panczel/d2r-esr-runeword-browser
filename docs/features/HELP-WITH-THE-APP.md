@@ -42,6 +42,10 @@ PageShell "Help with the app"                       meta: what it is, Discord
   because a ninth text entry does not fit the header (see [NAVIGATION.md](../technical/NAVIGATION.md#header-components)); the
   GitHub icon gave it its place and moved into the ESR links menu there. The hamburger sheet, the home section cards
   and the global search list it like any plain link. In the sitemap.
+- **Global search**: the home search and the search dialog have a Help group over the card titles of the hand-written
+  tabs and Mechanics (`helpSearchNames` in `src/features/home/utils/homeSearch.ts`, the content imported on demand);
+  a row opens `/help?tab=<tab>#<id>`. The generated Skill text cards and hidden lines are not in it (their titles are
+  skill names, which the Skills group already lists).
 
 ## Data
 

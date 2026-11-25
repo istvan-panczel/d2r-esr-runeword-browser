@@ -81,7 +81,9 @@ export function HomeSearchResults({ search, onSelect, hasOtherResults = false, r
       {groups.length === 0 && !hasOtherResults && !itemsPending && !bundlesPending && (
         <p className={NOTE_CLASS}>No names match; Enter searches the runeword bonuses too.</p>
       )}
-      {bundlesPending && <p className={NOTE_CLASS}>Loading bases, sets, skills, perks, modifiers, materials and areas…</p>}
+      {bundlesPending && (
+        <p className={NOTE_CLASS}>Loading bases, sets, skills, perks, modifiers, materials, areas, guide notes and help…</p>
+      )}
     </>
   );
 }

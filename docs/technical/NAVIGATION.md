@@ -105,16 +105,20 @@ of the bundles, unrelated to these URLs.
    manifest (`useManifest`) and "Docs data: ESR … (site updated …)" from Dexie metadata (`esrVersion`,
    `docsLastModified`, via `useDocsDataLine`), each left out until it is known.
 2. **Search** (`HomeSearch`): one cmdk input with an inline results list grouped Runewords / Gemwords / Uniques /
-   Mythicals / Sets / Set items / Bases / Skills / Perks / Modifiers / Materials / Areas / Cube recipes, max 6 each (`searchHome` /
+   Mythicals / Sets / Set items / Bases / Skills / Perks / Modifiers / Materials / Areas / Cube recipes / Guide / Help, max 6 each (`searchHome` /
    `rankNames` in `utils/homeSearch.ts`: case-insensitive substring over `normaliseItemName`, ranked exact, prefix, word
    prefix, substring, then alphabetical; duplicates collapse). Nothing loads before the first keystroke; then the Dexie
    name indexes (only once the startup sync has initialized; before that the list says "Runeword and unique data is
    still loading…") and, via `loadGameDataFile` (`useBundleNames`, each file settles on its own), `bases.json`,
    `sets.json`, `skilldetails.json` (skill names, class and item skills; same-named variants get the Skills page's
    suffix, "Amplify Damage (Aura)"), `specializations.json` (perk titles), `materials.json` (item names, plus its `families` labels for Cube recipes, so
-   `cube.json` is not fetched) and `areas.json`. A result opens its page focused on it (`homeResultHref`):
+   `cube.json` is not fetched) and `areas.json`, plus the guide page's `guide.json` (`loadGuide`, note titles) and the Help
+   page's own content chunk (`src/features/help/content.ts` and `mechanicsContent.ts`, imported on demand: the card titles
+   of the hand-written tabs and of Mechanics; the generated Skill text tab and hidden-lines list are left out, their
+   titles are skill names and they need the skill bundles). A result opens its page focused on it (`homeResultHref`):
    `?name=<exact name>` on the item list pages, Sets and Materials; Skills `/skills?skill=<id>` (the page picks the class
-   and tab); Perks `/specializations?tree=<tree slug>&perk=<perk slug>`; Cube `/cube-recipes?family=<id>`; Areas open the Campaign Map on the area (`/campaign-map?area=<levels.txt Id>`, its
+   and tab); Perks `/specializations?tree=<tree slug>&perk=<perk slug>`; Guide
+   `/guide/<slug>`; Help `/help?tab=<tab>#<card id>` (the Help page scrolls to the card of the hash); Cube `/cube-recipes?family=<id>`; Areas open the Campaign Map on the area (`/campaign-map?area=<levels.txt Id>`, its
    panel links the Area Levels page row); Bases have no exact-name focus, so `?search="<name>"`. The
    first row, selected by default, is "Search runewords for “…”", so Enter without picking a result goes to
    `/runewords?search=<query>`. The data and the rows (`useHomeSearch`, `HomeSearchRows`) are shared with the

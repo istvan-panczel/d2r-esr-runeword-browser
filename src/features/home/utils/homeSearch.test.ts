@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   areaSearchNames,
+  guideSearchNames,
+  helpSearchNames,
   homeResultHref,
   perkSearchNames,
   rankNames,
@@ -145,6 +147,40 @@ describe('perkSearchNames', () => {
     const groups = searchHome("looter's", { perks: names, skills: [{ name: "Looter's Bane", id: 'x' }] });
     expect(groups.map((g) => g.label)).toEqual(['Skills', 'Perks']);
     expect(groups[1]?.results).toEqual([{ name: 'Looter’s Rush', href: '/specializations?tree=archaeologist&perk=looters-rush' }]);
+  });
+});
+
+describe('guide and help names', () => {
+  it('lists guide note titles under Guide, opening the note', () => {
+    const names = guideSearchNames([
+      { slug: 'specializations', title: 'Specializations' },
+      { slug: 'terror-zones', title: 'Terror Zones' },
+    ]);
+    const groups = searchHome('terror', { guide: names, areas: ['Terror Keep'] });
+    expect(groups.map((g) => g.label)).toEqual(['Areas', 'Guide']);
+    expect(groups[1]?.results).toEqual([{ name: 'Terror Zones', href: '/guide/terror-zones' }]);
+  });
+
+  it('lists Help card titles under Help, last, opening the tab with the card as the hash', () => {
+    const entry = (id: string, title: string) => ({ id, title, status: 'open' as const, fields: [], details: [], searchText: '' });
+    const names = helpSearchNames([
+      [
+        'skills',
+        {
+          intro: [],
+          groups: [{ title: 'G', intro: [], entries: [entry('own-class-cap', 'Item skill of your own class: capped at +3?')] }],
+        },
+      ],
+      ['mechanics', { intro: [], groups: [{ title: 'Q', intro: [], entries: [entry('mechanics-4', 'Crushing Blow on bosses')] }] }],
+    ]);
+    expect(names).toEqual([
+      { name: 'Item skill of your own class: capped at +3?', id: 'skills#own-class-cap' },
+      { name: 'Crushing Blow on bosses', id: 'mechanics#mechanics-4' },
+    ]);
+    const groups = searchHome('class', { help: names, guide: [{ name: 'Classes', id: 'classes' }] });
+    expect(groups.map((g) => g.category)).toEqual(['guide', 'help']);
+    expect(groups[1]?.results).toEqual([{ name: 'Item skill of your own class: capped at +3?', href: '/help#own-class-cap' }]);
+    expect(homeResultHref('help', { name: 'x', id: 'mechanics#mechanics-4' })).toBe('/help?tab=mechanics#mechanics-4');
   });
 });
 

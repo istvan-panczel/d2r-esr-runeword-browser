@@ -10,6 +10,9 @@ import { SPECIALIZATIONS_PATH, SPECIALIZATIONS_URL_PARAMS } from '@/features/gam
 import { disambiguation, duplicateNames, SKILLS_ROUTE, SKILLS_URL_PARAMS } from '@/features/skills/utils/skills';
 import { campaignMapAreaPath } from '@/features/campaign-map/utils/urlState';
 import { MODIFIERS_ROUTE, MODIFIERS_URL_PARAMS } from '@/features/modifiers/utils/modifierRoutes';
+import type { GuideNote } from '@/features/guide/engine/schema';
+import type { HelpTabView } from '@/features/help/engine/helpEntries';
+import { helpTabUrl, readHelpTab, type HelpTab } from '@/features/help/engine/helpTabs';
 
 const SETS_PAGE = '/sets';
 
@@ -26,7 +29,9 @@ export type HomeSearchCategory =
   | 'modifiers'
   | 'materials'
   | 'areas'
-  | 'cube';
+  | 'cube'
+  | 'guide'
+  | 'help';
 
 export interface HomeSearchCategoryInfo {
   readonly key: HomeSearchCategory;
@@ -48,6 +53,8 @@ export const HOME_SEARCH_CATEGORIES: readonly HomeSearchCategoryInfo[] = [
   { key: 'materials', label: 'Materials' },
   { key: 'areas', label: 'Areas' },
   { key: 'cube', label: 'Cube recipes' },
+  { key: 'guide', label: 'Guide' },
+  { key: 'help', label: 'Help' },
 ];
 
 /** Results shown per group. */
@@ -125,7 +132,10 @@ export function searchHome(query: string, sources: HomeSearchSources, limit = HO
   });
 }
 
-const NAME_FOCUS_PATHS: Record<Exclude<HomeSearchCategory, 'bases' | 'skills' | 'perks' | 'modifiers' | 'areas' | 'cube'>, string> = {
+const NAME_FOCUS_PATHS: Record<
+  Exclude<HomeSearchCategory, 'bases' | 'skills' | 'perks' | 'modifiers' | 'areas' | 'cube' | 'guide' | 'help'>,
+  string
+> = {
   runewords: NAME_FOCUS_PAGES.rw,
   gemwords: NAME_FOCUS_PAGES.gw,
   uniques: NAME_FOCUS_PAGES.unique,
@@ -139,7 +149,8 @@ const NAME_FOCUS_PATHS: Record<Exclude<HomeSearchCategory, 'bases' | 'skills' | 
 /**
  * Page link of a picked result. The list pages and Materials focus the exact name (`?name=`); Skills focuses the skill id
  * (`?skill=`, the page picks its class and tab), a perk its tree and perk slugs (`/specializations?tree=&perk=`, id
- * `<tree>/<perk>`), Modifiers a modifier kind (`?kind=`) and the Cube page a family id (`?family=`), falling back to the name
+ * `<tree>/<perk>`), a guide note its own page (`/guide/<slug>`), a Help question its tab and card (`/help?tab=<tab>#<id>`,
+ * id `<tab>#<entry id>`), Modifiers a modifier kind (`?kind=`) and the Cube page a family id (`?family=`), falling back to the name
  * when the entry carries no id. An area with its levels.txt id opens the Campaign Map on it (`/campaign-map?area=<id>`,
  * whose detail panel links the Areas page row); without an id it falls back to the Areas page. Bases (and id-less
  * areas) have no exact-name focus, so they get a quoted phrase search (`?search=`, the same link the guide's `base:`
@@ -161,6 +172,13 @@ export function homeResultHref(category: HomeSearchCategory, entry: HomeSearchNa
       const [tree = '', perk = ''] = id.split('/');
       const params = new URLSearchParams({ [SPECIALIZATIONS_URL_PARAMS.TREE]: tree, [SPECIALIZATIONS_URL_PARAMS.PERK]: perk });
       return `${SPECIALIZATIONS_PATH}?${params.toString()}`;
+    }
+    case 'guide':
+      return `/guide/${encodeURIComponent(id)}`;
+    case 'help': {
+      const at = id.indexOf('#');
+      const tab = readHelpTab(at === -1 ? id : id.slice(0, at));
+      return at === -1 ? helpTabUrl(tab) : `${helpTabUrl(tab)}#${encodeURIComponent(id.slice(at + 1))}`;
     }
     case 'modifiers':
       return `/${MODIFIERS_ROUTE}?${MODIFIERS_URL_PARAMS.KIND}=${encodeURIComponent(id)}`;
@@ -188,6 +206,21 @@ type PerkTree = Pick<SpecializationTree, 'slug'> & { readonly perks: readonly Pi
 /** Perk search names: each perk's title with `<tree slug>/<perk slug>` (its `/specializations?tree=&perk=` link) */
 export function perkSearchNames(trees: readonly PerkTree[]): HomeSearchName[] {
   return trees.flatMap((tree) => tree.perks.map((perk) => ({ name: perk.title, id: `${tree.slug}/${perk.slug}` })));
+}
+
+/** Guide search names: the note titles with their slugs */
+export function guideSearchNames(notes: readonly Pick<GuideNote, 'slug' | 'title'>[]): HomeSearchName[] {
+  return notes.map((note) => ({ name: note.title, id: note.slug }));
+}
+
+/**
+ * Help search names: the title of every card on the given Help with the app tabs, with `<tab>#<entry id>` (the page
+ * scrolls to the card of the `#` hash).
+ */
+export function helpSearchNames(tabs: readonly (readonly [HelpTab, HelpTabView])[]): HomeSearchName[] {
+  return tabs.flatMap(([tab, view]) =>
+    view.groups.flatMap((group) => group.entries.map((entry) => ({ name: entry.title, id: `${tab}#${entry.id}` })))
+  );
 }
 
 const ACT_NUMERALS = ['I', 'II', 'III', 'IV', 'V'];
