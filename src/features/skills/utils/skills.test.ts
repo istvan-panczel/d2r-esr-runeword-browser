@@ -18,6 +18,7 @@ import {
   randomGrantsOf,
   randomGrantText,
   prerequisiteChain,
+  prerequisiteLinks,
   readSkillsState,
   searchSkills,
   selectionMarks,
@@ -177,6 +178,22 @@ describe('search and tree relations', () => {
     expect([...prerequisiteChain(view, 'Meteor')]).toEqual(['Fire Ball', 'Fire Bolt']);
     expect(dependents(view, 'Fire Bolt').map((skill) => skill.id)).toEqual(['Fire Ball']);
     expect(dependents(view, 'Rift Shot')).toEqual([]);
+  });
+
+  it('draws a line from each prerequisite cell centre to the skill that needs it, within the tab', () => {
+    const [fire, lightning] = view.classes[0]?.tabs ?? [];
+    expect(fire && prerequisiteLinks(fire)).toEqual([
+      { key: 'Fire Bolt>Fire Ball', x1: 2.5, y1: 0.5, x2: 2.5, y2: 1.5 },
+      { key: 'Fire Ball>Meteor', x1: 2.5, y1: 1.5, x2: 2.5, y2: 3.5 },
+    ]);
+    expect(lightning && prerequisiteLinks(lightning)).toEqual([]);
+    // a prerequisite in another tab gets no line
+    const cross = {
+      page: 2,
+      name: 'Lightning',
+      cells: [{ detail: detail('Nova', 'sor', 2, { reqSkills: ['Fire Bolt'] }), row: 2, col: 1 }],
+    };
+    expect(prerequisiteLinks(cross)).toEqual([]);
   });
 
   it('marks the selected skill, its prerequisite chain and its direct dependents', () => {

@@ -231,6 +231,31 @@ export function prerequisiteChain(view: SkillsView, id: string): Set<string> {
   return chain;
 }
 
+/** A prerequisite line of a skill tab, in grid cell units (cell (col, row) spans col-1..col × row-1..row) */
+export interface SkillTreeLink {
+  /** `<required skill id>><skill id>` */
+  readonly key: string;
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+}
+
+/**
+ * The tab's prerequisite lines: from the centre of each required skill's cell to the centre of the skill that needs
+ * it. A prerequisite outside the tab gets no line (none in ESR 3.3: every prerequisite is in its skill's own tab).
+ */
+export function prerequisiteLinks(tab: SkillTabView): SkillTreeLink[] {
+  const cellOf = new Map(tab.cells.map((cell) => [cell.detail.id, cell]));
+  return tab.cells.flatMap((cell) =>
+    (cell.detail.reqSkills ?? []).flatMap((req) => {
+      const from = cellOf.get(req);
+      if (from === undefined) return [];
+      return [{ key: `${req}>${cell.detail.id}`, x1: from.col - 0.5, y1: from.row - 0.5, x2: cell.col - 0.5, y2: cell.row - 0.5 }];
+    })
+  );
+}
+
 /** The skills whose prerequisites include this one (directly) */
 export function dependents(view: SkillsView, id: string): SkillDetail[] {
   const cls = view.byId.get(id)?.cls ?? null;

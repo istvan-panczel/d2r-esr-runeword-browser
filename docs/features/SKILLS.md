@@ -784,6 +784,17 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   (`@3xl/skillcard`, `@6xl/skillcard`); Values puts the synergies beside "At level" from 56rem (`@4xl/skillcard`);
   About puts the game-file facts beside the skill's facts from 48rem, the notes, mercenaries and masteries below
   across both.
+- **Prerequisite lines** (`SkillTreeTab`, owner 2026-11-25, from the in-game wiki overlay gap analysis): a thin line
+  from each prerequisite (`reqSkills`) to every skill that needs it, behind the tiles, on `/skills`, the builds pages
+  and My Character (they share `SkillTreeTab`). One SVG per tab grid, positioned from the grid alone, nothing
+  measured: the rows are `minmax(5.5rem, 1fr)` (all as tall as the tallest tile; they were `auto` before) and the
+  columns `1fr`, with a 0.25rem column gap and a 0.75rem row gap (0.25rem before: the line between two tiles of a
+  column needs room). The SVG reaches half a gap past each grid edge, so each cell plus its gap is exactly 1 × 1 of
+  the `0 0 3 6` viewBox (`preserveAspectRatio="none"`, `vector-effect: non-scaling-stroke`, 1.5 px), and a line runs
+  from cell centre to cell centre (`prerequisiteLinks`). Each tile sits on an opaque `bg-card` backing (the marks'
+  colours are translucent), so a line shows in the gaps and the empty cells only. Colour `stroke-muted-foreground/50`
+  (light and dark), `pointer-events: none`, `aria-hidden` (Requires / Unlocks are in the card). A prerequisite in
+  another tab would get no line (none in ESR 3.3: all 173 prerequisites are in their skill's own tab).
 - **Selection**: the selected tile is ringed; its prerequisites (transitively) are amber, the skills it unlocks
   directly sky blue.
 - **Detail card** (`components/SkillDetailCard.tsx`): a header (48 px icon, name with a muted "(internal name)" when
@@ -1124,10 +1135,10 @@ src/features/game-data/engine/skillCalc/             calculator: parse.ts, evalu
 src/features/game-data/build/skillIcons.ts           sheet listing, icon keys, cel crop
 scripts/generate-skill-icons.ts                      CLI: crop + WebP + --check
 src/features/skills/
-  screens/SkillsScreen.tsx         loads skills + skilldetails, URL state, search, item skills
+  screens/SkillsScreen.tsx         loads skills + skilldetails, URL state, synergy plan, search, item skills
   components/SkillTreesLayout.tsx  the two-column layout: content-sized trees (or what replaces them) + sticky detail column taking the rest
   components/SkillClassTrees.tsx   one class: tab pills (below lg) + the three SkillTreeTab cards (side by side from lg)
-  components/SkillTreeTab.tsx      one tab grid (optional point count in the title)
+  components/SkillTreeTab.tsx      one tab grid with the prerequisite lines behind the tiles (optional point count in the title)
   components/SkillTile.tsx         one tile (optional corner badge, dimmed state)
   components/SkillDetailCard.tsx   the card: header, combo bonuses, Values / Items / About tabs, pinned level bar (optional slot after the header, optional `levels` config, optional `comboPoints`)
   components/InfoMark.tsx          a small label whose explanation opens in a popover (hidden badge, internal name, by the formula)
@@ -1153,8 +1164,8 @@ src/features/skills/
   components/SkillFacts.tsx        the About tab's "From the game files" list, the Items tab's proc target line
   utils/skillFacts.ts              the fixed facts as label / value rows, the peek's facts line, mana at a level
   utils/skillPeekValues.ts         the peek's headline values (facts fallback), mana and sentence
-  utils/skills.ts                  view model, URL state, search, selection marks, grant texts, item links
-  utils/skillLevels.ts             calculator state: lvl / clvl / syn params, synergy points, table levels and labels,
+  utils/skills.ts                  view model, URL state, search, selection marks, prerequisite lines, grant texts, item links
+  utils/skillLevels.ts             calculator state: lvl / clvl / syn params, synergy points and plan, table levels and labels,
                                    synergy texts, grant headline values, builds level (points + gear)
   utils/skillRefs.ts               item line templates → skill references, ambiguity rules, peek texts / level / URL
   utils/skillRefData.ts            the reference type and its data-skill-ref attribute form (no imports)
