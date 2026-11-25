@@ -18,6 +18,7 @@ import {
   randomGrantsOf,
   randomGrantText,
   prerequisiteChain,
+  prerequisiteLinks,
   readSkillsState,
   searchSkills,
   selectionMarks,
@@ -78,7 +79,7 @@ const details: SkillDetailsBundle = {
     detail('Meteor', 'sor', 1, { reqSkills: ['Fire Ball'] }),
     detail('Teleport', 'sor', 2),
     detail('Rift Shot', null, null),
-    detail('Fire Surge', null, null),
+    detail('Fire Surge', null, null, { infoPage: { heading: 'Fire/Cold Surge', text: ['A small spell.'] } }),
     detail('Kick', null, null, { origin: 'basic' }),
     detail('Conduit Hireling', null, null, { name: 'Conduit', origin: 'mercenary', variantOf: 'Conduit' }),
   ],
@@ -88,6 +89,8 @@ const details: SkillDetailsBundle = {
     { item: 1, how: 'skill', level: 3, cls: 'war' },
   ],
   powers: [{ id: 'Fire Bolt Enhancement', sources: [{ item: 0, text: [['Fire Bolt splits']] }] }],
+  // the page's order; an id without a skill (stale cache) or without infoPage is left out
+  infoPageOrder: ['Fire Surge', 'Gone', 'Rift Shot'],
 };
 
 const view = buildSkillsView(trees, details);
@@ -102,6 +105,7 @@ describe('buildSkillsView', () => {
     expect(view.itemSkills.map((skill) => skill.id)).toEqual(['Fire Surge', 'Rift Shot']);
     expect(view.basicSkills.map((skill) => skill.id)).toEqual(['Kick']);
     expect(view.mercenarySkills.map((skill) => skill.id)).toEqual(['Conduit Hireling']);
+    expect(view.infoPageSkills.map((skill) => skill.id)).toEqual(['Fire Surge']);
     expect(view.powers.get('Fire Bolt Enhancement')?.sources[0]?.item).toBe(0);
   });
 
@@ -177,6 +181,22 @@ describe('search and tree relations', () => {
     expect([...prerequisiteChain(view, 'Meteor')]).toEqual(['Fire Ball', 'Fire Bolt']);
     expect(dependents(view, 'Fire Bolt').map((skill) => skill.id)).toEqual(['Fire Ball']);
     expect(dependents(view, 'Rift Shot')).toEqual([]);
+  });
+
+  it('draws a line from each prerequisite cell centre to the skill that needs it, within the tab', () => {
+    const [fire, lightning] = view.classes[0]?.tabs ?? [];
+    expect(fire && prerequisiteLinks(fire)).toEqual([
+      { key: 'Fire Bolt>Fire Ball', x1: 2.5, y1: 0.5, x2: 2.5, y2: 1.5 },
+      { key: 'Fire Ball>Meteor', x1: 2.5, y1: 1.5, x2: 2.5, y2: 3.5 },
+    ]);
+    expect(lightning && prerequisiteLinks(lightning)).toEqual([]);
+    // a prerequisite in another tab gets no line
+    const cross = {
+      page: 2,
+      name: 'Lightning',
+      cells: [{ detail: detail('Nova', 'sor', 2, { reqSkills: ['Fire Bolt'] }), row: 2, col: 1 }],
+    };
+    expect(prerequisiteLinks(cross)).toEqual([]);
   });
 
   it('marks the selected skill, its prerequisite chain and its direct dependents', () => {

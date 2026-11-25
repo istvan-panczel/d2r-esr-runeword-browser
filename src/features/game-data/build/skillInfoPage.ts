@@ -1,6 +1,7 @@
 /**
  * ESR's official "Mercenary and Oskill Information" page (docs/skill_information.htm in the clone, the same file as
- * https://easternsunresurrected.com/skill_information.htm) → skilldetails.json `infoPage` and `mercenaries`.
+ * https://easternsunresurrected.com/skill_information.htm) → skilldetails.json `infoPage`, `infoPageOrder` and
+ * `mercenaries`.
  *
  * - Oskills table: one row per heading ("Fire/Cold/Lightning/Poison/Magic/Wind Surge") with a hand-written
  *   description. A heading names several skills: comma-separated parts, and slash groups whose last part carries the
@@ -9,6 +10,8 @@
  * - Mercenaries table: hireling, subtype ("Comb - Nightmare") and a comma-separated skill list; every resolved skill
  *   gets `{ hireling, subtype }`. The page's "Conduit" / "Whirlpool" go to the hireling's own copy (Conduit Hireling)
  *   when hireling.txt gives that hireling the copy (`hirelingCopy`).
+ * - `order`: the described skills' ids in the page's order → skilldetails.json `infoPageOrder` (the Item skills tab's
+ *   list view).
  * - Names that do not resolve become warnings, so an ESR update that renames a skill or adds an entry surfaces them.
  * See docs/features/SKILLS.md "ESR skill information page".
  */
@@ -209,6 +212,8 @@ export interface SkillInfoResult {
     /** Oskill and mercenary skill names that resolve to no skill (each also a warning) */
     skillInfoUnmatched: number;
   };
+  /** The ids of the skills that got `infoPage`, in the page's order (row, then the heading's names) */
+  order: string[];
   /** The unmatched names, as listed in the warnings */
   unmatched: string[];
   warnings: string[];
@@ -255,14 +260,17 @@ export function applySkillInfoPage(
   };
 
   let names = 0;
+  const order: string[] = [];
   for (const entry of page.oskills) {
     for (const name of entry.names) {
       names++;
       const matches = resolve(name);
       if (matches.length === 0) miss(name, `Oskills "${entry.heading}"`);
       for (const skill of matches) {
-        if (skill.infoPage === undefined) skill.infoPage = { heading: entry.heading, text: entry.text };
-        else if (skill.infoPage.heading !== entry.heading)
+        if (skill.infoPage === undefined) {
+          skill.infoPage = { heading: entry.heading, text: entry.text };
+          order.push(skill.id);
+        } else if (skill.infoPage.heading !== entry.heading)
           warnings.push(`skilldetails: skill_information.htm describes "${skill.id}" twice (kept "${skill.infoPage.heading}")`);
       }
     }
@@ -295,6 +303,7 @@ export function applySkillInfoPage(
       skillInfoMercenaryLinks: withMercs.reduce((sum, skill) => sum + (skill.mercenaries?.length ?? 0), 0),
       skillInfoUnmatched: unmatched.length,
     },
+    order,
     unmatched,
     warnings,
   };

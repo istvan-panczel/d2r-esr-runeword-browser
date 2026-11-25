@@ -234,6 +234,9 @@ https://easternsunresurrected.com/skill_information.htm, also tracked by `esr:di
   Throw, Fire/Cold/Lightning/Magic Enhanced Axe" → Axe Throw + four Enhanced Axes. The last member's own prefix has as
   many words as the first member ("Blades of Ice/Claws of Thunder/Fists of Fire Discharge" → suffix "Discharge"), or
   one word when that would leave no suffix ("Dragon Fury/Execute Discharge").
+- **`infoPageOrder`** (bundle level, owner 2026-11-25): the ids of the skills that got `infoPage`, in the page's order
+  (Oskills row, then the heading's names; same-name variants in bundle order), each once. Only the Item skills tab's
+  list view reads it. A top-level list rather than a field per skill, so a regenerated bundle changes one block.
 - **`mercenaries`** `[{ hireling, subtype }]`: the Mercenaries table (hireling, subtype as written, e.g. "Comb -
   Nightmare", and a comma-separated skill list), one entry per row naming the skill.
 - **Name resolution**: every skill whose display name matches (case-insensitive; same-name variants such as Empowered
@@ -784,6 +787,17 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   (`@3xl/skillcard`, `@6xl/skillcard`); Values puts the synergies beside "At level" from 56rem (`@4xl/skillcard`);
   About puts the game-file facts beside the skill's facts from 48rem, the notes, mercenaries and masteries below
   across both.
+- **Prerequisite lines** (`SkillTreeTab`, owner 2026-11-25, from the in-game wiki overlay gap analysis): a thin line
+  from each prerequisite (`reqSkills`) to every skill that needs it, behind the tiles, on `/skills`, the builds pages
+  and My Character (they share `SkillTreeTab`). One SVG per tab grid, positioned from the grid alone, nothing
+  measured: the rows are `minmax(5.5rem, 1fr)` (all as tall as the tallest tile; they were `auto` before) and the
+  columns `1fr`, with a 0.25rem column gap and a 0.75rem row gap (0.25rem before: the line between two tiles of a
+  column needs room). The SVG reaches half a gap past each grid edge, so each cell plus its gap is exactly 1 × 1 of
+  the `0 0 3 6` viewBox (`preserveAspectRatio="none"`, `vector-effect: non-scaling-stroke`, 1.5 px), and a line runs
+  from cell centre to cell centre (`prerequisiteLinks`). Each tile sits on an opaque `bg-card` backing (the marks'
+  colours are translucent), so a line shows in the gaps and the empty cells only. Colour `stroke-muted-foreground/50`
+  (light and dark), `pointer-events: none`, `aria-hidden` (Requires / Unlocks are in the card). A prerequisite in
+  another tab would get no line (none in ESR 3.3: all 173 prerequisites are in their skill's own tab).
 - **Selection**: the selected tile is ringed; its prerequisites (transitively) are amber, the skills it unlocks
   directly sky blue.
 - **Detail card** (`components/SkillDetailCard.tsx`): a header (48 px icon, name with a muted "(internal name)" when
@@ -855,6 +869,14 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   the "Hireling" id suffix). Same-name skills (Empowered Enchant × 6, Chain Lightning × 2, Judgement / Judgement Proc,
   …) also show the id suffix (`disambiguation`: the id without the shared name at its start or end, "Cold", "Djinn",
   "Proc", "Stormshield"; else the whole id), as do the peek and the home search.
+  **Tiles | Oskills list** (a toggle in the first section's header, owner 2026-11-25, from the in-game wiki overlay's
+  Mercenary/O-Skill tab; tiles stay the default; the choice is page state for the visit, not in the URL): the list
+  shows only the skills the ESR skill information page describes (`infoPageSkills`, 68 in ESR 3.3.04), one row each
+  in the page's order (`infoPageOrder`): 32 px icon, name with the same id suffix as the tiles, the page's heading
+  when it differs from the name ("Fire/Cold/Lightning/Poison/Magic/Wind Surge" on each surge, "Axe Throw,
+  Fire/Cold/Lightning/Magic Enhanced Axe" on Thrown Axe), and the page's text paragraphs unchanged. A row selects the
+  skill like a tile (ringed while selected). The "Every character" and mercenary sections are not in the list (the
+  page's Oskills table does not describe them).
 - **Search**: name search over all class and item skills (every word or "quoted phrase" must occur, case-insensitive); results replace
   the trees, picking one opens its class.
 - **Values per level** (`components/SkillLevelValues.tsx`): `skillcalc.json` loads lazily the first time a card
@@ -877,6 +899,16 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     (Blizzard's two Orb of Winter bonuses) gets the stepper on its first line only (`synergyLineInputs`); then "Also
     affected by (not listed in the tooltip):" with the record's `unlistedSynergies`. **Max all** (checkbox in the
     heading row; every synergy input at its own cap, skills.txt `maxlvl`) and the builds pages' "Reset to build".
+    On `/skills` the points form one **plan** for the visit (owner 2026-11-25, from the in-game wiki overlay gap
+    analysis): hard points by skill id in the screen's state (`SkillsBrowser`, not the URL, not localStorage), so the
+    points typed for Fire Bolt on Fire Ball's card are there again on Fire Ball later and on every other skill that
+    reads Fire Bolt (Meteor, …). Leaving a skill (another tile, a skill link, Close, another class) saves its points
+    into the plan (`foldSynergyPlan`; an input at 0 drops out) and the next skill opens with its own inputs' points
+    from the plan (`planSynergyList`, clamped to each cap). Max all is a mode on top: it stays on across skills as
+    before, and unticking it returns to the plan's points. "Reset" (next to Max all while the plan or the URL has
+    points) clears the plan and Max all. The skill ids come from the calculator (`synergyInputs`), read in the event
+    handlers through `loadedSkillCalc()` (no load of its own; before the first card has loaded skillcalc.json nothing
+    can be typed).
   - **At level N**: one list in tooltip order (`level` and `fixed` blocks, synergy block left out, from
     `skillTable` at `valueTableLevels(level)`: the quick levels plus the selected level when it is not one of them). A
     line that changes between those levels shows its label with the current value (bold, blue) and the five quick-level
@@ -902,7 +934,10 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   `search`, and the calculator's `lvl` (skill level, omitted at 20), `clvl` (character level, omitted at 110) and `syn`
   (`max`, or the selected skill's synergy points in `synergyInputs` order, the listed synergies then the unlisted ones,
   joined with "." such as `syn=5.0.20`, trailing zeros cut, at most 40 entries of 0..99; omitted when none). The level and character level stay when another skill is picked (compare skills at the
-  same level); synergy points belong to one skill and are reset then, unless `syn=max`. A link with only `skill` opens
+  same level). `syn` carries only the selected skill's points (format unchanged, owner 2026-11-25): picking another
+  skill writes that skill's points from the synergy plan (see "Receives bonuses from" above), or keeps `syn=max`. A
+  link's `syn` applies to its skill and joins the plan when the reader moves on; the back button restores a URL's own
+  points for its skill. A link with only `skill` opens
   the skill's class and tab. "Copy Link" shares the view.
 - **Builds**: a build's Skills tab and the create / edit form reuse the card through `BuildSkillTrees`, which passes a
   `levels` config (`SkillLevelsConfig`: state, hard points, onChange, plus slots for its own level control, a note and
@@ -1111,10 +1146,10 @@ src/features/game-data/engine/skillCalc/             calculator: parse.ts, evalu
 src/features/game-data/build/skillIcons.ts           sheet listing, icon keys, cel crop
 scripts/generate-skill-icons.ts                      CLI: crop + WebP + --check
 src/features/skills/
-  screens/SkillsScreen.tsx         loads skills + skilldetails, URL state, search, item skills
+  screens/SkillsScreen.tsx         loads skills + skilldetails, URL state, synergy plan, search, item skills
   components/SkillTreesLayout.tsx  the two-column layout: content-sized trees (or what replaces them) + sticky detail column taking the rest
   components/SkillClassTrees.tsx   one class: tab pills (below lg) + the three SkillTreeTab cards (side by side from lg)
-  components/SkillTreeTab.tsx      one tab grid (optional point count in the title)
+  components/SkillTreeTab.tsx      one tab grid with the prerequisite lines behind the tiles (optional point count in the title)
   components/SkillTile.tsx         one tile (optional corner badge, dimmed state)
   components/SkillDetailCard.tsx   the card: header, combo bonuses, Values / Items / About tabs, pinned level bar (optional slot after the header, optional `levels` config, optional `comboPoints`)
   components/InfoMark.tsx          a small label whose explanation opens in a popover (hidden badge, internal name, by the formula)
@@ -1140,8 +1175,8 @@ src/features/skills/
   components/SkillFacts.tsx        the About tab's "From the game files" list, the Items tab's proc target line
   utils/skillFacts.ts              the fixed facts as label / value rows, the peek's facts line, mana at a level
   utils/skillPeekValues.ts         the peek's headline values (facts fallback), mana and sentence
-  utils/skills.ts                  view model, URL state, search, selection marks, grant texts, item links
-  utils/skillLevels.ts             calculator state: lvl / clvl / syn params, synergy points, table levels and labels,
+  utils/skills.ts                  view model, URL state, search, selection marks, prerequisite lines, grant texts, item links
+  utils/skillLevels.ts             calculator state: lvl / clvl / syn params, synergy points and plan, table levels and labels,
                                    synergy texts, grant headline values, builds level (points + gear)
   utils/skillRefs.ts               item line templates → skill references, ambiguity rules, peek texts / level / URL
   utils/skillRefData.ts            the reference type and its data-skill-ref attribute form (no imports)

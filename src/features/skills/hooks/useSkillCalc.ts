@@ -9,6 +9,14 @@ export type SkillCalcState =
 let loaded: SkillCalcIndex | undefined;
 
 /**
+ * The calculator if a card has loaded it, without loading it. For event handlers only: a value read during render
+ * could be kept by the React Compiler from before the load.
+ */
+export function loadedSkillCalc(): SkillCalcIndex | undefined {
+  return loaded;
+}
+
+/**
  * skillcalc.json (the per-level formulas), loaded lazily the first time a skill detail card is shown. The bundle
  * promise itself is cached by `loadGameDataFile`; a failed load is retried by the next card that mounts.
  */

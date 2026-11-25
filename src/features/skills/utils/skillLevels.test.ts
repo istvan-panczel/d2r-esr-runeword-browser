@@ -15,6 +15,7 @@ import {
   cellText,
   clampLevel,
   difficultySuffix,
+  foldSynergyPlan,
   formatSynergyParam,
   fullTableLevels,
   gearForLevel,
@@ -25,6 +26,7 @@ import {
   headlineTexts,
   parseLevelParam,
   parseSynergyParam,
+  planSynergyList,
   resolveSynergyPoints,
   QUICK_LEVELS,
   quickRows,
@@ -144,6 +146,25 @@ describe('synergies', () => {
     expect(withSynergyPoints(inputs, [], 'Fire Bolt', 30)).toEqual([20]);
     expect(withSynergyPoints(inputs, { 'Molten Focus': 2 }, 'Fire Bolt', 1)).toEqual([1, 0, 2]);
     expect(withSynergyPoints(inputs, [5], 'Fire Bolt', 0)).toEqual([]);
+  });
+
+  it('keeps a point plan by skill id across skills', () => {
+    // Fire Ball's points go into the plan; Meteor reads Fire Bolt and Warmth too, so it gets the same points
+    const plan = foldSynergyPlan({ Teleport: 1 }, inputs, [5, 0, 99, 7]);
+    expect(plan).toEqual({ Teleport: 1, 'Fire Bolt': 5, 'Molten Focus': 10, Warmth: 7 });
+    const meteor = [
+      { id: 'Warmth', max: 20 },
+      { id: 'Fire Bolt', max: 20 },
+      { id: 'Inferno', max: 20 },
+    ];
+    expect(planSynergyList(plan, meteor)).toEqual([7, 5]);
+    // a point set to 0 leaves the plan; other skills' points stay
+    expect(foldSynergyPlan(plan, meteor, [0, 5, 3])).toEqual({ Teleport: 1, 'Fire Bolt': 5, 'Molten Focus': 10, Inferno: 3 });
+    // 'max' is a mode, not points: the plan stays
+    expect(foldSynergyPlan(plan, inputs, 'max')).toBe(plan);
+    // values above an input's cap are clamped; nothing planned = no list
+    expect(planSynergyList({ 'Molten Focus': 20 }, inputs)).toEqual([0, 0, 10]);
+    expect(planSynergyList({}, inputs)).toEqual([]);
   });
 
   it('takes the calculated synergy texts by name, once each', () => {

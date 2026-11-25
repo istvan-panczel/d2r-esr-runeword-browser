@@ -83,6 +83,8 @@ export interface SkillsView {
   readonly basicSkills: readonly SkillDetail[];
   /** The hirelings' own copies of class skills, by name */
   readonly mercenarySkills: readonly SkillDetail[];
+  /** The skills ESR's skill information page describes (`infoPage`), in the page's order (`infoPageOrder`) */
+  readonly infoPageSkills: readonly SkillDetail[];
   /** Random skill properties (one skill of a class tree) */
   readonly randomGrants: readonly SkillRandomGrant[];
   /** Hidden item powers by id (SkillDetail.modifiedBy) */
@@ -122,6 +124,10 @@ export function buildSkillsView(trees: SkillsBundle, details: SkillDetailsBundle
     itemSkills: classLess(undefined),
     basicSkills: classLess('basic'),
     mercenarySkills: classLess('mercenary'),
+    infoPageSkills: (details.infoPageOrder ?? []).flatMap((id) => {
+      const skill = byId.get(id);
+      return skill?.infoPage === undefined ? [] : [skill];
+    }),
     randomGrants: details.randomGrants ?? [],
     powers: new Map((details.powers ?? []).map((power) => [power.id, power])),
     restrictedForms: details.restrictedForms ?? [],
@@ -229,6 +235,31 @@ export function prerequisiteChain(view: SkillsView, id: string): Set<string> {
   };
   visit(id);
   return chain;
+}
+
+/** A prerequisite line of a skill tab, in grid cell units (cell (col, row) spans col-1..col × row-1..row) */
+export interface SkillTreeLink {
+  /** `<required skill id>><skill id>` */
+  readonly key: string;
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+}
+
+/**
+ * The tab's prerequisite lines: from the centre of each required skill's cell to the centre of the skill that needs
+ * it. A prerequisite outside the tab gets no line (none in ESR 3.3: every prerequisite is in its skill's own tab).
+ */
+export function prerequisiteLinks(tab: SkillTabView): SkillTreeLink[] {
+  const cellOf = new Map(tab.cells.map((cell) => [cell.detail.id, cell]));
+  return tab.cells.flatMap((cell) =>
+    (cell.detail.reqSkills ?? []).flatMap((req) => {
+      const from = cellOf.get(req);
+      if (from === undefined) return [];
+      return [{ key: `${req}>${cell.detail.id}`, x1: from.col - 0.5, y1: from.row - 0.5, x2: cell.col - 0.5, y2: cell.row - 0.5 }];
+    })
+  );
 }
 
 /** The skills whose prerequisites include this one (directly) */

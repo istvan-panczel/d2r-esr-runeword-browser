@@ -1298,6 +1298,11 @@ export interface SkillDetailsBundle {
    * whose aurastate they are (Werewolf, Werebear, Elemental Form)
    */
   restrictedForms?: string[];
+  /**
+   * The ids of the skills with `infoPage`, in the order of ESR's skill information page (Oskills row, then the
+   * heading's names); omitted when the page is missing
+   */
+  infoPageOrder?: string[];
 }
 
 // --- mercenaries.json ---------------------------------------------------------------------------------------------
