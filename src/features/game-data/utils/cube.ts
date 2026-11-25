@@ -26,7 +26,15 @@ export interface CubeState {
   readonly qualities: readonly CubeQuality[];
   /** Focused family id, null for all families */
   readonly family: string | null;
+  /** The class craft family per class (the groups as built, default) or per slot (`classCraftSlots`) */
+  readonly craftBy: ClassCraftView;
 }
+
+/** The family whose rows can be shown per slot instead of per class */
+export const CLASS_CRAFT_FAMILY = 'class-craft';
+export const CLASS_CRAFT_VIEWS = ['class', 'slot'] as const;
+export type ClassCraftView = (typeof CLASS_CRAFT_VIEWS)[number];
+export const CLASS_CRAFT_VIEW_LABELS: Record<ClassCraftView, string> = { class: 'By class', slot: 'By slot' };
 
 export const CUBE_QUALITY_LABELS: Record<CubeQuality, string> = {
   unique: 'Unique',
@@ -42,13 +50,14 @@ const KEYS = {
   OUT: GAME_DATA_URL_PARAM_KEYS.OUT,
   QUALITY: GAME_DATA_URL_PARAM_KEYS.QUALITY,
   FAMILY: GAME_DATA_URL_PARAM_KEYS.FAMILY,
+  CRAFT: GAME_DATA_URL_PARAM_KEYS.CRAFT,
 } as const;
 
 function isCubeQuality(value: string): value is CubeQuality {
   return (CUBE_QUALITIES as readonly string[]).includes(value);
 }
 
-/** URL → state; an unknown family id shows every family, unknown qualities are dropped */
+/** URL → state; an unknown family id shows every family, unknown qualities are dropped, `craft` other than `slot` is per class */
 export function readCubeState(params: URLSearchParams, bundle: CubeBundle): CubeState {
   const family = params.get(KEYS.FAMILY);
   const qualities = new Set((params.get(KEYS.QUALITY) ?? '').split(',').filter(isCubeQuality));
@@ -58,6 +67,7 @@ export function readCubeState(params: URLSearchParams, bundle: CubeBundle): Cube
     output: params.get(KEYS.OUT) ?? '',
     qualities: CUBE_QUALITIES.filter((quality) => qualities.has(quality)),
     family: family !== null && bundle.families.some((entry) => entry.id === family) ? family : null,
+    craftBy: params.get(KEYS.CRAFT) === 'slot' ? 'slot' : 'class',
   };
 }
 
@@ -68,6 +78,7 @@ export function encodeCubeState(state: CubeState): URLSearchParams {
   if (state.input.trim() !== '') params.set(KEYS.IN, state.input.trim());
   if (state.output.trim() !== '') params.set(KEYS.OUT, state.output.trim());
   if (state.qualities.length > 0) params.set(KEYS.QUALITY, state.qualities.join(','));
+  if (state.craftBy === 'slot') params.set(KEYS.CRAFT, 'slot');
   return params;
 }
 
@@ -269,6 +280,61 @@ export function shownRowCount(view: CubeFamilyView): number {
       ),
     0
   );
+}
+
+// --- class crafts by slot ----------------------------------------------------------------------------------------
+
+/** A slot of the class crafts: a group (label = slot name) with every class's rows for it, `tags` = each row's class */
+export interface ClassCraftSlotView extends CubeGroupView {
+  readonly tags: readonly string[];
+}
+
+const CLASS_WEAPON = 'Class weapon';
+/** "Amazon craft" (the generator's class craft group label) → "Amazon" */
+const craftClassName = (group: CubeGroup) => group.label.replace(/ craft$/, '');
+/** "Any Magic Body Armor" / "Magic Gloves" → "Body Armor" / "Gloves" */
+const slotName = (input: string) => input.replace(/^(?:Any )?Magic /, '');
+
+/**
+ * The class craft family regrouped per slot (Helm … Weapon in the first class's row order): a row's slot is its first
+ * input (the magic base) when several classes share it, else the class's own weapon ("Class weapon"). `allRows` are the
+ * family's rows before any filter (so a search keeping one class does not turn its rows into class weapons); `view` is
+ * the (filtered) family. Conditions every class group has move to the slot header; the others go on the row.
+ */
+export function classCraftSlots(view: CubeFamilyView, allRows: readonly CubeMergedRow[]): ClassCraftSlotView[] {
+  const groupsByInput = new Map<string, Set<number>>();
+  for (const row of allRows) {
+    const input = row.inputs[0] ?? '';
+    groupsByInput.set(input, (groupsByInput.get(input) ?? new Set()).add(row.group));
+  }
+  const slotOf = (row: CubeMergedRow) => {
+    const input = row.inputs[0] ?? '';
+    return (groupsByInput.get(input)?.size ?? 0) > 1 ? slotName(input) : CLASS_WEAPON;
+  };
+  const order = [...new Set(allRows.map(slotOf))];
+  const shared = view.groups
+    .map(({ group }) => group.conditions)
+    .reduce<readonly string[] | null>((common, list) => (common === null ? list : common.filter((entry) => list.includes(entry))), null);
+  const common = shared ?? [];
+
+  const slots = new Map<string, { rows: CubeMergedRow[]; tags: string[] }>();
+  for (const { group, rows } of view.groups) {
+    const extra = group.conditions.filter((condition) => !common.includes(condition));
+    for (const row of rows) {
+      const slot = slots.get(slotOf(row)) ?? { rows: [], tags: [] };
+      slot.rows.push(extra.length === 0 ? row : { ...row, conditions: [...extra, ...(row.conditions ?? [])] });
+      slot.tags.push(craftClassName(group));
+      slots.set(slotOf(row), slot);
+    }
+  }
+  return order.flatMap((label, index) => {
+    const slot = slots.get(label);
+    if (slot === undefined) return [];
+    const rowCount = slot.rows.reduce((sum, row) => sum + row.variants, 0);
+    // Synthetic group: the id only keys the block
+    const group: CubeGroup = { id: -1 - index, family: view.family.id, label, rowCount, conditions: [...common] };
+    return [{ group, rows: slot.rows, recipes: [], tags: slot.tags }];
+  });
 }
 
 // --- texts --------------------------------------------------------------------------------------------------------

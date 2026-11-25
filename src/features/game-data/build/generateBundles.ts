@@ -569,7 +569,12 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   const countTier = (tier: string) => tierCodes.filter((value) => value === tier).length;
 
   // --- areas.json ---
-  const areasOnly = buildAreasBundle({ levelsText: sources.tables.levels, cubemainText: sources.tables.cubemain, strings });
+  const areasOnly = buildAreasBundle({
+    levelsText: sources.tables.levels,
+    cubemainText: sources.tables.cubemain,
+    superuniques: new Set(table('superuniques').rows.map((row) => row.str('Superunique'))),
+    strings,
+  });
   const bosses = buildMapBosses({
     areas: areasOnly.bundle.areas,
     monstats: table('monstats'),

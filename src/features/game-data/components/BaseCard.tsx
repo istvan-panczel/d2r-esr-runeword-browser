@@ -6,6 +6,7 @@ import { BASE_TIER_LABELS, TIER_BADGE_CLASS } from '../constants/bases';
 import { GAME_DATA_URL_PARAM_KEYS } from '../constants/urlParams';
 import { baseAutomodView, baseDamageLabel, type BaseAutomodView } from '../utils/baseAutomods';
 import { formatAffixLevel } from '../utils/filterAffixes';
+import { averageDamageText } from '../utils/filterBases';
 import { formatArmorRunWalk, formatRange, formatSocketCaps } from '../utils/format';
 import type { MasteryIndex } from '../utils/masteries';
 import { ItemIcon } from './ItemIcon';
@@ -116,6 +117,8 @@ export function BaseCard({ base, typeByCode, baseByCode, automodById, classNames
     base.throwDmg && `Throw ${formatRange(base.throwDmg)}`,
   ].filter(Boolean);
 
+  const avgDamage = averageDamageText(base);
+
   const requirements = [
     base.reqLvl > 0 && `Lvl ${String(base.reqLvl)}`,
     base.reqStr > 0 && `Str ${String(base.reqStr)}`,
@@ -163,6 +166,7 @@ export function BaseCard({ base, typeByCode, baseByCode, automodById, classNames
       <CardContent className="px-4">
         <dl className="space-y-0.5 text-sm">
           {damage.length > 0 && <Stat label="Damage">{damage.join(' · ')}</Stat>}
+          {avgDamage !== null && <Stat label="Avg damage">{avgDamage}</Stat>}
           {base.def !== null && <Stat label="Defense">{formatRange(base.def)}</Stat>}
           {base.block !== null && <Stat label="Block">{base.block}%</Stat>}
           {base.kind === 'weapon' && <Stat label="Speed">{base.speed}</Stat>}

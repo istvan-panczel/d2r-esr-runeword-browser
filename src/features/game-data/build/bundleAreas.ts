@@ -36,6 +36,16 @@ const DIFFICULTY_SUFFIXES = ['', '(N)', '(H)'] as const;
 export const REMOVED_LEVELS: readonly number[] = [30, 36];
 
 /**
+ * Levels where a superunique stands but no other levels.txt column says there are monsters (no `mon*`, density, unique
+ * packs or `*Map Boss`), by levels.txt Id → superuniques.txt `Superunique`. The txt files do not place superuniques by
+ * level (the level presets do; monpreset.txt lists them per act only); the placement is the official Maps page's
+ * ("Dimensional Gate: Pindleskin"). Such a level counts as having monsters, so it gets its `MonLvlEx` area level. The
+ * build warns when the superunique leaves superuniques.txt, the level leaves levels.txt, it has no `MonLvlEx` or it
+ * gets monster columns of its own (the entry is then not needed).
+ */
+export const SUPERUNIQUE_LEVELS: ReadonlyMap<number, string> = new Map([[121, 'Pindleskin']]);
+
+/**
  * Vis links only one of the two rows lists (`from` → `to`), dropped as expected: ESR copied these rows from others
  * (Matron's Den from Pandemonium Run 1, Crypt of Damnation from a map row with the Necropolis entrance). Any other
  * one-way link is dropped with a warning.
@@ -85,6 +95,8 @@ export interface AreasInput {
   levelsText: string;
   /** Raw cubemain.txt (the endgame map items' red portals) */
   cubemainText: string;
+  /** superuniques.txt `Superunique` ids (checks SUPERUNIQUE_LEVELS) */
+  superuniques: ReadonlySet<string>;
   strings: ReadonlyMap<string, string>;
 }
 
@@ -176,7 +188,7 @@ function visTargets(row: TsvRow): number[] {
   return targets;
 }
 
-export function buildAreasBundle({ levelsText, cubemainText, strings }: AreasInput): AreasBuildResult {
+export function buildAreasBundle({ levelsText, cubemainText, superuniques, strings }: AreasInput): AreasBuildResult {
   const warnings: string[] = [];
   const table = parseTsv(levelsText, 'levels.txt');
   const column = (name: string) => {
@@ -197,8 +209,8 @@ export function buildAreasBundle({ levelsText, cubemainText, strings }: AreasInp
     const rawLevel = perDifficulty((suffix) => row.num(`MonLvlEx${suffix}`));
     const hasDensity = density.some((value) => value > 0);
     const hasUniques = uniques.some(([min, max]) => min > 0 || max > 0);
-    // A row with no monster columns, density, unique packs or boss (towns, Dimensional Gate, map entrances) has no level
-    const hasMonsters = hasMonsterColumns(row) || hasDensity || hasUniques || bosses.has(row.line);
+    // A row with no monster columns, density, unique packs, boss or superunique (towns, map entrances) has no level
+    const hasMonsters = hasMonsterColumns(row) || hasDensity || hasUniques || bosses.has(row.line) || SUPERUNIQUE_LEVELS.has(row.num('Id'));
     return rawLevel.some((value) => value > 0) && hasMonsters ? rawLevel : null;
   };
   const readPacks = (row: TsvRow) =>
@@ -230,6 +242,17 @@ export function buildAreasBundle({ levelsText, cubemainText, strings }: AreasInp
   });
   const listedIds = new Set(listed.map((row) => row.num('Id')));
   const visById = new Map(rows.map((row) => [row.num('Id'), visTargets(row)]));
+
+  for (const [id, superunique] of SUPERUNIQUE_LEVELS) {
+    const row = rows.find((candidate) => candidate.num('Id') === id);
+    if (!superuniques.has(superunique))
+      warnings.push(`areas: ${superunique} (SUPERUNIQUE_LEVELS) is no longer in superuniques.txt; check levels.txt ${String(id)}`);
+    if (row === undefined) warnings.push(`areas: levels.txt ${String(id)} (SUPERUNIQUE_LEVELS, ${superunique}) is no longer in levels.txt`);
+    else if (hasMonsterColumns(row) || bosses.has(row.line))
+      warnings.push(`areas: ${labelOf(row)} has monsters of its own; its SUPERUNIQUE_LEVELS entry is not needed`);
+    else if (perDifficulty((suffix) => row.num(`MonLvlEx${suffix}`)).every((value) => value === 0))
+      warnings.push(`areas: ${labelOf(row)} (SUPERUNIQUE_LEVELS, ${superunique}) has no MonLvlEx; shown without a level`);
+  }
 
   for (const removed of REMOVED_LEVELS) {
     if (!visById.has(removed)) warnings.push(`areas: removed level ${String(removed)} is no longer in levels.txt; update REMOVED_LEVELS`);

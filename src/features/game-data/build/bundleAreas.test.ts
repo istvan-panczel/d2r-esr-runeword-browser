@@ -200,6 +200,16 @@ const LEVELS = text([
   }),
   // A Vis link the target does not list back
   row({ name: 'Act 1 - Wilderness 9', id: '12', vis: ['2', '0'], lvl: ['1', '1', '1', '1', '1', '1'], mon: 'x', levelName: 'Lost Farm' }),
+  // No monster columns, density or unique packs, but Pindleskin stands there (SUPERUNIQUE_LEVELS)
+  row({
+    name: 'Act 5 - Temple Entrance',
+    id: '121',
+    act: '4',
+    type: '31',
+    inside: true,
+    lvl: ['34', '63', '83', '33', '65', '86'],
+    levelName: 'Dimensional Gate',
+  }),
 ]);
 const CUBEMAIN = [
   ['description', 'enabled', 'input 1', 'output'],
@@ -221,14 +231,16 @@ const STRINGS = new Map([
   ['The Hidden Vault', 'The Hidden Vault'],
   ['The Icecrown Citadel', 'The Icecrown Citadel'],
   ['Lost Farm', 'Lost Farm (Endgame Zone)'],
+  ['Dimensional Gate', 'Dimensional Gate'],
 ]);
+const SUPERUNIQUES = new Set(['Bishibosh', 'Pindleskin']);
 
-const result = buildAreasBundle({ levelsText: LEVELS, cubemainText: CUBEMAIN, strings: STRINGS });
+const result = buildAreasBundle({ levelsText: LEVELS, cubemainText: CUBEMAIN, superuniques: SUPERUNIQUES, strings: STRINGS });
 const byId = new Map(result.bundle.areas.map((area) => [area.id, area]));
 
 describe('buildAreasBundle', () => {
   it('leaves out the null row, the Expansion marker, the map entrances and the removed levels', () => {
-    expect(result.bundle.areas.map((area) => area.id)).toEqual([1, 2, 3, 4, 6, 7, 8, 11, 12]);
+    expect(result.bundle.areas.map((area) => area.id)).toEqual([1, 2, 3, 4, 6, 7, 8, 11, 12, 121]);
     expect(result.hidden).toEqual({ prepZones: 2, removed: 1, other: 1 });
     expect(result.uniquesMinsThenMaxes).toBe(1);
   });
@@ -256,6 +268,32 @@ describe('buildAreasBundle', () => {
     expect(byId.get(1)?.preventTownPortal).toBe(true);
     expect(byId.get(1)?.connections).toEqual([2]);
     expect(byId.get(3)?.level).toBeNull();
+  });
+
+  it('gives a level where only a superunique stands (SUPERUNIQUE_LEVELS) its MonLvlEx area level', () => {
+    expect(byId.get(121)).toMatchObject({ name: 'Dimensional Gate', level: [33, 65, 86], density: null, uniques: null });
+  });
+
+  it('warns when a SUPERUNIQUE_LEVELS entry no longer fits the tables', () => {
+    const levelsWith = (spec: Parameters<typeof row>[0]) => text([row(spec)]);
+    const warningsOf = (levelsText: string, superuniques: ReadonlySet<string> = SUPERUNIQUES) =>
+      buildAreasBundle({ levelsText, cubemainText: CUBEMAIN, superuniques, strings: STRINGS }).warnings.filter((warning) =>
+        warning.includes('SUPERUNIQUE_LEVELS')
+      );
+    const gate = { name: 'Act 5 - Temple Entrance', id: '121', lvl: ['0', '0', '0', '33', '65', '86'] };
+    expect(warningsOf(levelsWith(gate))).toEqual([]);
+    expect(warningsOf(levelsWith(gate), new Set())).toEqual([
+      'areas: Pindleskin (SUPERUNIQUE_LEVELS) is no longer in superuniques.txt; check levels.txt 121',
+    ]);
+    expect(warningsOf(levelsWith({ ...gate, id: '122' }))).toEqual([
+      'areas: levels.txt 121 (SUPERUNIQUE_LEVELS, Pindleskin) is no longer in levels.txt',
+    ]);
+    expect(warningsOf(levelsWith({ ...gate, mon: 'x' }))).toEqual([
+      'areas: levels.txt 121 (Act 5 - Temple Entrance) has monsters of its own; its SUPERUNIQUE_LEVELS entry is not needed',
+    ]);
+    expect(warningsOf(levelsWith({ ...gate, lvl: undefined }))).toEqual([
+      'areas: levels.txt 121 (Act 5 - Temple Entrance) (SUPERUNIQUE_LEVELS, Pindleskin) has no MonLvlEx; shown without a level',
+    ]);
   });
 
   it('falls back to the internal name without its act prefix when the string is missing', () => {
@@ -297,6 +335,7 @@ describe('buildAreasBundle', () => {
       [8, 'outdoor'],
       [11, 'cave'],
       [12, 'outdoor'],
+      [121, 'temple'],
     ]);
     expect(byId.get(3)).toMatchObject({ teleport: 'restricted', questGate: 11 });
     expect(byId.get(7)?.teleport).toBe('off');
@@ -332,8 +371,8 @@ describe('buildAreasBundle', () => {
         .join('\n');
     };
     const warningsWithout = (name: string) =>
-      buildAreasBundle({ levelsText: without(name), cubemainText: CUBEMAIN, strings: STRINGS }).warnings.filter((text) =>
-        text.includes('column')
+      buildAreasBundle({ levelsText: without(name), cubemainText: CUBEMAIN, superuniques: SUPERUNIQUES, strings: STRINGS }).warnings.filter(
+        (text) => text.includes('column')
       );
     expect(warningsWithout('*IsInside')).toEqual(['areas: levels.txt has no *IsInside column; read as empty']);
     expect(warningsWithout('*Map Boss')).toEqual(['areas: levels.txt has no *Map Boss column; read as empty']);

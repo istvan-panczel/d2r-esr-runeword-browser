@@ -664,8 +664,9 @@ be corrupted again". Other negative bonuses stay maluses ("-2 to Light Radius").
 
 **Item types as ingredients** (`formatInput`, `CubeNames.anyType`): a type that reads like an item ("Helm", "Healing
 Potion", "Club", "Boots"; a type whose items all share one name, such as the Multi Stocker's, keeps that name), a
-renamed one (`tors` "Body Armor", itemtypes.txt's "Armor") or "Any Armor" reads "Any …" with the qualities after "Any":
-"Any Magic Helm", "Any Ethereal Rare Armor", "Any Set item". The D-stoning "Any Armor" rows come after the body armor,
+renamed one (`tors` "Body Armor", itemtypes.txt's "Armor"; `mmap` "Endgame Map", the official page's word for
+itemtypes.txt's internal "Mythical Map", which has no string: the map recycle row reads "Any Endgame Map + Key") or
+"Any Armor" reads "Any …" with the qualities after "Any": "Any Magic Helm", "Any Ethereal Rare Armor", "Any Set item". The D-stoning "Any Armor" rows come after the body armor,
 helm and shield rows with the same reagents, so they read "Gloves, Belt or Boots (the Any Armor rows)". The icon map
 keys follow (`cubeIconMap` keys `formatInput`'s text), so "Any Helm" gets the `helm` type and "Helm" the item.
 
@@ -834,8 +835,13 @@ string), `act` (0-based), `waypoint` (`Waypoint` ≠ 255, never on a map row), `
 
 - **Monster level** is `MonLvlEx`, `MonLvlEx(N)`, `MonLvlEx(H)` (the expansion level the game uses; `MonLvl*` is the
   classic one, lower in Nightmare / Hell, e.g. Blood Moor 1 / 26 / 51 vs 2 / 38 / 68). `null` in towns (no
-  `MonLvlEx`) and in areas without any monster: no `mon*` / `nmon*` / `umon*` column, no density, no unique packs and
-  no boss (Forgotten Tower, Harem Level 1, Dimensional Gate, the two Tier 5 entrance-like rows 200 / 204).
+  `MonLvlEx`) and in areas without any monster: no `mon*` / `nmon*` / `umon*` column, no density, no unique packs, no
+  boss and no superunique (Forgotten Tower, Harem Level 1, the two Tier 5 entrance-like rows 200 / 204). A superunique
+  counts as a monster: `SUPERUNIQUE_LEVELS` lists the levels where one stands with no other monster column, so they
+  get their `MonLvlEx` area level (not the superunique's own level). The txt files place superuniques per act only
+  (monpreset.txt; the level presets hold the spot), so the list is hand-written from the official Maps page: Dimensional
+  Gate 121 (Pindleskin, 33 / 65 / 86; the only one in ESR 3.3). Warnings: the superunique leaves superuniques.txt, the
+  level leaves levels.txt, has no `MonLvlEx` or gains monster columns of its own (the entry is then not needed).
 - **Density** (`MonDen*`) and **unique packs** (`MonUMin*` / `MonUMax*`, read by column name) are `null` when 0 in
   every difficulty. The game reads the six values as the header pairs them, and the ESR map rows fit that (`30 40 30 40
 30 40`), but 61 older rows have an inverted Nightmare pair (Blood Moor `2 4 6 5 8 10`); their values are the mod
@@ -911,7 +917,7 @@ string), `act` (0-based), `waypoint` (`Waypoint` ≠ 255, never on a map row), `
   them).
 
 Counts (ESR 3.3, as 3.2.24): `areas` 193, `areasMaps` 55 (tier 1: 7, 2: 9, 3: 15, 4: 8, 5: 16), `areasMapZones` 20,
-`areasUniqueMaps` 1, `areasWithoutMonsters` 8 (5 towns, Forgotten Tower, Harem Level 1, Dimensional Gate),
+`areasUniqueMaps` 1, `areasWithoutMonsters` 7 (5 towns, Forgotten Tower, Harem Level 1),
 `areasWithWaypoint` 38, `areasHiddenPrepZones` 19, `areasHiddenRemoved` 2, `areasHiddenOther` 1, `areasOneWayVis` 2,
 `areasWithMapItem` 21, `areasUniquesMinsThenMaxes` 59, `areasMapBosses` 19, `areasMapBossArenas` 18. levels.txt is also read by bundleLootFilter.ts (lootfilter
 areas, every row) and generateBundles.ts (the cube's level names); those reads were left as they were.
@@ -1691,7 +1697,9 @@ accessories; nothing selected means all types. Codes selected via a link that ar
 `mele`) appear as removable chips.
 
 Each base is a Card (grid like the runewords page): name, tier badge, type (and type2) name and code, class-only /
-indestructible badges, damage 1H / 2H / throw (armor: "Smite" for shields, "Kick" for boots), defense, block, speed
+indestructible badges, damage 1H / 2H / throw (armor: "Smite" for shields, "Kick" for boots), "Avg damage" on weapons
+(`averageDamageText`: the sort's `averageDamage`, 2H, else 1H, else throw, with "(2H)" / "(1H)" when the weapon has more
+than one damage line), defense, block, speed
 (weapons), Run/Walk (armor with a non-zero `speed`: 5 shows as −5%, a cloak's −10 as +10%; the official Armors page prints the raw number as FRW), range (`+rangeadder`, when set), durability (when > 0 and not indestructible), requirements, str/dex damage
 bonus, socket caps as "N (ilvl ≤ t1) / N (≤ t2) / N" using the thresholds of the base's own type (one number when
 all bands are equal), quality level, "Staffmods: + to random <Class> skills" (when `staffMods` is set), and the N/X/E
@@ -1842,8 +1850,11 @@ All filters combine with AND:
 - **kind**, **rare only**.
 - **class**: `none` = affixes without `classspecific`; a class = only that class's affixes.
 - **level range**: the affix span `[lvl, maxLvl]` (maxLvl 0 = up to 99) overlaps `[minLvl, maxLvl]`.
-- **item types**: a flat picker of the types that occur in any affix's itypes. An affix matches when any selected code is
-  in its `itypes` and none is in its `etypes` (codes only, no ancestor walk).
+- **item types**: a flat picker of the types that occur in any affix's itypes. An affix matches when a selected type can
+  roll it the way the game decides: the type or one of its ancestors (types.json `ancestors`, the Equiv tree) is in its
+  `itypes` and neither the type nor an ancestor is in its `etypes` (any selected type is enough). So Armor (`tors`) lists
+  its own affixes and the Any Armor ones (213 → 377 in ESR 3.3.04), and Any Shield drops the affixes that exclude
+  shields.
 - **sort**: name, affix level, group or frequency, ascending/descending; ties by name.
 
 Cards (`components/AffixCard.tsx`) show name, badges, level / required level / group / frequency, the stat lines and
@@ -1973,6 +1984,13 @@ menu entry "Cube Recipes".
   N outcomes on the Enhance page" in the Enhance page link style). Families
   with raw rows offer "Show all N cubemain rows" (every row with its outputs, bonus lines, conditions, description and
   line number, the item level under an output); a filter that only matches raw rows shows them directly.
+- **Class crafts by slot**: the class craft family (`class-craft`, one group per class) has a "By class | By slot"
+  switch in its header (`craft=slot` in the URL; by class is the default). By slot (`classCraftSlots` in
+  `utils/cube.ts`) lists one block per slot, Helm … Weapon in the first class's row order, with the eight classes' rows
+  for it, each under its class name. A row's slot is its first input (the magic base) when several classes share it,
+  else "Class weapon" (Magic Amazon Bow / Spear / Javelin, Magic Druid Club, …); the slots come from the family's
+  unfiltered rows, so a search that keeps one class does not move its rows. Conditions every class group has ("No
+  forging mod") show on the slot header, any other group condition on the row.
 - **Icons** (28 px, `components/CellIcon.tsx` around `ItemIcon`): each ingredient and result of a merged or raw row
   gets the icon of what it names, through cube.json `icons` (`engine/cubeIcons.ts`). The build
   (`bundleCube.ts` `cubeIconMap`) keys the cell texts of every listed row, without their count (inputs as
@@ -1998,6 +2016,7 @@ URL state (read on every render, `utils/cube.ts`):
 | `q`      | Result qualities, comma-separated (`unique,set,rare,magic,crafted`); a row is kept when one of its `qualities` is selected; unknown values are dropped                                                                                                                                  |
 | `search` | Legacy (old links; the page has no box for it, a notice with "Clear" shows it): AND terms over either side; a family whose label matches every term stays whole, else a group whose header (shape, names, conditions) matches, else merged rows and raw recipes are filtered one by one |
 | `family` | focused family id (unknown ids show all); shows only that family, scrolls to it, "← Show all families"                                                                                                                                                                                  |
+| `craft`  | `slot`: the class crafts per slot (any other value, or none, is per class)                                                                                                                                                                                                              |
 
 The guide's `::recipes[family]` and `::secret-recipes` blocks link to `/cube-recipes?family=<id>` ("All N recipes on
 the Cube Recipes page", N = the family's rows in cube.json).
@@ -2094,7 +2113,7 @@ URL state (read on every render, written with `replace`; `utils/sets.ts`):
 | `maxlvl` | the whole set is wearable: the set's highest item required level ≤ the value                                                 |
 | `pieces` | number of items in the set (unknown counts show all)                                                                         |
 | `cls`    | class code, or `any` for the sets without a class (unknown codes show all)                                                   |
-| `diff`   | `normal`, `nightmare` or `hell` (any case): the hireling sets of that difficulty only, the other sets unaffected               |
+| `diff`   | `normal`, `nightmare` or `hell` (any case): the hireling sets of that difficulty only, the other sets unaffected             |
 | `name`   | exact-name focus on a set name or a set item name (that item highlighted); ignores the other filters; the chip's × clears it |
 | `sort`   | `-level` or `name` (`level`, the default, is omitted; unknown values show the default)                                       |
 

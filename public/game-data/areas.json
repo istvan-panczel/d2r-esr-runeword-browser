@@ -118,7 +118,7 @@
     {"id":118,"name":"The Ancients' Way","act":4,"waypoint":true,"level":[30,64,85],"density":[700,1000,1500],"uniques":[[6,8],[8,10],[10,12]],"connections":[117,120,115],"terrain":"cave"},
     {"id":119,"name":"GFraizer's Dome","act":4,"waypoint":false,"level":[44,68,92],"density":[2200,2200,2200],"uniques":[[8,9],[10,11],[12,13]],"connections":[115],"terrain":"cave"},
     {"id":120,"name":"Arreat Summit","act":4,"waypoint":false,"level":[38,70,90],"density":null,"uniques":null,"connections":[118,128],"terrain":"outdoor"},
-    {"id":121,"name":"Dimensional Gate","act":4,"waypoint":true,"level":null,"density":null,"uniques":null,"connections":[117],"terrain":"temple"},
+    {"id":121,"name":"Dimensional Gate","act":4,"waypoint":true,"level":[33,65,86],"density":null,"uniques":null,"connections":[117],"terrain":"temple"},
     {"id":122,"name":"The Dead End","act":4,"waypoint":false,"level":[44,68,92],"density":[1100,1100,1100],"uniques":[[8,9],[10,11],[12,13]],"connections":[130,113],"terrain":"temple"},
     {"id":123,"name":"Nihlathak's Domain Level 1","act":4,"waypoint":false,"level":[44,68,94],"density":[1100,1250,1250],"uniques":[[8,9],[10,11],[12,13]],"connections":[113,124],"terrain":"temple"},
     {"id":124,"name":"Nihlathak's Domain Level 2","act":4,"waypoint":false,"level":[44,68,96],"density":[1300,1300,1300],"uniques":[[8,9],[10,11],[12,13]],"connections":[123],"terrain":"temple"},

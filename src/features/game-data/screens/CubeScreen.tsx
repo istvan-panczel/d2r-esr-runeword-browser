@@ -16,6 +16,7 @@ import { GameDataError } from '../components/GameDataError';
 import { GameDataLoading } from '../components/GameDataLoading';
 import { useGameData } from '../hooks/useGameData';
 import {
+  CLASS_CRAFT_FAMILY,
   CUBE_DOCS_URL,
   CUBE_QUALITY_LABELS,
   buildCubeTree,
@@ -97,6 +98,13 @@ function CubeBrowser({ bundle }: { readonly bundle: CubeBundle }) {
   const total = bundle.families.reduce((sum, family) => sum + family.rowCount, 0);
   const focus = (family: string | null) => {
     update({ family }, false);
+  };
+  const classCrafts = {
+    view: state.craftBy,
+    onChange: (craftBy: CubeState['craftBy']) => {
+      update({ craftBy });
+    },
+    allRows: bundle.rows.filter((row) => row.family === CLASS_CRAFT_FAMILY),
   };
 
   return (
@@ -226,6 +234,7 @@ function CubeBrowser({ bundle }: { readonly bundle: CubeBundle }) {
                   searching={filtering}
                   icons={bundle.icons}
                   guideNotes={guideNotes(familyGuideNotes(section, view.family.id, notesIndex, known, true))}
+                  classCrafts={view.family.id === CLASS_CRAFT_FAMILY ? classCrafts : undefined}
                   onFocus={(family) => {
                     focus(family);
                   }}
