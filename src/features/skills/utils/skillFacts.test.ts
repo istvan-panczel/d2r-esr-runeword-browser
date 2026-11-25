@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { factTable, indexSkillCalc, type SkillCalcOptions } from '@/features/game-data/engine/skillCalc';
+import { factTable, indexSkillCalc, skillTable, type SkillCalcOptions } from '@/features/game-data/engine/skillCalc';
 import type { SkillCalcBundle, SkillDetail, SkillDetailsBundle } from '@/features/game-data/engine/schema';
-import { factRows, manaAtLevel, peekFactsLine } from './skillFacts';
+import { isProcOnly } from '@/features/game-data/build/skillFacts';
+import { factRows, manaAtLevel, peekFactsLine, weakerWithoutHardPointsLabels } from './skillFacts';
 
 const bundle = <T>(name: string): T =>
   JSON.parse(readFileSync(resolve(import.meta.dirname, `../../../../public/game-data/${name}.json`), 'utf8')) as T;
@@ -35,7 +36,12 @@ describe('the fixed facts (skilldetails.json `facts`)', () => {
   });
 
   it('Fire Ball: cast rate, not in town, not shapeshifted; no ambiguous proc target', () => {
-    expect(rows('Fire Ball')).toEqual(['Speed: Cast rate (FCR)', 'Usable in town: No', 'Forms: Not in Werewolf, Werebear, Elemental Form']);
+    expect(rows('Fire Ball')).toEqual([
+      'Speed: Cast rate (FCR)',
+      'Usable in town: No',
+      'Forms: Not in Werewolf, Werebear, Elemental Form',
+      'Triggers “on Casting a Skill”: Yes (cast animation, pays a mana cost; cast-on-cast.toml)',
+    ]);
     // ItemTarget 4 ("the attacker") reads as yourself for an on-striking proc: left out
     expect(skill('Fire Ball').facts?.procTarget).toBeUndefined();
     expect(skill('Teleport').facts?.procTarget).toBe(2);
@@ -58,12 +64,31 @@ describe('the fixed facts (skilldetails.json `facts`)', () => {
       'Forms: Any form',
       'Can target: Corpses',
       'Summons: Skeleton',
+      'Triggers “on Casting a Skill”: Yes (cast animation, pays a mana cost; cast-on-cast.toml)',
     ]);
   });
 
   it('auras: active in town, no forms (restrict-state-block.toml: auras and passives are never blocked)', () => {
-    expect(rows('Fanaticism')).toEqual(['Active in town: Yes']);
-    expect(rows('Holy Shock')).toEqual(['Active in town: Yes']);
+    expect(rows('Fanaticism')).toEqual(['Active in town: Yes', 'Triggers “on Casting a Skill”: No (auras never do; cast-on-cast.toml)']);
+    expect(rows('Holy Shock')).toEqual(['Active in town: Yes', 'Triggers “on Casting a Skill”: No (auras never do; cast-on-cast.toml)']);
+  });
+
+  it('cast-on-cast.toml: yes for a cast in the cast animation that costs mana, no for an aura, else not said', () => {
+    const castOnCast = (id: string) => skill(id).facts?.castOnCast;
+    // anim SC, mana > 0 at every level (class skills and oskills)
+    expect(['Fire Ball', 'Battle Orders', 'Blizzard', 'Starfall', 'Rift Shot'].map(castOnCast)).toEqual([true, true, true, true, true]);
+    // "the skill is not an aura": class and item auras
+    expect(['Fanaticism', 'Conviction', 'Fire Damage Aura'].map(castOnCast)).toEqual([false, false, false]);
+    // Not settled by the files: a 0-mana cast (Unsummon, Omnipotence, the skill scrolls), a cost that reaches 0
+    // (Teleport: lvlmana −1), an attack (Zeal), a sequence (Whirlwind, Conduit: seqtrans SC), a passive, a skill only procs cast
+    for (const id of ['Unsummon', 'Omnipotence', 'Alien Artefact 1', 'Teleport', 'Zeal', 'Whirlwind', 'Conduit', 'Fire Mastery'])
+      expect(castOnCast(id), id).toBeUndefined();
+    expect(details.skills.filter((entry) => entry.facts?.castOnCast === true)).toHaveLength(166);
+    expect(details.skills.filter((entry) => entry.facts?.castOnCast === false)).toHaveLength(42);
+    // A skill only item procs cast never gets it (item procs never trigger it)
+    const procOnly = details.skills.filter(isProcOnly);
+    expect(procOnly.length).toBeGreaterThan(0);
+    expect(procOnly.filter((entry) => entry.facts?.castOnCast !== undefined)).toEqual([]);
   });
 
   it('Fire Mastery: a passive without fixed facts', () => {
@@ -207,5 +232,48 @@ describe("the peek's facts line", () => {
   it("skilldetails.json's mana per level", () => {
     expect(manaAtLevel(skill('Fire Ball').mana, 20)).toEqual({ value: 14.5, perSecond: false });
     expect(manaAtLevel(undefined, 20)).toBeNull();
+  });
+});
+
+describe('"Weaker without hard points" (skillcalc.json `noHardPoints`)', () => {
+  const calcBundle = bundle<SkillCalcBundle>('skillcalc');
+
+  it('tags the skills whose formulas step at the first hard point, never an item skill', () => {
+    const tagged = calcBundle.skills.filter((record) => record.weakerWithoutHardPoints === true).map((record) => record.id);
+    expect(tagged).toEqual([
+      'Fire Armor',
+      'Enchant',
+      'Meteor Shower',
+      'Shock Armor',
+      'Energy Shield',
+      'Shiver Armor',
+      'Soul Reaper Mastery',
+      'Holy Armor',
+      'Shout',
+      'Battle Orders',
+      'Battle Command',
+      'Burst of Speed',
+      'Fade',
+      'Shade Armor',
+      'Venom',
+    ]);
+    expect(calcBundle.skills.some((record) => record.maxHardPoints === 0 && record.weakerWithoutHardPoints === true)).toBe(false);
+  });
+
+  it('names the lines that differ', () => {
+    const labels = (id: string) => {
+      const record = calc.record(id);
+      if (record === undefined) throw new Error(`no calc record for ${id}`);
+      return weakerWithoutHardPointsLabels(record, skillTable(record, calc, [1, 20]));
+    };
+    expect(labels('Battle Orders')).toEqual(['Duration']);
+    expect(labels('Soul Reaper Mastery')).toEqual(['Bone Nova Chance']);
+    expect(labels('Fire Ball')).toEqual([]);
+    // Battle Orders' duration: (blvl<1)?(750+500*lvl):(3000+500*lvl) frames, 50 s vs 140 s at level 1
+    const record = calc.record('Battle Orders');
+    if (record === undefined) throw new Error('no calc record for Battle Orders');
+    const duration = (hardPoints: number) =>
+      skillTable(record, calc, [1], { hardPoints }).find((row) => row.label.startsWith('Duration'))?.cells[0]?.text;
+    expect([duration(0), duration(1)]).toEqual(['Duration: 50 seconds', 'Duration: 140 seconds']);
   });
 });

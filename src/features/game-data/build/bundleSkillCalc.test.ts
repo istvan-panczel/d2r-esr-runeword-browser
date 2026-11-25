@@ -131,7 +131,7 @@ function build(keepUncertain = true) {
       { skill: 'Unused', Param1: '1' },
       { skill: 'Nova', charclass: 'sor', skilldesc: 'nova', maxlvl: '20' },
       { skill: 'Charge', charclass: 'sor', maxlvl: '15' },
-      { skill: 'Axe', charclass: 'bar', maxlvl: '20' },
+      { skill: 'Axe', charclass: 'bar', skilldesc: 'axe', maxlvl: '20' },
       { skill: 'Skel', charclass: 'nec', skilldesc: 'skel', maxlvl: '20', summon: 'skeleton', calc1: 'lvl*10' },
       { skill: 'Golem', charclass: 'nec', skilldesc: 'skel', maxlvl: '20', summon: 'golem', calc1: 'lvl*10' },
     ]),
@@ -177,6 +177,21 @@ function build(keepUncertain = true) {
         dsc3calca2: 'par8',
       },
       { skilldesc: 'bolt' },
+      {
+        skilldesc: 'axe',
+        // a step at the first hard point (Battle Orders' duration): lower with 0 hard points
+        descline1: '74',
+        desctexta1: 'Dur',
+        desccalca1: '(blvl<1)?(lvl+1):(lvl+10)',
+        // higher with 0 hard points: no flag, a warning
+        descline2: '74',
+        desctexta2: 'Mana',
+        desccalca2: '(blvl<1)?5:2',
+        // scales with the hard points: blvl, not the step
+        descline3: '74',
+        desctexta3: 'Heal',
+        desccalca3: 'blvl*2+1',
+      },
       { skilldesc: 'proc', descline1: '74', desctexta1: 'Missing', desccalca1: '1', descline2: '18', desctexta2: 'Note' },
       {
         skilldesc: 'nova',
@@ -269,6 +284,7 @@ describe('buildSkillCalcBundle', () => {
     expect(warnings).toEqual([
       'skillcalc: string "Missing" not in the strings (Proc desc1)',
       'skillcalc: string "OldHeal" only in strings-legacy (Nova desc5)',
+      'skillcalc: Axe desc2 differs with 0 hard points but is not lower in every number there (no "Weaker without hard points" tag)',
       'skillcalc: mastery:math in 1 line (Blast dsc2-2)',
       'skillcalc: stat "item_bogus " is not in itemstatcost.txt (Nova desc1)',
       'skillcalc: stopped at "&" (position 1): the game ignores the rest in "5&&1" (Nova dsc2-1)',
@@ -319,6 +335,19 @@ describe('buildSkillCalcBundle', () => {
     expect(blast?.lines.find((line) => line.key === 'desc6')).toMatchObject({ blvl: true });
     expect(blast).toMatchObject({ scalesWithHardPointsOnly: true });
     expect(blast?.scalesWithCharLevel).toBeUndefined();
+  });
+
+  it('flags a step at the first hard point only where every number is lower with 0 hard points', () => {
+    const axe = bundle.skills.find((skill) => skill.id === 'Axe');
+    const line = (key: string) => axe?.lines.find((entry) => entry.key === key);
+    expect(line('desc1')).toMatchObject({ noHardPoints: true });
+    expect(line('desc1')?.blvl).toBeUndefined();
+    expect(line('desc2')?.noHardPoints).toBeUndefined();
+    expect(line('desc3')).toMatchObject({ blvl: true });
+    expect(line('desc3')?.noHardPoints).toBeUndefined();
+    expect(axe).toMatchObject({ weakerWithoutHardPoints: true, scalesWithHardPointsOnly: true });
+    // Item skills have no hard points: never flagged
+    expect(bundle.skills.filter((skill) => skill.maxHardPoints === 0 && skill.weakerWithoutHardPoints === true)).toEqual([]);
   });
 
   it('takes the synergy inputs from the dsc3 lines, without passives, duplicates or unknown names', () => {

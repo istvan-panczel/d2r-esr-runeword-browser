@@ -126,7 +126,7 @@ skill('Shiver Armor'.blvl)+skill('Shock Armor'.blvl))==60`). `blvl` is the base 
   calculator's "hard points"), capped at `maxlvl` 20, so both need 20 hard points: +skills from items do not count.
   Other dsc3 texts without placeholders are `notes` (none in ESR 3.3).
 - **icon**: `<class prefix>-<IconCel>` or `gen-<IconCel>` (see "Icons").
-- **grantedBy**: `{ item, how, level, chance?, charges?, partial?, pieces?, full?, tier?, hidden?, pool?, merc? }` per
+- **grantedBy**: `{ item, how, level, chance?, charges?, partial?, pieces?, full?, tier?, hidden?, pool?, merc?, slots? }` per
   grant (deduplicated):
 
 | `how`                                                                                                                 | Columns                      | Shown as                                                |
@@ -160,6 +160,19 @@ Sources (`readGrantSources` in bundleSkillDetails.ts, the rest in `build/skillGr
 | `perk`       | celestialrayone.archaeology.toml `[mass_dig]` (`perk_stat` → the perk, `skill_id` as a usable skill)                                                                                                                                                                                                                                     | the perk title, `detail` its tree                                                                                                                                                                                                                                                                                                                                                                  |
 | `scroll`     | celestialrayone.archaeology.toml `[skill_scrolls]` ("item code,skill id,level")                                                                                                                                                                                                                                                          | the misc item; `detail` its misc.txt `name` when the display name is shared (the five Alien Artefacts are all "Alien Artefact": "Alien Artefact 1" … 5); its `spelldescstr` is the skill's `itemText`                                                                                                                                                                                              |
 | `basic`      | charstats.txt (see `origin`)                                                                                                                                                                                                                                                                                                             | "Every character"                                                                                                                                                                                                                                                                                                                                                                                  |
+
+**Anointments** (owner request 2026-11-25, the gap the ESR Wiki Overlay comparison found): each anointment is its own
+item, `{ kind: 'cube', name: 'Anointment', detail: 'of Berserk', href: '/enhance?tab=anointment' }` (the name in the
+row's description, "Anointment - Bow 3 (of Berserk)", as the Enhance page labels it), and its grants carry `slots`:
+the item types it is on. A row's item type is the pool whose outcome rows take the row's input cell (`amul,nru` →
+Amulet; bundleEnhance.ts `anointmentPoolCells`, the Enhance page's own pools); a row whose cell is no pool's gets no
+`slots` rather than a guessed type (none in ESR 3.3.04: `skillGrantsAnointmentNoSlot` 0). The rows of one anointment
+with the same grant (how, chance, level) are one grant with their types joined (`mergeGrants`); a different level is
+another grant ("of Damage Amplification" gives Amplify Damage at level 30 on rings, 40 on bows, crossbows, missile potions and amulets, 50 on the other weapons except wands, staves and orbs, and on gloves). For display the generator writes a whole Enhance page slot group of more than two types as
+"all 9 ring item types", more than half of one as "all 33 weapon item types (except Amazon Bow, Wand, …)", else the
+types (`compactSlots`, in the Enhance page's order). ESR 3.3.04: 240 anointment grants on 163 skills
+(`skillGrantsAnointment`, `skillDetailsWithAnointments`) from 195 anointment items; before, one "Anointment" item with
+one level range per skill (225 grants).
 
 A propertygroups.txt code in any of these is resolved (`expandGroups`): PickMode 0 adds every entry, 1 / 2 pick one
 (weighted by `Chance`), and a numeric ParMin < ParMax picks one param of the range, also inside a PickMode 0 group
@@ -205,11 +218,13 @@ Counts (manifest, ESR 3.3.04): `skillDetails` 497, `skillDetailsItemSkills` 212 
 `skillDetailsBasic` 3, `skillDetailsMercenary` 2, `skillDetailsInternalNames` 6, `skillDetailsWithGrants` 485,
 `skillDetailsWithSynergies` 235, `skillComboBonuses` 65, `skillDetailsWithoutDescription` 112 (mostly item skills: ESR's
 surges, masteries, trophies; 63 get the skill information page's text, see below, 28 an `itemText`),
-`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 357 (the others are passives and proc-only skills without fixed facts), `skillDetailsModifiedBy` 138, `skillGrantItems` 1430, `skillGrants` 4454
-(`skillGrantsSetBonus` 91, `skillGrantsAffix` 426, `skillGrantsCube` 552, `skillGrantsAscendancy` 27,
+`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 357 (the others are passives and proc-only skills without fixed facts), `skillFactsCastOnCast` 166, `skillFactsCastOnCastAura` 42, `skillDetailsModifiedBy` 138, `skillGrantItems` 1624, `skillGrants` 4469
+(`skillGrantsSetBonus` 91, `skillGrantsAffix` 426, `skillGrantsCube` 567, `skillGrantsAnointment` 240, `skillGrantsAnointmentNoSlot` 0, `skillDetailsWithAnointments` 163, `skillGrantsAscendancy` 27,
 `skillGrantsMercenary` 138, `skillGrantsPool` 36, `skillGrantsHidden` 5), `skillGrantsRandom` 21, `skillItemPowers` 402,
 `skillItemPowersRead` 56, `skillItemPowersUnexplained` 6, `skillIcons` 331. Before 2026-11-14: 468 skills, 1194 items,
-3170 grants. Size: 584,231 bytes, 85,256 bytes gzip -6 (559,042 / 83,056 before the facts, 2026-11-15; 430,397 /
+3170 grants. Size: 633,447 bytes, 90,040 bytes gzip -6 (588,003 / 85,650 before the anointment rows, 2026-11-25;
+584,217 / 85,262 before `castOnCast`;
+559,042 / 83,056 before the facts, 2026-11-15; 430,397 /
 66,928 bytes before 2026-11-14: mostly the grants of the new kinds and the items list; not split: the peek index loads
 it once on idle, and a split would be a peek-only slice of id / name / cls / grantedBy).
 
@@ -384,7 +399,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   (`evaluateSkill` / `skillTable` return them in tooltip order, see "Line order"):
   `desc1..6` (the per-level block), `dsc2-1..5` (pinned lines, may still vary), `dsc3-1..7` (the synergy block), each
   with its line function `type`, texts `a` / `b` (indexes into `texts`), formulas `ca` / `cb`, the flags `ulvl` /
-  `blvl`, `summonLife` (line function 13: the summon's monstats.txt `minHP` in Normal / Nightmare / Hell) and `check`
+  `blvl`, `noHardPoints` (see "Which lines are shown"), `summonLife` (line function 13: the summon's monstats.txt `minHP` in Normal / Nightmare / Hell) and `check`
   (a short reason when the line's semantics are not checked in game yet, see "Which lines are shown"). `maxHardPoints` = skills.txt `maxlvl` for class skills, 0 for item skills (items never give hard points).
   `synergies` = the skills.txt ids of the skills the dsc3 "Receives Bonuses From" lines name (skilldetails.json
   `synergies` that resolve to a skills.txt row other than the skill itself; `*Passive` / `*Control` rows excluded).
@@ -394,7 +409,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   level: Fire Ball reads Zap, Conduit, Storm Nexus and Static Focus only behind `skill('Eschuta Temper Passive'.lvl)>0`,
   so it has none. ESR 3.3.04: 64 skills, 214 inputs (69 / 231 while the summon life lines were shown: they added Blood Oath, Bone Mastery and Call of the
   Wild; Legendary Arrow's Weapon Damage line Pierce). Other classes' skills are left out
-  (only Elemental Nova and Fist of the Heavens read any), as are `*Passive` / `*Control` rows and item skills. Flags: `scalesWithCharLevel`, `scalesWithHardPointsOnly`, `hiddenStatLines`, `hiddenOtherLines`, `itemEffect`.
+  (only Elemental Nova and Fist of the Heavens read any), as are `*Passive` / `*Control` rows and item skills. Flags: `scalesWithCharLevel`, `scalesWithHardPointsOnly`, `weakerWithoutHardPoints`, `hiddenStatLines`, `hiddenOtherLines`, `itemEffect`.
 - **rows** / **missiles**: the skills.txt / missiles.txt rows the shown lines' formulas can read on any branch
   (`collectFormulaRefs`: formula columns, `skill()` / `sklvl()` / `miss()` targets and skilldesc descmissiles,
   transitively), each cut to those columns; numbers as numbers, formulas as text, blank / 0 cells left out. Synergy
@@ -406,7 +421,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   and the itemstatcost.txt rows their stat facts render with (see "Facts from the game files"). Their formulas are
   part of the row cut (`collectFormulaRefs`), the self-check and the formula warnings like the lines'.
 
-Size: 431,738 bytes, 58,323 bytes gzip -6 (419,151 / 56,860 before the facts, 2026-11-15; within the 450,000
+Size: 432,503 bytes, 58,418 bytes gzip -6 (431,738 / 58,323 before `noHardPoints`, 2026-11-25; 419,151 / 56,860 before the facts, 2026-11-15; within the 450,000
 `bundleIntegrity` cap).
 
 A self-check at build time evaluates the shown lines again from the cut rows and warns
@@ -521,6 +536,14 @@ Reap Souls' poison resist, and Werewolf / Werebear's Max Life (+96% with Lycanth
 Kept lines get `ulvl` when the value differs between character level 1, 55 and 110 at a sample level (only 3 skills:
 Venom, Hex Purge, Eldritch Blast), `blvl` when it differs between the default hard points and 1 hard point at a sample
 level (ESR passives that scale with hard points only: Lycanthropy, Molten Focus, Critical Strike, …).
+`noHardPoints` when the line is not `blvl` but differs between 0 hard points and the default at a sample level (a
+step at the first hard point, `(blvl<1)?(750+500*lvl):(3000+500*lvl)`: levels only from items or an oskill), class
+skills only, and only when every number is lower with 0 (absolute values) and the text is no mana cost, cooldown or
+delay; any other difference is a `skillcalc: … differs with 0 hard points …` warning (none in ESR 3.3.04). The record
+then gets `weakerWithoutHardPoints`. ESR 3.3.04: 15 skills (`skillCalcWeakerWithoutHardPoints`), all on one line:
+the Duration of Fire Armor, Enchant, Meteor Shower, Shock Armor, Energy Shield, Shiver Armor, Holy Armor, Shout,
+Battle Orders, Battle Command, Burst of Speed, Fade, Shade Armor and Venom (50 s instead of 140 s at level 1), and Soul
+Reaper Mastery's Bone Nova Chance (0% instead of 10%).
 
 With `keepUncertain` a kept line gets `check` (a short reason; the UI shows "Not checked in game yet" with it) for the
 `uncertain` reasons above; the generator hides those lines instead, so ESR 3.3.04 ships none (`skillCalcChecks` 0,
@@ -610,6 +633,7 @@ after checking.
 | Kick                                         | any               | +All Skills (fact)                | Not raised (enhanceable 0)                                                                      | +All Skills items leave it at its level |        |
 | Whirlwind                                    | any               | Interrupted by hits (fact)        | No (interrupt blank)                                                                            | hits do not stop the spin               |        |
 | Raise Skeleton + 5 Raise Skeletal Mage       | 20                | Summon skill (fact)               | Raise Skeletal Mage, level 5                                                                    | the skeletons use the mage's skill at 5 |        |
+| Unsummon (0 mana) + on-casting proc item     | any               | Triggers “on Casting a Skill”     | not said (0 mana: does a cost of 0 "pay its cost"?); Fire Ball: Yes                             | the proc fires on Unsummon or not       |        |
 
 What the rows test: type-36 decimals (one decimal at most, rounded) and the singular text at exactly 1 are from vanilla
 memory and the Data Guide; the line functions 5 / 6 / 67 and the line order (dsc2 / desc bottom-up, dsc3 top-down) from
@@ -655,6 +679,7 @@ trap limit, faster cast rate), the same convention as every calculator line.
 | `notAllSkills`     | `enhanceable` 0                                          | +All Skills: Not raised                                                                                                                                                         | 4      |
 | `summon`           | `summon` → monstats.txt `NameStr` (not pettype `none`)   | Summons: Valkyrie                                                                                                                                                               | 31     |
 | `procTarget`       | `ItemTarget` 1-3 (with an ItemEffect or a proc grant)    | Items tab: "Item procs target: You (the caster)" (1) / A random location within a radius of 20 (2) / A random nearby corpse (3)                                                 | 42     |
+| `castOnCast`       | `anim`, `aura`, `mana`, `lvlmana` + cast-on-cast.toml    | Triggers “on Casting a Skill”: Yes (cast animation, pays a mana cost; cast-on-cast.toml) / No (auras never do; cast-on-cast.toml)                                               | 208    |
 
 ESR 3.3.04, of 497 skills; 357 have at least one (the others: passives, and skills only item procs cast, have none
 and say "No other fixed facts in skills.txt."). Left out on purpose:
@@ -668,6 +693,15 @@ and say "No other fixed facts in skills.txt."). Left out on purpose:
   and shapeshift are player rules).
 - skills.txt `range` (h2h / rng / both): the Data Guide says "requires a melee / ranged weapon", but traps, Conduit,
   Kick, Find Treasure and the wereform attacks show it is not that in game (round-2 review 2026-11-15).
+- **`castOnCast`** only where the config settles it (see "ESR's loader plugins"): `true` on 166 skills (anim SC = the
+  cast animation, mode 10; not an aura or passive; a mana cost above 0 at every level 1..110), `false` on the 42 auras
+  (class and item auras). No line for a 0-mana cast (Unsummon, Omnipotence, Life Pact, the skill scrolls: whether a
+  cost of 0 "pays its cost" is open, an in-game check), a cost that reaches 0 (Teleport: mana 80, lvlmana −1, 0 from
+  level 81; `minmana` is not read), sequences (anim SQ, also seqtrans SC: the caster plays the sequence mode, not
+  mode 10), attacks, throws, kicks and special animations (the config only names the cast animation; MODIFIERS.md keeps
+  attack skills as a caveat), passives, skills only item procs cast ("item procs … never trigger it") and hireling
+  copies. Only the "on casting" half: whether using a skill fires on-striking procs stays unsaid (see `itemTriggerInfo`).
+  Charges are not told apart: a charged cast spends a charge, not mana, and the fact is per skill.
 - `ItemTarget` 0 / blank and 4 ("the attacker"): for an on-striking proc it reads as yourself. Bone Wall / Bone
   Prison's `summon` (pettype `none`, "an evil force" is a placeholder). Not `UseAttackRate` (it only updates the attack
   speed after the skill). A form is named by the skill whose `aurastate` the state is (wolf → Werewolf).
@@ -734,7 +768,7 @@ targets (Judgement's resist drop needs the Judgement + Conviction combo), and th
 
 ### ESR's loader plugins
 
-ESR's d2rloader plugins (`d2rloader/config/*.toml`) change what some of these columns do. The generator reads two
+ESR's d2rloader plugins (`d2rloader/config/*.toml`) change what some of these columns do. The generator reads three
 (`SKILL_FACT_PLUGIN_FILES` in esrSources.ts, `readSkillFactPlugins`; also tracked by `esr:diff` through
 esrReferences.ts); a missing file or `enabled = false` is the stock rule:
 
@@ -742,6 +776,13 @@ esrReferences.ts); a missing file or `enabled = false` is the stock rule:
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `restrict-state-block.toml` | restrict 4 = not while a State1-3 state is on; auras and passives are never blocked; item procs follow restrict only with `ItemUseRestrict` = 1 | `forms` `{ notWhile }` (no row uses 4 yet); no `forms` on auras or on skills only item procs cast                  |
 | `weapon-block-rules.toml`   | any class weapon blocks with a claw in each hand, a sword in each hand or one two-handed sword                                                  | no `weapon` fact on a skill that sets `passive_weaponblock` (Weapon Block's Hand to Hand columns do not decide it) |
+| `cast-on-cast.toml`         | a finished cast fires the `doactive` item event (stat 422 "on Casting a Skill"); `enabled` and `cast_trigger` must both be on                   | `castOnCast` (Yes / No, see "Fixed facts"); none without the file or with either switch off                        |
+
+cast-on-cast.toml states the rule in its header comment, quoted as written: "A cast triggers doactive only when all of
+these hold: - the caster is in the cast animation (mode 10) - the skill is not an aura - it is a real cast that pays its
+cost, so item procs and aura pulses never trigger it and a proc cannot chain into itself". Mode 10 is the player cast
+mode, skills.txt `anim` SC. Owner decision 2026-11-25: shipped from the config before the in-game check (see "In-game
+checks", Unsummon).
 
 Read as documentation (rules in the code): `bound-demon-scaling.toml` (Bind Demon's calc1 and passivestats are added
 to the bound demon: no stat facts on Bind Demon), `aura-zero-results.toml` (srvdofunc 65 sets aurastat on the caster
@@ -829,7 +870,8 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
     "(internal name)" and "(by the skill's formula)" are `InfoMark` buttons: the explanation opens in a popover, so
     touch and keyboard reach it, as `NotCheckedMark`), and the grant text with
     its condition ("(2 set pieces)", "(full set)", "(tier 5)", "(25% of the random pool rolls)", "Level 5-25 ·
-    Lightning, Normal"). Then **Random skill (N)** on class skills (`randomGrantsOf`: the class's and the any-class
+    Lightning, Normal"); an anointment ("Anointment · Cube recipe · of Berserk") adds a muted line with its item types,
+    "On: all 33 weapon item types (except Amazon Bow, Wand, …)" (`slots`). Then **Random skill (N)** on class skills (`randomGrantsOf`: the class's and the any-class
     `randomGrants`, "+5 to a random Sorceress skill (class only)") and **Modified by (N)**: the hidden item powers of
     `modifiedBy`, per source the item, the power's skills.txt id as a muted badge and the item's text (the paragraphs
     that name the skill, `paragraphsAbout`), or "No text in the game files explains it". "Nothing in the game files
@@ -851,7 +893,9 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   - **About**: first the "From the game files" fixed facts (see "Facts from the game files"), then the facts as a list (skill, required / max level, mana, damage element, aura / passive, Requires and
     Unlocks links, "Hireling copy of" / "Tooltip of" the class skill for a `variantOf` entry, the skills.txt id when it
     differs from the name), the calculator's scaling tags written out ("Scales
-    with character level", "Scales with hard points only": +skills do not raise that part), the ESR skill information
+    with character level", "Scales with hard points only": +skills do not raise that part; "Weaker without hard points:
+    Duration is lower with 0 points in the skill (levels only from items or an oskill) than with 1 or more", the
+    `noHardPoints` lines named by their table label, `weakerWithoutHardPointsLabels` in utils/skillFacts.ts), the ESR skill information
     page block when skilldesc has a description too (labelled with the link; the entry's heading is shown when it names
     more skills), "Used by mercenaries: Desert Mercenary (Comb – Normal, …)" (`mercenaries` grouped by hireling, with a
     Source link), the dsc3 `notes` (none in ESR 3.3; the combo bonuses moved above the tabs) and **Weapon mastery** (`SkillMasteries.tsx`; masteries.json, loaded lazily by
@@ -1236,8 +1280,8 @@ peek texts / levels / URLs, the attribute round trip, the class names against sk
   question).
 - Random skill properties are shown per class (`randomGrants`), not on the item skills; `oskill-rand` has no uses.
 - Merged sources lose their per-row detail: an affix lists the level range over its tiers (not per item level), a cube
-  family the range over its rows (anointments per jewellery type, vessel tiers), a mercenary the range over its level
-  bands. The pages they link show the rows.
+  family the range over its rows (vessel tiers), a mercenary the range over its level bands. The pages they link show
+  the rows. Anointments are listed per anointment and item type (see "Anointments").
 - Pool chances (`pool`) are per roll of the pool; a pool rolled more than once ("1-2 of the following") is not summed.
 - A grant with level 0 is dropped (Fortune's `gethit-skill Time Lapse 0 0`, probably a data slip; mod-author question).
 - The "Used by mercenaries" line comes from the ESR skill information page (which hireling uses which skill) and links

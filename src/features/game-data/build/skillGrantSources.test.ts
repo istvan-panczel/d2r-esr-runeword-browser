@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Affix } from '../engine/schema.ts';
 import {
+  compactSlots,
   cubeFamilyOf,
   readAffixSources,
   readArchaeologySources,
   readAscendancySources,
   readBasicSources,
+  readCubeSources,
   readMercenarySources,
   readSetBonusSources,
 } from './skillGrantSources.ts';
@@ -124,6 +126,46 @@ describe('skill grant sources', () => {
       href: '/cube-recipes?family=aura-forging',
     });
     expect(cubeFamilyOf('Kill Ledger Trap', undefined)).toBeNull();
+  });
+
+  it('makes each anointment row its own item with the item type of its pool', () => {
+    const output = (mod: string, param: string) => [{ mods: [{ mod, param, min: 25, max: 60 }] }];
+    const rows = [
+      { description: 'Anointment - Bow 3 (of Berserk)', inputs: ['bow,nru'], outputs: output('att-skill', 'Berserk') },
+      { description: 'Anointment - Odd 1 (of Berserk)', inputs: ['odd,nru'], outputs: output('att-skill', 'Berserk') },
+      { description: 'Aura Forging 1', inputs: ['amul'], outputs: output('aura', 'Might') },
+    ];
+    const families = [
+      { name: 'Anointment', href: '/enhance?tab=anointment' },
+      { name: 'Anointment', href: '/enhance?tab=anointment' },
+      { name: 'Aura forging', href: '/cube-recipes?family=aura-forging' },
+    ];
+    const sources = readCubeSources(
+      rows,
+      (i) => families[i] ?? null,
+      (cell) => (cell === 'bow,nru' ? 'Bow' : undefined)
+    );
+    expect(sources.map((source) => [source.name, source.detail, source.extra])).toEqual([
+      ['Anointment', 'of Berserk', { slots: ['Bow'] }],
+      // an input cell that is no anointment pool's: no item type, not a guess
+      ['Anointment', 'of Berserk', undefined],
+      ['Aura forging', undefined, undefined],
+    ]);
+  });
+
+  it('writes a whole slot group (or most of one) by its name', () => {
+    const groups = [
+      { name: 'all 4 weapon item types', slots: ['Axe', 'Bow', 'Club', 'Sword'] },
+      { name: 'all 1 gloves item types', slots: ['Gloves'] },
+      { name: 'all 3 ring item types', slots: ['Ring', 'Loop', 'Band'] },
+    ];
+    expect(compactSlots(['Gloves', 'Ring', 'Loop', 'Band', 'Axe', 'Bow', 'Club'], groups)).toEqual([
+      'all 4 weapon item types (except Sword)',
+      'Gloves',
+      'all 3 ring item types',
+    ]);
+    // half of a group or less: the types; unknown types last
+    expect(compactSlots(['Bow', 'Club', 'Loop', 'Quiver'], groups)).toEqual(['Bow', 'Club', 'Loop', 'Quiver']);
   });
 
   it('reads the ascendancy tiers (without class-skills), their panel text and the Lich King bonus', () => {

@@ -265,6 +265,8 @@ interface Classified {
   readSkills?: string[];
   /** Unknown link names the line read (`skill:X`, `stat:x`), kept lines only */
   unknown?: string[];
+  /** The value differs with 0 hard points but is not lower in every number there (no `noHardPoints`: a warning) */
+  zeroHardPointsOther?: true;
 }
 
 function union(into: CalcReads, from: CalcReads): void {
@@ -341,7 +343,28 @@ function classify(
     SAMPLE_LEVELS.some((level) => level > 1 && differs(level, { ...contextAt(level), hardPoints: 1 }))
   )
     out.blvl = true;
-  return { line: out, hidden: null, problems: [], readSkills, unknown: [...reads.unknown].sort() };
+  // A step at the first hard point (`(blvl<1)?(750+500*lvl):(3000+500*lvl)`): the value with 0 hard points (levels only
+  // from items or an oskill) differs from 1 or more. Flagged only when every number is lower there
+  let zeroHardPointsOther: true | undefined;
+  if (reads.ownHardPoints && skill.maxHardPoints > 0 && out.blvl !== true) {
+    const levels = SAMPLE_LEVELS.filter((level) => differs(level, { ...contextAt(level), hardPoints: 0 }));
+    const lower = levels.every((level) => {
+      const without = evaluate({ ...contextAt(level), hardPoints: 0 }).result.values;
+      const withPoints = evaluate(contextAt(level)).result.values;
+      return without.length === withPoints.length && without.every((value, i) => Math.abs(value) <= Math.abs(withPoints[i] ?? 0));
+    });
+    const cost = /mana cost|cooldown|delay/i.test(line.a === undefined ? '' : (source.text(line.a) ?? ''));
+    if (levels.length > 0 && lower && !cost) out.noHardPoints = true;
+    else if (levels.length > 0) zeroHardPointsOther = true;
+  }
+  return {
+    line: out,
+    hidden: null,
+    problems: [],
+    readSkills,
+    unknown: [...reads.unknown].sort(),
+    ...(zeroHardPointsOther === undefined ? {} : { zeroHardPointsOther }),
+  };
 }
 
 /** The `check` reason of a line that reads unknown link names */
@@ -579,6 +602,10 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
           continue;
         }
         if (legacy) legacyStrings++;
+        if (result.zeroHardPointsOther === true)
+          warnings.push(
+            `skillcalc: ${where} differs with 0 hard points but is not lower in every number there (no "Weaker without hard points" tag)`
+          );
         record.lines.push(checks.length === 0 ? result.line : { ...result.line, check: capitalize(checks.join('; ')) });
         for (const id of result.readSkills ?? []) if (classOf.get(id) === detail.cls && !synergies.includes(id)) unlisted.add(id);
       }
@@ -589,6 +616,7 @@ export function buildSkillCalcBundle(input: SkillCalcInput): SkillCalcBuildResul
     if (effective.length > 0) record.unlistedSynergies = effective.sort((a, b) => (treeOrder.get(a) ?? 0) - (treeOrder.get(b) ?? 0));
     if (record.lines.some((line) => line.ulvl === true)) record.scalesWithCharLevel = true;
     if (record.lines.some((line) => line.blvl === true)) record.scalesWithHardPointsOnly = true;
+    if (record.lines.some((line) => line.noHardPoints === true)) record.weakerWithoutHardPoints = true;
     if (statLines > 0) record.hiddenStatLines = statLines;
     if (otherLines > 0) record.hiddenOtherLines = otherLines;
     if (statRows !== null) {

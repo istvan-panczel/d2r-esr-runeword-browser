@@ -26,6 +26,7 @@ import type {
   SkillGrantHow,
   SkillSpeed,
 } from '../engine/schema.ts';
+import { GAME_LEVEL_CAP } from '../constants/levelCap.ts';
 import type { SkillFactPlugin } from './esrSources.ts';
 import { parseToml } from './toml.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
@@ -39,11 +40,18 @@ export interface SkillFactPlugins {
   restrictBlock: boolean;
   /** weapon-block-rules: the plugin decides which weapons let passive_weaponblock roll (claw pairs, swords) */
   weaponBlockRules: boolean;
+  /**
+   * cast-on-cast (`enabled` and `cast_trigger`): a finished cast fires the doactive item event ("on Casting a Skill")
+   * when "the caster is in the cast animation (mode 10)", "the skill is not an aura" and "it is a real cast that pays
+   * its cost"
+   */
+  castOnCast: boolean;
 }
 
 export const STOCK_SKILL_FACT_PLUGINS: SkillFactPlugins = {
   restrictBlock: false,
   weaponBlockRules: false,
+  castOnCast: false,
 };
 
 export function readSkillFactPlugins(texts: Readonly<Record<SkillFactPlugin, string | null>>): SkillFactPlugins {
@@ -53,6 +61,8 @@ export function readSkillFactPlugins(texts: Readonly<Record<SkillFactPlugin, str
   return {
     restrictBlock: on(texts.restrictStateBlock, 'restrict_state_block.enabled'),
     weaponBlockRules: on(texts.weaponBlockRules, 'enabled'),
+    castOnCast:
+      on(texts.castOnCast, 'celestialrayone.cast-on-cast.enabled') && on(texts.castOnCast, 'celestialrayone.cast-on-cast.cast_trigger'),
   };
 }
 
@@ -113,6 +123,14 @@ export interface StaticFactsResult {
   /** SkillDetailsBundle.restrictedForms */
   restrictedForms: string[];
   warnings: string[];
+}
+
+/** skills.txt mana / lvlmana: the cost is above 0 at every skill level (in 256ths; minmana is not read) */
+function costsMana(row: TsvRow): boolean {
+  const number = (column: string) => Number(text(row, column) || '0');
+  const mana = number('mana');
+  const perLevel = number('lvlmana');
+  return mana > 0 && mana + (GAME_LEVEL_CAP - 1) * Math.min(0, perLevel) > 0;
 }
 
 /** Colour codes (ÿc@, ÿc4) of a monster name string */
@@ -200,6 +218,14 @@ export function buildStaticSkillFacts(input: StaticFactsInput): StaticFactsResul
       const name = input.strings.get(key);
       if (name === undefined) warnings.push(`skillfacts: ${detail.id} summons "${summon}" without a name string (left out)`);
       else out.summon = stripColours(name);
+    }
+    // cast-on-cast.toml: yes for a cast in the cast animation (anim SC = mode 10) that costs mana at every level; no for
+    // an aura. Left out where the files do not settle it: a 0-mana cast (whether it "pays its cost"), a cost that drops
+    // to 0 (Teleport), sequences (anim SQ), attacks, passives, skills only item procs cast (procs never trigger it) and
+    // hireling copies
+    if (plugins.castOnCast && !procOnly && !hireling) {
+      if (aura) out.castOnCast = false;
+      else if (active && text(row, 'anim') === 'SC' && costsMana(row)) out.castOnCast = true;
     }
     facts.set(detail.id, out);
   }

@@ -23,7 +23,7 @@ export function runeCubeRecipes(rows: readonly CubeMergedRow[], crystalNames: Re
     const others = row.inputs.filter((input) => input !== NULL_RUNE);
     if (others.length === 0 || others.length !== row.inputs.length - 1) continue;
     if (!others.every((input) => crystalNames.has(input))) continue;
-    const href = `/cube-recipes?${encodeCubeState({ search: '', input: '', output: `"${row.output}"`, qualities: [], family: row.family }).toString()}`;
+    const href = `/cube-recipes?${encodeCubeState({ search: '', input: '', output: `"${row.output}"`, qualities: [], family: row.family, craftBy: 'class' }).toString()}`;
     const recipes = byRune.get(row.output) ?? [];
     recipes.push({ inputs: row.inputs, href });
     byRune.set(row.output, recipes);

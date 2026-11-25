@@ -163,9 +163,11 @@ describe('skill names in the game-data bundles', () => {
       charsheetAscendancies: count(charsheetAscendancies),
     }).toEqual({
       // 2026-11-14 (every obtainable skill listed): the new entries link; 9 hint-less affix lines of Judgement / Freezing
-      // Claws no longer link without hints (Judgement Proc / Freezing Claws Proc share the names), the hinted ones do
-      affixes: [699, 725],
-      anointments: [3515, 3524],
+      // Claws no longer link without hints (Judgement Proc / Freezing Claws Proc share the names), the hinted ones do.
+      // 2026-11-25: anointment grants per level (`slots`) instead of one range per skill let 3 affix and 9 anointment
+      // lines of same-name skills link without hints too (the grant fits the line's level and chance; the hints agree)
+      affixes: [702, 725],
+      anointments: [3524, 3524],
       vessels: [306, 306],
       corruptions: [1, 1],
       setWide: [91, 91],

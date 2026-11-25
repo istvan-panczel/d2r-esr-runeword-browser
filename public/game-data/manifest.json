@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-25T16:59:52.144Z",
+  "generatedAt": "2026-11-25T17:02:47.995Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -51,12 +51,12 @@
       "bytes": 32008
     },
     "skilldetails": {
-      "hash": "6818591a0d2b8e089339cf98ac03f918ebbfc433dd6b0c9679605e8f8de45d96",
-      "bytes": 585824
+      "hash": "da2110f3fe835b67d578d4ebf4cba0034e410f7be0a740de2e576b53a2f3785b",
+      "bytes": 635054
     },
     "skillcalc": {
-      "hash": "b6d8798253db3f67ad55646f27912ba87a325c337cb9806a2b6be51a88fc6cd3",
-      "bytes": 431738
+      "hash": "84dec0da13340771b6aa57441bf274154ac68aaf4f4c0cb6397c945acaf9c6b5",
+      "bytes": 432503
     },
     "skillnotes": {
       "hash": "2655f2d841b5c874649802fba0cdabd2199f85035982acef645dd306582c0875",
@@ -215,6 +215,8 @@
     "skillDetailsBasic": 3,
     "skillDetailsWithItemText": 28,
     "skillDetailsWithFacts": 357,
+    "skillFactsCastOnCast": 166,
+    "skillFactsCastOnCastAura": 42,
     "skillDetailsModifiedBy": 138,
     "skillDetailsWithGrants": 485,
     "skillDetailsWithSynergies": 235,
@@ -228,14 +230,17 @@
     "skillInfoMercenarySkills": 44,
     "skillInfoMercenaryLinks": 70,
     "skillInfoUnmatched": 0,
-    "skillGrantItems": 1430,
-    "skillGrants": 4454,
+    "skillGrantItems": 1624,
+    "skillGrants": 4469,
     "skillGrantsSetBonus": 91,
     "skillGrantsAffix": 426,
-    "skillGrantsCube": 552,
+    "skillGrantsCube": 567,
     "skillGrantsAscendancy": 27,
     "skillGrantsMercenary": 138,
     "skillGrantsPool": 36,
+    "skillGrantsAnointment": 240,
+    "skillGrantsAnointmentNoSlot": 0,
+    "skillDetailsWithAnointments": 163,
     "skillGrantsRandom": 21,
     "skillItemPowersRead": 56,
     "skillDetailsInternalNames": 6,
@@ -263,6 +268,7 @@
     "skillCalcLegacyStrings": 0,
     "skillCalcCharLevelSkills": 3,
     "skillCalcHardPointSkills": 28,
+    "skillCalcWeakerWithoutHardPoints": 15,
     "skillCalcSynergyInputs": 634,
     "skillCalcItemEffect": 352,
     "skillCalcFactSkills": 95,

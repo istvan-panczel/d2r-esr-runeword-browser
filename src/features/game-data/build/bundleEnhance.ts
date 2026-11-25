@@ -70,6 +70,11 @@ export interface EnhanceContext {
 export interface EnhanceBuildResult {
   bundle: EnhanceBundle;
   warnings: string[];
+  /**
+   * The input cell of each anointment pool's outcome rows (`amul,nru`) → the pool's label ("Amulet", "Unique Charm"):
+   * the item type a skilldetails.json anointment grant is on
+   */
+  anointmentPoolCells: Map<string, string>;
 }
 
 /** Properties that only mark or count (never a bonus): the markers, dummies, vessel counters and flags. */
@@ -460,6 +465,8 @@ interface AnointmentResult {
   anointment: EnhanceBundle['anointment'];
   slots: AnointmentSlot[];
   outcomes: AnointmentOutcome[];
+  /** EnhanceBuildResult.anointmentPoolCells */
+  poolCells: Map<string, string>;
 }
 
 function buildAnointment(
@@ -493,6 +500,7 @@ function buildAnointment(
   }
   const slots: AnointmentSlot[] = [];
   const outcomes: AnointmentOutcome[] = [];
+  const poolCells = new Map<string, string>();
   for (const plain of equipmentRolls.filter((roll) => roll.recipe.inputs.at(0)?.qualifiers.includes('sock') === false)) {
     const typeCode = plain.recipe.inputs[0]?.code ?? '';
     if (slots.some((slot) => slot.typeCode === typeCode)) continue;
@@ -501,6 +509,7 @@ function buildAnointment(
     );
     const label = ctx.nameOf(typeCode);
     const list = anointmentOutcomes(typeCode, poolRows(plain.recipe.inputs[0]?.cell ?? ''), renderLines);
+    if (list.length > 0) poolCells.set(plain.recipe.inputs[0]?.cell ?? '', label);
     const rollRange = plain.max - plain.min + 1;
     if (list.length !== rollRange)
       warnings.add(`enhance: ${label} anointment has ${String(list.length)} outcome rows for ${String(rollRange)} rolls`);
@@ -532,6 +541,7 @@ function buildAnointment(
   const charmRoll = rolls.find((roll) => roll.recipe.inputs.length > 2 && roll.recipe.inputs[0]?.code === 'char');
   const charmOutcomes =
     charmRoll === undefined ? [] : anointmentOutcomes('charm', poolRows(charmRoll.recipe.inputs[0]?.cell ?? ''), renderLines);
+  if (charmRoll !== undefined && charmOutcomes.length > 0) poolCells.set(charmRoll.recipe.inputs[0]?.cell ?? '', 'Unique Charm');
   if (charmRoll !== undefined && charmOutcomes.length !== charmRoll.max - charmRoll.min + 1)
     warnings.add(`enhance: unique charm anointment has ${String(charmOutcomes.length)} outcome rows`);
   outcomes.push(...charmOutcomes, ...anointmentOutcomes('vessel', poolRows(vesselItem), renderLines));
@@ -546,6 +556,7 @@ function buildAnointment(
     },
     slots,
     outcomes,
+    poolCells,
   };
 }
 
@@ -957,5 +968,5 @@ export function buildEnhanceBundle(tables: EnhanceTables, ctx: EnhanceContext): 
     bundle.pageDiffs.push(...compareVesselPage(page, bundle, warn));
   }
 
-  return { bundle, warnings: [...warnings] };
+  return { bundle, warnings: [...warnings], anointmentPoolCells: anointment.poolCells };
 }

@@ -814,3 +814,36 @@ describe('readComboFormula / splitSynergyList', () => {
     expect(splitSynergyList('Zeal has a 10% chance: x', (name) => known.has(name))).toBeNull();
   });
 });
+
+describe('buildSkillDetailsBundle: anointment item types', () => {
+  const anointment = (slot: string | null, min: number, max: number): SkillDetailsInput['items'][number] => ({
+    kind: 'cube',
+    name: 'Anointment',
+    detail: 'of Fire Ball',
+    href: '/enhance?tab=anointment',
+    mods: [{ code: 'hit-skill', param: 'Fire Ball', min, max }],
+    merge: true,
+    ...(slot === null ? {} : { extra: { slots: [slot] } }),
+  });
+  const { bundle } = buildSkillDetailsBundle(
+    input([
+      anointment('Bow', 5, 20),
+      anointment('Axe', 5, 20),
+      anointment('Bow', 5, 20),
+      anointment('Ring', 5, 30),
+      anointment(null, 5, 10),
+    ])
+  );
+  const grants = bundle.skills.find((skill) => skill.id === 'Fire Ball')?.grantedBy ?? [];
+
+  it('joins the item types of one grant and keeps other levels and rows without a type apart', () => {
+    expect(grants.map((grant) => [grant.level, grant.slots])).toEqual([
+      [10, undefined],
+      [20, ['Bow', 'Axe']],
+      [30, ['Ring']],
+    ]);
+    expect(bundle.items.filter((item) => item.name === 'Anointment')).toEqual([
+      { kind: 'cube', name: 'Anointment', detail: 'of Fire Ball', href: '/enhance?tab=anointment' },
+    ]);
+  });
+});
