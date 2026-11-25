@@ -419,6 +419,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
           new Set(table('skills').rows.map((row) => row.str('skill'))),
           skillDetails.bundle.items
         );
+  if (skillInfo !== null) skillDetails.bundle.infoPageOrder = skillInfo.order;
   const skillInfoWarnings = skillInfo?.warnings ?? ['skilldetails: docs/skill_information.htm missing in the ESR clone'];
   // --- mercenaries.json ---
   const mercenaries = buildMercenariesBundle({

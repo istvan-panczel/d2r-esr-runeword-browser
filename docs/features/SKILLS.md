@@ -234,6 +234,9 @@ https://easternsunresurrected.com/skill_information.htm, also tracked by `esr:di
   Throw, Fire/Cold/Lightning/Magic Enhanced Axe" → Axe Throw + four Enhanced Axes. The last member's own prefix has as
   many words as the first member ("Blades of Ice/Claws of Thunder/Fists of Fire Discharge" → suffix "Discharge"), or
   one word when that would leave no suffix ("Dragon Fury/Execute Discharge").
+- **`infoPageOrder`** (bundle level, owner 2026-11-25): the ids of the skills that got `infoPage`, in the page's order
+  (Oskills row, then the heading's names; same-name variants in bundle order), each once. Only the Item skills tab's
+  list view reads it. A top-level list rather than a field per skill, so a regenerated bundle changes one block.
 - **`mercenaries`** `[{ hireling, subtype }]`: the Mercenaries table (hireling, subtype as written, e.g. "Comb -
   Nightmare", and a comma-separated skill list), one entry per row naming the skill.
 - **Name resolution**: every skill whose display name matches (case-insensitive; same-name variants such as Empowered
@@ -866,6 +869,14 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   the "Hireling" id suffix). Same-name skills (Empowered Enchant × 6, Chain Lightning × 2, Judgement / Judgement Proc,
   …) also show the id suffix (`disambiguation`: the id without the shared name at its start or end, "Cold", "Djinn",
   "Proc", "Stormshield"; else the whole id), as do the peek and the home search.
+  **Tiles | Oskills list** (a toggle in the first section's header, owner 2026-11-25, from the in-game wiki overlay's
+  Mercenary/O-Skill tab; tiles stay the default; the choice is page state for the visit, not in the URL): the list
+  shows only the skills the ESR skill information page describes (`infoPageSkills`, 68 in ESR 3.3.04), one row each
+  in the page's order (`infoPageOrder`): 32 px icon, name with the same id suffix as the tiles, the page's heading
+  when it differs from the name ("Fire/Cold/Lightning/Poison/Magic/Wind Surge" on each surge, "Axe Throw,
+  Fire/Cold/Lightning/Magic Enhanced Axe" on Thrown Axe), and the page's text paragraphs unchanged. A row selects the
+  skill like a tile (ringed while selected). The "Every character" and mercenary sections are not in the list (the
+  page's Oskills table does not describe them).
 - **Search**: name search over all class and item skills (every word or "quoted phrase" must occur, case-insensitive); results replace
   the trees, picking one opens its class.
 - **Values per level** (`components/SkillLevelValues.tsx`): `skillcalc.json` loads lazily the first time a card

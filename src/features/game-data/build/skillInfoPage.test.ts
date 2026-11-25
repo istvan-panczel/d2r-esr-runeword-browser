@@ -180,6 +180,20 @@ describe('applySkillInfoPage', () => {
     // hireling.txt gives the Eastern Sorcerer the copy: the page's "Whirlpool" lands on it, not on the Druid skill
     expect(byId('Whirlpool Hireling')?.mercenaries).toEqual([{ hireling: 'Eastern Sorcerer', subtype: 'Cold' }]);
     expect(byId('Whirlpool')?.mercenaries).toBeUndefined();
+    // the described skills in the page's order: row, then the heading's names; same-name variants in bundle order
+    expect(result.order).toEqual([
+      'Fire Surge',
+      'Cold Surge',
+      'Lightning Surge',
+      'Poison Surge',
+      'Magic Surge',
+      'Wind Surge',
+      'Warm Up',
+      'Delerium Change',
+      'Axe Proc',
+      'Empowered Enchant Cold',
+      'Empowered Enchant Fire',
+    ]);
     expect(result.unmatched).toEqual(['Made Up Skill']);
     expect(result.warnings).toEqual([
       'skilldetails: skill_information.htm Oskills "Made Up Skill" names "Made Up Skill": a skills.txt skill not in skilldetails.json',

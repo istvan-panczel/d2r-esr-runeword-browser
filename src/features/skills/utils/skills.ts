@@ -83,6 +83,8 @@ export interface SkillsView {
   readonly basicSkills: readonly SkillDetail[];
   /** The hirelings' own copies of class skills, by name */
   readonly mercenarySkills: readonly SkillDetail[];
+  /** The skills ESR's skill information page describes (`infoPage`), in the page's order (`infoPageOrder`) */
+  readonly infoPageSkills: readonly SkillDetail[];
   /** Random skill properties (one skill of a class tree) */
   readonly randomGrants: readonly SkillRandomGrant[];
   /** Hidden item powers by id (SkillDetail.modifiedBy) */
@@ -122,6 +124,10 @@ export function buildSkillsView(trees: SkillsBundle, details: SkillDetailsBundle
     itemSkills: classLess(undefined),
     basicSkills: classLess('basic'),
     mercenarySkills: classLess('mercenary'),
+    infoPageSkills: (details.infoPageOrder ?? []).flatMap((id) => {
+      const skill = byId.get(id);
+      return skill?.infoPage === undefined ? [] : [skill];
+    }),
     randomGrants: details.randomGrants ?? [],
     powers: new Map((details.powers ?? []).map((power) => [power.id, power])),
     restrictedForms: details.restrictedForms ?? [],

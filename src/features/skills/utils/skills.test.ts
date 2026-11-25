@@ -79,7 +79,7 @@ const details: SkillDetailsBundle = {
     detail('Meteor', 'sor', 1, { reqSkills: ['Fire Ball'] }),
     detail('Teleport', 'sor', 2),
     detail('Rift Shot', null, null),
-    detail('Fire Surge', null, null),
+    detail('Fire Surge', null, null, { infoPage: { heading: 'Fire/Cold Surge', text: ['A small spell.'] } }),
     detail('Kick', null, null, { origin: 'basic' }),
     detail('Conduit Hireling', null, null, { name: 'Conduit', origin: 'mercenary', variantOf: 'Conduit' }),
   ],
@@ -89,6 +89,8 @@ const details: SkillDetailsBundle = {
     { item: 1, how: 'skill', level: 3, cls: 'war' },
   ],
   powers: [{ id: 'Fire Bolt Enhancement', sources: [{ item: 0, text: [['Fire Bolt splits']] }] }],
+  // the page's order; an id without a skill (stale cache) or without infoPage is left out
+  infoPageOrder: ['Fire Surge', 'Gone', 'Rift Shot'],
 };
 
 const view = buildSkillsView(trees, details);
@@ -103,6 +105,7 @@ describe('buildSkillsView', () => {
     expect(view.itemSkills.map((skill) => skill.id)).toEqual(['Fire Surge', 'Rift Shot']);
     expect(view.basicSkills.map((skill) => skill.id)).toEqual(['Kick']);
     expect(view.mercenarySkills.map((skill) => skill.id)).toEqual(['Conduit Hireling']);
+    expect(view.infoPageSkills.map((skill) => skill.id)).toEqual(['Fire Surge']);
     expect(view.powers.get('Fire Bolt Enhancement')?.sources[0]?.item).toBe(0);
   });
 
