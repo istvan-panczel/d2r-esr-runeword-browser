@@ -513,6 +513,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     skillCalcLegacyStrings: skillCalc.legacyStrings,
     skillCalcCharLevelSkills: skillCalc.bundle.skills.filter((skill) => skill.scalesWithCharLevel === true).length,
     skillCalcHardPointSkills: skillCalc.bundle.skills.filter((skill) => skill.scalesWithHardPointsOnly === true).length,
+    skillCalcWeakerWithoutHardPoints: skillCalc.bundle.skills.filter((skill) => skill.weakerWithoutHardPoints === true).length,
     skillCalcSynergyInputs: skillCalc.bundle.skills.reduce((sum, skill) => sum + (skill.synergies?.length ?? 0), 0),
     skillCalcItemEffect: skillCalc.bundle.skills.filter((skill) => skill.itemEffect !== undefined).length,
     skillCalcFactSkills: skillCalc.bundle.skills.filter((skill) => (skill.facts?.length ?? 0) > 0).length,

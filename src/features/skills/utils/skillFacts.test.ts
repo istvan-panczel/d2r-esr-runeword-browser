@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { factTable, indexSkillCalc, type SkillCalcOptions } from '@/features/game-data/engine/skillCalc';
+import { factTable, indexSkillCalc, skillTable, type SkillCalcOptions } from '@/features/game-data/engine/skillCalc';
 import type { SkillCalcBundle, SkillDetail, SkillDetailsBundle } from '@/features/game-data/engine/schema';
 import { isProcOnly } from '@/features/game-data/build/skillFacts';
-import { factRows, manaAtLevel, peekFactsLine } from './skillFacts';
+import { factRows, manaAtLevel, peekFactsLine, weakerWithoutHardPointsLabels } from './skillFacts';
 
 const bundle = <T>(name: string): T =>
   JSON.parse(readFileSync(resolve(import.meta.dirname, `../../../../public/game-data/${name}.json`), 'utf8')) as T;
@@ -232,5 +232,48 @@ describe("the peek's facts line", () => {
   it("skilldetails.json's mana per level", () => {
     expect(manaAtLevel(skill('Fire Ball').mana, 20)).toEqual({ value: 14.5, perSecond: false });
     expect(manaAtLevel(undefined, 20)).toBeNull();
+  });
+});
+
+describe('"Weaker without hard points" (skillcalc.json `noHardPoints`)', () => {
+  const calcBundle = bundle<SkillCalcBundle>('skillcalc');
+
+  it('tags the skills whose formulas step at the first hard point, never an item skill', () => {
+    const tagged = calcBundle.skills.filter((record) => record.weakerWithoutHardPoints === true).map((record) => record.id);
+    expect(tagged).toEqual([
+      'Fire Armor',
+      'Enchant',
+      'Meteor Shower',
+      'Shock Armor',
+      'Energy Shield',
+      'Shiver Armor',
+      'Soul Reaper Mastery',
+      'Holy Armor',
+      'Shout',
+      'Battle Orders',
+      'Battle Command',
+      'Burst of Speed',
+      'Fade',
+      'Shade Armor',
+      'Venom',
+    ]);
+    expect(calcBundle.skills.some((record) => record.maxHardPoints === 0 && record.weakerWithoutHardPoints === true)).toBe(false);
+  });
+
+  it('names the lines that differ', () => {
+    const labels = (id: string) => {
+      const record = calc.record(id);
+      if (record === undefined) throw new Error(`no calc record for ${id}`);
+      return weakerWithoutHardPointsLabels(record, skillTable(record, calc, [1, 20]));
+    };
+    expect(labels('Battle Orders')).toEqual(['Duration']);
+    expect(labels('Soul Reaper Mastery')).toEqual(['Bone Nova Chance']);
+    expect(labels('Fire Ball')).toEqual([]);
+    // Battle Orders' duration: (blvl<1)?(750+500*lvl):(3000+500*lvl) frames, 50 s vs 140 s at level 1
+    const record = calc.record('Battle Orders');
+    if (record === undefined) throw new Error('no calc record for Battle Orders');
+    const duration = (hardPoints: number) =>
+      skillTable(record, calc, [1], { hardPoints }).find((row) => row.label.startsWith('Duration'))?.cells[0]?.text;
+    expect([duration(0), duration(1)]).toEqual(['Duration: 50 seconds', 'Duration: 140 seconds']);
   });
 });

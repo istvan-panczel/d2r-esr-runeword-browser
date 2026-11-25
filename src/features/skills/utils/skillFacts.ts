@@ -3,7 +3,9 @@
  * `facts` (the About tab's list, the peek's facts line, the Items tab's proc target). Values only, no prose of ours
  * (owner 2026-11-14). See docs/features/SKILLS.md ("Facts from the game files").
  */
-import type { SkillDetail, SkillFacts, SkillForms, SkillSpeed } from '@/features/game-data/engine/schema';
+import type { SkillCalcSkill, SkillDetail, SkillFacts, SkillForms, SkillSpeed } from '@/features/game-data/engine/schema';
+import type { SkillTableRow } from '@/features/game-data/engine/skillCalc';
+import { rowLabel } from './skillLevels';
 
 /** The speed stat as the About tab writes it */
 export const SPEED_LABELS: Readonly<Record<SkillSpeed, string>> = {
@@ -122,4 +124,13 @@ export function peekFactsLine(
   ]
     .filter((part) => part !== null)
     .join(' · ');
+}
+
+/**
+ * The labels of the lines that are lower with 0 hard points than with 1 or more (skillcalc.json `noHardPoints`: a
+ * `(blvl<1)?…:…` step such as Battle Orders' duration), from the card's table rows ("Duration"); empty without the flag
+ */
+export function weakerWithoutHardPointsLabels(record: Pick<SkillCalcSkill, 'lines'>, rows: readonly SkillTableRow[]): string[] {
+  const keys = new Set(record.lines.filter((line) => line.noHardPoints === true).map((line) => line.key));
+  return [...new Set(rows.filter((row) => keys.has(row.key)).map(rowLabel))];
 }

@@ -68,6 +68,7 @@ import { LevelStepper } from './LevelInput';
 import { NotCheckedMark } from './NotCheckedMark';
 import { SkillComboBonuses } from './SkillComboBonuses';
 import { ProcTargetNote, SkillFacts } from './SkillFacts';
+import { weakerWithoutHardPointsLabels } from '../utils/skillFacts';
 import { SkillTextNotes } from './SkillTextNotes';
 import { InfoMark } from './InfoMark';
 import { SkillIcon } from './SkillIcon';
@@ -178,8 +179,8 @@ function evaluateCalc(record: SkillCalcSkill, index: SkillCalcIndex, config: Ski
   };
 }
 
-/** The scaling tags (About tab) */
-function scalingTags(record: SkillCalcSkill): FactTag[] {
+/** The scaling tags (About tab); `rows` (the Values table) name the lines of "Weaker without hard points" */
+function scalingTags(record: SkillCalcSkill, rows: readonly SkillTableRow[]): FactTag[] {
   const tags: FactTag[] = [];
   if (record.scalesWithCharLevel === true)
     tags.push({ label: 'Scales with character level', title: 'Some values grow with the character level, not only the skill level' });
@@ -188,6 +189,13 @@ function scalingTags(record: SkillCalcSkill): FactTag[] {
       label: 'Scales with hard points only',
       title: 'Part of the effect grows only with points you put into the skill: +skills from items do not raise that part',
     });
+  if (record.weakerWithoutHardPoints === true) {
+    const labels = weakerWithoutHardPointsLabels(record, rows);
+    tags.push({
+      label: 'Weaker without hard points',
+      title: `${labels.length === 0 ? 'Some values are' : `${labels.join(', ')} ${labels.length === 1 ? 'is' : 'are'}`} lower with 0 points in the skill (levels only from items or an oskill) than with 1 or more`,
+    });
+  }
   return tags;
 }
 
@@ -538,9 +546,9 @@ export function SkillDetailCard({
               )}
               {skill.id !== skill.name && <AboutFact label="skills.txt">{skill.id}</AboutFact>}
             </dl>
-            {record !== undefined && scalingTags(record).length > 0 && (
+            {record !== undefined && scalingTags(record, active?.rows ?? []).length > 0 && (
               <ul className="space-y-0.5">
-                {scalingTags(record).map((tag) => (
+                {scalingTags(record, active?.rows ?? []).map((tag) => (
                   <li key={tag.label}>
                     <span className="font-medium">{tag.label}</span>
                     <span className="text-muted-foreground">: {tag.title}</span>

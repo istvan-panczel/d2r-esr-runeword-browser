@@ -382,7 +382,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   (`evaluateSkill` / `skillTable` return them in tooltip order, see "Line order"):
   `desc1..6` (the per-level block), `dsc2-1..5` (pinned lines, may still vary), `dsc3-1..7` (the synergy block), each
   with its line function `type`, texts `a` / `b` (indexes into `texts`), formulas `ca` / `cb`, the flags `ulvl` /
-  `blvl`, `summonLife` (line function 13: the summon's monstats.txt `minHP` in Normal / Nightmare / Hell) and `check`
+  `blvl`, `noHardPoints` (see "Which lines are shown"), `summonLife` (line function 13: the summon's monstats.txt `minHP` in Normal / Nightmare / Hell) and `check`
   (a short reason when the line's semantics are not checked in game yet, see "Which lines are shown"). `maxHardPoints` = skills.txt `maxlvl` for class skills, 0 for item skills (items never give hard points).
   `synergies` = the skills.txt ids of the skills the dsc3 "Receives Bonuses From" lines name (skilldetails.json
   `synergies` that resolve to a skills.txt row other than the skill itself; `*Passive` / `*Control` rows excluded).
@@ -392,7 +392,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   level: Fire Ball reads Zap, Conduit, Storm Nexus and Static Focus only behind `skill('Eschuta Temper Passive'.lvl)>0`,
   so it has none. ESR 3.3.04: 64 skills, 214 inputs (69 / 231 while the summon life lines were shown: they added Blood Oath, Bone Mastery and Call of the
   Wild; Legendary Arrow's Weapon Damage line Pierce). Other classes' skills are left out
-  (only Elemental Nova and Fist of the Heavens read any), as are `*Passive` / `*Control` rows and item skills. Flags: `scalesWithCharLevel`, `scalesWithHardPointsOnly`, `hiddenStatLines`, `hiddenOtherLines`, `itemEffect`.
+  (only Elemental Nova and Fist of the Heavens read any), as are `*Passive` / `*Control` rows and item skills. Flags: `scalesWithCharLevel`, `scalesWithHardPointsOnly`, `weakerWithoutHardPoints`, `hiddenStatLines`, `hiddenOtherLines`, `itemEffect`.
 - **rows** / **missiles**: the skills.txt / missiles.txt rows the shown lines' formulas can read on any branch
   (`collectFormulaRefs`: formula columns, `skill()` / `sklvl()` / `miss()` targets and skilldesc descmissiles,
   transitively), each cut to those columns; numbers as numbers, formulas as text, blank / 0 cells left out. Synergy
@@ -404,7 +404,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   and the itemstatcost.txt rows their stat facts render with (see "Facts from the game files"). Their formulas are
   part of the row cut (`collectFormulaRefs`), the self-check and the formula warnings like the lines'.
 
-Size: 431,738 bytes, 58,323 bytes gzip -6 (419,151 / 56,860 before the facts, 2026-11-15; within the 450,000
+Size: 432,503 bytes, 58,418 bytes gzip -6 (431,738 / 58,323 before `noHardPoints`, 2026-11-25; 419,151 / 56,860 before the facts, 2026-11-15; within the 450,000
 `bundleIntegrity` cap).
 
 A self-check at build time evaluates the shown lines again from the cut rows and warns
@@ -519,6 +519,14 @@ Reap Souls' poison resist, and Werewolf / Werebear's Max Life (+96% with Lycanth
 Kept lines get `ulvl` when the value differs between character level 1, 55 and 110 at a sample level (only 3 skills:
 Venom, Hex Purge, Eldritch Blast), `blvl` when it differs between the default hard points and 1 hard point at a sample
 level (ESR passives that scale with hard points only: Lycanthropy, Molten Focus, Critical Strike, …).
+`noHardPoints` when the line is not `blvl` but differs between 0 hard points and the default at a sample level (a
+step at the first hard point, `(blvl<1)?(750+500*lvl):(3000+500*lvl)`: levels only from items or an oskill), class
+skills only, and only when every number is lower with 0 (absolute values) and the text is no mana cost, cooldown or
+delay; any other difference is a `skillcalc: … differs with 0 hard points …` warning (none in ESR 3.3.04). The record
+then gets `weakerWithoutHardPoints`. ESR 3.3.04: 15 skills (`skillCalcWeakerWithoutHardPoints`), all on one line:
+the Duration of Fire Armor, Enchant, Meteor Shower, Shock Armor, Energy Shield, Shiver Armor, Holy Armor, Shout,
+Battle Orders, Battle Command, Burst of Speed, Fade, Shade Armor and Venom (50 s instead of 140 s at level 1), and Soul
+Reaper Mastery's Bone Nova Chance (0% instead of 10%).
 
 With `keepUncertain` a kept line gets `check` (a short reason; the UI shows "Not checked in game yet" with it) for the
 `uncertain` reasons above; the generator hides those lines instead, so ESR 3.3.04 ships none (`skillCalcChecks` 0,
@@ -856,7 +864,9 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   - **About**: first the "From the game files" fixed facts (see "Facts from the game files"), then the facts as a list (skill, required / max level, mana, damage element, aura / passive, Requires and
     Unlocks links, "Hireling copy of" / "Tooltip of" the class skill for a `variantOf` entry, the skills.txt id when it
     differs from the name), the calculator's scaling tags written out ("Scales
-    with character level", "Scales with hard points only": +skills do not raise that part), the ESR skill information
+    with character level", "Scales with hard points only": +skills do not raise that part; "Weaker without hard points:
+    Duration is lower with 0 points in the skill (levels only from items or an oskill) than with 1 or more", the
+    `noHardPoints` lines named by their table label, `weakerWithoutHardPointsLabels` in utils/skillFacts.ts), the ESR skill information
     page block when skilldesc has a description too (labelled with the link; the entry's heading is shown when it names
     more skills), "Used by mercenaries: Desert Mercenary (Comb – Normal, …)" (`mercenaries` grouped by hireling, with a
     Source link), the dsc3 `notes` (none in ESR 3.3; the combo bonuses moved above the tabs) and **Weapon mastery** (`SkillMasteries.tsx`; masteries.json, loaded lazily by

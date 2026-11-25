@@ -1630,6 +1630,11 @@ export interface SkillCalcLine {
   /** The value changes with the skill's own hard points at a fixed skill level (`blvl`): +skills do not raise that part */
   blvl?: true;
   /**
+   * A step at the first hard point, not `blvl`: with 0 hard points (levels only from items or an oskill) every number
+   * is lower than with 1 or more (`(blvl<1)?(750+500*lvl):(3000+500*lvl)` durations); mana cost / cooldown lines never
+   */
+  noHardPoints?: true;
+  /**
    * Line function 13 (summon life): monstats.txt `minHP` of the skill's summon in Normal / Nightmare / Hell (all ESR
    * summons have `noRatio`: the value is used without a monster level). Life = hp × (100 + calca) / 100 + calcb.
    */
@@ -1657,6 +1662,8 @@ export interface SkillCalcSkill {
   scalesWithCharLevel?: true;
   /** Some line scales with the skill's own hard points (not with +skills) */
   scalesWithHardPointsOnly?: true;
+  /** Some line is lower with 0 hard points than with 1 or more (`noHardPoints`): the "Weaker without hard points" tag */
+  weakerWithoutHardPoints?: true;
   /** Lines left out because their value depends on character stats (strength, life, …) */
   hiddenStatLines?: number;
   /** Lines left out for any other reason (engine-computed, unsupported formula, always 0, …) */
