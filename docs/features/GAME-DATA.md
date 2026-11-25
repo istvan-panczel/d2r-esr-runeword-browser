@@ -834,8 +834,13 @@ string), `act` (0-based), `waypoint` (`Waypoint` ≠ 255, never on a map row), `
 
 - **Monster level** is `MonLvlEx`, `MonLvlEx(N)`, `MonLvlEx(H)` (the expansion level the game uses; `MonLvl*` is the
   classic one, lower in Nightmare / Hell, e.g. Blood Moor 1 / 26 / 51 vs 2 / 38 / 68). `null` in towns (no
-  `MonLvlEx`) and in areas without any monster: no `mon*` / `nmon*` / `umon*` column, no density, no unique packs and
-  no boss (Forgotten Tower, Harem Level 1, Dimensional Gate, the two Tier 5 entrance-like rows 200 / 204).
+  `MonLvlEx`) and in areas without any monster: no `mon*` / `nmon*` / `umon*` column, no density, no unique packs, no
+  boss and no superunique (Forgotten Tower, Harem Level 1, the two Tier 5 entrance-like rows 200 / 204). A superunique
+  counts as a monster: `SUPERUNIQUE_LEVELS` lists the levels where one stands with no other monster column, so they
+  get their `MonLvlEx` area level (not the superunique's own level). The txt files place superuniques per act only
+  (monpreset.txt; the level presets hold the spot), so the list is hand-written from the official Maps page: Dimensional
+  Gate 121 (Pindleskin, 33 / 65 / 86; the only one in ESR 3.3). Warnings: the superunique leaves superuniques.txt, the
+  level leaves levels.txt, has no `MonLvlEx` or gains monster columns of its own (the entry is then not needed).
 - **Density** (`MonDen*`) and **unique packs** (`MonUMin*` / `MonUMax*`, read by column name) are `null` when 0 in
   every difficulty. The game reads the six values as the header pairs them, and the ESR map rows fit that (`30 40 30 40
 30 40`), but 61 older rows have an inverted Nightmare pair (Blood Moor `2 4 6 5 8 10`); their values are the mod
@@ -911,7 +916,7 @@ string), `act` (0-based), `waypoint` (`Waypoint` ≠ 255, never on a map row), `
   them).
 
 Counts (ESR 3.3, as 3.2.24): `areas` 193, `areasMaps` 55 (tier 1: 7, 2: 9, 3: 15, 4: 8, 5: 16), `areasMapZones` 20,
-`areasUniqueMaps` 1, `areasWithoutMonsters` 8 (5 towns, Forgotten Tower, Harem Level 1, Dimensional Gate),
+`areasUniqueMaps` 1, `areasWithoutMonsters` 7 (5 towns, Forgotten Tower, Harem Level 1),
 `areasWithWaypoint` 38, `areasHiddenPrepZones` 19, `areasHiddenRemoved` 2, `areasHiddenOther` 1, `areasOneWayVis` 2,
 `areasWithMapItem` 21, `areasUniquesMinsThenMaxes` 59, `areasMapBosses` 19, `areasMapBossArenas` 18. levels.txt is also read by bundleLootFilter.ts (lootfilter
 areas, every row) and generateBundles.ts (the cube's level names); those reads were left as they were.

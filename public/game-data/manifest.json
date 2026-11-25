@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-15T10:20:27.636Z",
+  "generatedAt": "2026-11-25T16:28:38.262Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -75,8 +75,8 @@
       "bytes": 23850
     },
     "areas": {
-      "hash": "f76c018ca8b5c6b0a87a3f5a7d15dbf8528b564cacdf480e68a51d0127d72f9e",
-      "bytes": 53747
+      "hash": "25f43ae8a8a7c8350ab24c4e998018499a947e16ed1e5a5c13e73a6c5f5245f0",
+      "bytes": 53753
     },
     "stash": {
       "hash": "7d604efe2bd3d7fcd029eb50d8568d1731e4166a2e82f62c0afd57e9aac34b0e",
@@ -303,7 +303,7 @@
     "areasMaps": 55,
     "areasMapZones": 20,
     "areasUniqueMaps": 1,
-    "areasWithoutMonsters": 8,
+    "areasWithoutMonsters": 7,
     "areasWithWaypoint": 38,
     "areasHiddenPrepZones": 19,
     "areasHiddenRemoved": 2,
