@@ -78,21 +78,28 @@ Each socketable displays:
   block (17 ESR, 9 LoD, 4 Kanji runes), 87 show two (every crystal, 21 ESR, 20 LoD and 10 Kanji runes; 84 of them
   merge the helm and armor columns, 3 the weapon and armor columns), the 48 gems and 12 runes keep three.
 
-- Cube line on the runes made from a Null Rune (see below)
+- Cube line on the runes a cube recipe makes (see below)
 - Source line (see below)
 
 ### Cube Line
 
 The screen loads the game-data `cube` bundle once (`useRuneCubeRecipes()`, the loader hook the Cube Recipes page
-uses) and the crystal names from the database, and passes each card the recipes that make its rune
-(`runeCubeRecipes` in `utils/runeCubeRecipes.ts`): the merged cube.json rows whose ingredients are a Null Rune plus one
-or more crystals, keyed by the row's output. The card shows one `Cube: <ingredients joined by " + ">` line per recipe
-above the Source line, the ingredients linking to the row on the Cube Recipes page
-(`/cube-recipes?family=rune-conversion&out="Moon Rune"`, the row's family narrowed to the rune by the result search).
-ESR 3.3.04: the 14 runes of the Kanji Runes category, e.g. Moon Rune "Cube: Null Rune + Frozen Soul" and God Rune
-"Cube: Null Rune + Frozen Soul + Enigmatic Cinnabar + Pulsing Opal + Shadow Quartz". The Null Rune + Full Rejuv Potion
-→ Wo Rune conversion is not a Null Rune + crystal recipe and gets no line. Nothing is shown while the bundle loads,
-when it fails, or for a rune without such a recipe.
+uses) and the rune names (ES, LoD and Kanji runes) from the database, and passes each card the recipes that make its
+rune (`runeCubeRecipes` in `utils/runeCubeRecipes.ts`). Rule: a merged cube.json row of any family, with any
+ingredients, whose result is exactly the name of a rune and that has no random pool (`odds`), keyed by that result.
+The merged rows that cover many runes at once never name one rune as their result, so they get no line: the upgrade
+chain ("2× the same rune" → "The next rune"), the downgrades ("A rune" → "The rune one grade lower"), the Ancient Decal
+swaps ("Y Rune (an LoD rune)") and the Crystal Can rows ("The same Crystal Can (…) + Null Rune"). The card shows one
+`Cube: <ingredients joined by " + ">` line per recipe above the Source line, the ingredients linking to the row on the
+Cube Recipes page (`/cube-recipes?family=rune-conversion&out="Moon Rune"`, the row's family narrowed to the rune by the
+result search). ESR 3.3.04, 17 runes:
+
+- The 14 Kanji runes, Null Rune plus crystals, e.g. Moon Rune "Cube: Null Rune + Frozen Soul" and God Rune "Cube: Null
+  Rune + Frozen Soul + Enigmatic Cinnabar + Pulsing Opal + Shadow Quartz" (family `rune-conversion`)
+- Wo Rune "Cube: Null Rune + Full Rejuv Potion" and Null Rune "Cube: Wo Rune + Full Rejuv Potion" (`rune-conversion`)
+- Mi Rune "Cube: Blackmoor + Crushed Gem" (family `gem-extras`)
+
+Nothing is shown while the bundle loads, when it fails, or for a rune without such a recipe.
 
 ### Source Line
 
@@ -129,7 +136,7 @@ interface EnabledCategories {
 ## Hooks
 
 - `useFilteredSocketables()` - Category + quality + search filtering
-- `useRuneCubeRecipes()` - The Null Rune + crystal cube recipes by rune (cube bundle + crystal names), null while loading
+- `useRuneCubeRecipes()` - The cube recipes that make a rune, by rune (cube bundle + rune names), null while loading
 - `useShareUrl()` - Generates shareable URLs with current filter state
 - `useUrlInitialize()` - Initializes filters from URL params, cleans URL after load
 
