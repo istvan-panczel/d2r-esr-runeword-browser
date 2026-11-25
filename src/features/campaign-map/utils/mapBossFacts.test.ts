@@ -49,7 +49,7 @@ const lucion: MapBoss = {
 
 const FACTS: Record<string, MapBossFacts> = {
   herald: {
-    abilities: { names: ['Rain of Doom', 'Thunder Storm'], source: 'endgame' },
+    abilities: { names: ['Rain of Doom', 'Thunder Storm'], minions: [{ name: 'Imps', names: ['Fire Bolt'] }], source: 'endgame' },
     fight: [{ text: 'meteors', source: 'endgame' }],
     page: { orb: 15, map: { tier: 4, chance: 25 }, key: { chance: 50 } },
   },
@@ -200,8 +200,12 @@ describe('allMapBosses', () => {
     expect(groups[1]?.bosses[0]).toMatchObject({ arenaId: 162, zone: null });
   });
 
-  it('carries the official ability names, none for a boss without them', () => {
-    expect(groups[2]?.bosses[0]?.abilities).toEqual({ names: ['Rain of Doom', 'Thunder Storm'], source: 'endgame' });
+  it('carries the official ability names and minions, none for a boss without them', () => {
+    expect(groups[2]?.bosses[0]?.abilities).toEqual({
+      names: ['Rain of Doom', 'Thunder Storm'],
+      minions: [{ name: 'Imps', names: ['Fire Bolt'] }],
+      source: 'endgame',
+    });
     expect(groups[3]?.bosses.map((boss) => boss.abilities)).toEqual([null, null]);
   });
 });

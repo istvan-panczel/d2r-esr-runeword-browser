@@ -23,13 +23,25 @@ export interface OfficialBossRewards {
 /**
  * The boss's ability names as the official Endgame Maps page writes them: the coloured names that start the lines of
  * its entry ("Eternal Fires - …"), also the ways to hurt it (Heaven's Light, Timeless…), in the page's order. Names
- * only: the page's descriptions are not copied; the fight notes say what we know. Left out: the page's "Passives" and
- * "Uber Variant" lines, and the abilities of minions and companions (ghouls, abominations, valkyries, Kor'nac, the
- * living dead, high priests, fanatics). Two page typos are fixed ("Meteor Spirtal", "Withering Efigies").
+ * only: the page's descriptions are not copied; the fight notes say what we know. Two page typos are fixed ("Meteor
+ * Spirtal", "Withering Efigies"). Left out: the page's "Passives" lines (a sentence each, no name) and its "Uber
+ * Variant" lines (headed by the monster they empower, not by a name).
  */
 export interface OfficialAbilities {
   readonly names: readonly string[];
+  /** The minions and companions the page gives named abilities, under its heading for each, in the page's order */
+  readonly minions?: readonly OfficialMinion[];
   readonly source: FactSource;
+}
+
+/**
+ * A minion's ability names: the coloured names that start its lines, also the empowerment its death or its light gives
+ * (the Lich King's valkyries and abominations name only that). Minions with no named ability (ghouls) are left out.
+ */
+export interface OfficialMinion {
+  /** The page's heading, shortened ("Kor'nac, The Hollow Apostle" → "Kor’nac") */
+  readonly name: string;
+  readonly names: readonly string[];
 }
 
 export interface MapBossFacts {
@@ -77,6 +89,7 @@ const T5_FINAL_PAGE = (items: readonly string[] = []): OfficialBossRewards => ({
 });
 
 const abilities = (...names: string[]): OfficialAbilities => ({ names, source: 'endgame' });
+const minion = (name: string, ...names: string[]): OfficialMinion => ({ name, names });
 /** The Guardians of Time entry: "Invincibility" heads it and "Timeless" closes it, for all three */
 const ANCIENTS = (...names: string[]): OfficialAbilities => abilities('Invincibility', ...names, 'Timeless');
 
@@ -270,7 +283,10 @@ export const MAP_BOSS_FACTS: Readonly<Record<string, MapBossFacts>> = {
     page: ANCIENT_PAGE,
   },
   thelichking: {
-    abilities: abilities('Converging Cold', 'Cold Nova', 'Pounce', 'Eternal Winter', 'Summon Undead', 'Shadow Trap', 'Timeless'),
+    abilities: {
+      ...abilities('Converging Cold', 'Cold Nova', 'Pounce', 'Eternal Winter', 'Summon Undead', 'Shadow Trap', 'Timeless'),
+      minions: [minion('Abominations', 'Heaven’s Light'), minion('Valkyries', 'Light’s Hope')],
+    },
     fight: [
       {
         text: 'converging cold spikes; a cold wave that leaves exploding orbs; a pounce with Eternal Winter (cuts cold and physical resistance; sound cue); ghouls and an immune abomination every 20 seconds or so; shadow traps when hit',
@@ -298,14 +314,17 @@ export const MAP_BOSS_FACTS: Readonly<Record<string, MapBossFacts>> = {
 
   // --- Tier 5: Sanctum of the Dead and the Reliquary of False Light -------------------------------------------------
   rathma: {
-    abilities: abilities(
-      'Veil of the Dead',
-      'Bone Spear Flurry / Poison Wraths',
-      'Bone Spirit',
-      'Bone Prison',
-      'Summon Withering Effigies',
-      'Timeless'
-    ),
+    abilities: {
+      ...abilities(
+        'Veil of the Dead',
+        'Bone Spear Flurry / Poison Wraths',
+        'Bone Spirit',
+        'Bone Prison',
+        'Summon Withering Effigies',
+        'Timeless'
+      ),
+      minions: [minion('Kor’nac', 'Devastating Slam', 'Rising Hatred'), minion('Living Dead', 'Burning Soul')],
+    },
     fight: [
       {
         text: 'bone spears and poison in turn; a bone spirit that speeds up; every 20 seconds or so a bone maze that detonates (get out); withering effigies; Kor’nac fights at his side and grows stronger over time (he drops nothing)',
@@ -329,15 +348,21 @@ export const MAP_BOSS_FACTS: Readonly<Record<string, MapBossFacts>> = {
     page: T5_FINAL_PAGE(["Rathma's Eternal Skull"]),
   },
   lucion: {
-    abilities: abilities(
-      'Firestorm',
-      'Meteor Line',
-      'Fiery Pounce',
-      'Fire Stampede',
-      'Summon Religious Fanatics',
-      'Cleansing Flames',
-      'Timeless'
-    ),
+    abilities: {
+      ...abilities(
+        'Firestorm',
+        'Meteor Line',
+        'Fiery Pounce',
+        'Fire Stampede',
+        'Summon Religious Fanatics',
+        'Cleansing Flames',
+        'Timeless'
+      ),
+      minions: [
+        minion('High Priests', 'Fiery Ball', 'Demonic Empowerment', 'Light Empowerment'),
+        minion('Religious Fanatics', 'Glacial Spike/Lightning'),
+      ],
+    },
     fight: [
       {
         text: 'a delayed firestorm and a meteor line in turn; a pounce with a converging fire nova that also calls high priests; fanatics that make you take more damage; cleansing flames around him',

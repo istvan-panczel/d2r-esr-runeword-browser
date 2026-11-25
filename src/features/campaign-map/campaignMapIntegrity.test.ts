@@ -97,6 +97,20 @@ describe('campaign map integrity', () => {
     expect(missing).toEqual([]);
   });
 
+  it('lists only non-empty official names, none repeated within a boss across its abilities and minions', () => {
+    for (const [id, facts] of Object.entries(MAP_BOSS_FACTS)) {
+      const minions = facts.abilities?.minions ?? [];
+      const names = [...(facts.abilities?.names ?? []), ...minions.flatMap((minion) => minion.names)];
+      const blank = [...names, ...minions.map((minion) => minion.name)].filter((name) => name.trim() === '');
+      expect(blank, id).toEqual([]);
+      expect(
+        names.filter((name, index) => names.indexOf(name) !== index),
+        id
+      ).toEqual([]);
+      for (const minion of minions) expect(minion.names.length, `${id} ${minion.name}`).toBeGreaterThan(0);
+    }
+  });
+
   it('gives every boss arena of a tiered map its bosses, each with rewards and generic loot rolls', () => {
     const arenas = areas.filter((area) => area.tier !== undefined && area.boss !== undefined);
     expect(arenas.length).toBeGreaterThan(10);
