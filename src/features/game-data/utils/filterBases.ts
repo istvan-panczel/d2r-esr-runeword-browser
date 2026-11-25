@@ -14,6 +14,19 @@ export function averageDamage(base: BaseItem): number | null {
   return average(base.dmg2) ?? average(base.dmg1) ?? average(base.throwDmg);
 }
 
+/**
+ * The weapon card's average damage: averageDamage, with the line it comes from ("30 (2H)") when the weapon has more
+ * than one damage line (1H and 2H, or a throwing weapon's melee and throw damage). Null for a non-weapon or no damage.
+ */
+export function averageDamageText(base: BaseItem): string | null {
+  const value = averageDamage(base);
+  if (base.kind !== 'weapon' || value === null) return null;
+  const lines = [base.dmg1, base.dmg2, base.throwDmg].filter((range) => range !== null).length;
+  if (lines < 2) return String(value);
+  const source = base.dmg2 !== null ? '2H' : base.dmg1 !== null ? '1H' : 'Throw';
+  return `${String(value)} (${source})`;
+}
+
 /** Highest socket count the base can ever roll. */
 export function maxSockets(base: BaseItem): number {
   return Math.max(...base.socketCaps);

@@ -1696,7 +1696,9 @@ accessories; nothing selected means all types. Codes selected via a link that ar
 `mele`) appear as removable chips.
 
 Each base is a Card (grid like the runewords page): name, tier badge, type (and type2) name and code, class-only /
-indestructible badges, damage 1H / 2H / throw (armor: "Smite" for shields, "Kick" for boots), defense, block, speed
+indestructible badges, damage 1H / 2H / throw (armor: "Smite" for shields, "Kick" for boots), "Avg damage" on weapons
+(`averageDamageText`: the sort's `averageDamage`, 2H, else 1H, else throw, with "(2H)" / "(1H)" when the weapon has more
+than one damage line), defense, block, speed
 (weapons), Run/Walk (armor with a non-zero `speed`: 5 shows as −5%, a cloak's −10 as +10%; the official Armors page prints the raw number as FRW), range (`+rangeadder`, when set), durability (when > 0 and not indestructible), requirements, str/dex damage
 bonus, socket caps as "N (ilvl ≤ t1) / N (≤ t2) / N" using the thresholds of the base's own type (one number when
 all bands are equal), quality level, "Staffmods: + to random <Class> skills" (when `staffMods` is set), and the N/X/E

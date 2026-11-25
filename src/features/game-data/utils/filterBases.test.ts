@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BaseItem } from '../engine/schema';
 import { DEFAULT_BASE_FILTERS, type BaseFilters } from '../store/gameDataSlice';
-import { averageDamage, filterBases, maxSockets } from './filterBases';
+import { averageDamage, averageDamageText, filterBases, maxSockets } from './filterBases';
 
 function makeBase(overrides: Partial<BaseItem> & Pick<BaseItem, 'code' | 'name'>): BaseItem {
   return {
@@ -115,6 +115,16 @@ describe('helpers', () => {
     expect(averageDamage(handAxe)).toBe(4.5);
     expect(averageDamage(makeBase({ code: 'x', name: 'x', throwDmg: [4, 6] }))).toBe(5);
     expect(averageDamage(plate)).toBeNull();
+  });
+
+  it('averageDamageText names the damage line only when a weapon has several', () => {
+    expect(averageDamageText(greatAxe)).toBe('30');
+    expect(averageDamageText(handAxe)).toBe('4.5');
+    expect(averageDamageText(makeBase({ code: 'x', name: 'x', dmg1: [2, 10], dmg2: [8, 20] }))).toBe('14 (2H)');
+    expect(averageDamageText(makeBase({ code: 'x', name: 'x', dmg1: [2, 10], throwDmg: [8, 20] }))).toBe('6 (1H)');
+    // Armor smite / kick damage and bases without damage get none
+    expect(averageDamageText(makeBase({ code: 'x', name: 'x', kind: 'armor', dmg1: [2, 4] }))).toBeNull();
+    expect(averageDamageText(plate)).toBeNull();
   });
 
   it('maxSockets is the highest band cap', () => {
