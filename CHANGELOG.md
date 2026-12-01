@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.75.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.74.0...v1.75.0) (2026-12-01)
+
+### Features
+
+* **builds:** specialization tree and perks per variant ([d93d70f](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/d93d70fd3f6fea988ffaa7c44930e9b8f8101e26))
+
 ## [1.74.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.73.1...v1.74.0) (2026-11-25)
 
 ### Features
