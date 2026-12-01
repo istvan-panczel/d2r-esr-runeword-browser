@@ -10,14 +10,14 @@ compared with it.
 
 ## Files
 
-| Path                                                     | What                                                                                |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `src/features/game-data/build/bundleSpecializations.ts`  | the generator (`buildSpecializationsBundle`), the PERK_ITEMS checks, `comparePage`  |
-| `src/features/game-data/build/specializationsPage.ts`    | parser of the official page (intro numbers, tree summaries, the perk tooltips)      |
-| `src/features/game-data/engine/specializationLinks.ts`   | slugs, `specializationHref`, `parsePerkCheck` (shared by generator and browser)     |
-| `src/features/game-data/build/skillIcons.ts`             | `parsePerkIconKey`; `scripts/generate-skill-icons.ts` crops the perk icons too      |
-| `src/features/specializations/`                          | the page: `SpecializationsScreen`, `PerkCard`, `UnlockPanel`, `specializationsView` |
-| `public/game-data/icons/specializations/<tree>-<n>.webp` | 60 perk icons, 64 px, from `hd/global/ui/specializations/<tree>.sprite`             |
+| Path                                                     | What                                                                                            |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src/features/game-data/build/bundleSpecializations.ts`  | the generator (`buildSpecializationsBundle`), the PERK_ITEMS checks, `comparePage`              |
+| `src/features/game-data/build/specializationsPage.ts`    | parser of the official page (intro numbers, tree summaries, the perk tooltips)                  |
+| `src/features/game-data/engine/specializationLinks.ts`   | slugs, `specializationHref`, `parsePerkCheck` (shared by generator and browser)                 |
+| `src/features/game-data/build/skillIcons.ts`             | `parsePerkIconKey`; `scripts/generate-skill-icons.ts` crops the perk icons too                  |
+| `src/features/specializations/`                          | the page: `SpecializationsScreen`, `PerkCard`, `PerkIcon`, `UnlockPanel`, `specializationsView` |
+| `public/game-data/icons/specializations/<tree>-<n>.webp` | 60 perk icons, 64 px, from `hd/global/ui/specializations/<tree>.sprite`                         |
 
 ## Bundle (`SpecializationsBundle`, schema.ts)
 
@@ -94,7 +94,12 @@ URL: `/specializations?tree=<tree slug>&perk=<perk slug>[&search=<text>]`, slugs
 without (or with the wrong) tree opens the tree that has it; the focused perk is ringed and scrolled into view; an
 unknown slug shows a note. Other pages and the guide link to this format (`specializationHref`), so keep it stable.
 
-Links into the page: the Cube page's perk conditions ("Needs the Jeweler perk [Steady Pliers]"), the Enhance page's
+Builds store a specialization as the tree slug and the perk stat names (`specialization: { tree, perks }`, see
+builds-feature-docs/FEATURE-BUILD-SHARING.md "Specialization"): the build form's picker and the build page's
+Specialization tab read this bundle (`PerkIcon`, `tokenPointsByLevel` for the level hint), and a build started from a
+save file takes the learned perks. So a tree slug or a perk's `statName` that changes shows up in `npm run esr:user-data`.
+
+Links into the page: the build page's Specialization tab (tree name and perk titles), the Cube page's perk conditions ("Needs the Jeweler perk [Steady Pliers]"), the Enhance page's
 anointment and sanctification perk lines, the guide (`page:/specializations…` is an `APP_PAGES` entry).
 
 ## Questions (ESR 3.3)

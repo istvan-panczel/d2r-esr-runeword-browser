@@ -7,7 +7,8 @@
  *   `htmUnique:<name>:<baseItemCode>` (src/features/htm-unique-items/utils/htmUniqueItemFavorites.ts);
  * - builds `build_data` (src/features/builds/buildData.ts): unique / mythical by snapshot name, runeword / gemword by
  *   [name, variant], set items by name, the runeword base by bases.json code, skillPoints by skills.json id, crafts by
- *   `slot:roll` / `kind:key` / `kind:material:switchItem` (src/features/builds/utils/crafts.ts), class, ascendancy;
+ *   `slot:roll` / `kind:key` / `kind:material:switchItem` (src/features/builds/utils/crafts.ts), class, ascendancy,
+ *   the specialization by specializations.json tree slug and perk stat names;
  *   in every build variant (the top level is variant 1, `variants[i]` the others, one level deep) and for the
  *   alternative items of each slot (`itemAlternatives` / `weaponSwapAlternatives` / `mercenaryAlternatives`: ref + crafts);
  * - loot filters: the filter file, through the loot filter validator (item codes and types, stat names and ids, area
@@ -291,6 +292,17 @@ function checkVariant(collector: Collector, variant: UnknownRecord, prefix: stri
       variantRef(prefix, ascendancy),
       data.htm === null ? undefined : data.htm.ascendancies.has(ascendancy) ? null : 'not on ascendancies.htm'
     );
+  }
+  if (isRecord(variant.specialization)) {
+    const tree = asString(variant.specialization.tree) ?? '';
+    const perks = data.specializationPerks.get(tree);
+    collector.add('specialization', variantRef(prefix, tree), perks === undefined ? 'not a specializations.json tree' : null);
+    // With an unknown tree the app looks the perks up in the tree that has the first one; here each is just reported
+    const stored: unknown[] = Array.isArray(variant.specialization.perks) ? variant.specialization.perks : [];
+    for (const perk of stored) {
+      if (typeof perk !== 'string') continue;
+      collector.add('perk', variantRef(prefix, `${tree} ${perk}`), perks?.has(perk) === true ? null : `not a perk of the ${tree} tree`);
+    }
   }
 }
 

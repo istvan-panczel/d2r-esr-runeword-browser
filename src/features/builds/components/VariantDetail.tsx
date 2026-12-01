@@ -5,6 +5,7 @@ import { SectionHeader } from '@/components/SectionHeader';
 import type { AlternativesMap, EquipmentSlot, ItemAlternative, ItemRef, VariantData, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import type { SkillTreeState } from '../hooks/useSkillTree';
+import type { SpecializationsState } from '../hooks/useSpecializations';
 import { compactItems } from '../utils/buildSnapshot';
 import { variantHasMerc, variantHasSkills } from '../utils/buildVariants';
 import {
@@ -23,10 +24,11 @@ import { EquipmentGrid } from './EquipmentGrid';
 import { SetBonusesBlock } from './SetBonusesBlock';
 import { SkillTreeDisplay } from './SkillTreeDisplay';
 import { SlotAlternativeLabel, SlotAlternativesView } from './SlotAlternativesView';
+import { SpecializationDisplay } from './SpecializationDisplay';
 import { StatsDisplay } from './StatsDisplay';
 import { WeaponSwapGrid } from './WeaponSwapGrid';
 
-export type DetailTab = 'player' | 'skills' | 'mercenary';
+export type DetailTab = 'player' | 'skills' | 'mercenary' | 'specialization';
 
 const hasText = (value: string | null | undefined): boolean => value !== null && value !== undefined && value.trim().length > 0;
 
@@ -69,13 +71,14 @@ interface VariantDetailProps {
   readonly diffs: VariantItemDiffs | undefined;
   readonly craftData: CraftDataState;
   readonly skillData: SkillTreeState;
+  readonly specializationData: SpecializationsState;
   /** The tab choice lives in the screen so it survives a variant switch; unavailable tabs fall back to Player. */
   readonly tab: DetailTab;
   readonly onTabChange: (tab: DetailTab) => void;
 }
 
 /**
- * Everything the detail page shows for one variant: the Player / Skills / Mercenary tabs. Keyed by the variant
+ * Everything the detail page shows for one variant: the Player / Skills / Mercenary / Specialization tabs. Keyed by the variant
  * index in the screen, so the swapped-in alternatives and "Show all" toggles reset on a variant switch.
  */
 export function VariantDetail({
@@ -85,6 +88,7 @@ export function VariantDetail({
   diffs,
   craftData,
   skillData,
+  specializationData,
   tab,
   onTabChange,
 }: VariantDetailProps) {
@@ -206,6 +210,7 @@ export function VariantDetail({
   const skillPoints = variant.skillPoints;
   const hasSkillText = hasText(skills);
   const hasSkills = variantHasSkills(variant);
+  const { specialization } = variant;
   // Stats, charms and ascendancy sit beside the player gear on wide screens (below it on narrow ones).
   const hasPlayerAside = variantHasPlayerAside(variant);
   const gearSideBySide = hasPlayerGear && hasSwap;
@@ -213,6 +218,7 @@ export function VariantDetail({
     'player',
     ...(hasSkills ? (['skills'] as const) : []),
     ...(hasMercTab ? (['mercenary'] as const) : []),
+    ...(specialization !== undefined ? (['specialization'] as const) : []),
   ];
   const activeTab: DetailTab = availableTabs.includes(tab) ? tab : 'player';
 
@@ -237,6 +243,11 @@ export function VariantDetail({
           {hasMercTab && (
             <TabsTrigger value="mercenary" className="sm:px-4">
               Mercenary
+            </TabsTrigger>
+          )}
+          {specialization !== undefined && (
+            <TabsTrigger value="specialization" className="sm:px-4">
+              Specialization
             </TabsTrigger>
           )}
         </TabsList>
@@ -355,6 +366,15 @@ export function VariantDetail({
               )}
             />
             {hasSetItems(merc.items) && <SetBonusesBlock items={merc.items} />}
+          </section>
+        </TabsContent>
+      )}
+
+      {specialization !== undefined && (
+        <TabsContent value="specialization">
+          <section>
+            <SectionHeader title="Specialization" />
+            <SpecializationDisplay specialization={specialization} data={specializationData} />
           </section>
         </TabsContent>
       )}

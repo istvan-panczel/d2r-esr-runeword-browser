@@ -6,6 +6,7 @@ import {
   asBuildData,
   type AlternativesMap,
   type BuildData,
+  type BuildSpecialization,
   type CraftAnnotation,
   type EquipmentSlot,
   type ItemAlternative,
@@ -50,6 +51,7 @@ export function emptyVariantDraft(key: string, name = ''): VariantDraft {
     levelText: '',
     skillPoints: {},
     stats: null,
+    specialization: null,
   };
 }
 
@@ -88,6 +90,7 @@ export function toVariantDraft(variant: VariantData): VariantDraft {
     levelText: variant.level !== undefined ? String(variant.level) : '',
     skillPoints: variant.skillPoints ?? {},
     stats: toStatsDraft(variant.stats),
+    specialization: variant.specialization ?? null,
   };
 }
 
@@ -122,7 +125,7 @@ const nonEmpty = (map: object): boolean => Object.keys(map).length > 0;
 /**
  * The stored form of a draft: empty slots, blank notes, empty crafts and blank charms dropped, text trimmed, the
  * level parsed. The first 14 keys keep the order the form saved before variants, so an unchanged build saves the same;
- * `stats` comes last for the same reason (a build saved before it existed keeps its key order).
+ * `stats` and then `specialization` come last for the same reason (a build saved before they existed keeps its key order).
  */
 export function fromVariantDraft(draft: VariantDraft): VariantData {
   const items = compactItems(draft.player.items);
@@ -164,6 +167,7 @@ export function fromVariantDraft(draft: VariantDraft): VariantData {
     ...(variantName.length > 0 ? { variantName } : {}),
     ...(variantNote.length > 0 ? { variantNote } : {}),
     ...(stats !== undefined ? { stats } : {}),
+    ...(draft.specialization !== null ? { specialization: draft.specialization } : {}),
   };
 }
 
@@ -245,6 +249,8 @@ export type VariantDraftAction =
   | (SlotTarget & { readonly type: 'promoteAlternative'; readonly position: number })
   | { readonly type: 'setCharms'; readonly variant: number; readonly charms: readonly CharmEntry[] }
   | { readonly type: 'setAscendancy'; readonly variant: number; readonly ascendancy: string | null }
+  /** The whole specialization: a tree with its picked perks, or null for none */
+  | { readonly type: 'setSpecialization'; readonly variant: number; readonly specialization: BuildSpecialization | null }
   | { readonly type: 'setSkills'; readonly variant: number; readonly skills: string }
   | { readonly type: 'setLevelText'; readonly variant: number; readonly levelText: string }
   | { readonly type: 'setSkillPoints'; readonly variant: number; readonly skillPoints: SkillPoints }
@@ -481,6 +487,8 @@ export function variantDraftsReducer(state: readonly VariantDraft[], action: Var
       return updateVariant(state, action.variant, (draft) => ({ ...draft, charms: action.charms }));
     case 'setAscendancy':
       return updateVariant(state, action.variant, (draft) => ({ ...draft, ascendancy: action.ascendancy }));
+    case 'setSpecialization':
+      return updateVariant(state, action.variant, (draft) => ({ ...draft, specialization: action.specialization }));
     case 'setSkills':
       return updateVariant(state, action.variant, (draft) => ({ ...draft, skills: action.skills }));
     case 'setLevelText':

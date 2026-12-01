@@ -124,6 +124,7 @@ function readBundles(): GameDataBundles {
     enhance: readBundle('enhance'),
     lootfilter: readBundle('lootfilter'),
     types: readBundle('types'),
+    specializations: readBundle('specializations'),
     itemTextSkills: (readBundle('itemtext') as { skills: { id: number }[] }).skills,
   } as GameDataBundles;
 }

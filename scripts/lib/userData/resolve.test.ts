@@ -30,6 +30,7 @@ const BUNDLES = {
     skills: [{ id: 6, name: 'Magic Arrow' }],
   },
   types: { types: [{ code: 'ring', ancestors: ['ring', 'misc'] }], classes: [] },
+  specializations: { trees: [{ slug: 'blacksmith', perks: [{ statName: 'blacksmithing_1' }, { statName: 'blacksmithing_13' }] }] },
   itemTextSkills: [{ id: 36 }],
 } as unknown as GameDataBundles;
 
@@ -102,12 +103,13 @@ describe('checkBuild', () => {
     },
     skillPoints: { Zeal: 20 },
     ascendancy: 'Battlemage',
+    specialization: { tree: 'blacksmith', perks: ['blacksmithing_1', 'blacksmithing_13'] },
   };
 
   it('resolves every kind of reference', () => {
     const result = checkBuild('Paladin', resolving, DATA);
     expect(result.problems).toEqual([]);
-    expect(result.checked).toBe(12);
+    expect(result.checked).toBe(15);
   });
 
   it('reports each reference that no longer resolves', () => {
@@ -126,6 +128,7 @@ describe('checkBuild', () => {
       },
       skillPoints: { 'Old Skill': 1 },
       ascendancy: 'Gone',
+      specialization: { tree: 'blacksmith', perks: ['blacksmithing_1', 'blacksmithing_99'] },
     };
     const kinds = checkBuild('Necromancer', stale, DATA).problems.map((problem) => `${problem.kind}: ${problem.ref}`);
     expect(kinds).toEqual([
@@ -139,7 +142,17 @@ describe('checkBuild', () => {
       'craft: itemCrafts.weapon corruption weapon:7',
       'skill: Old Skill',
       'ascendancy: Gone',
+      'perk: blacksmith blacksmithing_99',
     ]);
+  });
+
+  it('reports a specialization tree the data no longer has, with its perks', () => {
+    const renamed = { specialization: { tree: 'smith', perks: ['blacksmithing_1'] } };
+    expect(checkBuild('Paladin', renamed, DATA).problems).toEqual([
+      { kind: 'specialization', ref: 'smith', reason: 'not a specializations.json tree' },
+      { kind: 'perk', ref: 'smith blacksmithing_1', reason: 'not a perk of the smith tree' },
+    ]);
+    expect(checkBuild('Paladin', { specialization: { tree: 'blacksmith', perks: [] } }, DATA).problems).toEqual([]);
   });
 
   it('reports a variant that now points at another recipe', () => {

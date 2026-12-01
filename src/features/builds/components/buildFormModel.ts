@@ -1,4 +1,4 @@
-import type { BuildData, CraftAnnotation, EquipmentSlot, ItemRef, VariantData, WeaponSwapSlot } from '../buildData';
+import type { BuildData, BuildSpecialization, CraftAnnotation, EquipmentSlot, ItemRef, VariantData, WeaponSwapSlot } from '../buildData';
 import type { StatKey, StatsDifficulty, StatsSource } from '../buildStats';
 import type { CharacterClass } from '../constants';
 import type { CharmEntry } from '../utils/charms';
@@ -70,6 +70,8 @@ export interface VariantDraft {
   readonly skillPoints: SkillPoints;
   /** The character stats block; null = none (see utils/statsDraft for the conversions). */
   readonly stats: StatsDraft | null;
+  /** The specialization tree with its picked perks; null = none. */
+  readonly specialization: BuildSpecialization | null;
 }
 
 /** The character stats block while editing: raw input text per stat, parsed on submit. */

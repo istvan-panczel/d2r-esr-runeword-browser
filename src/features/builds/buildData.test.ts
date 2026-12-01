@@ -6,9 +6,12 @@ import {
   asItemAlternative,
   asLevel,
   asSkillPoints,
+  asSpecialization,
   asVariantData,
   asVariantList,
   isItemRef,
+  SPECIALIZATION_ID_MAX_LENGTH,
+  SPECIALIZATION_PERKS_MAX,
 } from './buildData';
 
 const columnAffixes = { weaponsGloves: ['+1 skills'], helmsBoots: [], armorShieldsBelts: [] };
@@ -417,6 +420,42 @@ describe('asVariantData', () => {
 
   it('never reads a variants key', () => {
     expect(asVariantData({ variants: [{ skills: 'x' }] })).not.toHaveProperty('variants');
+  });
+
+  it('reads the specialization and drops a malformed one', () => {
+    const specialization = { tree: 'blacksmith', perks: ['blacksmithing_1', 'blacksmithing_13'] };
+    expect(asVariantData({ specialization }).specialization).toEqual(specialization);
+    expect(asVariantData({ specialization: 'blacksmith' }).specialization).toBeUndefined();
+    expect(asVariantData({}).specialization).toBeUndefined();
+  });
+});
+
+describe('asSpecialization', () => {
+  it('keeps only the tree and the valid perk ids, without repeats', () => {
+    expect(asSpecialization({ tree: 'jeweler', perks: ['jeweler_1', 7, '', 'jeweler_1', null, 'jeweler_5'], extra: true })).toEqual({
+      tree: 'jeweler',
+      perks: ['jeweler_1', 'jeweler_5'],
+    });
+  });
+
+  it('keeps a tree without perks', () => {
+    expect(asSpecialization({ tree: 'jeweler' })).toEqual({ tree: 'jeweler', perks: [] });
+    expect(asSpecialization({ tree: 'jeweler', perks: 'jeweler_1' })).toEqual({ tree: 'jeweler', perks: [] });
+  });
+
+  it('is undefined without a valid tree id', () => {
+    expect(asSpecialization(undefined)).toBeUndefined();
+    expect(asSpecialization(null)).toBeUndefined();
+    expect(asSpecialization([])).toBeUndefined();
+    expect(asSpecialization({ perks: ['jeweler_1'] })).toBeUndefined();
+    expect(asSpecialization({ tree: '', perks: [] })).toBeUndefined();
+    expect(asSpecialization({ tree: 'x'.repeat(SPECIALIZATION_ID_MAX_LENGTH + 1), perks: [] })).toBeUndefined();
+  });
+
+  it('caps the number of perks and the id length', () => {
+    const perks = Array.from({ length: SPECIALIZATION_PERKS_MAX + 5 }, (_, index) => `p${String(index)}`);
+    expect(asSpecialization({ tree: 't', perks })?.perks).toHaveLength(SPECIALIZATION_PERKS_MAX);
+    expect(asSpecialization({ tree: 't', perks: ['x'.repeat(SPECIALIZATION_ID_MAX_LENGTH + 1), 'ok'] })?.perks).toEqual(['ok']);
   });
 });
 

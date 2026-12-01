@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { gameDataUrl } from '@/features/game-data/engine/browser/loadGameData';
 import type { SpecializationPageDiff, SpecializationPerk, SpecializationTree } from '@/features/game-data/engine/schema';
 import { enhanceTabHref } from '@/features/game-data/utils/cube';
 import { MASTERY_GUIDE_PATH, WEAPON_MASTERIES_PATH } from '@/features/game-data/utils/masteries';
@@ -9,47 +8,12 @@ import { cubeFamilyHref } from '@/features/game-data/utils/materials';
 import { LINK_CLASS } from '@/features/ascendancies/components/styles';
 import { elixirHref } from '@/features/elixirs/utils/elixirsView';
 import { specializationSlug } from '@/features/game-data/engine/specializationLinks';
+import { PerkIcon } from './PerkIcon';
 import { perkAnchor, percentText, settingText, specializationsParams } from '../utils/specializationsView';
 
 const COLUMN_NAMES = ['left', 'middle', 'right'];
 /** Formula item names shown before "and N more" */
 const ITEMS_SHOWN = 6;
-
-interface PerkIconProps {
-  /** specializations.json `icon` key; undefined renders the empty frame */
-  readonly icon: string | undefined;
-  readonly size: number;
-  readonly className?: string;
-}
-
-/** The perk's HD icon (icons/specializations/<key>.webp, a round socket), or an empty circle when it has none or fails */
-export function PerkIcon({ icon, size, className }: PerkIconProps) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const show = icon !== undefined && failed !== icon;
-  return (
-    <span
-      aria-hidden="true"
-      className={cn('inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted', className)}
-      style={{ width: size, height: size }}
-    >
-      {show && (
-        <img
-          src={gameDataUrl(`icons/specializations/${icon}.webp`)}
-          width={size}
-          height={size}
-          loading="lazy"
-          decoding="async"
-          alt=""
-          draggable={false}
-          className="size-full"
-          onError={() => {
-            setFailed(icon);
-          }}
-        />
-      )}
-    </span>
-  );
-}
 
 function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (

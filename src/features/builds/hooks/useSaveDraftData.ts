@@ -25,6 +25,8 @@ export type SaveDraftDataState =
 const FILES = ['stash', 'stashnames', 'types', 'itemtext', 'sets', 'runewords', 'lootfilter'] as const;
 /** Apart from FILES: the character stats are optional, so a failure here never blocks the import */
 const SHEET_FILES = ['charsheet'] as const;
+/** Optional as well: without it the draft comes without the specialization */
+const SPECIALIZATION_FILES = ['specializations'] as const;
 
 const NOT_AVAILABLE = 'The item data is not available yet. Reload the page and try again, or start a build by hand.';
 
@@ -32,13 +34,20 @@ const NOT_AVAILABLE = 'The item data is not available yet. Reload the page and t
 export function useSaveDraftData(): SaveDraftDataState {
   const gameData = useGameData(FILES);
   const sheetData = useGameData(SHEET_FILES);
+  const specializationData = useGameData(SPECIALIZATION_FILES);
   const items = useEquipmentItems();
   const ascendancies = useLiveQuery(async () => (await db.ascendancies.toArray()).map((ascendancy) => ascendancy.name));
   const isInitialized = useSelector(selectIsInitialized);
   const syncError = useSelector(selectError);
 
   if (gameData.status === 'error') return { status: 'error', message: NOT_AVAILABLE };
-  if (gameData.status === 'loading' || sheetData.status === 'loading' || items === undefined || ascendancies === undefined) {
+  if (
+    gameData.status === 'loading' ||
+    sheetData.status === 'loading' ||
+    specializationData.status === 'loading' ||
+    items === undefined ||
+    ascendancies === undefined
+  ) {
     return { status: 'loading' };
   }
   if (!isInitialized && syncError === null) return { status: 'loading' };
@@ -63,6 +72,7 @@ export function useSaveDraftData(): SaveDraftDataState {
       ascendancies,
       skillIds: lootfilter.skillNames ?? [],
       skillNames: new Map(itemtext.skills.map((skill) => [skill.id, skill.name])),
+      ...(specializationData.status === 'ready' ? { specializationTrees: specializationData.data.specializations.trees } : {}),
     },
   };
 }

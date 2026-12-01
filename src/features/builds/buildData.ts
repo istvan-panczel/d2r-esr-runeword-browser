@@ -196,6 +196,22 @@ export interface ItemAlternative {
 /** Slot → alternatives in display order (at most ALTERNATIVES_MAX_PER_SLOT each). */
 export type AlternativesMap<K extends string> = Partial<Record<K, readonly ItemAlternative[]>>;
 
+/**
+ * The specialization of a variant (ESR 3.3 perk trees): ids into specializations.json, never rendered text.
+ * `tree` is the tree slug (`blacksmith`), `perks` the perk stat names (`blacksmithing_13`), which stay the same when a
+ * perk is renamed. The game allows one tree and one perk per row; the editor keeps to that, the reader does not check it
+ * (a perk the current game data no longer has is simply not shown).
+ */
+export interface BuildSpecialization {
+  readonly tree: string;
+  readonly perks: readonly string[];
+}
+
+/** Longest tree slug or perk stat name accepted. */
+export const SPECIALIZATION_ID_MAX_LENGTH = 60;
+/** Most perks stored (the game has five rows of one perk; room for a later row or two). */
+export const SPECIALIZATION_PERKS_MAX = 10;
+
 /** Everything one variant owns. The top level of build_data is the first variant. */
 export interface VariantData {
   readonly items?: Partial<Record<EquipmentSlot, ItemRef | null>>;
@@ -232,6 +248,8 @@ export interface VariantData {
   // Optional character stats (attributes, life, resistances, speeds …), computed from a save or typed by the author.
   // Absent on older builds; the last key, so builds saved without it keep their stored key order. See buildStats.ts.
   readonly stats?: BuildStats;
+  // Optional specialization tree and perks. Absent on older builds; after `stats` for the same key-order reason.
+  readonly specialization?: BuildSpecialization;
 }
 
 /**
@@ -439,6 +457,19 @@ export function asSkillPoints(value: unknown): Readonly<Record<string, number>> 
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
+const isSpecializationId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= SPECIALIZATION_ID_MAX_LENGTH;
+
+/**
+ * A stored specialization rebuilt with only its known fields: malformed and repeated perk ids dropped, at most
+ * SPECIALIZATION_PERKS_MAX kept. Undefined when absent, not an object or without a valid tree id.
+ */
+export function asSpecialization(value: unknown): BuildSpecialization | undefined {
+  if (!isRecord(value) || !isSpecializationId(value.tree)) return undefined;
+  const perks = Array.isArray(value.perks) ? [...new Set(value.perks.filter(isSpecializationId))].slice(0, SPECIALIZATION_PERKS_MAX) : [];
+  return { tree: value.tree, perks };
+}
+
 const optionalString = (value: unknown): string | null | undefined => (typeof value === 'string' || value === null ? value : undefined);
 
 /** A trimmed, non-blank string cut to `max` code points (an emoji is never split into a lone surrogate), or undefined. */
@@ -483,7 +514,8 @@ export function alternativesSection(value: unknown): Record<string, readonly Ite
  * validated: malformed item refs, notes and charms are dropped rather than crashing the detail/edit screens.
  * A malformed `base` / `socketed` drops just that field, a malformed crafting annotation just that entry,
  * a malformed level or skill point entry just that value, a malformed alternative just that alternative, a malformed
- * stats block or stat number (asBuildStats) just that block or number.
+ * stats block or stat number (asBuildStats) just that block or number, a malformed specialization the whole block and a
+ * malformed perk id just that perk.
  */
 export function asVariantData(value: unknown): VariantData {
   if (!isRecord(value)) return {};
@@ -508,6 +540,7 @@ export function asVariantData(value: unknown): VariantData {
     variantName: cappedText(value.variantName, VARIANT_NAME_MAX_LENGTH),
     variantNote: cappedText(value.variantNote, VARIANT_NOTE_MAX_LENGTH),
     stats: asBuildStats(value.stats),
+    specialization: asSpecialization(value.specialization),
   };
 }
 

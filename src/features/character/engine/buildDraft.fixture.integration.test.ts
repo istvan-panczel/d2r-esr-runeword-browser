@@ -12,6 +12,7 @@ import type {
   ItemTextBundle,
   LootFilterDataBundle,
   SetsBundle,
+  SpecializationsBundle,
   StashBundle,
   StashNamesBundle,
   TxtRunewordsBundle,
@@ -76,6 +77,7 @@ describe.skipIf(!READY)('build draft from the real saves', () => {
     ascendancies: parseAscendancies(htm('ascendancies.htm')).map((ascendancy) => ascendancy.name),
     skillIds: json<LootFilterDataBundle>('lootfilter').skillNames ?? [],
     skillNames: new Map(itemText.skills.map((skill) => [skill.id, skill.name])),
+    specializationTrees: json<SpecializationsBundle>('specializations').trees,
   };
   const characterData = createCharacterData(stash);
   const draftOf = (path: string): BuildDraft => {
@@ -128,6 +130,24 @@ describe.skipIf(!READY)('build draft from the real saves', () => {
         sheetData
       ).values.variants[0].ascendancy
     ).toBe('Blademaster');
+  });
+
+  it('reads the learned specialization perks: one tree, one perk per row, ids the bundle has', () => {
+    const trees = data.specializationTrees ?? [];
+    const seen = [...drafts.values()].flatMap((draft) => draft.values.variants[0].specialization ?? []);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const specialization of seen) {
+      const tree = trees.find((entry) => entry.slug === specialization.tree);
+      const perks = specialization.perks.map((statName) => tree?.perks.find((perk) => perk.statName === statName));
+      expect(perks.length).toBeGreaterThan(0);
+      expect(perks.every((perk) => perk !== undefined)).toBe(true);
+      expect(new Set(perks.map((perk) => perk?.row)).size).toBe(perks.length);
+    }
+    // SpinToWin: Archaeologist with all five rows learned
+    expect(spinVariant.specialization).toEqual({
+      tree: 'archaeologist',
+      perks: ['archaeology_3', 'archaeology_6', 'archaeology_9', 'archaeology_10', 'archaeology_13'],
+    });
   });
 
   it("puts Death's Grip in the belt slot it is really in, with the review flag and a note", () => {
