@@ -12,7 +12,13 @@ import { pickBestMatch } from '@/features/builds/utils/itemLookup';
 import { findSetItem } from '@/features/builds/utils/setItems';
 import { itemFitsSlot } from '@/features/builds/utils/slotFit';
 import { htmRunewordId, matchRunewords, normalizeName, siteTypeLabel } from '@/features/game-data/engine/matchRunewords';
-import type { SetsBundle, StashSetItemInfo, StashUniqueInfo, TxtRunewordsBundle } from '@/features/game-data/engine/schema';
+import type {
+  SetsBundle,
+  SpecializationTree,
+  StashSetItemInfo,
+  StashUniqueInfo,
+  TxtRunewordsBundle,
+} from '@/features/game-data/engine/schema';
 import type { StashCatalog } from '@/features/stash/engine/catalog';
 import { describeStashItem, type StashItemDescription, type StashItemKind } from '@/features/stash/engine/describeItem';
 import { itemDisplayName } from '@/features/stash/engine/items/itemNames';
@@ -37,6 +43,8 @@ export interface BuildDraftData {
   readonly skillIds: readonly string[];
   /** skills.txt row → display name (itemtext.json `skills`) */
   readonly skillNames: ReadonlyMap<number, string>;
+  /** specializations.json trees; absent when the file did not load (the draft then comes without a specialization) */
+  readonly specializationTrees?: readonly SpecializationTree[];
 }
 
 export type DraftItemKind = StashItemKind | 'mythical' | 'gemword' | 'quest';

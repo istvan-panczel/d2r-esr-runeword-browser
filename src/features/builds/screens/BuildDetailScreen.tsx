@@ -26,8 +26,9 @@ import { selectPageWidth } from '@/features/settings';
 import { asBuildData } from '../buildData';
 import { useCraftData } from '../hooks/useCraftData';
 import { useSkillTree } from '../hooks/useSkillTree';
+import { useSpecializations } from '../hooks/useSpecializations';
 import { hasSkillPoints } from '../utils/skillTree';
-import { unpackVariants, variantAt, variantHasCrafts, variantLabel } from '../utils/buildVariants';
+import { unpackVariants, variantAt, variantHasCrafts, variantHasSpecialization, variantLabel } from '../utils/buildVariants';
 import { computeVariantItemDiffs } from '../utils/itemDiff';
 import { VARIANT_PARAM, variantIndexFromParam, variantParamValue, withVariantParam } from '../utils/variantParam';
 import { VariantDetail, type DetailTab } from '../components/VariantDetail';
@@ -101,6 +102,8 @@ export function BuildDetailScreen() {
   const [tab, setTab] = useState<DetailTab>('player');
   // skills.json + skilldetails.json are only fetched when the build has a skill allocation to draw.
   const skillData = useSkillTree(variantList.some((variant) => hasSkillPoints(variant.skillPoints)));
+  // specializations.json likewise, only when a variant has a specialization.
+  const specializationData = useSpecializations(variantList.some(variantHasSpecialization));
 
   useEffect(() => {
     if (buildId === undefined) return;
@@ -306,6 +309,7 @@ export function BuildDetailScreen() {
           diffs={diffsReady}
           craftData={craftData}
           skillData={skillData}
+          specializationData={specializationData}
           tab={tab}
           onTabChange={setTab}
         />

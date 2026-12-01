@@ -6,6 +6,7 @@
 import {
   asLevel,
   asSkillPoints,
+  type BuildSpecialization,
   type EquipmentSlot,
   type ItemRef,
   type VariantData,
@@ -28,6 +29,7 @@ import {
   type DraftItemOutcome,
 } from './buildDraftItems';
 import { computeBuildStats } from './buildDraftStats';
+import { specializationProgress } from './characterProgress';
 import type { SheetData } from './sheet';
 import { readAscendancy, type SheetAscendancy } from './sheet/ascendancy';
 
@@ -231,6 +233,34 @@ function skillPointsOf(file: CharacterFile, data: BuildDraftData): Readonly<Reco
 }
 
 /**
+ * The learned specialization perks as a build's specialization: the tree with the most learned perks (the game allows
+ * one), its perks by stat name, one per row. Null without the bundle or without a learned perk.
+ */
+export function specializationOf(file: Pick<CharacterFile, 'attributes'>, data: BuildDraftData): BuildSpecialization | null {
+  if (data.specializationTrees === undefined) return null;
+  let trees: ReturnType<typeof specializationProgress>['trees'];
+  try {
+    ({ trees } = specializationProgress(file, { trees: [...data.specializationTrees] }));
+  } catch (error) {
+    // An optional extra: a save it cannot be read from still gives a draft
+    console.error('Could not read the specialization from the save:', error);
+    return null;
+  }
+  const best = trees.reduce<(typeof trees)[number] | undefined>(
+    (found, entry) => (entry.learned.length > (found?.learned.length ?? 0) ? entry : found),
+    undefined
+  );
+  if (best === undefined) return null;
+  const rows = new Set<number>();
+  const perks = best.learned.flatMap(({ perk }) => {
+    if (rows.has(perk.row)) return [];
+    rows.add(perk.row);
+    return [perk.statName];
+  });
+  return { tree: best.tree.slug, perks };
+}
+
+/**
  * The editable skills-in-use line: "Left: Frenzy · Right: Whirlwind. Hotkeys: Battle Command, Battle Orders". Attack and
  * duplicates are dropped, item-granted skills kept (they show how the build plays), the swap pair added only when it differs.
  */
@@ -305,6 +335,7 @@ export function createBuildDraft(
   const skills = skillsInUseLine(file, data.skillNames);
   const level = asLevel(file.level);
   const stats = sheetData === null ? null : computeBuildStats(file, sheetData, sidecarVersion);
+  const specialization = specializationOf(file, data);
 
   const variant: VariantData = {
     items: player.items,
@@ -319,6 +350,7 @@ export function createBuildDraft(
     ...(level !== undefined ? { level } : {}),
     ...(skillPoints !== undefined ? { skillPoints } : {}),
     ...(stats !== null ? { stats } : {}),
+    ...(specialization !== null ? { specialization } : {}),
   };
 
   const items = [...player.results, ...swap.results, ...merc.results];

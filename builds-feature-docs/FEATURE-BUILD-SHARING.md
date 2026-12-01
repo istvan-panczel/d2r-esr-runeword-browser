@@ -421,9 +421,22 @@ type CraftAnnotation =
 - **Detail page**: a **Stats** card in the Player tab's aside, above Charms (beside the gear on wide screens, under it on narrow ones), for the shown variant (`?variant=N`). Only stated values, grouped, resistances under "Resistances (Hell)" with a stated max folded into the row ("79% · max 79"), zero bonuses hidden even when typed (a stated 0 for a resist, an attribute or life stays), the attack rating with "with Frenzy, main hand" under its label when `arSkill` is known, the provenance line ("From SpinToWin's save of 11 Nov 2026, ESR 3.3.03, unbuffed, edited by the author" / "Entered by hand") and a note that the numbers are the author's (`statsNote`, following the flags: "computed by this app from their save file without buffs", or with "The author says they include buffs." on a buffed block). Nothing when the variant has none. No stats on list cards or filters.
 - Builds are public, so the block is shown in the form before saving and can be cleared there; the save file itself is never uploaded, only what the form holds is stored. `refreshBuildData` spreads the variant, so the snapshot refresh keeps the block; the JSON export includes it. `build_data` is JSONB, so **no migration**.
 
+**Specialization: `specialization` (optional).** The variant's ESR 3.3 specialization tree and perks, as ids into the `specializations.json` game-data bundle (docs/features/SPECIALIZATIONS.md):
+
+```json
+{ "specialization": { "tree": "blacksmith", "perks": ["blacksmithing_3", "blacksmithing_5", "blacksmithing_13"] } }
+```
+
+- `tree` is the tree slug, `perks` the perk stat names (itemstatcost.txt names: they stay the same when a perk is renamed), stored in tree order. A tree without perks is valid ("this build goes Blacksmith").
+- The game allows one tree and one perk per row; the editor keeps to that (`utils/specialization.ts`: `pickSpecializationTree`, `toggleSpecializationPerk`). The number of perks is not limited by the level (owner decision, like the skill tree's missing point budget): `specializationLevelHint` only says when the variant's level gives fewer points than it has perks ("4 perks need level 75 …", from the bundle's `rules`).
+- `asSpecialization` (buildData.ts) reads it defensively: no valid `tree` drops the block; malformed or repeated perk ids are dropped; at most 10 perks and 60 characters per id are kept. The row rule is not checked when reading.
+- `resolveSpecialization` matches the stored ids against the viewer's bundle: an unknown tree slug falls back to the tree that has the first stored perk, perk ids the tree does not have are not shown (the editor says how many and drops them on the next perk change).
+- It is the last key of a variant (after `stats`), absent when not set, so builds without one save exactly as before. No migration: `build_data` is jsonb. Old clients ignore the key when viewing and drop it when saving.
+- `npm run esr:user-data` reports stored trees and perks the current data no longer has (`scripts/lib/userData/resolve.ts`).
+
 #### Variants
 
-A build can hold up to 10 variants (e.g. "Budget", "Endgame", "MF"). Everything except the build name, description and class (the `builds` columns) belongs to a variant: the three gear sections with their notes, crafts and alternatives, charms, ascendancy, skills, level, skill points and character stats. `VariantData` in `buildData.ts` is that per-variant shape; `BuildData` adds one key to it:
+A build can hold up to 10 variants (e.g. "Budget", "Endgame", "MF"). Everything except the build name, description and class (the `builds` columns) belongs to a variant: the three gear sections with their notes, crafts and alternatives, charms, ascendancy, specialization, skills, level, skill points and character stats. `VariantData` in `buildData.ts` is that per-variant shape; `BuildData` adds one key to it:
 
 ```ts
 interface BuildData extends VariantData {
@@ -534,6 +547,7 @@ interface ItemAlternative {
   "skills": "20 Blessed Hammer, 20 Vigor, 20 Blessed Aim, 20 Concentration, 1pt Holy Shield, rest into Holy Bolt",
   "level": 95,
   "skillPoints": { "Summon Goatman": 20, "Demonic Mastery": 1 },
+  "specialization": { "tree": "jeweler", "perks": ["jeweler_2", "jeweler_14"] },
   "itemAlternatives": {
     "shield": [
       {
@@ -573,6 +587,7 @@ The top level here is the first variant, labelled "Default" (no `variantName`); 
 - **Mercenary gear**: 10 slots (same as player — ESR gives mercs full equipment)
 - **Charms**: Named list (array of strings, user adds as many as needed)
 - **Ascendancy**: Single ascendancy name (optional)
+- **Specialization**: Tree slug and perk stat names (optional, see "Specialization")
 - **Skills**: Freetext description of skill allocation (optional)
 - **Level / skill tree**: Character level and skill id → points (optional, see "Level and skill tree")
 - **Alternatives**: up to 10 per slot in all 22 slots (optional, see "Alternative items")
@@ -722,6 +737,10 @@ For the builds feature, ascendancies are used as follows:
 
 Complete list: Battlemage, Blademaster, Arcanist, Bloodmage, Awakened, Ironbolt, Starborn, Lifebreaker, Worldshaper, Soul Warden, Stance Dancer, Nomad, Sharpshooter, Mana Warden, Berserker.
 
+## Specializations in Builds
+
+ESR 3.3 specializations (four trees, 15 perks each in five rows of three, one tree and one perk per row, at most five points) are a variant field: see "Specialization" under the `build_data` structure, the **Specialization** tab of the detail page and section 9 of the form. A user asked for it ("a specialization tab in the build planner"); owner decisions (2026-12-01): an own tab on the build page, the whole tree with the picks highlighted, no level limit but a hint, and filled in from a save file.
+
 ## Screens & Routes
 
 ### New Routes
@@ -830,6 +849,7 @@ The shareable page for a single build. The URL itself (`/build/:buildId`) is the
   - **Player**: Player Gear grid (see layout below), Weapon Swap (secondary weapon and shield), and beside them on wide screens **Stats** (the variant's character stats, see "Character stats" above), **Charms** (list of charm names) and **Ascendancy** (name with its tier bonuses from the viewer's local parsed data)
   - **Skills**: "Level N" (when set), the freetext skill description and the skill tree allocation (when `skillPoints` has entries). The tree is read-only and looks like the Skills page (`components/SkillTreeDisplay.tsx` → `BuildSkillTrees`): a "N points spent" header, then the class's three tab cards with the in-game 6 × 3 icon tiles, side by side from `lg` with the selected skill's detail card as a sticky right column; below `lg` one tab at a time behind tab pills, the card under the trees (a tap scrolls to it). Tab titles and pills carry the tab's points ("Demon · 21"). An allocated skill's tile has a corner badge with its points (amber above the skill's max level); skills without points are dimmed like in game. Clicking a tile selects it (ring, amber prerequisites, sky-blue unlocked skills — the Skills page's marks; local state, not the URL) and the detail card shows a "Points: n/20" counter above the skill's description, the combo bonuses ("If both A and B have 20 levels", each with "Active in this build" or "Not active in this build · A 20/20 · B 12/20" from the allocated hard points), synergies, requirements and granting items. Ids outside the class tree are listed under the trees as "Other skills: Name (n), …". The card's values per level (the Skills page calculator, docs/features/SKILLS.md "Page") follow the build: the level is the skill's allocated points + a "+Skills from gear" input (default 0, local state, not saved), the hard points are the allocated points, and each synergy's points default to the build's own points in that skill (editable in the card, "Reset to build" brings them back; "Max synergies" sets every one to its cap). A skill without points shows the free level input with the note "Not learned in this build". `skills.json` + `skilldetails.json` are loaded once per screen (`hooks/useSkillTree.ts`), only when the build has `skillPoints`; if they fail to load (or have no tree for the class) the allocation is shown as a raw "Skill name: n" list so the data is never hidden. Hidden when the build has no skills text, no level and no skill points.
   - **Mercenary**: Mercenary Gear, same equipment grid layout. Hidden when the shown variant has no merc gear, merc alternatives, notes or crafting annotations.
+  - **Specialization** (`components/SpecializationDisplay.tsx`, only when the shown variant has one): the tree's name (a link to `/specializations?tree=`), its summary and "N of 5 perks", then the whole tree in its five rows of three cards (icon, title linking to `/specializations?tree=&perk=`, description) from the viewer's `specializations.json`. The picked perks are highlighted and marked "Picked"; the others are dimmed and, below `md` (one column), keep only their titles. The screen loads the bundle once, only when a variant has a specialization (`hooks/useSpecializations.ts`); a skeleton while it loads, "Specializations unavailable" if it fails, "This specialization is not in the current game data." when the stored ids name no tree.
   - The tab bar itself is hidden when Player is the only tab. The chosen tab is not persisted; if it isn't available for the build being shown, Player is used.
 - Per-slot crafting/corruption notes and the "Stats updated" diff badge stay on each slot card inside the tabs.
 - Per-slot crafting annotations render under each item card (player gear, weapon swap and mercenary) as a "Crafting:" box listing each annotation's title with its bonus lines in muted text. The screen loads `crafting.json` + `enhance.json` once, only when the build has annotations; stale ids and a failed load are handled as described under "Crafting annotations". The Mercenary tab also shows when only merc crafting annotations exist.
@@ -1020,6 +1040,8 @@ The sections below are per variant:
 7. **Charms** — Named list. User adds charm entries one at a time (e.g., "Annihilus", "9x Java GCs"). Free-form text per entry. "+ Add charm" button.
 
 8. **Ascendancy** — Dropdown of all 15 available ascendancies (optional). Not filtered by class selection.
+
+9. **Specialization** (`components/SpecializationEditor.tsx`, optional) — a row of buttons: **None** and the four trees (with their icons). With a tree: its summary, "N of 5 perks picked, one per row", **Clear perks**, and the five rows of three perk buttons (icon, title, description). A click picks a perk and replaces the pick of its row; a click on the picked perk removes it. Another tree starts without perks (in game the old tree's perks are unlearned first). An amber line appears when the variant's level gives fewer points than it has perks; nothing is blocked. A skeleton while `specializations.json` loads, "Specializations unavailable" if it fails (the stored value is kept).
 
 **Alternatives** (`components/SlotAlternativesEditor.tsx`): under each filled slot of the three gear sections, an "Alternatives (n/10)" box with **Add alternative** (needs a main item; disabled at 10).
 

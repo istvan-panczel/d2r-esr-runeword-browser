@@ -10,6 +10,7 @@ import { CharmsEditor } from './CharmsEditor';
 import { EquipmentGrid } from './EquipmentGrid';
 import { SkillTreeEditor } from './SkillTreeEditor';
 import { SlotAlternativesEditor } from './SlotAlternativesEditor';
+import { SpecializationEditor } from './SpecializationEditor';
 import { StatsEditor } from './StatsEditor';
 import { WeaponSwapGrid } from './WeaponSwapGrid';
 
@@ -24,7 +25,7 @@ interface VariantEditorProps {
   readonly dispatch: (action: VariantDraftAction) => void;
 }
 
-/** Everything one variant owns: skills, character stats, the three gear sections (with alternatives), charms and ascendancy. */
+/** Everything one variant owns: skills, character stats, the three gear sections (with alternatives), charms, ascendancy and specialization. */
 export function VariantEditor({ draft, index, characterClass, craftData, disabled, dispatch }: VariantEditorProps) {
   const target = (section: GearSection, slot: EquipmentSlot | WeaponSwapSlot): SlotTarget => ({ variant: index, section, slot });
 
@@ -133,6 +134,19 @@ export function VariantEditor({ draft, index, characterClass, craftData, disable
           disabled={disabled}
           onChange={(ascendancy) => {
             dispatch({ type: 'setAscendancy', variant: index, ascendancy });
+          }}
+        />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Specialization</h2>
+        <p className="text-sm text-muted-foreground">Optional: one tree, then one perk per row.</p>
+        <SpecializationEditor
+          value={draft.specialization}
+          levelText={draft.levelText}
+          disabled={disabled}
+          onChange={(specialization) => {
+            dispatch({ type: 'setSpecialization', variant: index, specialization });
           }}
         />
       </section>

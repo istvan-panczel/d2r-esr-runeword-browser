@@ -10,6 +10,7 @@ import type {
   LootFilterDataBundle,
   SetsBundle,
   SkillsBundle,
+  SpecializationsBundle,
   TypesBundle,
 } from '../../../src/features/game-data/engine/schema.ts';
 import { buildLootFilterReference } from '../../../src/features/loot-filter/engine/reference.ts';
@@ -41,6 +42,7 @@ export interface GameDataBundles {
   readonly enhance: Pick<EnhanceBundle, 'corruptionOutcomes' | 'anointmentOutcomes'>;
   readonly lootfilter: LootFilterDataBundle;
   readonly types: TypesBundle;
+  readonly specializations: { readonly trees: readonly Pick<SpecializationsBundle['trees'][number], 'slug' | 'perks'>[] };
   /** itemtext.json `skills`: the skills items carry (lootfilter.json lists the class trees and the skill pickers' ids) */
   readonly itemTextSkills: readonly { readonly id: number }[];
 }
@@ -72,6 +74,8 @@ export interface CurrentData {
   readonly stacking: ReadonlySet<string>;
   readonly corruption: ReadonlySet<string>;
   readonly anointment: ReadonlySet<string>;
+  /** specializations.json tree slug → its perk stat names (builds `specialization`) */
+  readonly specializationPerks: ReadonlyMap<string, ReadonlySet<string>>;
   /** skills.txt row ids the bundles know (lootfilter.json + itemtext.json skills): the skill layers of filter stat checks */
   readonly lootFilterSkillIds: ReadonlySet<number>;
   readonly lootFilterReference: LootFilterReference;
@@ -118,6 +122,9 @@ export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null)
     stacking: new Set(bundles.crafting.stacking.map((option) => stackingKey(option.kind, option.material.code, option.switchItem?.code))),
     corruption: new Set(bundles.enhance.corruptionOutcomes.map((outcome) => rollKey(outcome.slot, outcome.roll))),
     anointment: new Set(bundles.enhance.anointmentOutcomes.map((outcome) => rollKey(outcome.pool, outcome.roll))),
+    specializationPerks: new Map(
+      bundles.specializations.trees.map((tree) => [tree.slug, new Set(tree.perks.map((perk) => perk.statName))])
+    ),
     lootFilterSkillIds: new Set([...(bundles.lootfilter.skills ?? []), ...bundles.itemTextSkills].map((skill) => skill.id)),
     lootFilterReference: buildLootFilterReference(bundles.lootfilter, bundles.types),
   };

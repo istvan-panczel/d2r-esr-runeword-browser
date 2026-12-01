@@ -9,6 +9,7 @@ import {
   variantHasCrafts,
   variantHasMerc,
   variantHasSkills,
+  variantHasSpecialization,
   variantLabel,
 } from './buildVariants';
 
@@ -159,6 +160,11 @@ describe('variant gates', () => {
     expect(variantHasCrafts({ weaponSwapAlternatives: { weapon2: [{ ref: item('x') }] } })).toBe(false);
     expect(variantHasCrafts({ weaponSwapAlternatives: { weapon2: [{ ref: item('x'), crafts: [meld] }] } })).toBe(true);
     expect(variantHasCrafts({ itemAlternatives: { ring1: [{ ref: item('x') }, { ref: item('y'), crafts: [forge] }] } })).toBe(true);
+  });
+
+  it('variantHasSpecialization is a stored specialization, with or without perks', () => {
+    expect(variantHasSpecialization({})).toBe(false);
+    expect(variantHasSpecialization({ specialization: { tree: 'jeweler', perks: [] } })).toBe(true);
   });
 
   it('variantHasSkills is skill text, a level or an allocation', () => {

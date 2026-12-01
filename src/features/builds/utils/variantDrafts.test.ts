@@ -100,6 +100,15 @@ describe('conversions', () => {
     expect(draft.skillPoints).toEqual({ pal_hammer: 20 });
   });
 
+  it('the specialization round-trips and is stored as the last key', () => {
+    const specialization = { tree: 'blacksmith', perks: ['blacksmithing_1', 'blacksmithing_13'] };
+    const stored = fromVariantDraft(toVariantDraft({ ...OLD_BUILD, specialization }));
+    expect(stored.specialization).toEqual(specialization);
+    expect(Object.keys(stored).at(-1)).toBe('specialization');
+    // A build without one saves exactly as before
+    expect(fromVariantDraft(toVariantDraft(OLD_BUILD))).not.toHaveProperty('specialization');
+  });
+
   it('toVariantDraft of an empty variant is blank', () => {
     const draft = toVariantDraft({});
     expect(draft).toEqual({ ...emptyVariantDraft(draft.key), name: '', note: '' });
@@ -325,6 +334,7 @@ describe('variant actions', () => {
       addVariantAction('B', 'empty'),
       { type: 'setCharms', variant: 1, charms: [{ id: 'c', text: 'Gheed' }] },
       { type: 'setAscendancy', variant: 1, ascendancy: 'Templar' },
+      { type: 'setSpecialization', variant: 1, specialization: { tree: 'blacksmith', perks: ['blacksmithing_1'] } },
       { type: 'setSkills', variant: 1, skills: 'Zeal' },
       { type: 'setLevelText', variant: 1, levelText: '75' },
       { type: 'setSkillPoints', variant: 1, skillPoints: { zeal: 1 } }
@@ -336,8 +346,18 @@ describe('variant actions', () => {
       level: 75,
       skillPoints: { zeal: 1 },
       variantName: 'B',
+      specialization: { tree: 'blacksmith', perks: ['blacksmithing_1'] },
     });
     expect(state[0]).toBe(base[0]);
+  });
+
+  it('setSpecialization with null removes it, and a copied variant keeps it', () => {
+    const specialization = { tree: 'jeweler', perks: ['jeweler_2', 'jeweler_4'] };
+    const state = run(base, { type: 'setSpecialization', variant: 0, specialization }, addVariantAction('Copy', 0));
+    expect(state[1].specialization).toEqual(specialization);
+    const cleared = run(state, { type: 'setSpecialization', variant: 0, specialization: null });
+    expect(fromVariantDraft(cleared[0])).not.toHaveProperty('specialization');
+    expect(cleared[1].specialization).toEqual(specialization);
   });
 });
 

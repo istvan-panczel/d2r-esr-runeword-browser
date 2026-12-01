@@ -176,6 +176,11 @@ export function variantHasSkills(variant: VariantData): boolean {
   return hasText(variant.skills) || variant.level !== undefined || hasSkillPoints(variant.skillPoints);
 }
 
+/** Whether the variant has a specialization (the Specialization tab). */
+export function variantHasSpecialization(variant: VariantData): boolean {
+  return variant.specialization !== undefined;
+}
+
 /** Whether the variant has anything for the Mercenary tab: an item, an alternative, a note or a crafting annotation. */
 export function variantHasMerc(variant: VariantData): boolean {
   return (

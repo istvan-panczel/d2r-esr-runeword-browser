@@ -64,7 +64,8 @@ function AddVariantForm({ variants, activeIndex, defaultName, onCreate, onCancel
       <DialogHeader>
         <DialogTitle>Add variant</DialogTitle>
         <DialogDescription>
-          A variant has its own gear, alternatives, skills, charms and ascendancy. The build name, class and description are shared.
+          A variant has its own gear, alternatives, skills, charms, ascendancy and specialization. The build name, class and description are
+          shared.
         </DialogDescription>
       </DialogHeader>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">

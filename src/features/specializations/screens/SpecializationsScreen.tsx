@@ -13,7 +13,8 @@ import { GameDataLoading } from '@/features/game-data/components/GameDataLoading
 import type { SpecializationsBundle, SpecializationTree } from '@/features/game-data/engine/schema';
 import { SPECIALIZATIONS_URL_PARAMS } from '@/features/game-data/engine/specializationLinks';
 import { useGameData } from '@/features/game-data/hooks/useGameData';
-import { PerkCard, PerkIcon } from '../components/PerkCard';
+import { PerkCard } from '../components/PerkCard';
+import { PerkIcon } from '../components/PerkIcon';
 import { UnlockPanel } from '../components/UnlockPanel';
 import {
   perkAnchor,

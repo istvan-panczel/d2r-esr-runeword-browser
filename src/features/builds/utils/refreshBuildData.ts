@@ -44,7 +44,7 @@ async function refreshAlternatives<K extends string>(section: AlternativesMap<K>
 
 /**
  * Refreshes every item snapshot of one variant (main items and alternatives) to the current local ESR data.
- * Notes, crafts, charms, ascendancy, skills, level, skill points and the variant name / note are unchanged.
+ * Notes, crafts, charms, ascendancy, specialization, skills, level, skill points and the variant name / note are unchanged.
  */
 export async function refreshVariant(variant: VariantData): Promise<VariantData> {
   const [items, weaponSwap, mercenary, itemAlternatives, weaponSwapAlternatives, mercenaryAlternatives] = await Promise.all([

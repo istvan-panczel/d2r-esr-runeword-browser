@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Gemword, HtmUniqueItem, MythicalUnique, Runeword } from '@/core/db';
 import type { MythicalItemRef, RunewordItemRef, SetItemRef, UniqueItemRef, GemwordItemRef } from '@/features/builds/buildData';
-import { STASH_ITEM_FLAGS, type SetsBundle, type TxtRunewordsBundle } from '@/features/game-data/engine/schema';
+import { STASH_ITEM_FLAGS, type SetsBundle, type SpecializationTree, type TxtRunewordsBundle } from '@/features/game-data/engine/schema';
 import { makeBundle, makeItem } from '@/features/stash/testing/stashMocks.mock';
 import { stashCatalog } from '@/features/stash/engine/catalog';
 import { buildItemTypeIndex } from '@/features/stash/engine/itemTypes';
@@ -9,7 +9,7 @@ import type { ItemTextContext } from '@/features/stash/engine/items/itemText';
 import { equippedGear } from '../parser/location';
 import type { CharacterFile, CharacterItem, EquipSlot, ItemLocation, SkillBinding, WeaponSetNumber } from '../parser/types';
 import type { StashItem } from '@/features/stash/parser/types';
-import { createBuildDraft, skillsInUseLine, type BuildDraftData } from './buildDraft';
+import { createBuildDraft, skillsInUseLine, specializationOf, type BuildDraftData } from './buildDraft';
 import { checkSaveUpload, draftFromSaveBytes } from './buildDraftRead';
 
 const BUNDLE = makeBundle({
@@ -399,6 +399,55 @@ describe('createBuildDraft: charm inventory', () => {
   it('takes a stone held elsewhere too (the game converts a held stone on login since ESR 3.3.04)', () => {
     const stone = character('ast', inventory, { quality: 'unique', uniqueId: 700 });
     expect(variantOf(save([stone])).ascendancy).toBe('Blademaster');
+  });
+});
+
+describe('createBuildDraft: specialization', () => {
+  const perk = (statName: string, stat: number, row: number) => ({ slug: statName, title: statName, statName, stat, row });
+  const specializationTrees = [
+    { slug: 'alchemist', name: 'Alchemist', perks: [perk('alchemy_1', 927, 1), perk('alchemy_4', 930, 2)] },
+    {
+      slug: 'blacksmith',
+      name: 'Blacksmith',
+      perks: [
+        perk('blacksmithing_1', 946, 1),
+        perk('blacksmithing_2', 947, 1),
+        perk('blacksmithing_5', 950, 2),
+        perk('blacksmithing_13', 958, 5),
+      ],
+    },
+  ] as unknown as SpecializationTree[];
+  const learned = (...ids: number[]) => ({ attributes: ids.map((id) => ({ id, raw: 1, value: 1 })) }) as Pick<CharacterFile, 'attributes'>;
+
+  it('reads the learned perks of the tree as stat names', () => {
+    expect(specializationOf(learned(946, 950, 958), data({ specializationTrees }))).toEqual({
+      tree: 'blacksmith',
+      perks: ['blacksmithing_1', 'blacksmithing_5', 'blacksmithing_13'],
+    });
+  });
+
+  it('takes the tree with the most learned perks and one perk per row', () => {
+    expect(specializationOf(learned(927, 946, 947, 950), data({ specializationTrees }))).toEqual({
+      tree: 'blacksmith',
+      perks: ['blacksmithing_1', 'blacksmithing_5'],
+    });
+  });
+
+  it('is null without a learned perk, without the bundle, or when the save cannot be read', () => {
+    expect(specializationOf(learned(163), data({ specializationTrees }))).toBeNull();
+    expect(specializationOf(learned(946), data())).toBeNull();
+    expect(
+      specializationOf({ attributes: null } as unknown as Pick<CharacterFile, 'attributes'>, data({ specializationTrees }))
+    ).toBeNull();
+  });
+
+  it('puts it on the draft variant', () => {
+    const file = save([], [], learned(946, 958) as Partial<CharacterFile>);
+    expect(variantOf(file, { specializationTrees }).specialization).toEqual({
+      tree: 'blacksmith',
+      perks: ['blacksmithing_1', 'blacksmithing_13'],
+    });
+    expect(variantOf(save([], [], learned() as Partial<CharacterFile>), { specializationTrees })).not.toHaveProperty('specialization');
   });
 });
 
