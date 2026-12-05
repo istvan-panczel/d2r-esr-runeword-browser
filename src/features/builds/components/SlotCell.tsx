@@ -80,7 +80,17 @@ export function SlotCell({
   if (onChange !== undefined) {
     return (
       <div id={anchorId} className="flex scroll-mt-24 flex-col gap-2">
-        <EquipmentSlotPicker label={label} slot={slot} value={item} disabled={disabled} onChange={onChange} />
+        <EquipmentSlotPicker
+          label={label}
+          slot={slot}
+          value={item}
+          disabled={disabled}
+          onChange={(ref, placedCrafts) => {
+            onChange(ref);
+            // A planned item that carries its own enhancements: they become the slot's crafts
+            if (ref !== null && placedCrafts !== undefined) onCraftsChange?.(placedCrafts);
+          }}
+        />
         {item !== null && <ItemChoicesEditor item={item} slot={slot} disabled={disabled} onChange={onChange} />}
         {item !== null && <BuildItemCard item={item} slot={slot} setPieces={setPieces} showChoices={false} />}
         {item !== null && onCraftsChange !== undefined && (
