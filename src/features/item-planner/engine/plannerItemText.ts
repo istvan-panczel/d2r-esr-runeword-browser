@@ -55,7 +55,8 @@ import type { StashItem, StashStat } from '@/features/stash/parser/types';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { affixSocketCount, baseThresholds, type PlannerType } from './plannerLegality';
-import { rowRunes, runewordState, runewordStats, type RunewordState } from './plannerRuneword';
+import { socketFillerName } from './plannerOptions';
+import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { enhancementSources, type EnhancementSource } from './plannerEnhancementStats';
 import { modStats, plannedStats, resolvePlannedAffix } from './plannerStats';
 
@@ -80,8 +81,11 @@ export interface PlannerTextData {
   readonly craftLookups?: CraftLookups;
   /** types.json types by code: the base's slot family for the enhancements; without it they add nothing */
   readonly typeByCode?: ReadonlyMap<string, SlotTypeInfo>;
-  /** stash.json `stats` (Save Bits, Save Add by stat id): the storage limits; without it no limit is applied */
-  readonly statSave?: readonly (StashStatInfo | null)[];
+  /**
+   * stash.json `stats` (Save Bits, Save Add by stat id): the storage limits. Required, so every screen shows the same
+   * numbers for an item (a stat it does not list, or an empty list in a test, has no limit)
+   */
+  readonly statSave: readonly (StashStatInfo | null)[];
 }
 
 /** One enhancement as the preview shows it on its own (the "By source" view) */
@@ -277,8 +281,8 @@ export interface StorageHit {
 
 /**
  * A stat list as a save stores it: one entry per stat id and param (the values summed), sorted by id and param, each
- * value within what the stat's Save Bits and Save Add hold (`statSave`: −add … 2^bits − 1 − add; no limit without the
- * data or for a stat it does not list). `hits`: the stats that were outside, with their sums.
+ * value within what the stat's Save Bits and Save Add hold (`statSave`: −add … 2^bits − 1 − add; no limit for a stat it
+ * does not list). `hits`: the stats that were outside, with their sums.
  */
 export function storedStats(
   stats: readonly StashStat[],
@@ -294,7 +298,7 @@ export function storedStats(
   const stored = [...summed.values()]
     .sort((a, b) => a.id - b.id || a.param - b.param)
     .map((stat) => {
-      const save = statSave?.[stat.id];
+      const save = statSave.at(stat.id);
       if (save === null || save === undefined) return stat;
       const [bits, add] = save;
       const value = Math.min(2 ** bits - 1 - add, Math.max(-add, stat.value));
@@ -529,11 +533,8 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
   const baseName = base?.name ?? item.base;
   const defense = baseDefense(item, base, affixStats);
   const runeword = runewordView(item, base, data, stash, text);
-  // a rune without a materials.json row (Ko, r19, in ESR 3.3.04) is named by the runeword's recipe
-  const recipeNames = new Map(
-    runeword === null ? [] : rowRunes({ codes: runeword.codes }).map((code, i) => [code, runeword.runeNames[i] ?? code])
-  );
-  const fillerName = (code: string) => data.materials.find((entry) => entry.code === code)?.name ?? recipeNames.get(code) ?? code;
+  // materials.json, else the item's string (Ko, r19, has no materials.json row in ESR 3.3.04)
+  const fillerName = (code: string) => socketFillerName(code, data.itemText, data.materials);
 
   const textMods = affixes.flatMap((affix) =>
     affix.mods.flatMap((mod) => (mod.text === undefined || BASE_LINE_PROPS.has(mod.prop) ? [] : [mod.text]))

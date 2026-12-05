@@ -1,5 +1,6 @@
 import type { ComboOption } from '@/features/game-data/components/ComboPicker';
 import type { ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
+import type { GameDataBundles } from '@/features/game-data/engine/browser/loadGameData';
 import { useGameData } from '@/features/game-data/hooks/useGameData';
 import { useCraftData, type CraftDataState } from '@/features/builds/hooks/useCraftData';
 import type { PlannerTextData } from '../engine/plannerItemText';
@@ -26,14 +27,15 @@ export type PlannerDataState =
   | { readonly status: 'ready'; readonly data: PlannerData; readonly error: null; readonly retry: () => void };
 
 const PLANNER_FILES = ['affixes', 'bases', 'types', 'itemtext', 'materials', 'runewords', 'stash'] as const;
+type PlannerFile = (typeof PLANNER_FILES)[number];
 
-/** Loads the planner's game data bundles and assembles {@link PlannerData}. */
-export function usePlannerData(): PlannerDataState {
-  const game = useGameData(PLANNER_FILES);
-  const craftData = useCraftData(true);
-  if (game.status !== 'ready') return game;
-  const { affixes, bases, types, itemtext, materials, runewords, stash } = game.data;
-  const data: PlannerData = {
+/**
+ * {@link PlannerData} from the loaded bundles and the enhancement data (pure: the builds' planned item card assembles
+ * the same text data, plannedItems.ts `plannerTextDataOf`, and a test holds the two to the same numbers).
+ */
+export function plannerDataOf(bundles: Pick<GameDataBundles, PlannerFile>, craftData: CraftDataState): PlannerData {
+  const { affixes, bases, types, itemtext, materials, runewords, stash } = bundles;
+  return {
     bases: bases.bases,
     affixes: affixes.affixes,
     types: types.types,
@@ -46,5 +48,12 @@ export function usePlannerData(): PlannerDataState {
     craftLookups: craftData.lookups,
     statSave: stash.stats,
   };
-  return { status: 'ready', data, error: null, retry: game.retry };
+}
+
+/** Loads the planner's game data bundles and assembles {@link PlannerData}. */
+export function usePlannerData(): PlannerDataState {
+  const game = useGameData(PLANNER_FILES);
+  const craftData = useCraftData(true);
+  if (game.status !== 'ready') return game;
+  return { status: 'ready', data: plannerDataOf(game.data, craftData), error: null, retry: game.retry };
 }

@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AffixesBundle, BasesBundle, ItemTextBundle, MaterialsBundle, TypesBundle } from '@/features/game-data/engine/schema';
+import type {
+  AffixesBundle,
+  BasesBundle,
+  ItemTextBundle,
+  MaterialsBundle,
+  StashBundle,
+  TypesBundle,
+} from '@/features/game-data/engine/schema';
 import { modRollLines, plannedToStashItem, renderPlannedItem, type PlannerTextData } from './plannerItemText';
 import {
   A_LIFE,
@@ -177,6 +184,7 @@ describe('with the real game data', () => {
     types: read<TypesBundle>('types.json').types,
     itemText: read<ItemTextBundle>('itemtext.json'),
     materials: read<MaterialsBundle>('materials.json').items,
+    statSave: read<StashBundle>('stash.json').stats,
   };
   const real = (k: 'p' | 's' | 'a', id: number) => {
     const found = data.affixes.find((affix) => affix.kind === k && affix.id === id);

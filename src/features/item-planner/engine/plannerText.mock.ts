@@ -178,6 +178,8 @@ export const TEXT_DATA: PlannerTextData = {
   ],
   itemText: ITEM_TEXT,
   materials: [{ code: 'r01', name: 'El Rune' }],
+  // no storage limits in the mock (the real ones: plannerAddedUp.test.ts)
+  statSave: [],
 };
 
 export const pickAt = (a: Affix, rolls: number[] = a.mods.map((m) => m.max)): PlannedAffix => ({

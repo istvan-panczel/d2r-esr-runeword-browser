@@ -1,18 +1,32 @@
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlannedItemTooltip } from '@/features/item-planner/components/PlannedItemTooltip';
-import type { PlannedItemRef } from '../buildData';
+import type { CraftAnnotation, PlannedItemRef } from '../buildData';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
+import { plannedCardView } from '../utils/plannedItems';
 import { PlannedRefSummary } from './ItemRefDisplay';
 
+const NO_CRAFTS: readonly CraftAnnotation[] = [];
+
 /**
- * A planned magic / rare item in a build slot: the Item Planner's tooltip (no editing, no enhancements block: the slot's
- * CraftsDisplay shows the build's enhancements). While the planner bundles load: the stored name and a skeleton; when
- * they failed or are not provided: the stored name and "Item details unavailable".
+ * A planned magic / rare item in a build slot: the Item Planner's tooltip (no editing) with the slot's crafts as its
+ * enhancements, so damage, defence, required level and both views (By source | Added up) are the planner's numbers
+ * for the same item (the card lists the enhancements: the slot does not repeat them). While the planner bundles load:
+ * the stored name and a skeleton; when they failed or are not provided: the stored name and "Item details unavailable".
  */
-export function PlannedItemBuildCard({ item }: { readonly item: PlannedItemRef }) {
-  const { data } = usePlannedItemContext();
-  if (data.status === 'ready') return <PlannedItemTooltip item={item.item} data={data.data} />;
+export function PlannedItemBuildCard({
+  item,
+  crafts = NO_CRAFTS,
+}: {
+  readonly item: PlannedItemRef;
+  /** The slot's (or the alternative's) crafts: the item's enhancements in a build */
+  readonly crafts?: readonly CraftAnnotation[];
+}) {
+  const { data, craftLookups } = usePlannedItemContext();
+  if (data.status === 'ready') {
+    const view = plannedCardView(item.item, crafts, data.data, craftLookups);
+    return <PlannedItemTooltip item={view.item} data={view.data} />;
+  }
   return (
     <Card className="h-full gap-2 p-3">
       <PlannedRefSummary item={item} />

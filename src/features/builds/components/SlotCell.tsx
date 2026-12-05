@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ITEM_NOTE_MAX_LENGTH } from '../constants';
 import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
+import { usePlannedItemContext } from '../hooks/usePlannedItemData';
 import type { ItemDiff } from '../utils/itemDiff';
 import { itemBase } from '../utils/crafts';
 import { socketedOf } from '../utils/itemChoices';
@@ -69,6 +70,7 @@ export function SlotCell({
   anchorId,
 }: SlotCellProps) {
   const [showOriginal, setShowOriginal] = useState(false);
+  const plannedReady = usePlannedItemContext().data.status === 'ready';
   // A different item in the cell (an alternative swapped in on the detail page) starts with its saved snapshot hidden.
   const shownKey = item === null ? '' : itemRefKey(item);
   const [prevShownKey, setPrevShownKey] = useState(shownKey);
@@ -92,7 +94,7 @@ export function SlotCell({
           }}
         />
         {item !== null && <ItemChoicesEditor item={item} slot={slot} disabled={disabled} onChange={onChange} />}
-        {item !== null && <BuildItemCard item={item} slot={slot} setPieces={setPieces} showChoices={false} />}
+        {item !== null && <BuildItemCard item={item} slot={slot} setPieces={setPieces} showChoices={false} crafts={crafts} />}
         {item !== null && onCraftsChange !== undefined && (
           <CraftsEditor
             slot={slot}
@@ -140,13 +142,14 @@ export function SlotCell({
         </p>
         {labelExtra}
         {status === 'changed' && diff?.stored.type === 'planned' && (
-          // A planned item has no saved snapshot to compare with: the card itself lists the outdated affixes
+          // A planned item has no saved snapshot to compare with: the card itself lists the outdated affixes and says
+          // when its runeword no longer resolves or fits
           <span
             className="inline-flex items-center gap-1 rounded border border-amber-500/60 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400"
-            title="An affix of this item is no longer in the current game data"
+            title="An affix or the runeword of this item no longer matches the current game data"
           >
             <TriangleAlert className="size-3" />
-            Outdated affix
+            Outdated
           </span>
         )}
         {status === 'changed' && diff?.stored.type !== 'planned' && (
@@ -166,7 +169,7 @@ export function SlotCell({
       </div>
 
       {item !== null ? (
-        <BuildItemCard item={item} slot={slot} setPieces={setPieces} />
+        <BuildItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} />
       ) : (
         <Card className="p-3">
           <p className="text-sm text-muted-foreground">—</p>
@@ -187,7 +190,10 @@ export function SlotCell({
         </div>
       )}
 
-      {item !== null && <CraftsDisplay slot={slot} base={itemBase(item, craftData.lookups)} crafts={crafts} craftData={craftData} />}
+      {/* A planned item's card lists its enhancements (By source) once its data is in: not repeated here */}
+      {item !== null && !(item.type === 'planned' && plannedReady) && (
+        <CraftsDisplay slot={slot} base={itemBase(item, craftData.lookups)} crafts={crafts} craftData={craftData} />
+      )}
 
       {item !== null && noteText !== undefined && noteText.length > 0 && (
         <div className="rounded-md bg-muted/40 p-2">

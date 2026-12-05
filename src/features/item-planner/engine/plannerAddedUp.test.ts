@@ -106,8 +106,8 @@ describe('storedStats', () => {
     expect(storedStats([{ id: 16, param: 0, value: 600 }], save).stats).toEqual([{ id: 16, param: 0, value: 500 }]);
   });
 
-  it('applies no limit without the save data', () => {
-    expect(storedStats([{ id: 17, param: 0, value: 747 }], undefined)).toEqual({ stats: [{ id: 17, param: 0, value: 747 }], hits: [] });
+  it('applies no limit to a stat the save data does not list', () => {
+    expect(storedStats([{ id: 17, param: 0, value: 747 }], [])).toEqual({ stats: [{ id: 17, param: 0, value: 747 }], hits: [] });
   });
 });
 
