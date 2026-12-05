@@ -352,13 +352,15 @@ export function plannedItemForBuild(item: PlannedItem): PlannedItem {
 }
 
 /**
- * A planned magic item as a runeword's `magicBase`: without its crafts and without a runeword of its own (`rw`: the
- * build's runeword ref is the runeword; the planner's magic runeword shape is for planned items and the library).
+ * A planned magic item as a runeword's `magicBase`: without its crafts, without a runeword of its own (`rw`: the
+ * build's runeword ref is the runeword; the planner's magic runeword shape is for planned items and the library) and
+ * without socket fillers (`socketed`: the runes belong to the runeword, the ref's jewel fillers are its `socketed`);
+ * the socket count stays.
  */
 export function magicBaseForBuild(item: PlannedItem): PlannedItem {
   const plain = plannedItemForBuild(item);
-  if (plain.rw === undefined) return plain;
-  const { rw: _rw, ...rest } = plain;
+  if (plain.rw === undefined && plain.socketed === undefined) return plain;
+  const { rw: _rw, socketed: _socketed, ...rest } = plain;
   return rest;
 }
 

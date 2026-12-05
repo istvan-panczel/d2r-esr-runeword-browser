@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameDataFile } from '@/features/game-data/engine/schema';
+import type { GameDataFile, TxtRuneword } from '@/features/game-data/engine/schema';
 import {
   diffPlannedRef,
   loadPlannerTextData,
@@ -15,7 +15,14 @@ vi.mock('@/features/game-data/engine/browser/loadGameData', () => ({ loadGameDat
 
 // A magic runeword's stats come from runewords.json; the text mock has none, so the loader's list is an empty one here
 const RUNEWORDS: never[] = [];
-const LOADED = { ...TEXT_DATA, runewords: RUNEWORDS };
+/** stash.json `stats`: Save Bits, Save Add (one stat is enough to see it passed on) */
+const STAT_SAVE = [[9, 11, 0]];
+const LOADED = {
+  ...TEXT_DATA,
+  runewords: RUNEWORDS,
+  typeByCode: new Map(TEXT_DATA.types.map((type) => [type.code, type])),
+  statSave: STAT_SAVE,
+};
 
 const BUNDLES: Partial<Record<GameDataFile, unknown>> = {
   affixes: { affixes: TEXT_DATA.affixes },
@@ -24,6 +31,7 @@ const BUNDLES: Partial<Record<GameDataFile, unknown>> = {
   itemtext: TEXT_DATA.itemText,
   materials: { items: TEXT_DATA.materials },
   runewords: { runewords: RUNEWORDS },
+  stash: { stats: STAT_SAVE },
 };
 
 beforeEach(() => {
@@ -32,7 +40,7 @@ beforeEach(() => {
 });
 
 describe('plannerTextDataOf / loadPlannerTextData', () => {
-  it('assembles the planner text data from the six bundles', async () => {
+  it('assembles the planner text data from the seven bundles, storage limits and types by code included', async () => {
     loadGameDataFile.mockImplementation((file) => Promise.resolve(BUNDLES[file]));
     expect(await loadPlannerTextData()).toEqual(LOADED);
     expect(loadGameDataFile.mock.calls.map(([file]) => file).sort()).toEqual([
@@ -41,6 +49,7 @@ describe('plannerTextDataOf / loadPlannerTextData', () => {
       'itemtext',
       'materials',
       'runewords',
+      'stash',
       'types',
     ]);
     expect(plannerTextDataOf(BUNDLES as Parameters<typeof plannerTextDataOf>[0])).toEqual(LOADED);
@@ -109,5 +118,38 @@ describe('diffPlannedRef', () => {
   it('is changed when an affix no longer resolves', () => {
     const ref = { ...magicRef, item: { ...MAGIC_BLADE, affixes: [...MAGIC_BLADE.affixes, OUTDATED_AFFIX] } };
     expect(diffPlannedRef(ref, TEXT_DATA)).toEqual({ stored: ref, current: ref, status: 'changed' });
+  });
+
+  describe('with its own runeword (item.rw)', () => {
+    /** Edge: two El runes in a sword */
+    const edge = (sockets: number): TxtRuneword => ({
+      key: 'Runeword10',
+      name: 'Edge',
+      rows: [
+        {
+          ingredients: ['El Rune', 'El Rune'],
+          codes: ['r01', 'r01'],
+          jewels: 0,
+          sockets,
+          itypes: ['swor'],
+          etypes: [],
+          reqLvl: 11,
+          text: [],
+        },
+      ],
+    });
+    const ref = {
+      ...magicRef,
+      item: { ...MAGIC_BLADE, sockets: 2, socketed: ['r01', 'r01'], rw: { key: 'Runeword10', name: 'Edge', rolls: [] } },
+    };
+
+    it('is unchanged while it resolves and fits', () => {
+      expect(diffPlannedRef(ref, { ...TEXT_DATA, runewords: [edge(2)] }).status).toBe('unchanged');
+    });
+
+    it('is changed when it no longer resolves or no longer fits, like an outdated affix', () => {
+      expect(diffPlannedRef(ref, { ...TEXT_DATA, runewords: [] })).toEqual({ stored: ref, current: ref, status: 'changed' });
+      expect(diffPlannedRef(ref, { ...TEXT_DATA, runewords: [edge(3)] }).status).toBe('changed');
+    });
   });
 });

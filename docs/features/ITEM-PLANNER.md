@@ -35,12 +35,13 @@ charms or jewels.
      the count. One filler picker per socket, in socket order (a socket can be filled once the one before it is). With a
      runeword the section is read-only (`SocketEditor` `lock`): "The runeword Ice sets 3 sockets and holds its runes.
      Remove the runeword (below) to change them.", then the recipe in socket order: each rune with its icon and name
-     (the recipe's names, so a rune without a materials.json row, Ko `r19` in ESR 3.3.04, is still named), each jewel
+     (the recipe's names), each jewel
      socket as "Jewel socket: empty", and for a jewel recipe the note that jewels are not part of the planner yet.
      Then Runeword (optional; magic items only, `RunewordEditor`): what it is (the item keeps its own modifiers and
      gains the runeword's; picking one sets the sockets and fills them with its runes; gem recipes cannot be made this
      way), the perk note "Making a runeword in a magic item needs the Archaeologist perk Power Overwhelming" with the
-     perk linked to `/specializations?tree=archaeologist&perk=power-overwhelming` (`specializationHref`), then "Pick a
+     perk linked to `/specializations?tree=archaeologist&perk=power-overwhelming` (`specializationHref`; the link opens a
+     new tab everywhere, so it never drops the build editor dialog's draft), then "Pick a
      runeword" or the picked one: name, recipe ("Ko + O + Ri"), socket count, Replace, Remove, one line per mod with a
      roll input and slider for each rollable mod (`AffixRollInputs` on the row's `mods`), the jewel note for a jewel
      recipe; an outdated or unfitting runeword says its stats are left out. The picker (a dialog, the affix picker's
@@ -55,7 +56,8 @@ charms or jewels.
      (`plannerEnhancements.ts`): Corruption, Anointment, Forging, D-stoning (Dragon Stones), Gem melding. Each block has
      its own picker limited to that kind and shows its current choices with their bonus lines (the title without the
      kind, `entryTitle`); Corruption, Anointment and Forging hold one choice (Pick, then Replace and remove), D-stoning and
-     gem melds stack (Add, − / + uses, remove). A corruption or anointment with a range or a chance shows its mods at
+     gem melds stack (Add, − / + uses, remove; the lines come from `renderCrafts`, so uses past the cube's cap say they
+     add nothing, from the caps the earlier entries left). A corruption or anointment with a range or a chance shows its mods at
      their rolls instead of the range lines (`outcomeMods`; the annotation's `rolls`, see Data model): a ranged mod gets
      the affix roll row (`RollRow` of `AffixRollInputs`: number input, slider, range), a chance mod a checkbox "This bonus
      rolled (25% chance)" with its roll row under it (disabled until ticked), a fixed mod its line
@@ -186,13 +188,26 @@ runeword is kept for the problems list.
 `asPlannedItem(unknown)` is the only way in: it checks shape and ranges (no game data), drops unknown keys and rebuilds the
 item with a fixed key order, so its JSON is stable. One roll per mod (`rolls[i]` for `affix.mods[i]`), default `mod.max`;
 the roll of a mod that is not rollable is stored but ignored. Affix identity is kind + id + the stored name + the
-signature `sig` (`plannerStats.ts` `affixSignature`: the affix level and its mods' property codes with their params,
-e.g. `"48:ac%"`, `"30:pierce-cold"`; at most 69 characters in ESR 3.3.04): 397 kind + name pairs repeat in the data,
-some as different stats or tiers under one name (`of Sentence` s277–s300: fire / cold / lightning / poison pierce;
-`Puncturing` p63–p69; `Vile` p847–p851). `resolvePlannedAffix`: the same kind and id with the same name and signature
-is that affix; otherwise the only affix of that kind with that name and signature (ESR inserted or removed a row, the id
-moved); otherwise the affix is outdated (shown, left out of the numbers, removable). A changed level or mod list makes a
-stored affix outdated rather than silently a neighbour. Every way in normalises the ids once (the reducer's `load`): a
+signature `sig` (`engine/affixResolve.ts` `affixSignature(affix, affixes)`): `lvl:mods|itypes|g<group>[|r][|<class>]`,
+the affix level, its mods' property codes with their params, its item types (`itypes`), its group, `|r` when rare items
+roll it and its class (`cls`) when class-specific, e.g. `"48:ac%|tors,shld|g104|r"`, `"30:pierce-cold|weap|g55|r"`
+(at most about 115 characters in ESR 3.3.04; the validator allows 200). Rows of one kind and name that are alike in all
+of that too get `#2`, `#3` … in file order after the first (computed from the affix list, cached per list). Not in it:
+the roll ranges and the frequency, which a balance patch changes (a rebalanced range keeps the affix: its stored roll
+is clamped and reported). 397 kind + name pairs repeat in the data, some as different stats, tiers or item types under
+one name (`of Sentence` s277–s300: fire / cold / lightning / poison pierce; `Puncturing` p63–p69; `Vile` p847–p851;
+`Stout`, `Bronze`: one level and stat for other item types). Measured on ESR 3.3.04's affixes.json: with the level and
+mods alone 643 rows in 264 groups shared kind + name + signature (inserting one prefix row made 11 stored affixes
+silently resolve to a sibling with other ranges or item types); with the item types, group, rare flag and class 18 rows
+in 9 pairs remain, alike in all but their ranges and frequency (the class skill prefixes `Valkyrie's`,
+`Arch-Angel's` … +2 / +3, `Fascinating`): the `#2` tells them apart, so none is left
+(`affixResolve.data.test.ts`, which also inserts a prefix row in the middle and before each pair: every stored affix
+resolves to its own moved row). The residual risk: ESR inserting a new row alike in all but its ranges before an
+existing one renumbers the `#n`. `resolvePlannedAffix`: the same kind and id with the same name and signature is that
+affix; otherwise the only affix of that kind with that name and signature (ESR inserted or removed a row, the id
+moved); otherwise the affix is outdated (shown, left out of the numbers, removable; also when several rows match). A
+changed level, mod list, item type list, group, rare flag or class makes a stored affix outdated rather than silently a
+neighbour. Every way in normalises the ids once (the reducer's `load`): a
 library entry, a pasted code, a link and the draft restored from this browser; duplicate checks compare resolved
 affixes.
 
@@ -266,7 +281,8 @@ makes the stored value unreadable, which is backed up instead of being overwritt
     for a base without a gear slot, a note says the enhancements are not included.
   - The base's Enhanced Defense rule (maximum + 1) reads the affixes only: an enhancement's Enhanced Defense does not
     change the base defence.
-- **Storage limits** (`storedStats`): a save stores each stat in a fixed number of bits with an offset (stash.json
+- **Storage limits** (`storedStats`; `PlannerTextData.statSave` is required, so every screen that draws a planned item
+  applies them: the page, the build cards, the save import's tests): a save stores each stat in a fixed number of bits with an offset (stash.json
   `stats`: Save Bits and Save Add, the numbers the stash parser reads with), so one stat list holds values from −add to
   2^bits − 1 − add, one entry per stat and param. The item's own list (affixes + enhancements) and the runeword's list
   are summed and held within that; each held stat gets a note on the card ("Own stats: +500% Enhanced Damage, the most an
@@ -388,8 +404,12 @@ interface ItemCrafterProps {
 ```
 
 No store, route or Supabase dependency; the affix picker is its own dialog. `usePlannerData()` loads `affixes`, `bases`,
-`types`, `itemtext`, `materials`, `runewords` (`useGameData`) plus the enhancement data (`useCraftData(true)`, loaded separately) and
-returns `PlannerData`: a `PlannerRules` and `PlannerTextData` in one, the types by code, the socket filler options. A
+`types`, `itemtext`, `materials`, `runewords`, `stash` (`useGameData`) plus the enhancement data (`useCraftData(true)`, loaded
+separately) and returns `PlannerData` (assembled by the pure `plannerDataOf`): a `PlannerRules` and `PlannerTextData` in
+one, the storage limits, the types by code, the socket filler options. Socket fillers are named by `socketFillerName`
+(`engine/plannerOptions.ts`): materials.json's name, else the item's string in itemtext.json (Ko Rune `r19` has no
+materials.json row in ESR 3.3.04), else the code; the filler picker, the preview and the "Includes" line use it, and a
+data test checks every socket filler has a real name. A
 socket filler or base code the data does not know (also a crafted one such as `constructor`) renders without stats and
 is noted ("No stats are known for the socket filler …", "This item's base … is not in the current game data"): the
 stash text engine looks codes up as own properties only.
@@ -400,15 +420,33 @@ A build slot can hold a planned item (`{ "type": "planned", "name", "item" }`), 
 magic item (`RunewordItemRef.magicBase`, the Archaeologist perk Power Overwhelming). The build stores the whole item, so
 every viewer sees it without local data; the build's slot crafts are its enhancements (the item's own `crafts` are
 stripped). Shapes, validation, refresh and diff: builds-feature-docs/FEATURE-BUILD-SHARING.md ("Planned item",
-"`magicBase`"). The build page and the editor draw such items (the builds' `PlannedItemBuildCard` and
-`MagicModifiersBlock` reuse `PlannedItemTooltip`, the preview without the enhancements block and the editing buttons).
+"`magicBase`"). The build page and the editor draw such items:
+
+- `PlannedItemBuildCard` is `PlannedItemTooltip` (with the **By source | Added up** switch, without the editing buttons)
+  for the item **plus its slot's crafts** (an alternative's own crafts), on the builds' planner data
+  (`usePlannedItemData`: affixes, bases, types, itemtext, materials, runewords and stash, with the storage limits and
+  the types by code, `plannerTextDataOf`) and the screen's craft lookups (`PlannedItemContext.craftLookups`). Its
+  damage, defence, requirements and required level are the planner's final numbers for the same item and
+  enhancements, storage limits included (`plannedItems.data.test.ts` holds the build card's view model equal to the
+  page's, for a Bloodlust Dimensional Blade of Grand Mastery held at +500% Enhanced Damage, and with every kind of
+  enhancement); D-stonings past their cap add nothing there either. The card lists the enhancements (By source), so
+  the slot's read-only "Crafting:" box is left out under it (the editor keeps its `CraftsEditor` row: that is where they
+  are edited). The other item kinds keep the box, whose D-stoning / meld lines (`renderCrafts`) stop at the cube's cap too.
+- `MagicModifiersBlock` (a runeword's `magicBase`) lists the magic item's own stat lines with `renderPlannedItem` and
+  `PlannedLines` (affixes only: a magic base has no enhancements or fillers of its own) and says the runeword card's base
+  numbers do not include them; it claims no damage or defence of its own.
 
 The build editor's slot picker (every slot: player, weapon swap, mercenary, alternatives; Full and Compact view) has
 three ways in (FEATURE-BUILD-SHARING.md, "Planned items in the picker"):
 
 - **Craft an item**: `PlannedItemDialog` (builds) hosts `ItemCrafter` with `slot` and `hideEnhancements`, beside
   `PlannedItemPreview` (stacked with `PlannedItemSummary` on narrow screens). It loads `usePlannerData()` when it opens,
-  edits a local draft and writes to the build only on "Add to build" / "Save changes"; leaving with changes asks first.
+  edits a local draft and writes to the build only on "Add to build" / "Save changes"; leaving with changes asks first
+  (no link in it leaves the page: the perk note opens a new tab, skill and modifier names in a dialog only open their
+  peek). On close, focus returns to the control that opened it (`returnFocus`: the slot's "Edit item" or picker button,
+  the magic base row's Edit or "Make it in a magic item…"); on the page, the runeword picker returns it to Replace or
+  "Pick a runeword", and Remove runeword moves it to "Pick a runeword". The magic base mode's socket problem counts in
+  the narrow screens' sticky summary too.
   "Save to my items" adds the draft to this library (the same `item-planner/library` as the page).
 - **My items**: the library entries that fit the slot (`baseSlotGroups` of the base), searched by label and name.
 - **A pasted code or link** in the picker's search (`decodePlannedItem`; the error text from `codeErrorText`).
@@ -416,7 +454,7 @@ three ways in (FEATURE-BUILD-SHARING.md, "Planned items in the picker"):
 A saved or pasted item is loaded like on the page (`plannerActions.load`: stored affix ids made current) and its own
 enhancements become the slot's crafts. A planned item in a slot gets "Edit item", which opens the dialog with it.
 
-**Magic runeword base.** A runeword in a slot with a chosen base gets a "Magic" row (`ItemChoicesEditor`): "Make it in a
+**Magic runeword base.** A runeword in a slot with a chosen base gets a "Magic base" row (`ItemChoicesEditor`): "Make it in a
 magic item…" opens `PlannedItemDialog` in its magic base mode, `ItemCrafter` with `lock: { base: true, quality: 'magic' }`,
 `hideSockets`, `hideRuneword` and `hideEnhancements` (the base is the runeword's, the runeword sets the sockets, the
 slot's crafts are the enhancements). The item is stored as the ref's `magicBase`; Edit and Remove follow; another base
@@ -429,17 +467,34 @@ magic runeword into a runeword with a `magicBase` (`src/features/character/engin
 docs/features/CHARACTER-SAVE.md "Start a build from a save"). The rolls are read back from the saved stat values (a stat two
 affixes roll into is split in affix order and flagged as estimated); bonuses that are not from the affixes (corruption,
 anointment, forging, Dragon Stones, melds, a class base's random skills) are left out with a note, for the user to add as the
-slot's enhancements. Crafted and tempered items, and items with an affix that `affixes.json` no longer has, stay custom
+slot's enhancements. An enhancement's bonus to a stat an affix rolls cannot be told apart from the roll: when the item
+carries an enhancement's marker stat (itemtext names `item_corrupted`, `item_anointed`, `item_craftflag` /
+`item_craftflag2` for forging, `item_meldflag` and the `*_cap` stats for D-stoning and melds) and a rolled stat, the rolls
+are flagged as estimated with the note "This item is corrupted: a rolled value may already include an enhancement's
+bonus, …". The base defence is dropped only for an affix's Enhanced Defense (the planner's max + 1 rule), not an
+enhancement's. A jewel (or other non-filler) in a socket is not imported and the fillers after it move up a socket
+(a planned item's fillers fill the first sockets), as its note says. Crafted and tempered items, and items with an affix that `affixes.json` no longer has, stay custom
 items. The same function rebuilds the real items of the ground-truth test (`plannerItemText.fixture.integration.test.ts`).
 
-A runeword's `magicBase` never carries an `rw` of its own (`asMagicBase` strips it with `magicBaseForBuild`: the ref is
-the runeword). A `planned` ref's item may carry one (planned in the crafter's Runeword section); the builds' planner data
+A runeword's `magicBase` never carries an `rw` or socket fillers of its own (`asMagicBase` strips them with
+`magicBaseForBuild`: the ref is the runeword and its runes; the socket count stays), the same shape the save import
+stores. A `planned` ref's item may carry one (planned in the crafter's Runeword section); the builds' planner data
 loads `runewords.json`, so such an item renders with its runeword lines. Both shapes stay as they are in a build.
 
 `affixSignature` / `resolvePlannedAffix` live in `engine/affixResolve.ts` and `resolvePlannedRuneword` / `rowRunes` in
 `engine/runewordResolve.ts` (no path aliases; `plannerRuneword.ts` re-exports them) so the user-data scan
 (`npm run esr:user-data`) reports planned items in PROD builds whose base, affixes or own runeword (`item.rw`) no longer
-resolve.
+resolve. It also checks the planner's own rules a data change can break, with the planner's logic re-done in
+`scripts/lib/userData/resolve.ts` (`itemProblems` itself uses path aliases): socket filler codes itemtext.json no longer
+has (`planned socket filler`), affix and runeword rolls outside the current ranges (`planned affix roll`,
+`planned runeword roll`), a runeword no recipe row of fits the item any more (`planned runeword fit`), a quality the
+base's type no longer allows (`planned quality`), more sockets than the base's cap at the item level
+(`planned sockets`), and a corruption or anointment whose `rolls` count no longer matches its outcome's mods
+(`craft rolls`, every item kind). Each is unchecked (counted) when its bundle is not loaded.
+
+The extra-affix perks (`EXTRA_AFFIX_PERKS` in `plannerLegality.ts`: Blacksmith `blacksmithing_7` Scribe's Blessing,
+Jeweler `jeweler_7` Hidden Potential) are pinned against specializations.json (`plannerLegality.perks.test.ts`), like
+Power Overwhelming (`builds/utils/powerOverwhelming.test.ts`).
 
 ## Files
 
@@ -449,7 +504,7 @@ resolve.
 | `src/features/item-planner/engine/plannerReducer.ts`          | `reducePlanner`, `plannerActions`, `newPlannedItem`, `PlannerRules`                                                                                                                                                                         |
 | `src/features/item-planner/engine/plannerLegality.ts`         | `affixStatuses`, `itemProblems`, `affixBlockText`, perk, qualities, ethereal, sockets                                                                                                                                                       |
 | `src/features/item-planner/engine/plannerStats.ts`            | rolls → saved stats, `isRollableMod`, `modRange`; re-exports the affix resolution                                                                                                                                                           |
-| `src/features/item-planner/engine/affixResolve.ts`            | `affixSignature`, `resolvePlannedAffix` (no path aliases: the user-data scan imports it)                                                                                                                                                    |
+| `src/features/item-planner/engine/affixResolve.ts`            | `affixSignature` (with `#n` among alike rows), `resolvePlannedAffix` (no path aliases: the user-data scan imports it)                                                                                                                       |
 | `src/features/item-planner/engine/plannerItemText.ts`         | `plannedToStashItem`, `renderPlannedItem` (`PlannedItemView`), `modRollLines`                                                                                                                                                               |
 | `src/features/item-planner/engine/plannerCode.ts`             | share code and link                                                                                                                                                                                                                         |
 | `src/features/item-planner/engine/plannerAffixList.ts`        | the picker's entries and list (search, order, hidden types, page size), slot rows                                                                                                                                                           |

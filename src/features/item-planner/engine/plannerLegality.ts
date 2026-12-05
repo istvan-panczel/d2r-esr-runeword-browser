@@ -77,6 +77,16 @@ export function defaultQuality(base: Pick<BaseItem, 'type'>, types: readonly Pla
   return baseQualities(base, types).includes('rare') ? 'rare' : 'magic';
 }
 
+/**
+ * The two extra-affix perks (specializations.json; pinned by plannerLegality.perks.test.ts): the tree, the perk's stat
+ * name and its title. Both read "Magic, rare and crafted … have a 25% chance to get an additional modifier"; the planner
+ * offers the extra affix as a choice.
+ */
+export const EXTRA_AFFIX_PERKS: Readonly<Record<ExtraAffixPerk, { tree: string; treeName: string; statName: string; title: string }>> = {
+  'scribes-blessing': { tree: 'blacksmith', treeName: 'Blacksmith', statName: 'blacksmithing_7', title: "Scribe's Blessing" },
+  'hidden-potential': { tree: 'jeweler', treeName: 'Jeweler', statName: 'jeweler_7', title: 'Hidden Potential' },
+};
+
 /** Scribe's Blessing applies to weapons and armour (`weap` / `armo`), Hidden Potential to rings and amulets. */
 export function extraAffixPerk(base: Pick<BaseItem, 'ancestors'>): ExtraAffixPerk | null {
   if (base.ancestors.includes('weap') || base.ancestors.includes('armo')) return 'scribes-blessing';
@@ -107,8 +117,9 @@ export function isPlannableAffix(affix: Affix): boolean {
   return affix.freq > 0 && affix.text.length > 0;
 }
 
-export function toPlannedAffix(affix: Affix): PlannedAffix {
-  return { k: affix.kind, id: affix.id, name: affix.name, sig: affixSignature(affix), rolls: defaultRolls(affix) };
+/** A picked affix at its best rolls; `affixes`: the list it is from (its signature tells same-name siblings apart) */
+export function toPlannedAffix(affix: Affix, affixes: readonly Affix[]): PlannedAffix {
+  return { k: affix.kind, id: affix.id, name: affix.name, sig: affixSignature(affix, affixes), rolls: defaultRolls(affix) };
 }
 
 /** How many affixes go past the quality's prefix and suffix limits. */

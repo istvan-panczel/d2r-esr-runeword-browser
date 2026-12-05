@@ -1339,8 +1339,8 @@ value]` one use adds (the `levelreq` mod included as `item_levelreq`, stat 92: t
   stat, as `dstoneCap`). `engine/stackingCraft.ts` `stackingCraftStats(step, stackingRows, uses, { item?, caps? })`
   applies them like the cube: each use takes the first row that fits the item (`type` among its ancestors, `tier` its
   base tier; no item: only unfiltered rows, what the step's lines and `cap` describe) and whose condition holds; a
-  blocker or no row stops it, later uses add nothing (no level requirement either, unlike renderCraft's
-  `levelReq × uses` line). How the data works (ESR 3.3.04): the condition reads a cap stat that only these crafts
+  blocker or no row stops it, later uses add nothing (no level requirement either; the builds' renderCraft reads its
+  level requirement from here, see FEATURE-BUILD-SHARING.md "Uses"). How the data works (ESR 3.3.04): the condition reads a cap stat that only these crafts
   raise (Dragon Stone on a weapon: `item_fasterattackrate_cap` ≤ 115 … 119 → +5 … +1, so 24 uses of +5 reach 120); a
   multi-stat D-stoning raises one cap per bonus stat and every stat steps together (Holy Symbol on a weapon: +12 / +8
   demons and undead, the row reads the undead cap); several crafts can share a cap (Forging Hammer + Key and Blackmoor
@@ -1354,7 +1354,9 @@ value]` one use adds (the `levelreq` mod included as `item_levelreq`, stat 92: t
     normal / exceptional / elite codes). The generator checks every step against its rows (one use adds `levelReq`, a
     capped D-stoning stops at `cap`; a difference, an unknown op or an unread input qualifier is a `crafting:` warning,
     none in ESR 3.3.04); the integrity test repeats it. The file grew 85 % (65.4 → 121.1 KB raw, 6.9 → 13.6 KB gzip).
-- **Known limitations**: renderCraft (the builds feature) still shows only the untiered, one-handed step; the wand /
+- **Known limitations**: renderCraft (the builds feature) shows the first step's bonus lines (its level requirement and
+  the uses that add nothing come from `stackingCraftStats`; Void Shard on armour, shields and helmets switches to a
+  second bonus after 15 uses, which only its note mentions); the wand /
   staff / orb rune forging overrides are not represented (forgings take the slot's generic row). ESR has no rune forging rows for the LoD runes (only the ES runes I … Wo, r01–r46,
   and the Kanji runes Moon … God, r84–r97). Switch item labels are the misc.txt names: `vps` reads "Stamina Potion"
   (the descriptions say "+ vps"), `yps` "Antidote Potion".
@@ -1716,8 +1718,11 @@ tests: `scripts/lib/esrReview/`; `scripts/lib/srcImport.ts` loads app modules (t
 
 `npm run esr:user-data` (`scripts/check-user-data.ts`) scans PROD's public builds, favourite counts and shared loot
 filters (GET only, the publishable key from `.env.production`) and lists the references that no longer resolve in the
-current data: unique, set and runeword names and variants, skill ids, crafts, favourite ids, loot filter codes and ids.
-It shows counts and public names only. Logic and tests: `scripts/lib/userData/`.
+current data: unique, set and runeword names and variants, skill ids, crafts, favourite ids, loot filter codes and ids,
+and for planned items and magic runeword bases their base, affixes, own runeword, socket fillers, affix / runeword
+rolls outside the current ranges, a runeword no row fits, a quality or socket count the base no longer allows, and a
+corruption / anointment `rolls` list whose length no longer matches its outcome's mods (docs/features/ITEM-PLANNER.md
+"In builds"). It shows counts and public names only. Logic and tests: `scripts/lib/userData/`.
 
 ### Bumping the ESR version (manual)
 

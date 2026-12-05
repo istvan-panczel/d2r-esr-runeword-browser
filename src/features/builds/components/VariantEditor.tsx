@@ -90,6 +90,7 @@ export function VariantEditor({
   const plannedContext = {
     data: plannedData,
     powerOverwhelming: hasPowerOverwhelming({ specialization: draft.specialization ?? undefined }),
+    craftLookups: craftData.lookups,
   };
 
   return (

@@ -115,6 +115,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
     types,
     itemText,
     materials: json<MaterialsBundle>('materials.json').items,
+    statSave: stashBundle.stats,
   };
   const affixByKey = new Map(data.affixes.map((affix) => [`${affix.kind}${String(affix.id)}`, affix]));
   const baseByCode = new Map(data.bases.map((base) => [base.code, base]));
@@ -127,7 +128,6 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
     runewords,
     craftLookups: craftLookups(json<CraftingBundle>('crafting.json'), json<EnhanceBundle>('enhance.json'), data.bases),
     typeByCode: new Map(types.map((type) => [type.code, type])),
-    statSave: stashBundle.stats,
   };
   const textData = createTextData(itemText);
 
@@ -453,7 +453,8 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
 
   /**
    * The save import over every real magic / rare item: what converts, why the rest does not, and the notes. Known
-   * note kinds: `other-bonuses` (a class base's random skills, corruption, forging … stay out of the planned item).
+   * note kinds: `other-bonuses` (a class base's random skills, corruption, forging … stay out of the planned item) and
+   * `enhanced-rolls` (an enhancement's marker stat on an item with rolled stats: the rolls are estimates).
    * Any other note (a value the affixes cannot roll, a planner rule a real item breaks) fails the test.
    */
   it('turns the real magic and rare items on planner bases into planned items without breaking a planner rule', () => {
@@ -474,7 +475,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
       if (result.estimated) outcome.estimated++;
       if (result.notes.length > 0) outcome.withNotes++;
       for (const note of result.notes) {
-        if (!note.startsWith('This item has other bonuses that were not imported'))
+        if (!note.startsWith('This item has other bonuses that were not imported') && !/^This item is [^:]+: a rolled value may/.test(note))
           unknownNotes.push(`${file} ${item.code} ${item.quality}: ${note}`);
       }
     }
@@ -483,8 +484,10 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
         `${String(outcome.withNotes)} with other bonuses left out); not converted: ` +
         [...skipped].map(([why, count]) => `${why} ${String(count)}`).join(', ')
     );
-    expect(outcome.converted).toBeGreaterThan(400);
-    expect(unknownNotes).toEqual([]);
+    // A floor, not a pin (the fixture saves are fixed; ESR 3.3.04 converts about 450): far fewer means affixes.json lost
+    // rows the saves use (an ESR update renumbered or removed affixes: the 'affix not in affixes.json' count grows)
+    expect(outcome.converted, 'far fewer real items convert: see the skipped reasons in the log').toBeGreaterThan(400);
+    expect(unknownNotes, 'a note kind the import should not give a real item (a range or a planner rule the data broke)').toEqual([]);
   });
 
   /**

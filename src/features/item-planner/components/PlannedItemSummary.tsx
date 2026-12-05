@@ -12,6 +12,8 @@ interface PlannedItemSummaryProps {
   readonly data: PlannerData;
   /** Scrolls to the full preview */
   readonly onShow: () => void;
+  /** Problems besides the planner's own, counted too (the build editor's magic base socket check) */
+  readonly extraProblems?: number;
   readonly className?: string;
 }
 
@@ -19,10 +21,10 @@ interface PlannedItemSummaryProps {
  * A one-line summary of the item for narrow pages, where the preview sits below the whole crafter: the name in its
  * quality colour, the headline base lines (defence, damage) and the required level; tapping it scrolls to the preview.
  */
-export function PlannedItemSummary({ item, data, onShow, className }: PlannedItemSummaryProps) {
+export function PlannedItemSummary({ item, data, onShow, extraProblems = 0, className }: PlannedItemSummaryProps) {
   const view = renderPlannedItem(item, data);
   const base = data.bases.find((entry) => entry.code === item.base);
-  const problems = itemProblems(item, base, data.affixes, data.types, data.runewords).length;
+  const problems = itemProblems(item, base, data.affixes, data.types, data.runewords).length + extraProblems;
   const headline = view.base.filter((line) => line.startsWith('Defense:') || line.includes('Damage:')).slice(0, 2);
   const facts = [...headline, `Required Level: ${String(view.requiredLevel)}`];
   return (

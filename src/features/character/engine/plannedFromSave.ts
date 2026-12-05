@@ -11,7 +11,9 @@
  *
  * The item's own stats also hold what is not from its affixes (corruption, anointment, forging, Dragon Stones, melds,
  * a class base's random skills, a nameless technical automod). Those are left out, never guessed as enhancements: one
- * note says the item has other bonuses when any of them shows a line.
+ * note says the item has other bonuses when any of them shows a line. An enhancement's bonus to a stat an affix rolls
+ * cannot be told apart from the roll when the sum is within the affix's range: when the item carries an enhancement's
+ * marker stat (`enhancementMarks`) and a rolled stat, the rolls are flagged as estimated with a note.
  *
  * The ground truth is plannerItemText.fixture.integration.test.ts: the simple real items rebuilt here render exactly
  * like the stash engine's text of the real item.
@@ -56,6 +58,24 @@ function textDataFor(bundle: ItemTextBundle): TextData {
 }
 
 const statKey = (id: number, param: number) => `${String(id)}|${String(param)}`;
+
+/**
+ * The marker stats the enhancements leave on an item (itemstatcost names, from itemtext.json): `item_corrupted`,
+ * `item_anointed`, the forgings' `item_craftflag` / `item_craftflag2`, the meld counter `item_meldflag` and the
+ * D-stoning / meld cap stats (`*_cap`), each with what it says about the item
+ */
+const MARKS: readonly [RegExp, string][] = [
+  [/^item_corrupted$/, 'corrupted'],
+  [/^item_anointed$/, 'anointed'],
+  [/^item_craftflag2?$/, 'forged'],
+  [/^item_meldflag$|_cap$/, 'D-stoned or melded'],
+];
+
+/** What the item's marker stats say was done to it ("corrupted", "forged" …), in a fixed order, each once */
+export function enhancementMarks(stats: readonly StashStat[], bundle: ItemTextBundle): string[] {
+  const names = stats.flatMap((stat) => bundle.stats[stat.id]?.stat ?? []);
+  return MARKS.flatMap(([pattern, mark]) => (names.some((name) => pattern.test(name)) ? [mark] : []));
+}
 
 interface ResolvedAffixes {
   readonly affixes: readonly Affix[];
@@ -201,15 +221,29 @@ export function plannedFromSave(
 
   const real = new Map<string, number>();
   for (const { id, param, value } of foldSecondary(item.stats)) real.set(statKey(id, param), (real.get(statKey(id, param)) ?? 0) + value);
-  const { rolls, estimated } = readRolls(affixes, real);
+  const read = readRolls(affixes, real);
+  const { rolls } = read;
   const notes: string[] = [];
+  // An enhancement may have added to a rolled stat: its bonus is then inside the roll read (never split off)
+  const marks = enhancementMarks(item.stats, data.itemText);
+  const rolledOnItem = affixes.some((affix) =>
+    affix.mods.some(
+      (mod) => isRollableMod(mod) && (mod.stats ?? []).some(([id, param, min, max]) => min !== max && real.has(statKey(id, param)))
+    )
+  );
+  const enhancedRolls = marks.length > 0 && rolledOnItem;
+  const estimated = read.estimated || enhancedRolls;
+  if (enhancedRolls)
+    notes.push(
+      `This item is ${marks.join(', ')}: a rolled value may already include an enhancement's bonus, so the rolls are estimates (check them before adding the enhancements on the slot)`
+    );
 
   // What the affixes give at the rolls read, against the real values
   const planned = affixes.map((affix, a) => ({
     k: affix.kind,
     id: affix.id,
     name: affix.name,
-    sig: affixSignature(affix),
+    sig: affixSignature(affix, data.affixes),
     rolls: affix.mods.map((mod, m) => rolls.get(`${String(a)}.${String(m)}`) ?? mod.max),
   }));
   const predicted = new Map<string, { value: number; ranged: boolean; from: Set<string> }>();
@@ -262,16 +296,28 @@ export function plannedFromSave(
     notes.push(`This item has other bonuses that were not imported (${shown}${more}); add them as enhancements on the slot`);
   }
 
-  // Sockets: only known socket fillers; a jewel's socket is left empty
+  // Sockets: only known socket fillers, in socket order without gaps (a planned item's fillers fill the first sockets):
+  // a jewel (or another item) is not imported and the fillers after it move up
   const sockets = Math.min(item.sockets ?? 0, PLANNED_SOCKETS_MAX);
+  const isFiller = (code: string) => Object.hasOwn(data.itemText.socketables, code);
   const socketed: string[] = [];
   item.socketed.forEach((child, socket) => {
-    if (Object.hasOwn(data.itemText.socketables, child.code)) socketed.push(child.code);
-    else notes.push(`Socket ${String(socket + 1)}: only gems, runes and other socket fillers can be planned, so it is left empty`);
+    if (isFiller(child.code)) {
+      socketed.push(child.code);
+      return;
+    }
+    const jewel = child.code === 'jew' || data.bases.find((entry) => entry.code === child.code)?.ancestors.includes('jewl') === true;
+    const what = jewel ? 'the jewel' : 'this item';
+    const later = item.socketed.slice(socket + 1).some((next) => isFiller(next.code));
+    notes.push(
+      `Socket ${String(socket + 1)}: only gems, runes and other socket fillers can be planned, so ${what} is not imported${later ? '; the other fillers follow in order' : ''}`
+    );
   });
 
-  // With Enhanced Defense the planner uses the base's maximum + 1 (the game's rule), so no base defence is stored
-  const enhanced = item.stats.some((stat) => stat.id === ARMOR_PERCENT && stat.value !== 0);
+  // With Enhanced Defense from an affix the planner uses the base's maximum + 1 (the game's rule), so no base defence
+  // is stored; an enhancement's Enhanced Defense (corruption …) leaves the base defence as saved (plannerItemText.ts
+  // `baseDefense` reads the affixes only)
+  const enhanced = [...predicted].some(([key, entry]) => key.startsWith(`${String(ARMOR_PERCENT)}|`) && entry.value !== 0);
   const def = enhanced ? undefined : baseDefenceOf(item, base);
   if (!enhanced && base.def !== null && item.defense !== null && def === undefined)
     notes.push(`The defence of ${String(item.defense)} does not come from a base defence the planner can pick`);

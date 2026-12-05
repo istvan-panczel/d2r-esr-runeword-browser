@@ -12,6 +12,10 @@ const POPPER_CONTENT = '[data-radix-popper-content-wrapper]';
 export const NESTED_PEEKS_ATTRIBUTE = 'data-skill-peeks';
 /** Marks the shared peek's content (SkillPeekHost) */
 export const PEEK_CARD_ATTRIBUTE = 'data-skill-peek-card';
+/** Where following a name's link would drop work: a form, or a modal dialog (components/ui/dialog's content) */
+const KEEPS_EDITS = 'form, [data-slot="dialog-content"]';
+const keepsEdits = (anchor: Element) => anchor.closest(KEEPS_EDITS) !== null;
+
 /** Skill names (`data-skill-ref`) and modifier lines (`data-mod-ref`); a line is one or the other, never both */
 const PEEK_SELECTOR = `${SKILL_REF_SELECTOR},${MODIFIER_REF_SELECTOR}`;
 
@@ -66,8 +70,9 @@ function isSpecialClick(event: MouseEvent<HTMLElement>): boolean {
  * Mouse: hovering a name opens its peek (useHoverPopover's delays); a click follows the link. Keyboard: the names are
  * not tab stops (`SkillRefText`), but a focused one (:focus-visible) opens it and Enter follows it. Touch: the first tap on a name opens its peek instead of following
  * the link, a second tap on the same name follows it (as does the peek's own link); tapping elsewhere closes it.
- * Inside a form (the build editor) a click, tap or Enter only opens the peek: leaving the page would drop the edits (the
- * peek's own link opens a new tab there). A button anchor (SkillInfoButton) opens its peek on every activation. Ctrl / Cmd / Shift / Alt clicks and other buttons are left to the browser
+ * Inside a form (the build editor) or a modal dialog (the build editor's item crafter, the planner's pickers) a click,
+ * tap or Enter only opens the peek: leaving the page would drop the edits or the dialog (the peek's own link opens a new
+ * tab there). A button anchor (SkillInfoButton) opens its peek on every activation. Ctrl / Cmd / Shift / Alt clicks and other buttons are left to the browser
  * (open in a new tab or window).
  */
 export function useSkillRefPeek(page: string) {
@@ -92,7 +97,7 @@ export function useSkillRefPeek(page: string) {
     if (ref === null) return false;
     // A peek left open on the previous page: closed, so this one opens with the usual delay
     if (target !== null && target.page !== page) peek.setOpen(false);
-    setTarget({ ref, inForm: anchor.closest('form') !== null, page });
+    setTarget({ ref, inForm: keepsEdits(anchor), page });
     return true;
   };
 
@@ -132,7 +137,7 @@ export function useSkillRefPeek(page: string) {
       // button (SkillInfoButton) has nothing to follow: every activation opens its peek
       const tap = pointerType.current !== 'mouse' && event.detail !== 0 && openOnTap.current !== anchor;
       const peekOnly = !(anchor instanceof HTMLAnchorElement);
-      if ((!tap && !peekOnly && anchor.closest('form') === null) || !select(anchor)) return;
+      if ((!tap && !peekOnly && !keepsEdits(anchor)) || !select(anchor)) return;
       event.preventDefault();
       // Places the peek against the name (a tapped link is not :focus-visible, so this does not open it)
       peek.delegate.focus(anchor);

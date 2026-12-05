@@ -227,7 +227,10 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       if (!hasFreeSlot(item, base, affix.kind)) return item;
       // An automod replaces the one already there
       const kept = affix.kind === 'a' ? item.affixes.filter((picked) => picked.k !== 'a') : item.affixes;
-      return keepRunewordSockets(item, syncSockets(patchItem(item, { affixes: [...kept, toPlannedAffix(affix)] }), base, rules));
+      return keepRunewordSockets(
+        item,
+        syncSockets(patchItem(item, { affixes: [...kept, toPlannedAffix(affix, rules.affixes)] }), base, rules)
+      );
     }
     case 'removeAffix': {
       if (action.index < 0 || action.index >= item.affixes.length) return item;
@@ -239,7 +242,7 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       const affix = findAffix(rules, old.k, action.id);
       if (affix === undefined) return item;
       if (isOnItem(item, affix, rules, action.index)) return item;
-      const affixes = item.affixes.map((picked, i) => (i === action.index ? toPlannedAffix(affix) : picked));
+      const affixes = item.affixes.map((picked, i) => (i === action.index ? toPlannedAffix(affix, rules.affixes) : picked));
       return keepRunewordSockets(item, syncSockets(patchItem(item, { affixes }), base, rules));
     }
     case 'setRoll': {

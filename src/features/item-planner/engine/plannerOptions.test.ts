@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { BasesBundle, ItemTextBundle, MaterialsBundle, TypesBundle } from '@/features/game-data/engine/schema';
-import { fillerName, fillerOptions, plannerBaseOptions, plannerBases } from './plannerOptions';
+import { fillerName, socketFillerName, fillerOptions, plannerBaseOptions, plannerBases } from './plannerOptions';
 
 const read = <T>(file: string) => JSON.parse(readFileSync(resolve(process.cwd(), 'public/game-data', file), 'utf8')) as T;
 const bases = read<BasesBundle>('bases.json').bases;
@@ -38,7 +38,7 @@ describe('plannerBases', () => {
 });
 
 describe('fillerOptions', () => {
-  it('names every socket filler through materials.json, the code when it has no row', () => {
+  it('names every socket filler through materials.json, else its item string, the code when neither has it', () => {
     const itemText = read<ItemTextBundle>('itemtext.json');
     const materials = read<MaterialsBundle>('materials.json').items;
     const options = fillerOptions(itemText, materials);
@@ -46,12 +46,26 @@ describe('fillerOptions', () => {
     const ber = options.find((option) => option.label === 'Ber Rune');
     expect(ber?.detail).toMatch(/^Rune · /);
     expect(options.find((option) => option.id === 'gsv')?.detail).toBe('Gem · gsv');
-    expect(fillerOptions({ socketables: { zzz: [[], [], []] } }, []).at(0)).toMatchObject({
+    // Ko Rune has no materials.json row (ESR 3.3.04): named by its item string
+    expect(options.find((option) => option.id === 'r19')).toMatchObject({ label: 'Ko Rune', detail: 'Rune · r19' });
+    expect(fillerOptions({ socketables: { zzz: [[], [], []] }, strings: {} }, []).at(0)).toMatchObject({
       id: 'zzz',
       label: 'zzz',
       detail: 'Socket filler · zzz',
     });
     expect(fillerName('gsv', options)).toBe('Amethyst');
     expect(fillerName('nope', options)).toBe('nope');
+  });
+
+  it('gives every socket filler of the game data a real name (the picker, the preview and the "Includes" line)', () => {
+    const itemText = read<ItemTextBundle>('itemtext.json');
+    const materials = read<MaterialsBundle>('materials.json').items;
+    const unnamed = Object.keys(itemText.socketables).filter((code) => {
+      const name = socketFillerName(code, itemText, materials);
+      return name === code || name.trim() === '';
+    });
+    // After an ESR update: a new socket filler code without a materials.json row or an item string (itemtext.json
+    // `strings`); check the materials generator (bundleMaterials.ts) and the strings the itemtext generator keeps
+    expect(unnamed, 'socket fillers shown by their code').toEqual([]);
   });
 });

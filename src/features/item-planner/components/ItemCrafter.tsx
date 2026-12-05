@@ -24,6 +24,7 @@ import {
   baseThresholds,
   canBeEthereal,
   extraAffixPerk,
+  EXTRA_AFFIX_PERKS,
   type ExtraAffixPerk,
   type PickedAffixStatus,
 } from '../engine/plannerLegality';
@@ -60,10 +61,7 @@ export interface ItemCrafterProps {
   readonly hideRuneword?: boolean;
 }
 
-const PERK_LABELS: Readonly<Record<ExtraAffixPerk, string>> = {
-  'scribes-blessing': "Scribe's Blessing (Blacksmith): one more affix",
-  'hidden-potential': 'Hidden Potential (Jeweler): one more affix',
-};
+const perkLabel = (perk: ExtraAffixPerk) => `${EXTRA_AFFIX_PERKS[perk].title} (${EXTRA_AFFIX_PERKS[perk].treeName}): one more affix`;
 
 /**
  * The item editor, controlled: every edit goes through the planner reducer (`reducePlanner`) and reaches the parent as
@@ -294,7 +292,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
                 dispatch(plannerActions.toggleExtra());
               }}
             />
-            <span className="text-sm">{PERK_LABELS[perk]}</span>
+            <span className="text-sm">{perkLabel(perk)}</span>
           </label>
         )}
         <KindBlock

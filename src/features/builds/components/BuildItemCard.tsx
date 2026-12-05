@@ -5,7 +5,7 @@ import { HtmUniqueItemCard } from '@/features/htm-unique-items';
 import { MythicalUniqueCard } from '@/features/mythical-uniques';
 import { RunewordCard } from '@/features/runewords';
 import { GemwordCard, useGemBonusMap } from '@/features/gemwords';
-import type { EquipmentSlot, ItemRef, RunewordItemRef, WeaponSwapSlot } from '../buildData';
+import type { CraftAnnotation, EquipmentSlot, ItemRef, RunewordItemRef, WeaponSwapSlot } from '../buildData';
 import { useRunewordBases } from '../hooks/useRunewordBases';
 import { hasItemChoices } from '../utils/itemChoices';
 import { itemRefKey, resolveFullItem } from '../utils/resolveItem';
@@ -53,6 +53,8 @@ interface BuildItemCardProps {
   readonly setPieces?: number;
   /** Show the author's choices (runeword base, socket fillers) under the card; off in the form, which edits them. */
   readonly showChoices?: boolean;
+  /** The slot's crafts: a planned item's card adds them into its numbers and lists them (other cards ignore them) */
+  readonly crafts?: readonly CraftAnnotation[];
 }
 
 /**
@@ -62,13 +64,13 @@ interface BuildItemCardProps {
  * A planned item draws the Item Planner's tooltip (PlannedItemBuildCard); a runeword made in a planned magic item gets
  * its "Magic modifiers" block under the runeword card and its base line.
  */
-export function BuildItemCard({ item, slot, setPieces, showChoices = true }: BuildItemCardProps) {
+export function BuildItemCard({ item, slot, setPieces, showChoices = true, crafts }: BuildItemCardProps) {
   const magicBase = item.type === 'runeword' ? item.magicBase : undefined;
   const choices = showChoices && hasItemChoices(item);
-  if (!choices && magicBase === undefined) return <ItemCard item={item} slot={slot} setPieces={setPieces} />;
+  if (!choices && magicBase === undefined) return <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} />;
   return (
     <div className="flex h-full flex-col gap-1.5">
-      <ItemCard item={item} slot={slot} setPieces={setPieces} />
+      <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} />
       {/* The base line first: the magic block's "base numbers above" then covers the card and the base */}
       {choices && <ItemChoicesDisplay item={item} slot={slot} />}
       {magicBase !== undefined && <MagicModifiersBlock magicBase={magicBase} />}
@@ -76,12 +78,12 @@ export function BuildItemCard({ item, slot, setPieces, showChoices = true }: Bui
   );
 }
 
-function ItemCard({ item, slot, setPieces }: Omit<BuildItemCardProps, 'showChoices'>) {
-  if (item.type === 'planned') return <PlannedItemBuildCard item={item} />;
+function ItemCard({ item, slot, setPieces, crafts }: Omit<BuildItemCardProps, 'showChoices'>) {
+  if (item.type === 'planned') return <PlannedItemBuildCard item={item} crafts={crafts} />;
   return <ResolvedItemCard item={item} slot={slot} setPieces={setPieces} />;
 }
 
-function ResolvedItemCard({ item, slot, setPieces }: Omit<BuildItemCardProps, 'showChoices'>) {
+function ResolvedItemCard({ item, slot, setPieces }: Omit<BuildItemCardProps, 'showChoices' | 'crafts'>) {
   const resolved = useLiveQuery(() => resolveFullItem(item), [itemRefKey(item)]);
 
   if (resolved) {

@@ -18,7 +18,13 @@ import type { PlannedAffix, PlannedItem } from '../model/plannedItem';
 import { plannedToStashItem, renderPlannedItem, storedStats, type PlannerTextData } from './plannerItemText';
 import { affixSignature } from './plannerStats';
 
-// The committed bundles (ESR 3.3.04): the owner's example sword, added up
+// The committed bundles (ESR 3.3.04): the owner's example sword, added up.
+// PINNED to ESR 3.3.04's numbers: the affix rows p61 (Bloodlust, +500% Enhanced Damage, Deadly Strike, Crushing Blow)
+// and s27 (of Impaling), the Dimensional Blade's 15 to 37 damage, the corruption / anointment / forging / D-stoning
+// values. When a test here fails after an ESR update: check `pick` still finds those affixes (a moved id throws with
+// its id; look the names up in affixes.json and change the ids), then open /item-planner with the same item and
+// enhancements, compare the page with the failing numbers and, when the page is right (the data changed, not the
+// code), re-pin them here. Each pinned expect names what it reads in its message.
 const json = <T>(file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf8')) as T;
 const enhance = json<EnhanceBundle>('enhance.json');
 const bases = json<BasesBundle>('bases.json').bases;
@@ -39,7 +45,7 @@ const DATA: PlannerTextData = {
 const pick = (kind: 'p' | 's', id: number): PlannedAffix => {
   const affix = DATA.affixes.find((entry) => entry.kind === kind && entry.id === id);
   if (affix === undefined) throw new Error(`${kind}${String(id)}`);
-  return { k: kind, id, name: affix.name, sig: affixSignature(affix), rolls: affix.mods.map((mod) => mod.max) };
+  return { k: kind, id, name: affix.name, sig: affixSignature(affix, DATA.affixes), rolls: affix.mods.map((mod) => mod.max) };
 };
 const furyRoll = enhance.anointmentOutcomes.find((outcome) => outcome.pool === 'swor' && outcome.label === 'of Fury')?.roll ?? 0;
 
@@ -106,16 +112,20 @@ describe('storedStats', () => {
     expect(storedStats([{ id: 16, param: 0, value: 600 }], save).stats).toEqual([{ id: 16, param: 0, value: 500 }]);
   });
 
-  it('applies no limit without the save data', () => {
-    expect(storedStats([{ id: 17, param: 0, value: 747 }], undefined)).toEqual({ stats: [{ id: 17, param: 0, value: 747 }], hits: [] });
+  it('applies no limit to a stat the save data does not list', () => {
+    expect(storedStats([{ id: 17, param: 0, value: 747 }], [])).toEqual({ stats: [{ id: 17, param: 0, value: 747 }], hits: [] });
   });
 });
 
 describe("the owner's sword, added up (renderPlannedItem)", () => {
   it('shows the affixes alone without enhancements: 90 to 222 at +500%', () => {
     const view = renderPlannedItem(SWORD, DATA);
-    expect(view.name).toBe('Bloodlust Dimensional Blade of Impaling');
-    expect(view.base[0]).toBe('One-Hand Damage: 90 to 222');
+    expect(view.name, 'p61 / s27 are no longer Bloodlust / of Impaling: re-pick the affix ids').toBe(
+      'Bloodlust Dimensional Blade of Impaling'
+    );
+    expect(view.base[0], "the base's damage or Bloodlust's Enhanced Damage changed: re-pin from the planner").toBe(
+      'One-Hand Damage: 90 to 222'
+    );
     expect(view.storage).toEqual([]);
     expect(view.enhancements).toEqual([]);
     expect(view.addedUp.lines).toEqual(view.stats);
@@ -128,11 +138,13 @@ describe("the owner's sword, added up (renderPlannedItem)", () => {
       { id: 17, param: 0, value: 500 },
       { id: 18, param: 0, value: 500 },
     ]);
-    expect(view.storage).toEqual(['Own stats: +500% Enhanced Damage, the most an item can store (the sum is +747% Enhanced Damage).']);
+    expect(view.storage, 'the corruption (roll 1) or Forging Hammer ED changed, or the ED save bits: re-pin the sum').toEqual([
+      'Own stats: +500% Enhanced Damage, the most an item can store (the sum is +747% Enhanced Damage).',
+    ]);
     // the damage stays 90 to 222 (+500%) and gains the Perfect Skull's +2 minimum damage
     expect(view.base[0]).toBe('One-Hand Damage: 92 to 222');
     // the highest of the base's 25 and the affixes' 50 (Bloodlust) and 78 (of Impaling), + 12 + 18 + 2 = 110: at most 99
-    expect(view.requiredLevel).toBe(99);
+    expect(view.requiredLevel, 'the affixes or D-stoning level requirements changed: re-pin from the planner').toBe(99);
     expect(view.base).toContain('Required Level: 99');
     expect(renderPlannedItem(withCrafts([{ kind: 'dstone', material: 'hh2', uses: 3 }]), DATA).requiredLevel).toBe(84);
     expect(renderPlannedItem(SWORD, DATA).requiredLevel).toBe(78);

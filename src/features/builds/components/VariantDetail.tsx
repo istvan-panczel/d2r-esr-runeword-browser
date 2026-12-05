@@ -270,7 +270,7 @@ export function VariantDetail({
   const hasSkills = availableTabs.includes('skills');
   const hasMercTab = availableTabs.includes('mercenary');
   const activeTab = shownDetailTab(tab, availableTabs);
-  const plannedContext = { data: plannedData, powerOverwhelming: hasPowerOverwhelming(variant) };
+  const plannedContext = { data: plannedData, powerOverwhelming: hasPowerOverwhelming(variant), craftLookups: craftData.lookups };
 
   return (
     <PlannedItemContext value={plannedContext}>

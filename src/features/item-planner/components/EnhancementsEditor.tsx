@@ -7,7 +7,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type CraftAnnotationKind } from '@/features/builds/buildData';
 import type { CraftDataState } from '@/features/builds/hooks/useCraftData';
-import { addCraft, removeCraft, renderCraft, setCraftUses, type CraftLookups, type CraftPickerGroup } from '@/features/builds/utils/crafts';
+import {
+  addCraft,
+  removeCraft,
+  renderCrafts,
+  setCraftUses,
+  type CraftLookups,
+  type CraftPickerGroup,
+} from '@/features/builds/utils/crafts';
 import { slotGroup, type PickerSlot } from '@/features/builds/utils/slotFit';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
 import type { BaseItem, EnhanceMod, ItemTextBundle } from '@/features/game-data/engine/schema';
@@ -154,7 +161,8 @@ interface EntryRowProps {
 
 function EntryRow({ entry, slot, base, item, crafts, lookups, onChange }: EntryRowProps) {
   const { craft, index } = entry;
-  const rendered = renderCraft(craft, slotGroup(slot), lookups, { base });
+  // the whole list in order: a D-stoning or meld starts from the caps / meld count the earlier ones left
+  const rendered = renderCrafts(crafts, slotGroup(slot), lookups, { base })[index];
   const uses = craft.kind === 'dstone' || craft.kind === 'meld' ? craft.uses : null;
   const title = entryTitle(rendered.title);
   // a corruption / anointment with a range or a chance: its mods at their rolls instead of the outcome's range lines
@@ -175,6 +183,7 @@ function EntryRow({ entry, slot, base, item, crafts, lookups, onChange }: EntryR
           ))
         )}
         {rendered.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{rendered.note}</span>}
+        {rendered.unused !== undefined && <span className="block text-[11px] text-muted-foreground italic">{rendered.unused}</span>}
       </span>
       <span className="flex shrink-0 items-center gap-0.5">
         {uses !== null && (

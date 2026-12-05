@@ -17,8 +17,9 @@ export interface PlannedAffix {
   /** The affix name when it was picked: tells an outdated id apart after an ESR update */
   readonly name: string;
   /**
-   * The affix's signature when it was picked (plannerStats.ts `affixSignature`: its level and its mods' property codes
-   * and params, e.g. `"48:ac%"`): with the name it tells apart same-name rows of different stats or tiers
+   * The affix's signature when it was picked (affixResolve.ts `affixSignature`: its level, its mods' property codes
+   * and params, item types, group, rare flag and class, e.g. `"48:ac%|tors,shld|g104|r"`, `#2` for the second of rows
+   * alike in all that): with the name it tells apart same-name rows of different stats, tiers or item types
    */
   readonly sig: string;
   /** One roll per `Affix.mods` entry, aligned by index */

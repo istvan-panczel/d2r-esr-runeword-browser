@@ -78,7 +78,7 @@ export function useSaveDraftData(): SaveDraftDataState {
       skillIds: lootfilter.skillNames ?? [],
       skillNames: new Map(itemtext.skills.map((skill) => [skill.id, skill.name])),
       ...(specializationData.status === 'ready' ? { specializationTrees: specializationData.data.specializations.trees } : {}),
-      ...(plannerData.status === 'ready' ? { planner: plannerTextDataOf({ ...plannerData.data, types, itemtext, runewords }) } : {}),
+      ...(plannerData.status === 'ready' ? { planner: plannerTextDataOf({ ...plannerData.data, types, itemtext, runewords, stash }) } : {}),
     },
   };
 }
