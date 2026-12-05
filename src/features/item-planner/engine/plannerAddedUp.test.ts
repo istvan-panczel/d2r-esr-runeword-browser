@@ -128,9 +128,7 @@ describe("the owner's sword, added up (renderPlannedItem)", () => {
       { id: 17, param: 0, value: 500 },
       { id: 18, param: 0, value: 500 },
     ]);
-    expect(view.storage).toEqual([
-      '+500% Enhanced Damage is the most an item can store, so it is shown at that (the sum is +747% Enhanced Damage).',
-    ]);
+    expect(view.storage).toEqual(['Own stats: +500% Enhanced Damage, the most an item can store (the sum is +747% Enhanced Damage).']);
     // the damage stays 90 to 222 (+500%) and gains the Perfect Skull's +2 minimum damage
     expect(view.base[0]).toBe('One-Hand Damage: 92 to 222');
     // the highest of the base's 25 and the affixes' 50 (Bloodlust) and 78 (of Impaling), + 12 + 18 + 2 = 110: at most 99
@@ -195,6 +193,22 @@ describe("the owner's sword, added up (renderPlannedItem)", () => {
     const rune = view.socketed[0]?.name ?? '';
     expect(view.addedUp.sources).toEqual([`${rune} ×2`]);
     expect(view.addedUp.lines.length).toBeGreaterThanOrEqual(view.stats.length);
+  });
+
+  it("holds only the item's own list at the limit: socket fillers are their own items and still add to the line", () => {
+    const view = renderPlannedItem(
+      {
+        ...SWORD,
+        affixes: [pick('p', 61)],
+        sockets: 2,
+        socketed: ['r01', 'r01'],
+        crafts: [{ kind: 'corruption', slot: 'weapon', roll: 1 }],
+      },
+      DATA
+    );
+    expect(view.storage).toEqual(['Own stats: +500% Enhanced Damage, the most an item can store (the sum is +700% Enhanced Damage).']);
+    // I Rune: +15% Enhanced Damage each in a weapon
+    expect(view.addedUp.lines[0]).toBe('+530% Enhanced Damage');
   });
 
   it('collects what the enhancements do not add, with the source', () => {

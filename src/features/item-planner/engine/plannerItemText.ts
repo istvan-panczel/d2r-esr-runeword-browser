@@ -319,7 +319,8 @@ interface Composed {
   readonly affixStats: StashStat[];
   /** The enhancements and what they add; [] without the enhancement data or a slot family */
   readonly sources: EnhancementSource[];
-  readonly hits: StorageHit[];
+  /** The stats held at a storage limit: the item's own list, the runeword's list */
+  readonly hits: { readonly own: StorageHit[]; readonly runeword: StorageHit[] };
 }
 
 /**
@@ -374,7 +375,7 @@ function composeItem(item: PlannedItem, data: PlannerTextData): Composed {
     stats: own.stats,
     runewordStats: runeword.stats,
   };
-  return { stash, base, affixStats, sources, hits: [...own.hits, ...runeword.hits] };
+  return { stash, base, affixStats, sources, hits: { own: own.hits, runeword: runeword.hits } };
 }
 
 /** The item's runeword state; null without a runeword or without the runeword data */
@@ -489,33 +490,32 @@ function countedNames(names: readonly string[]): string[] {
 }
 
 /**
- * The storage notes: per stat line shown at a limit, "+500% Enhanced Damage is the most an item can store, so it is
- * shown at that (the sum is +772% Enhanced Damage)." (the stored and summed stats rendered alike, so a stat pair is
- * one line).
+ * The storage notes, per stat list (the item's own, the runeword's) and stat line held at a limit: "Own stats: +500%
+ * Enhanced Damage, the most an item can store (the sum is +747% Enhanced Damage)." The held and the summed stats are
+ * rendered alike, so a stat pair (Enhanced Damage) is one line. Socket fillers are their own items: their stats can
+ * still add to a held line in the added-up list.
  */
-function storageNotes(hits: readonly StorageHit[], text: TextData): string[] {
-  if (hits.length === 0) return [];
+function storageNotes(lists: readonly { label: string; hits: readonly StorageHit[] }[], text: TextData): string[] {
   const notes: string[] = [];
-  for (const low of [false, true]) {
-    const group = hits.filter((hit) => hit.stored > hit.sum === low);
-    if (group.length === 0) continue;
-    const stored = statLines(
-      group.map((hit) => ({ id: hit.id, param: hit.param, value: hit.stored })),
-      text
-    );
-    const sums = statLines(
-      group.map((hit) => ({ id: hit.id, param: hit.param, value: hit.sum })),
-      text
-    );
-    const limit = low ? 'least' : 'most';
-    if (stored.length === sums.length && stored.length > 0) {
-      stored.forEach((line, i) =>
-        notes.push(`${line} is the ${limit} an item can store, so it is shown at that (the sum is ${sums[i] ?? ''}).`)
-      );
-    } else {
-      notes.push(
-        `Shown at the ${limit} an item can store: ${stored.join(', ') || 'a hidden stat'} (the sum is ${sums.join(', ') || 'beyond it'}).`
-      );
+  for (const { label, hits } of lists) {
+    for (const low of [false, true]) {
+      const group = hits.filter((hit) => hit.stored > hit.sum === low);
+      if (group.length === 0) continue;
+      const render = (value: (hit: StorageHit) => number) =>
+        statLines(
+          group.map((hit) => ({ id: hit.id, param: hit.param, value: value(hit) })),
+          text
+        );
+      const held = render((hit) => hit.stored);
+      const sums = render((hit) => hit.sum);
+      const limit = low ? 'least' : 'most';
+      if (held.length === sums.length && held.length > 0) {
+        held.forEach((line, i) => notes.push(`${label}: ${line}, the ${limit} an item can store (the sum is ${sums[i] ?? ''}).`));
+      } else {
+        notes.push(
+          `${label}: held at the ${limit} an item can store: ${held.join(', ') || 'a hidden stat'} (the sum is ${sums.join(', ') || 'beyond it'}).`
+        );
+      }
     }
   }
   return notes;
@@ -572,7 +572,13 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     socketed,
     enhancements,
     addedUp,
-    storage: storageNotes(hits, text),
+    storage: storageNotes(
+      [
+        { label: 'Own stats', hits: hits.own },
+        { label: 'Runeword stats', hits: hits.runeword },
+      ],
+      text
+    ),
     outdated: item.affixes.filter((planned) => resolvePlannedAffix(planned, data.affixes) === undefined).map((planned) => planned.name),
     notes: notesOf(item, base, affixes, stash, text, data),
   };
