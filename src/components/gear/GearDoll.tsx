@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 import { GearTile, type GearTileItem } from './GearTile';
 
 /** The doll's grid areas: the in-game equipment screen's slots (the save file's names). */
@@ -32,12 +33,14 @@ interface GearDollProps {
   /** The selected slot's key, or null */
   readonly selected: string | null;
   readonly onSelect: (key: string) => void;
+  /** Fill the parent's width instead of the default `max-w-md` (28rem): the tiles grow and shrink with a resizable column */
+  readonly fill?: boolean;
 }
 
 /** A paperdoll of item tiles; each selectable tile is a button that selects its slot (the caller shows the item's card). */
-export function GearDoll({ slots, selected, onSelect }: GearDollProps) {
+export function GearDoll({ slots, selected, onSelect, fill = false }: GearDollProps) {
   return (
-    <div className="grid max-w-md grid-cols-3 gap-2" style={{ gridTemplateAreas: AREAS }}>
+    <div className={cn('grid grid-cols-3 gap-2', fill ? 'w-full' : 'max-w-md')} style={{ gridTemplateAreas: AREAS }}>
       {slots.map((slot) => (
         <GearTile
           key={slot.key}

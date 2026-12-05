@@ -1,5 +1,9 @@
 import { useId, useRef } from 'react';
+import { cn } from '@/lib/utils';
 import { GearDoll } from '@/components/gear/GearDoll';
+import { PaneSplitter } from '@/components/PaneSplitter';
+import { useStoredPaneWidth } from '@/components/useStoredPaneWidth';
+import { paneWidthStyle, type PaneLimits } from '@/lib/paneWidth';
 import { SegmentedControl, type SegmentedOption } from '@/features/loot-filter/components/rules/conditions/SegmentedControl';
 import type { CraftAnnotation, EquipmentSlot, ItemRef } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
@@ -23,6 +27,15 @@ import { gearDollSlots } from './gearDollSlots';
 import { SlotAlternativesEditor } from './SlotAlternativesEditor';
 import { SlotCell } from './SlotCell';
 import { WeaponSetSwitch } from './WeaponSetSwitch';
+
+/** localStorage key of the doll column's chosen width (rem); none: the 28rem default. */
+const DOLL_WIDTH_STORAGE_KEY = 'buildEditorDollWidth';
+/**
+ * The doll column's limits: under 16rem the tiles' names get unreadable, past 36rem (or half the row) the doll only
+ * gets emptier. The grid's `clamp()` below holds the same values.
+ */
+const DOLL_WIDTH_LIMITS: PaneLimits = { minRem: 16, maxRem: 36, maxFraction: 0.5 };
+const DOLL_WIDTH_VAR = '--build-editor-doll-width';
 
 const SIDE_OPTIONS: readonly SegmentedOption<GearSide>[] = [
   { value: 'player', label: 'Player' },
@@ -57,8 +70,13 @@ interface CompactGearEditorProps {
  * slot cell (picker, base and sockets, item card, crafting, note) with the slot's alternatives editor.
  */
 export function CompactGearEditor({ draft, index, craftData, disabled, dispatch, selection, onSelectionChange }: CompactGearEditorProps) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const dollRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const dollId = useId();
+  // The doll column's width (rem) once its splitter has moved, remembered per browser; null = the 28rem default.
+  const [dollWidth, setDollWidth] = useStoredPaneWidth(DOLL_WIDTH_STORAGE_KEY, DOLL_WIDTH_LIMITS);
   const side = gearSideOf(selection);
   const selected = selectedSlotOf(selection);
   const { section, slot } = selected;
@@ -84,8 +102,25 @@ export function CompactGearEditor({ draft, index, craftData, disabled, dispatch,
   });
 
   return (
-    <div {...{ [COMPACT_GEAR_ATTRIBUTE]: '' }} className="grid scroll-mt-4 items-start gap-4 @5xl/page:grid-cols-[28rem_minmax(0,44rem)]">
-      <div data-compact-doll className="flex min-w-0 flex-col gap-3 @5xl/page:sticky @5xl/page:top-4">
+    // Side by side from @5xl/page: the doll column is `--build-editor-doll-width` (28rem by default; the splitter moves it,
+    // kept between 16rem and the smaller of 36rem and half the row) and the panel takes the rest up to 72rem minus the
+    // doll, so the two keep the default's 73rem together: a narrower doll gives the panel what it loses, and the default
+    // look (28rem + 44rem) is unchanged. Stacked below @5xl (no splitter): the doll 28rem at most, the panel 44rem.
+    <div
+      ref={rowRef}
+      {...{ [COMPACT_GEAR_ATTRIBUTE]: '' }}
+      className={cn(
+        'grid scroll-mt-4 items-start gap-4 [--build-editor-doll-width:28rem]',
+        '@5xl/page:grid-cols-[clamp(16rem,var(--build-editor-doll-width),min(36rem,50%))_minmax(0,calc(72rem_-_var(--build-editor-doll-width)))]'
+      )}
+      style={paneWidthStyle(DOLL_WIDTH_VAR, dollWidth)}
+    >
+      <div
+        ref={dollRef}
+        id={dollId}
+        data-compact-doll
+        className="relative flex w-full max-w-md min-w-0 flex-col gap-3 @5xl/page:sticky @5xl/page:top-4 @5xl/page:max-w-none"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl
             aria-label="Gear shown"
@@ -112,6 +147,20 @@ export function CompactGearEditor({ draft, index, craftData, disabled, dispatch,
             onSelectionChange(selectGearSlot(selection, key));
             if (panelRef.current !== null) revealStackedPanel(panelRef.current);
           }}
+          fill
+        />
+        {/* Last in the doll column, so the tab order runs doll, splitter, panel. */}
+        <PaneSplitter
+          rowRef={rowRef}
+          paneRef={dollRef}
+          paneId={dollId}
+          side="start"
+          cssVar={DOLL_WIDTH_VAR}
+          limits={DOLL_WIDTH_LIMITS}
+          label="Resize the gear doll"
+          title="Drag to resize the gear doll; double-click to reset"
+          onResize={setDollWidth}
+          className="hidden @5xl/page:flex"
         />
       </div>
 
@@ -121,7 +170,7 @@ export function CompactGearEditor({ draft, index, craftData, disabled, dispatch,
         data-compact-panel
         aria-labelledby={titleId}
         role="region"
-        className="flex w-full max-w-176 min-w-0 scroll-mt-4 flex-col gap-3 rounded-xl border p-3 sm:p-4"
+        className="flex w-full max-w-176 min-w-0 scroll-mt-4 @5xl/page:max-w-none flex-col gap-3 rounded-xl border p-3 sm:p-4"
       >
         <h3 id={titleId} className="font-semibold">
           {gearSelectionTitle(selection)}
