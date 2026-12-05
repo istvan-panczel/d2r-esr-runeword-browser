@@ -227,7 +227,16 @@ three ways in (FEATURE-BUILD-SHARING.md, "Planned items in the picker"):
 
 A saved or pasted item is loaded like on the page (`plannerActions.load`: stored affix ids made current) and its own
 enhancements become the slot's crafts. A planned item in a slot gets "Edit item", which opens the dialog with it.
-Not yet: the magic runeword base editor and the save import.
+Not yet: the magic runeword base editor.
+
+**Items from a save.** "Start from a save file" on `/builds/new` turns equipped magic and rare items into planned items, and a
+magic runeword into a runeword with a `magicBase` (`src/features/character/engine/plannedFromSave.ts`; details and limits in
+docs/features/CHARACTER-SAVE.md "Start a build from a save"). The rolls are read back from the saved stat values (a stat two
+affixes roll into is split in affix order and flagged as estimated); bonuses that are not from the affixes (corruption,
+anointment, forging, Dragon Stones, melds, a class base's random skills) are left out with a note, for the user to add as the
+slot's enhancements. Crafted and tempered items, and items with an affix that `affixes.json` no longer has, stay custom
+items. The same function rebuilds the real items of the ground-truth test (`plannerItemText.fixture.integration.test.ts`).
+
 `affixSignature` / `resolvePlannedAffix` live in `engine/affixResolve.ts` (no path aliases) so the user-data scan
 (`npm run esr:user-data`) reports planned items in PROD builds whose base or affixes no longer resolve.
 
