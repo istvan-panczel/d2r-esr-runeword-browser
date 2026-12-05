@@ -94,6 +94,11 @@ const KillLedgerScreen = lazy(async () => {
   return { default: module.KillLedgerScreen };
 });
 
+const ItemPlannerScreen = lazy(async () => {
+  const module = await import('@/features/item-planner');
+  return { default: module.ItemPlannerScreen };
+});
+
 const ModifiersScreen = lazy(async () => {
   const module = await import('@/features/modifiers');
   return { default: module.ModifiersScreen };
@@ -288,6 +293,7 @@ export const router = createBrowserRouter(
         { path: 'ascendancies', element: routeElement(AscendanciesScreen) },
         { path: 'skills', element: routeElement(SkillsScreen) },
         { path: 'modifiers', element: routeElement(ModifiersScreen) },
+        { path: 'item-planner', element: routeElement(ItemPlannerScreen) },
         { path: 'specializations', element: routeElement(SpecializationsScreen) },
         { path: 'weapon-masteries', element: routeElement(WeaponMasteriesScreen) },
         { path: 'mercenaries', element: routeElement(MercenariesScreen) },
