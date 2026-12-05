@@ -174,6 +174,10 @@ fed by `items/textData.ts` (saved stats → renderer entries) and `items/statVal
   automagic affixes' `levelreq` (a crafted item's affix level + 10 + 3 per affix, D2's rule, not in the fixture), + the
   item's own `item_levelreq`, against each socketed item's own required level (its `item_levelreq` counted once); class-specific affix levels are not read), Ethereal, Socketed (N). All of the own, runeword and
   socket stats count.
+  `modified` (`ItemTextGroups.baseModified`) lists the lines whose number the stats changed: a damage line with any
+  enhanced or + min / max damage, Defense with enhanced or + defense (per-level parts only with a character level); the
+  cards (`BaseLines`) draw those numbers in the stat blue after a white label, as the game does. Ethereal alone,
+  durability, quantity, requirements and sockets are never marked.
 - **Base values**: `b.dmg1` / `b.dmg2` / `b.dmgthrow` (range, value = max), `b.def`, `b.reqdex`, `b.reqstr`,
   `b.reqlvl` (`statId` null, labels "Required Level: #" …), so "Required Level ≤ 60" can be filtered.
 - **Groups**: `stats` = the item's own list, `runeword` = the runeword list, `setBonuses` = one per saved bonus list with

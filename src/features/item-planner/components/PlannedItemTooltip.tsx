@@ -6,6 +6,7 @@ import { ItemIcon } from '@/features/game-data/components/ItemIcon';
 import { SegmentedControl } from '@/features/loot-filter/components/rules/conditions/SegmentedControl';
 import { ITEM_STATS_VIEW_OPTIONS, selectItemStatsView, setItemStatsView, type ItemStatsViewMode } from '@/features/settings';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
+import { BaseLines } from '@/features/stash/components/items/BaseLines';
 import { KIND_NAME_CLASS, STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { PlannedItem } from '../model/plannedItem';
 import { itemProblems } from '../engine/plannerLegality';
@@ -85,7 +86,7 @@ export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, class
             <span className={cn('text-sm', KIND_NAME_CLASS.rare)}>{view.baseName}</span>
           )}
         </header>
-        <PlannedLines lines={view.base} />
+        <BaseLines lines={view.base} modified={view.baseModified} />
         {view.storage.length > 0 && (
           <ul aria-label="Storage limits" className="space-y-0.5 text-xs text-amber-700 dark:text-amber-400">
             {view.storage.map((note) => (

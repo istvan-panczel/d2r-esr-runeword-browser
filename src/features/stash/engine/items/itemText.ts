@@ -46,6 +46,8 @@ export interface ItemTextGroups {
    * requirements, "Socketed (N)", "Ethereal (Cannot be Repaired)"
    */
   readonly base: readonly string[];
+  /** Indexes into `base` of the lines whose number the item's stats changed (drawn in the stat colour, like the game) */
+  readonly baseModified: readonly number[];
   /** The item's own stats (magic, rare, crafted, unique, set item stats; a runeword base's own), sorted like the game */
   readonly stats: readonly string[];
   /** A runeword's (or gemword's) stats; [] otherwise */
@@ -163,8 +165,10 @@ export function renderItemText(item: StashItem, ctx: ItemTextContext, options: I
   const { characterLevel } = options;
   const data = textDataOf(ctx);
   if (data === null) {
+    const base = baseText(item, null);
     return {
-      base: baseText(item, null).lines,
+      base: base.lines,
+      baseModified: base.modified,
       stats: [],
       runeword: [],
       setBonuses: [],
@@ -172,8 +176,10 @@ export function renderItemText(item: StashItem, ctx: ItemTextContext, options: I
     };
   }
   const pieces = bonusPieces(item, data);
+  const base = baseText(item, data, characterLevel);
   return {
-    base: baseText(item, data, characterLevel).lines,
+    base: base.lines,
+    baseModified: base.modified,
     stats: statLines(item.stats, data, characterLevel),
     runeword: statLines(item.runewordStats, data, characterLevel),
     setBonuses: item.setBonusStats.map((stats, index) => ({ pieces: pieces(index), lines: statLines(stats, data, characterLevel) })),

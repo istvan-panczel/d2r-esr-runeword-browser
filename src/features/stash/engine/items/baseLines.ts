@@ -85,6 +85,12 @@ export function requiredLevel(item: StashItem, data: TextData): number {
 
 interface BaseText {
   readonly lines: string[];
+  /**
+   * Indexes into `lines` of the lines whose number the item's stats changed (the game draws those numbers in the stat
+   * blue): damage with enhanced or + min / max damage, Defense with enhanced or + defense (per-level parts with a
+   * character level). Ethereal alone does not count; requirements, durability, quantity and sockets never do.
+   */
+  readonly modified: number[];
   readonly values: StatValue[];
 }
 
@@ -103,6 +109,7 @@ const value = (key: string, label: string, shown: number, range?: { min: number;
 /** The base lines (tooltip order) and their filter values (`b.*` keys); without data the saved fields only */
 export function baseText(item: StashItem, data: TextData | null, characterLevel?: number): BaseText {
   const lines: string[] = [];
+  const modified: number[] = [];
   const values: StatValue[] = [];
   const stats = data === null ? [] : totalStats(item, data);
   const base = data === null ? undefined : baseOf(data.bundle.bases, item.code);
@@ -118,12 +125,14 @@ export function baseText(item: StashItem, data: TextData | null, characterLevel?
       max: sumOf(stats, STAT_ID.maxDamagePercent) + atLevel(STAT_ID.maxDamagePercentPerLevel),
     };
     const flat = { min: sumOf(stats, STAT_ID.minDamage), max: sumOf(stats, STAT_ID.maxDamage) + atLevel(STAT_ID.maxDamagePerLevel) };
+    const damageModified = ed.min !== 0 || ed.max !== 0 || flat.min !== 0 || flat.max !== 0;
     const damage = (range: [number, number] | undefined, key: string, label: string) => {
       if (range === undefined) return;
       const [baseMin, baseMax] = item.ethereal ? range.map((part) => Math.floor(part * 1.5)) : range;
       const min = Math.floor((baseMin * (100 + ed.min)) / 100) + flat.min;
       const rawMax = Math.floor((baseMax * (100 + ed.max)) / 100) + flat.max;
       const max = rawMax <= min ? min + 1 : rawMax;
+      if (damageModified) modified.push(lines.length);
       lines.push(`${label}: ${String(min)} to ${String(max)}`);
       values.push(value(key, `${label}: # to #`, max, { min, max }));
     };
@@ -135,7 +144,9 @@ export function baseText(item: StashItem, data: TextData | null, characterLevel?
 
   if (item.defense !== null) {
     const percent = sumOf(stats, STAT_ID.armorPercent) + atLevel(STAT_ID.armorPercentPerLevel);
-    const defense = Math.floor((item.defense * (100 + percent)) / 100) + sumOf(stats, STAT_ID.armorClass) + atLevel(STAT_ID.armorPerLevel);
+    const flat = sumOf(stats, STAT_ID.armorClass) + atLevel(STAT_ID.armorPerLevel);
+    const defense = Math.floor((item.defense * (100 + percent)) / 100) + flat;
+    if (percent !== 0 || flat !== 0) modified.push(lines.length);
     lines.push(`Defense: ${String(defense)}`);
     if (data !== null) values.push(value('b.def', 'Defense: #', defense));
   }
@@ -173,5 +184,5 @@ export function baseText(item: StashItem, data: TextData | null, characterLevel?
 
   if (item.ethereal) lines.push('Ethereal (Cannot be Repaired)');
   if (item.sockets !== null) lines.push(`Socketed (${String(item.sockets)})`);
-  return { lines, values };
+  return { lines, modified, values };
 }

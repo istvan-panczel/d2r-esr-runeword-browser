@@ -167,6 +167,8 @@ export interface PlannedItemView {
   readonly requiredLevel: number;
   /** Damage, Defense, requirements, "Ethereal (Cannot be Repaired)", "Socketed (N)" (no durability) */
   readonly base: readonly string[];
+  /** Indexes into `base` of the lines whose number the item's stats changed (drawn in the stat colour, like the game) */
+  readonly baseModified: readonly number[];
   /** The affixes' stat lines, summed and sorted like the game (the item's own lines in the "By source" view) */
   readonly stats: readonly string[];
   /**
@@ -545,6 +547,7 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     lines: statLines(socketStats(child, stash, text), text),
   }));
   const enhancements = enhancementViews(sources, base, data, text);
+  const baseLines = baseText(stash, text);
   const runewordText = runeword?.status === 'ok' ? runeword.lines.slice(statLines(stash.runewordStats, text).length) : [];
   const addedUp: PlannedAddedUpView = {
     lines: statLines(totalStats(stash, text), text),
@@ -566,7 +569,8 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     baseDefense: defense?.value ?? null,
     defenseFromEnhanced: defense?.fromEnhanced ?? false,
     requiredLevel: requiredLevel(stash, text),
-    base: baseText(stash, text).lines,
+    base: baseLines.lines,
+    baseModified: baseLines.modified,
     stats: statLines(affixStats, text),
     textMods,
     runeword,

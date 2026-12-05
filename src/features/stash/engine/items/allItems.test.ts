@@ -98,6 +98,7 @@ const engine: ItemTextEngine = {
     }),
   render: (item) => ({
     base: item.ethereal ? ['Ethereal (Cannot be Repaired)'] : [],
+    baseModified: [],
     stats: item.stats.map((stat) => (LABELS[stat.id] ?? 'Stat #').replace('#', String(stat.value))),
     runeword: [],
     setBonuses: [],

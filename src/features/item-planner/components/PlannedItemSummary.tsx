@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
+import { BaseLineText } from '@/features/stash/components/items/BaseLines';
 import { KIND_NAME_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { PlannedItem } from '../model/plannedItem';
 import { itemProblems } from '../engine/plannerLegality';
@@ -25,8 +26,11 @@ export function PlannedItemSummary({ item, data, onShow, extraProblems = 0, clas
   const view = renderPlannedItem(item, data);
   const base = data.bases.find((entry) => entry.code === item.base);
   const problems = itemProblems(item, base, data.affixes, data.types, data.runewords).length + extraProblems;
-  const headline = view.base.filter((line) => line.startsWith('Defense:') || line.includes('Damage:')).slice(0, 2);
-  const facts = [...headline, `Required Level: ${String(view.requiredLevel)}`];
+  const headline = view.base
+    .map((line, index) => ({ line, modified: view.baseModified.includes(index) }))
+    .filter(({ line }) => line.startsWith('Defense:') || line.includes('Damage:'))
+    .slice(0, 2);
+  const facts = [...headline, { line: `Required Level: ${String(view.requiredLevel)}`, modified: false }];
   return (
     <button
       type="button"
@@ -39,7 +43,14 @@ export function PlannedItemSummary({ item, data, onShow, extraProblems = 0, clas
       <ItemIcon item={{ kind: 'base', code: item.base }} size={28} />
       <span className="min-w-0 flex-1">
         <span className={cn('block truncate text-sm font-semibold', KIND_NAME_CLASS[view.quality])}>{view.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{facts.join(' · ')}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {facts.map((fact, index) => (
+            <span key={fact.line}>
+              {index > 0 && ' · '}
+              <BaseLineText line={fact.line} modified={fact.modified} />
+            </span>
+          ))}
+        </span>
       </span>
       {problems > 0 && (
         <span className="flex shrink-0 items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
