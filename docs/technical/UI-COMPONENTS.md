@@ -71,7 +71,12 @@ Reusable components used across features:
 - `ResultsBar.tsx` - The "Showing N …" line with chips and list toggles
 - `ItemSortSelect.tsx` - The "Sort" select of the item list pages (Runewords, Gemwords, Uniques, Mythicals, Sets), over
   the pure `sortItems` helper in `src/core/utils/itemSort.ts` (see [`ResultsBar`](#resultsbar))
-- `SectionHeader.tsx` - In-page section heading with a hairline (Build detail, Cube and Materials sections)
+- `SectionHeader.tsx` - In-page section heading with a hairline (Build detail, Cube and Materials sections); `action`
+  holds right-aligned content (the build page's `Compact | Full` gear view switch)
+- `gear/GearDoll.tsx` + `gear/GearTile.tsx` - The paperdoll of item tiles (the in-game equipment arrangement as CSS
+  grid areas, `max-w-md`) and one tile (icon, name in its quality colour, slot label, corner badges; a button with
+  `aria-pressed` when selectable, a dashed "Empty" box otherwise). Used by My Character's Gear tab and the builds
+  Compact gear view (`gearDollSlots` turns a build section into doll slots)
 - `CopyLinkButton.tsx` - Copy shareable URL to clipboard
 - `CopyLinkHelpButton.tsx` - Help info for copy link
 - `ScrollToTopButton.tsx` - Floating action button to scroll to top, mounted once by `AppLayout` so screens never add it (bottom-right, `z-40`; the terror zone widget takes bottom-left)
@@ -139,13 +144,17 @@ PageShell            one centred width + the title row
 - **Detail side columns** (a fixed-size picker or grid on the left, the selected thing's details on the right) give
   the fixed-size side about its natural width and the details the rest, never a fixed detail width: the skill trees
   (`SkillTreesLayout`: `minmax(0,51rem)` / `minmax(0,56rem)` from `@8xl/page`, card `minmax(22rem,1fr)`) and the My
-  Character Gear tab (`minmax(32rem,2fr)` gear, `minmax(0,3fr)` item card). A detail card that can get very wide is its
+  Character Gear tab (`minmax(32rem,2fr)` gear, `minmax(0,3fr)` item card). The build page's Compact gear view
+  (`CompactGear`) is the exception that caps the detail: its own section is the container (`@container/gear`), from
+  `@3xl/gear` the doll column is `minmax(0,24rem)` (sticky) and the selected item panel `minmax(0,44rem)`, so a card
+  never stretches across an ultrawide page; narrower, the panel goes under the doll. A detail card that can get very wide is its
   own size container (`@container/skillcard`) and lays lists out in columns, keeping prose at `max-w-3xl`.
 - Screens that set their own frame: the home page (`max-w-5xl`), the guide note (`max-w-2xl`, `lg:max-w-7xl` in every
   mode: a reading column plus the graph aside), the guide overview (`max-w-2xl`, from `lg` the setting via
   `PAGE_WIDE_LG_CLASS`) and the build detail with the player sidebar (Standard: breaks out of the container to a 1920 px
-  cap; Wide and Full: fills the app frame, so it lines up with the header, and is itself the `page` container: from
-  `@10xl` a weapon swap sits beside the player gear, and without one the gear column stops at 120rem). The user profile
+  cap; Wide and Full: fills the app frame, so it lines up with the header, and is itself the `page` container: in the
+  Full gear view, from `@10xl` a weapon swap sits beside the player gear, and without one the gear column stops at
+  120rem; in the Compact gear view the gear column stops at the doll + panel width, 69.5rem, beside the 24rem aside). The user profile
   uses a width-only `PageShell`. The guide map graph (kept in the code, no longer routed) is never taller than the window minus
   15rem (never capped below 48rem, the Standard graph height), so a Full page does not get a graph taller than the screen.
 - `title` omitted: the shell only sets the width. Layout routes use this (`GuideLayout`, `LootFilterLayout`) and their
