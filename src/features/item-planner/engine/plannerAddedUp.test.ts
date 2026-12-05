@@ -253,3 +253,13 @@ describe("the owner's sword, added up (renderPlannedItem)", () => {
     expect(view.enhancements).toEqual([]);
   });
 });
+
+describe('modified base lines with enhancements', () => {
+  it('marks the damage line when its Enhanced Damage comes only from an enhancement', () => {
+    const plain: PlannedItem = { ...SWORD, affixes: [] };
+    expect(renderPlannedItem(plain, DATA).baseModified).toEqual([]);
+    const corrupted = renderPlannedItem({ ...plain, crafts: [{ kind: 'corruption', slot: 'weapon', roll: 1, rolls: [175] }] }, DATA);
+    expect(corrupted.base[corrupted.baseModified[0] ?? -1]).toMatch(/Damage: /);
+    expect(corrupted.baseModified).toHaveLength(1);
+  });
+});

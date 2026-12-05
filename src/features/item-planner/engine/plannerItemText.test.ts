@@ -106,6 +106,14 @@ describe('renderPlannedItem', () => {
     expect(render({ base: 'plt', def: 105 })).toMatchObject({ baseDefense: 105, defenseFromEnhanced: false });
   });
 
+  it('marks the base lines whose number the stats changed: damage and defence, not ethereal alone or requirements', () => {
+    expect(render({ affixes: [pickAt(P_ED, [50]), pickAt(S_STR, [7])] }).baseModified).toEqual([0]);
+    expect(render({ affixes: [pickAt(S_STR, [7])] }).baseModified).toEqual([]);
+    expect(render({ eth: true }).baseModified).toEqual([]);
+    expect(render({ base: 'plt', def: 105, affixes: [pickAt(P_DEF, [25, 5])] }).baseModified).toEqual([0]);
+    expect(render({ base: 'plt', def: 105, eth: true }).baseModified).toEqual([]);
+  });
+
   it("shows Diablo's as ethereal + Indestructible without repeating the ethereal text", () => {
     const view = render({ affixes: [pickAt(P_DIABLO)] });
     expect(view.base).toEqual(['One-Hand Damage: 15 to 30', 'Required Strength: 40', 'Required Level: 5', 'Ethereal (Cannot be Repaired)']);
