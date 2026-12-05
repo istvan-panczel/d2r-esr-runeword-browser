@@ -1,5 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
+import { PaneSplitter } from '@/components/PaneSplitter';
+import { useStoredPaneWidth } from '@/components/useStoredPaneWidth';
+import { paneWidthStyle, type PaneLimits } from '@/lib/paneWidth';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SectionHeader } from '@/components/SectionHeader';
 import { selectGearView } from '@/features/settings';
@@ -41,34 +44,47 @@ const hasText = (value: string | null | undefined): boolean => value !== null &&
  * The Player tab is a two-track grid from `lg`: the gear column (Equipment, then Charms) and the Stats column; below
  * `lg` one column, Stats last. Without stats it is a single column.
  *
- * Full gear view on pages of 2400 px and up (Wide and Full page widths; the `page` container is set by the screen
- * only for them): with player gear and a weapon swap, the swap sits beside the gear, so five equal slot columns use
- * the width and Stats stays 24rem. Without one of them the three paperdoll columns would stretch across an ultrawide
- * window, so the gear column stops at 120rem and Stats takes the rest of the row.
+ * The Stats track reads `--build-stats-width`, set only once its splitter has moved (a width the viewer chose, between
+ * 16rem and half the row); the gear column then takes the rest of the row. Unset, the `var()` fallback is each view's
+ * default, so the default tracks are exactly the ones below (the `clamp()` maximum never cuts a default Stats width):
+ *
+ * - Compact gear view: the gear column grows up to the compact view's own width (69.5rem: the doll's 24rem, the gap
+ *   and the panel's 44rem) and Stats takes whatever is left, never less than 24rem, so on wide pages its groups wrap
+ *   into 2 or 3 columns; when the row is narrower than both, the gear column gives way first. That is
+ *   `minmax(0,69.5rem) minmax(24rem,1fr)`, written as `minmax(0,1fr)` + Stats at `max(24rem, 100% - 71rem)`.
+ * - Full gear view: Stats stays 24rem. On pages of 2400 px and up (Wide and Full page widths; the `page` container is
+ *   set by the screen only for them) with player gear and a weapon swap, the swap sits beside the gear, so five equal
+ *   slot columns use the width. Without one of them the three paperdoll columns would stretch across an ultrawide
+ *   window, so the gear column stops at 120rem and Stats takes the rest (`minmax(0,120rem) minmax(24rem,1fr)`, written
+ *   as `minmax(0,1fr)` + Stats at `max(24rem, 100% - 121.5rem)`).
  */
 const GEAR_SIDE_BY_SIDE_CLASS =
   'flex flex-col gap-6 @10xl/page:grid @10xl/page:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @10xl/page:items-start';
+const FULL_STATS_TRACKS = 'lg:grid-cols-[minmax(0,1fr)_clamp(16rem,var(--build-stats-width,24rem),50%)]';
 const PLAYER_TAB_CLASS = {
   stats: {
-    fill: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]',
-    capped: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] @10xl/page:grid-cols-[minmax(0,120rem)_minmax(24rem,1fr)]',
+    fill: `grid grid-cols-1 gap-6 ${FULL_STATS_TRACKS}`,
+    capped: `grid grid-cols-1 gap-6 ${FULL_STATS_TRACKS} @10xl/page:grid-cols-[minmax(0,1fr)_clamp(16rem,var(--build-stats-width,max(24rem,100%_-_121.5rem)),max(50%,100%_-_121.5rem))]`,
   },
   noStats: { fill: 'flex flex-col gap-6', capped: 'flex flex-col gap-6 @10xl/page:max-w-[120rem]' },
 } as const;
 /*
  * Stats beside the gear stays in view while the gear and charms scroll (sticky); when it is taller than the window it
- * scrolls on its own instead of hiding its lower groups until the end of the page.
+ * scrolls on its own instead of hiding its lower groups until the end of the page. The sticky wrapper holds the
+ * splitter (outside the scrolling aside, so it is neither clipped nor scrolled away) and the scrolling aside.
  */
-const STATS_COLUMN_CLASS = 'min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto';
+const STATS_COLUMN_CLASS = 'relative min-w-0 lg:sticky lg:top-4 lg:self-start';
+const STATS_SCROLL_CLASS = 'min-w-0 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto';
+/** localStorage key of the Stats column's chosen width (rem), shared by both gear views; none: the view's default. */
+const STATS_WIDTH_STORAGE_KEY = 'buildPageStatsWidth';
+/** The Stats column's limits (the tracks' `clamp()` holds the same): under 16rem the stat lines get unreadable. */
+const STATS_WIDTH_LIMITS: PaneLimits = { minRem: 16, maxFraction: 0.5 };
+const STATS_WIDTH_VAR = '--build-stats-width';
 /** The Compact gear view's width (the doll's 24rem, the gap and the panel's 44rem), for capping the column it sits in. */
 const COMPACT_GEAR_MAX_CLASS = 'max-w-[69.5rem]';
-/*
- * The Player tab in the Compact gear view: the gear column grows up to the compact view's own width (doll + panel)
- * and Stats takes whatever is left, never less than 24rem, so on wide pages its groups wrap into 2 or 3 columns. When
- * the row is narrower than both, the gear column gives way first.
- */
 const COMPACT_PLAYER_TAB_CLASS = {
-  stats: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,69.5rem)_minmax(24rem,1fr)]',
+  stats:
+    'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(16rem,var(--build-stats-width,max(24rem,100%_-_71rem)),max(50%,100%_-_71rem))]',
   noStats: `flex flex-col gap-6 ${COMPACT_GEAR_MAX_CLASS}`,
 } as const;
 
@@ -118,6 +134,11 @@ export function VariantDetail({
   const [playerDoll, setPlayerDoll] = useState<CompactGearState>(INITIAL_COMPACT_GEAR_STATE);
   const [mercDoll, setMercDoll] = useState<CompactGearState>(INITIAL_COMPACT_GEAR_STATE);
   const compact = useSelector(selectGearView) === 'compact';
+  // The Stats column's width (rem) once its splitter has moved, remembered per browser; null = the view's default.
+  const [statsWidth, setStatsWidth] = useStoredPaneWidth(STATS_WIDTH_STORAGE_KEY, STATS_WIDTH_LIMITS);
+  const playerRowRef = useRef<HTMLDivElement>(null);
+  const statsColumnRef = useRef<HTMLDivElement>(null);
+  const statsColumnId = useId();
 
   const pick = (section: SectionId, slot: string, index: number) => {
     setPicks((previous) => ({ ...previous, [section]: { ...previous[section], [slot]: index } }));
@@ -287,6 +308,8 @@ export function VariantDetail({
               ? COMPACT_PLAYER_TAB_CLASS[hasStats ? 'stats' : 'noStats']
               : PLAYER_TAB_CLASS[hasStats ? 'stats' : 'noStats'][gearSideBySide ? 'fill' : 'capped']
           }
+          ref={playerRowRef}
+          style={paneWidthStyle(STATS_WIDTH_VAR, statsWidth)}
         >
           <div className="flex min-w-0 flex-col gap-6">
             <section>
@@ -366,10 +389,26 @@ export function VariantDetail({
           </div>
 
           {variant.stats !== undefined && (
-            <aside aria-labelledby="variant-stats-title" className={STATS_COLUMN_CLASS}>
-              <SectionHeader id="variant-stats-title" title="Stats" />
-              <StatsDisplay stats={variant.stats} />
-            </aside>
+            <div ref={statsColumnRef} id={statsColumnId} className={STATS_COLUMN_CLASS}>
+              {/* First in the column (tab order: gear, splitter, stats); in the gap left of it, only beside the gear. */}
+              <PaneSplitter
+                rowRef={playerRowRef}
+                paneRef={statsColumnRef}
+                paneId={statsColumnId}
+                side="end"
+                cssVar={STATS_WIDTH_VAR}
+                limits={STATS_WIDTH_LIMITS}
+                label="Resize the stats column"
+                title="Drag to resize the stats column; double-click to reset"
+                onResize={setStatsWidth}
+                className="hidden lg:flex"
+                gapRem={1.5}
+              />
+              <aside aria-labelledby="variant-stats-title" className={STATS_SCROLL_CLASS}>
+                <SectionHeader id="variant-stats-title" title="Stats" />
+                <StatsDisplay stats={variant.stats} />
+              </aside>
+            </div>
           )}
         </div>
       </TabsContent>
