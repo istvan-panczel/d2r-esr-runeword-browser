@@ -445,6 +445,17 @@ describe('alternative actions', () => {
     expect(run(state, { ...HELMET, type: 'setAlternative', position: 5, patch: { note: 'x' } })).toBe(state);
   });
 
+  it('setAlternative with a key patches that alternative wherever it is now, and nothing once it is gone', () => {
+    const state = withHelmet([{ ref: item('A') }, { ref: item('B') }]);
+    const keyOfB = state[0].player.alternatives.helmet?.[1]?.key ?? '';
+    // an async placement started on row 2 (B); meanwhile B moved up
+    const moved = run(state, { ...HELMET, type: 'moveAlternative', from: 1, to: 0 });
+    const placed = run(moved, { ...HELMET, type: 'setAlternative', position: 1, key: keyOfB, patch: { ref: item('Planned') } });
+    expect(helmetOf(placed).alternatives.map((entry) => entry.ref)).toEqual([item('Planned'), item('A')]);
+    const removed = run(state, { ...HELMET, type: 'removeAlternative', position: 1 });
+    expect(run(removed, { ...HELMET, type: 'setAlternative', position: 1, key: keyOfB, patch: { ref: item('Planned') } })).toBe(removed);
+  });
+
   it('removeAlternative drops one entry', () => {
     const state = withHelmet([{ ref: item('A') }, { ref: item('B') }]);
     expect(helmetOf(run(state, { ...HELMET, type: 'removeAlternative', position: 0 })).alternatives.map((a) => a.ref)).toEqual([item('B')]);
