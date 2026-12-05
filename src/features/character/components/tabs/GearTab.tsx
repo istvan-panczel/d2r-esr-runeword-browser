@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { GearDoll } from '@/components/gear/GearDoll';
+import { GearTile } from '@/components/gear/GearTile';
 import { GameDataError } from '@/features/game-data/components/GameDataError';
 import { GameDataLoading } from '@/features/game-data/components/GameDataLoading';
 import { AscendancyDisplay } from '@/features/builds/components/AscendancyDisplay';
@@ -15,8 +17,7 @@ import { useCharacterItems } from '../../hooks/useCharacterItems';
 import { useCharacterSheet } from '../../hooks/useCharacterSheet';
 import type { CharacterFile } from '../../parser/types';
 import { AscendancySummary } from '../AscendancySummary';
-import { GearDoll } from '../gear/GearDoll';
-import { ItemTile } from '../gear/ItemTile';
+import { rowDollSlots, rowTileItem } from '../gear/gearTiles';
 import { CARD_CLASS } from './tabClasses';
 
 /** What a selection key points at, and which section of the tab owns it (the narrow layout shows the card there) */
@@ -200,8 +201,7 @@ function GearView({ view, merc: mercFacts, ascendancy, focusItem }: GearViewProp
           inlineCard={cardIn('player')}
         >
           <GearDoll
-            slots={[...view.worn, ...view.weaponSets[shownSet].slots]}
-            keyOf={playerKey(shownSet)}
+            slots={rowDollSlots([...view.worn, ...view.weaponSets[shownSet].slots], playerKey(shownSet))}
             selected={selectedKey}
             onSelect={select}
           />
@@ -222,8 +222,8 @@ function GearView({ view, merc: mercFacts, ascendancy, focusItem }: GearViewProp
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2">
               {view.charms.map((entry) => (
                 <li key={entry.key} className="flex">
-                  <ItemTile
-                    row={entry.row}
+                  <GearTile
+                    item={rowTileItem(entry.row)}
                     iconSize={36}
                     className="w-full"
                     selected={selectedKey === `c:${entry.key}`}
@@ -255,8 +255,10 @@ function GearView({ view, merc: mercFacts, ascendancy, focusItem }: GearViewProp
             <>
               {mercFacts !== null && <MercenaryFactsLine merc={mercFacts} />}
               <GearDoll
-                slots={merc.slots.filter((slot) => slot.row !== null || MERC_CORE_SLOTS.has(slot.key))}
-                keyOf={mercKey}
+                slots={rowDollSlots(
+                  merc.slots.filter((slot) => slot.row !== null || MERC_CORE_SLOTS.has(slot.key)),
+                  mercKey
+                )}
                 selected={selectedKey}
                 onSelect={select}
               />

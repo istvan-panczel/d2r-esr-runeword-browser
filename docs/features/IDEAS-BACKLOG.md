@@ -38,17 +38,19 @@ item with a random affix"), as an alternative to the table rows. It reads faster
 Touches: the guide recipe directives (`::recipes`, `::recipe-output`, `::secret-recipe` in `src/features/guide/`) and
 possibly the Cube and Enhance pages (`/cube-recipes`, `/enhance`). Value is low while the tables work.
 
-### Paperdoll and charm grid for builds (L)
+### Charm grid for builds (M)
 
-Show a build's equipment as a paperdoll with item art, and its charms as an inventory grid with the real charm sizes
-(1×1, 1×2, 1×3). Today the build page has a text slot layout (`EquipmentGrid`) and charms are free-text entries
-(`CharmsEditor`), so the grid also needs structured charm entries (an additive optional field on `build_data`, as for
-the earlier build model changes). `build_data` now holds up to 10 variants (`variants[]`) and per-slot alternative
-items, so the paperdoll and charm grid work per variant and must show the item swapped into each slot. Inventory sizes
-are in the game files (`invwidth` / `invheight`).
+Partly done: the build page and the editor have a Compact gear view (a paperdoll of item tiles with art and one panel
+for the selected slot, per variant, following the picked alternatives), and the build page lists the charms under the
+gear with their stats in columns. See `builds-feature-docs/FEATURE-BUILD-SHARING.md` ("Equipment Grid Layout").
 
-Touches: `src/features/builds/` (`buildData`, `BuildForm`, `EquipmentGrid`, `CharmsEditor`, the build detail tabs),
-the item icons, and `builds-feature-docs/FEATURE-BUILD-SHARING.md`. Value is low for the effort.
+Left: charms as an inventory grid with the real charm sizes (1×1, 1×2, 1×3) and art. Charms are still free-text
+entries (`CharmsEditor`, `splitCharmLine`), so the grid needs structured charm entries (an additive optional field on
+`build_data`, per variant, as for the earlier build model changes). Inventory sizes are in the game files
+(`invwidth` / `invheight`).
+
+Touches: `src/features/builds/` (`buildData`, `CharmsEditor`, `BuildCharms`), the item icons, and
+`builds-feature-docs/FEATURE-BUILD-SHARING.md`. Value is low for the effort.
 
 ### Multi-language support (L)
 

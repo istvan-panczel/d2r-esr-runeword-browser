@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitCharmLine } from './charms';
+import { charmRows, splitCharmLine } from './charms';
 
 describe('splitCharmLine', () => {
   it('splits a name from its stats at the first separator', () => {
@@ -22,5 +22,19 @@ describe('splitCharmLine', () => {
     expect(splitCharmLine('9x Java GCs')).toEqual({ name: '9x Java GCs', stats: null });
     expect(splitCharmLine('Odd:name')).toEqual({ name: 'Odd:name', stats: null });
     expect(splitCharmLine(': no name')).toEqual({ name: ': no name', stats: null });
+  });
+});
+
+describe('charmRows', () => {
+  it('splits every line into a row, keyed by position so repeated lines stay apart', () => {
+    expect(charmRows(['Annihilus', 'Coral Small Charm: Lightning Resist +11%', 'Annihilus'])).toEqual([
+      { key: '0-Annihilus', name: 'Annihilus', stats: null },
+      { key: '1-Coral Small Charm: Lightning Resist +11%', name: 'Coral Small Charm', stats: 'Lightning Resist +11%' },
+      { key: '2-Annihilus', name: 'Annihilus', stats: null },
+    ]);
+  });
+
+  it('is empty without charms', () => {
+    expect(charmRows([])).toEqual([]);
   });
 });

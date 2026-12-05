@@ -1,12 +1,13 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { createSelector } from 'reselect';
 import type { RootState } from '@/core/store/store';
-import type { Theme, TextSize, PageWidthMode, RuleViewMode } from '../constants/types';
+import type { Theme, TextSize, PageWidthMode, RuleViewMode, GearViewMode } from '../constants/types';
 import { TEXT_SIZE_MAP } from '../constants/textSize';
 import { DEFAULT_PAGE_WIDTH, PAGE_WIDTH_STORAGE_KEY, isPageWidthMode } from '../constants/pageWidth';
 import { DEFAULT_RULE_VIEW, RULE_VIEW_STORAGE_KEY, isRuleViewMode } from '../constants/ruleView';
+import { DEFAULT_GEAR_VIEW, GEAR_VIEW_STORAGE_KEY, isGearViewMode } from '../constants/gearView';
 
-export type { Theme, TextSize, PageWidthMode, RuleViewMode };
+export type { Theme, TextSize, PageWidthMode, RuleViewMode, GearViewMode };
 export { TEXT_SIZE_MAP };
 
 interface SettingsState {
@@ -15,6 +16,7 @@ interface SettingsState {
   readonly useDiabloFont: boolean;
   readonly pageWidth: PageWidthMode;
   readonly ruleView: RuleViewMode;
+  readonly gearView: GearViewMode;
   readonly isDrawerOpen: boolean;
 }
 
@@ -57,12 +59,24 @@ const getInitialRuleView = (): RuleViewMode => {
   }
 };
 
+// The builds gear view (build page and editor). Storage can throw (blocked site data): the default then applies.
+const getInitialGearView = (): GearViewMode => {
+  if (typeof window === 'undefined') return DEFAULT_GEAR_VIEW;
+  try {
+    const stored = localStorage.getItem(GEAR_VIEW_STORAGE_KEY);
+    return isGearViewMode(stored) ? stored : DEFAULT_GEAR_VIEW;
+  } catch {
+    return DEFAULT_GEAR_VIEW;
+  }
+};
+
 const initialState: SettingsState = {
   theme: getInitialTheme(),
   textSize: getInitialTextSize(),
   useDiabloFont: getInitialDiabloFont(),
   pageWidth: getInitialPageWidth(),
   ruleView: getInitialRuleView(),
+  gearView: getInitialGearView(),
   isDrawerOpen: false,
 };
 
@@ -97,6 +111,14 @@ const settingsSlice = createSlice({
         // Not remembered; the view still applies until the page is reloaded.
       }
     },
+    setGearView(state, action: PayloadAction<GearViewMode>) {
+      state.gearView = action.payload;
+      try {
+        localStorage.setItem(GEAR_VIEW_STORAGE_KEY, action.payload);
+      } catch {
+        // Not remembered; the view still applies until the page is reloaded.
+      }
+    },
     openDrawer(state) {
       state.isDrawerOpen = true;
     },
@@ -106,7 +128,8 @@ const settingsSlice = createSlice({
   },
 });
 
-export const { setTheme, setTextSize, setUseDiabloFont, setPageWidth, setRuleView, openDrawer, closeDrawer } = settingsSlice.actions;
+export const { setTheme, setTextSize, setUseDiabloFont, setPageWidth, setRuleView, setGearView, openDrawer, closeDrawer } =
+  settingsSlice.actions;
 export default settingsSlice.reducer;
 
 // Selectors
@@ -121,5 +144,7 @@ export const selectUseDiabloFont = createSelector([selectSettingsState], (settin
 export const selectPageWidth = createSelector([selectSettingsState], (settings) => settings.pageWidth);
 
 export const selectRuleView = createSelector([selectSettingsState], (settings) => settings.ruleView);
+
+export const selectGearView = createSelector([selectSettingsState], (settings) => settings.gearView);
 
 export const selectIsDrawerOpen = createSelector([selectSettingsState], (settings) => settings.isDrawerOpen);

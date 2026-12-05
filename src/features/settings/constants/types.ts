@@ -4,3 +4,5 @@ export type TextSize = 'small' | 'normal' | 'large' | 'extralarge';
 export type PageWidthMode = 'standard' | 'wide' | 'full';
 /** The loot filter rule editor's view: `basic` (the common fields, the default) or `advanced` (every field). */
 export type RuleViewMode = 'basic' | 'advanced';
+/** The builds gear view (build page and editor): `compact` (a paperdoll and the selected item, the default) or `full` (every item card). */
+export type GearViewMode = 'compact' | 'full';

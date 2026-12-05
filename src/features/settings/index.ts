@@ -7,6 +7,7 @@ export {
   setUseDiabloFont,
   setPageWidth,
   setRuleView,
+  setGearView,
   openDrawer,
   closeDrawer,
   selectTheme,
@@ -14,11 +15,14 @@ export {
   selectUseDiabloFont,
   selectPageWidth,
   selectRuleView,
+  selectGearView,
   selectIsDrawerOpen,
   TEXT_SIZE_MAP,
   type TextSize,
   type PageWidthMode,
   type RuleViewMode,
+  type GearViewMode,
 } from './store/settingsSlice';
 export { PAGE_WIDTH_OPTIONS, PAGE_WIDTH_STORAGE_KEY, isPageWidthMode } from './constants/pageWidth';
 export { RULE_VIEW_OPTIONS, RULE_VIEW_STORAGE_KEY, isRuleViewMode } from './constants/ruleView';
+export { GEAR_VIEW_OPTIONS, GEAR_VIEW_STORAGE_KEY, isGearViewMode } from './constants/gearView';

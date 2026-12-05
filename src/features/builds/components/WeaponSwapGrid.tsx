@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import type { CraftAnnotation, ItemRef, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
+import { GEAR_SLOT_LABELS } from '../utils/gearTiles';
 import type { ItemDiff } from '../utils/itemDiff';
 import { SlotCell } from './SlotCell';
 
-const SWAP_LABELS: Record<WeaponSwapSlot, string> = { weapon2: 'Weapon', shield2: 'Shield' };
 const SWAP_SLOTS: readonly WeaponSwapSlot[] = ['weapon2', 'shield2'];
 
 interface WeaponSwapGridProps {
@@ -50,7 +50,7 @@ export function WeaponSwapGrid({
       {SWAP_SLOTS.map((slot) => (
         <SlotCell
           key={slot}
-          label={SWAP_LABELS[slot]}
+          label={GEAR_SLOT_LABELS[slot]}
           slot={slot}
           item={items[slot] ?? null}
           disabled={disabled}

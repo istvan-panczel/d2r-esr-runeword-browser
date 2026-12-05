@@ -7,7 +7,7 @@ import type { ItemRow } from '../../engine/items/allItems';
 import { UNIQUE_NAME_CLASS } from '../shared/classes';
 
 /** Name colours with the link underline (NameLink) */
-const KIND_NAME_CLASS: Readonly<Record<StashItemKind, string>> = {
+export const KIND_NAME_CLASS: Readonly<Record<StashItemKind, string>> = {
   unique: UNIQUE_NAME_CLASS,
   set: 'text-green-700 decoration-green-700/30 hover:decoration-green-700 dark:text-green-400 dark:decoration-green-400/30',
   runeword: 'text-yellow-700 decoration-yellow-700/30 hover:decoration-yellow-700 dark:text-yellow-300 dark:decoration-yellow-300/30',
@@ -22,7 +22,9 @@ const KIND_NAME_CLASS: Readonly<Record<StashItemKind, string>> = {
   simple: 'text-foreground decoration-foreground/30',
 };
 
-const GEMWORD_NAME_CLASS = 'text-sky-700 decoration-sky-700/30 hover:decoration-sky-700 dark:text-sky-300 dark:decoration-sky-300/30';
+/** The gemword name colour (sky), with the link underline */
+export const GEMWORD_NAME_CLASS =
+  'text-sky-700 decoration-sky-700/30 hover:decoration-sky-700 dark:text-sky-300 dark:decoration-sky-300/30';
 
 /** The name colour of a row: its kind's, gemwords apart */
 export function itemNameClass(row: Pick<ItemRow, 'info'>): string {
