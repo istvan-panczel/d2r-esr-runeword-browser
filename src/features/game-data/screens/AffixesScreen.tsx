@@ -7,7 +7,6 @@ import type { Affix, BaseItem, SuperiorAffixes, TypesBundle } from '../engine/sc
 import { eligibleAffixes } from '../engine/affixEligibility';
 import { readSuperiorAffixes } from '../engine/superiorAffixes';
 import { AFFIX_VIEWS, AFFIX_VIEW_LABELS } from '../constants/affixes';
-import type { ComboOption } from '../components/ComboPicker';
 import { AffixCard } from '../components/AffixCard';
 import { AffixFilters } from '../components/AffixFilters';
 import { AffixList } from '../components/AffixList';
@@ -19,6 +18,7 @@ import { SuperiorAffixesView } from '../components/SuperiorAffixesView';
 import { useGameData } from '../hooks/useGameData';
 import { useAffixesUrlState } from '../hooks/useAffixesUrlState';
 import { selectAffixFilters, setAffixView } from '../store/gameDataSlice';
+import { baseOptions } from '../utils/baseOptions';
 import { affixTypeCodes, filterAffixes, type TypeAncestors } from '../utils/filterAffixes';
 
 const AFFIXES_FILES = ['types', 'bases', 'affixes'] as const;
@@ -43,20 +43,6 @@ interface AffixesBrowserProps {
   /** null for a bases bundle without the superior keys (the view is then hidden) */
   readonly superior: SuperiorAffixes | null;
   readonly affixes: readonly Affix[];
-}
-
-function baseOptions(bases: readonly BaseItem[], typeNames: ReadonlyMap<string, string>): ComboOption[] {
-  return [...bases]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((base) => {
-      const typeName = typeNames.get(base.type) ?? base.type;
-      return {
-        id: base.code,
-        label: base.name,
-        detail: `${typeName} · ${base.code} · qlvl ${String(base.qlvl)}`,
-        search: `${base.name} ${typeName} ${base.code}`.toLowerCase(),
-      };
-    });
 }
 
 function AffixesBrowser({ typesBundle, bases, superior, affixes }: AffixesBrowserProps) {
