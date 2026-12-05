@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { charmChips, splitCharmLine } from './charms';
+import { charmRows, splitCharmLine } from './charms';
 
 describe('splitCharmLine', () => {
   it('splits a name from its stats at the first separator', () => {
@@ -25,21 +25,16 @@ describe('splitCharmLine', () => {
   });
 });
 
-describe('charmChips', () => {
-  it('splits every line into a chip, keyed by position so repeated lines stay apart', () => {
-    expect(charmChips(['Annihilus', 'Coral Small Charm: Lightning Resist +11%', 'Annihilus'])).toEqual([
-      { key: '0-Annihilus', line: 'Annihilus', name: 'Annihilus', stats: null },
-      {
-        key: '1-Coral Small Charm: Lightning Resist +11%',
-        line: 'Coral Small Charm: Lightning Resist +11%',
-        name: 'Coral Small Charm',
-        stats: 'Lightning Resist +11%',
-      },
-      { key: '2-Annihilus', line: 'Annihilus', name: 'Annihilus', stats: null },
+describe('charmRows', () => {
+  it('splits every line into a row, keyed by position so repeated lines stay apart', () => {
+    expect(charmRows(['Annihilus', 'Coral Small Charm: Lightning Resist +11%', 'Annihilus'])).toEqual([
+      { key: '0-Annihilus', name: 'Annihilus', stats: null },
+      { key: '1-Coral Small Charm: Lightning Resist +11%', name: 'Coral Small Charm', stats: 'Lightning Resist +11%' },
+      { key: '2-Annihilus', name: 'Annihilus', stats: null },
     ]);
   });
 
   it('is empty without charms', () => {
-    expect(charmChips([])).toEqual([]);
+    expect(charmRows([])).toEqual([]);
   });
 });

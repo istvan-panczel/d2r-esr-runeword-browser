@@ -168,10 +168,13 @@ PageShell            one centred width + the title row
   own size container (`@container/skillcard`) and lays lists out in columns, keeping prose at `max-w-3xl`.
 - Screens that set their own frame: the home page (`max-w-5xl`), the guide note (`max-w-2xl`, `lg:max-w-7xl` in every
   mode: a reading column plus the graph aside), the guide overview (`max-w-2xl`, from `lg` the setting via
-  `PAGE_WIDE_LG_CLASS`) and the build detail with the player sidebar (Standard: breaks out of the container to a 1920 px
-  cap; Wide and Full: fills the app frame, so it lines up with the header, and is itself the `page` container: in the
-  Full gear view, from `@10xl` a weapon swap sits beside the player gear, and without one the gear column stops at
-  120rem; in the Compact gear view the gear column stops at the doll + panel width, 69.5rem, beside the 24rem aside). The user profile
+  `PAGE_WIDE_LG_CLASS`) and the build detail with the Stats column (Standard: breaks out of the container to a 1920 px
+  cap when any variant has stats; Wide and Full: fills the app frame, so it lines up with the header, and is itself the
+  `page` container). Its Player tab is a two-track grid from `lg`, gear column (equipment, then charms) and Stats: in
+  the Compact gear view `minmax(0,69.5rem) minmax(24rem,1fr)` (the gear at the doll + panel width, Stats takes the
+  rest); in the Full gear view `minmax(0,1fr) 24rem`, where from `@10xl` a weapon swap sits beside the player gear, and
+  without one the gear column stops at 120rem and Stats takes the rest. The Stats groups and the charms lay out in
+  columns by their own width (CSS multi-column; charms through `@container/charms`). The user profile
   uses a width-only `PageShell`. The guide map graph (kept in the code, no longer routed) is never taller than the window minus
   15rem (never capped below 48rem, the Standard graph height), so a Full page does not get a graph taller than the screen.
 - `title` omitted: the shell only sets the width. Layout routes use this (`GuideLayout`, `LootFilterLayout`) and their

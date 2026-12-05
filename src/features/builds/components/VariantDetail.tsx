@@ -8,7 +8,8 @@ import type { CraftDataState } from '../hooks/useCraftData';
 import type { SkillTreeState } from '../hooks/useSkillTree';
 import type { SpecializationsState } from '../hooks/useSpecializations';
 import { compactItems } from '../utils/buildSnapshot';
-import { variantHasMerc, variantHasSkills } from '../utils/buildVariants';
+import { variantHasStats } from '../utils/buildVariants';
+import { ascendancyTabLabel, availableDetailTabs, shownDetailTab, type DetailTab } from '../utils/detailTabs';
 import {
   displayedSection,
   sectionHasAlternatives,
@@ -32,34 +33,43 @@ import { SpecializationDisplay } from './SpecializationDisplay';
 import { StatsDisplay } from './StatsDisplay';
 import { WeaponSwapGrid } from './WeaponSwapGrid';
 
-export type DetailTab = 'player' | 'skills' | 'mercenary' | 'specialization';
+export type { DetailTab } from '../utils/detailTabs';
 
 const hasText = (value: string | null | undefined): boolean => value !== null && value !== undefined && value.trim().length > 0;
 
 /*
- * The Player tab on pages of 2400 px and up (Wide and Full page widths; the `page` container is set by the screen
- * only for them). With player gear and a weapon swap, the swap sits beside the gear: five equal slot columns use the
- * width. Without one of them the three paperdoll columns would stretch across an ultrawide window, so the gear column
- * stops at 120rem (the charms + ascendancy aside stays right next to it) and the rest of the row stays empty.
+ * The Player tab is a two-track grid from `lg`: the gear column (Equipment, then Charms) and the Stats column; below
+ * `lg` one column, Stats last. Without stats it is a single column.
+ *
+ * Full gear view on pages of 2400 px and up (Wide and Full page widths; the `page` container is set by the screen
+ * only for them): with player gear and a weapon swap, the swap sits beside the gear, so five equal slot columns use
+ * the width and Stats stays 24rem. Without one of them the three paperdoll columns would stretch across an ultrawide
+ * window, so the gear column stops at 120rem and Stats takes the rest of the row.
  */
 const GEAR_SIDE_BY_SIDE_CLASS =
   'flex flex-col gap-6 @10xl/page:grid @10xl/page:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @10xl/page:items-start';
 const PLAYER_TAB_CLASS = {
-  aside: {
+  stats: {
     fill: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]',
-    capped: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] @10xl/page:grid-cols-[minmax(0,120rem)_24rem]',
+    capped: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] @10xl/page:grid-cols-[minmax(0,120rem)_minmax(24rem,1fr)]',
   },
-  noAside: { fill: 'flex flex-col gap-6', capped: 'flex flex-col gap-6 @10xl/page:max-w-[120rem]' },
+  noStats: { fill: 'flex flex-col gap-6', capped: 'flex flex-col gap-6 @10xl/page:max-w-[120rem]' },
 } as const;
+/*
+ * Stats beside the gear stays in view while the gear and charms scroll (sticky); when it is taller than the window it
+ * scrolls on its own instead of hiding its lower groups until the end of the page.
+ */
+const STATS_COLUMN_CLASS = 'min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto';
 /** The Compact gear view's width (the doll's 24rem, the gap and the panel's 44rem), for capping the column it sits in. */
 const COMPACT_GEAR_MAX_CLASS = 'max-w-[69.5rem]';
 /*
- * The Player tab in the Compact gear view: the gear column is capped at the compact view's own width (doll + panel),
- * so the Stats / Charms / Ascendancy aside sits right next to it instead of across an empty stretch on wide pages.
+ * The Player tab in the Compact gear view: the gear column grows up to the compact view's own width (doll + panel)
+ * and Stats takes whatever is left, never less than 24rem, so on wide pages its groups wrap into 2 or 3 columns. When
+ * the row is narrower than both, the gear column gives way first.
  */
 const COMPACT_PLAYER_TAB_CLASS = {
-  aside: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,69.5rem)_24rem]',
-  noAside: `flex flex-col gap-6 ${COMPACT_GEAR_MAX_CLASS}`,
+  stats: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,69.5rem)_minmax(24rem,1fr)]',
+  noStats: `flex flex-col gap-6 ${COMPACT_GEAR_MAX_CLASS}`,
 } as const;
 
 type SectionId = 'items' | 'weaponSwap' | 'mercenary';
@@ -69,11 +79,6 @@ const NO_PICKS: SectionPicks = { items: {}, weaponSwap: {}, mercenary: {} };
 interface SlotRenderers<K extends string> {
   readonly renderSlotFooter?: (slot: K) => ReactNode;
   readonly renderSlotLabelExtra?: (slot: K) => ReactNode;
-}
-
-/** Whether a variant has character stats, charms or an ascendancy (the aside beside the player gear). */
-function variantHasPlayerAside(variant: VariantData): boolean {
-  return variant.stats !== undefined || (variant.charms?.length ?? 0) > 0 || (variant.ascendancy ?? null) !== null;
 }
 
 interface VariantDetailProps {
@@ -92,7 +97,7 @@ interface VariantDetailProps {
 }
 
 /**
- * Everything the detail page shows for one variant: the Player / Skills / Mercenary / Specialization tabs. Keyed by the variant
+ * Everything the detail page shows for one variant: the Player / Skills / ascendancy / Mercenary / Specialization tabs. Keyed by the variant
  * index in the screen, so the swapped-in alternatives and "Show all" toggles reset on a variant switch.
  */
 export function VariantDetail({
@@ -219,7 +224,6 @@ export function VariantDetail({
 
   const hasPlayerGear = Object.keys(compactItems(playerMain.items)).length > 0 || sectionHasAlternatives(variant.itemAlternatives);
   const hasSwap = Object.keys(compactItems(swapMain.items)).length > 0 || sectionHasAlternatives(variant.weaponSwapAlternatives);
-  const hasMercTab = variantHasMerc(variant);
   const hasMercGear = Object.keys(compactItems(mercMain.items)).length > 0;
   const hasMercItems = hasMercGear || sectionHasAlternatives(variant.mercenaryAlternatives);
   const charms = variant.charms ?? [];
@@ -228,18 +232,14 @@ export function VariantDetail({
   const level = variant.level ?? null;
   const skillPoints = variant.skillPoints;
   const hasSkillText = hasText(skills);
-  const hasSkills = variantHasSkills(variant);
   const { specialization } = variant;
-  // Stats, charms and ascendancy sit beside the player gear on wide screens (below it on narrow ones).
-  const hasPlayerAside = variantHasPlayerAside(variant);
+  // Stats sit beside the gear and charms on wide screens (below them on narrow ones).
+  const hasStats = variantHasStats(variant);
   const gearSideBySide = hasPlayerGear && hasSwap;
-  const availableTabs: readonly DetailTab[] = [
-    'player',
-    ...(hasSkills ? (['skills'] as const) : []),
-    ...(hasMercTab ? (['mercenary'] as const) : []),
-    ...(specialization !== undefined ? (['specialization'] as const) : []),
-  ];
-  const activeTab: DetailTab = availableTabs.includes(tab) ? tab : 'player';
+  const availableTabs = availableDetailTabs(variant);
+  const hasSkills = availableTabs.includes('skills');
+  const hasMercTab = availableTabs.includes('mercenary');
+  const activeTab = shownDetailTab(tab, availableTabs);
 
   return (
     <Tabs
@@ -250,128 +250,135 @@ export function VariantDetail({
       className="gap-4"
     >
       {availableTabs.length > 1 && (
-        <TabsList className="w-full sm:w-fit">
-          <TabsTrigger value="player" className="sm:px-4">
-            Player
-          </TabsTrigger>
-          {hasSkills && (
-            <TabsTrigger value="skills" className="sm:px-4">
-              Skills
+        // The row scrolls sideways when the labels don't fit (a phone with every tab and a long ascendancy name).
+        <div className="overflow-x-auto">
+          <TabsList className="w-max min-w-full sm:min-w-0">
+            <TabsTrigger value="player" className="sm:px-4">
+              Player
             </TabsTrigger>
-          )}
-          {hasMercTab && (
-            <TabsTrigger value="mercenary" className="sm:px-4">
-              Mercenary
-            </TabsTrigger>
-          )}
-          {specialization !== undefined && (
-            <TabsTrigger value="specialization" className="sm:px-4">
-              Specialization
-            </TabsTrigger>
-          )}
-        </TabsList>
+            {hasSkills && (
+              <TabsTrigger value="skills" className="sm:px-4">
+                Skills
+              </TabsTrigger>
+            )}
+            {ascendancyName !== null && availableTabs.includes('ascendancy') && (
+              <TabsTrigger value="ascendancy" className="sm:px-4">
+                {ascendancyTabLabel(ascendancyName)}
+              </TabsTrigger>
+            )}
+            {hasMercTab && (
+              <TabsTrigger value="mercenary" className="sm:px-4">
+                Mercenary
+              </TabsTrigger>
+            )}
+            {specialization !== undefined && (
+              <TabsTrigger value="specialization" className="sm:px-4">
+                Specialization
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </div>
       )}
 
       <TabsContent value="player">
         <div
           className={
             compact
-              ? COMPACT_PLAYER_TAB_CLASS[hasPlayerAside ? 'aside' : 'noAside']
-              : PLAYER_TAB_CLASS[hasPlayerAside ? 'aside' : 'noAside'][gearSideBySide ? 'fill' : 'capped']
+              ? COMPACT_PLAYER_TAB_CLASS[hasStats ? 'stats' : 'noStats']
+              : PLAYER_TAB_CLASS[hasStats ? 'stats' : 'noStats'][gearSideBySide ? 'fill' : 'capped']
           }
         >
-          <section>
-            <SectionHeader title="Equipment" action={hasPlayerGear || hasSwap ? <GearViewSwitch /> : undefined} />
-            {hasPlayerGear || hasSwap ? (
-              compact ? (
-                <CompactGear
-                  kind="player"
-                  main={{
-                    shown: player,
-                    main: playerMain,
-                    alternatives: variant.itemAlternatives,
-                    onPick: (slot, index) => {
-                      pick('items', slot, index);
-                    },
-                  }}
-                  swap={
-                    hasSwap
-                      ? {
-                          shown: swap,
-                          main: swapMain,
-                          alternatives: variant.weaponSwapAlternatives,
-                          onPick: (slot, index) => {
-                            pick('weaponSwap', slot, index);
-                          },
-                        }
-                      : undefined
-                  }
-                  state={playerDoll}
-                  onStateChange={setPlayerDoll}
-                  craftData={craftData}
-                  below={hasSetItems(player.items) && <SetBonusesBlock items={player.items} columnsClassName="grid-cols-1" className="" />}
-                />
+          <div className="flex min-w-0 flex-col gap-6">
+            <section>
+              <SectionHeader title="Equipment" action={hasPlayerGear || hasSwap ? <GearViewSwitch /> : undefined} />
+              {hasPlayerGear || hasSwap ? (
+                compact ? (
+                  <CompactGear
+                    kind="player"
+                    main={{
+                      shown: player,
+                      main: playerMain,
+                      alternatives: variant.itemAlternatives,
+                      onPick: (slot, index) => {
+                        pick('items', slot, index);
+                      },
+                    }}
+                    swap={
+                      hasSwap
+                        ? {
+                            shown: swap,
+                            main: swapMain,
+                            alternatives: variant.weaponSwapAlternatives,
+                            onPick: (slot, index) => {
+                              pick('weaponSwap', slot, index);
+                            },
+                          }
+                        : undefined
+                    }
+                    state={playerDoll}
+                    onStateChange={setPlayerDoll}
+                    craftData={craftData}
+                    below={
+                      hasSetItems(player.items) && <SetBonusesBlock items={player.items} columnsClassName="grid-cols-1" className="" />
+                    }
+                  />
+                ) : (
+                  <div className={gearSideBySide ? GEAR_SIDE_BY_SIDE_CLASS : 'flex flex-col gap-6'}>
+                    {hasPlayerGear && (
+                      <div>
+                        <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Player Gear</h3>
+                        <EquipmentGrid
+                          items={player.items}
+                          diffs={player.diffs}
+                          notes={player.notes}
+                          crafts={player.crafts}
+                          craftData={craftData}
+                          {...slotRenderers('items', playerMain, variant.itemAlternatives, diffs?.alternatives.items, player, (slot, ref) =>
+                            setPiecesIfWorn(player.items, slot, ref)
+                          )}
+                        />
+                        {hasSetItems(player.items) && <SetBonusesBlock items={player.items} />}
+                      </div>
+                    )}
+                    {hasSwap && (
+                      <div>
+                        <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Weapon Swap</h3>
+                        <WeaponSwapGrid
+                          items={swap.items}
+                          diffs={swap.diffs}
+                          notes={swap.notes}
+                          crafts={swap.crafts}
+                          craftData={craftData}
+                          {...slotRenderers('weaponSwap', swapMain, variant.weaponSwapAlternatives, diffs?.alternatives.weaponSwap, swap)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )
               ) : (
-                <div className={gearSideBySide ? GEAR_SIDE_BY_SIDE_CLASS : 'flex flex-col gap-6'}>
-                  {hasPlayerGear && (
-                    <div>
-                      <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Player Gear</h3>
-                      <EquipmentGrid
-                        items={player.items}
-                        diffs={player.diffs}
-                        notes={player.notes}
-                        crafts={player.crafts}
-                        craftData={craftData}
-                        {...slotRenderers('items', playerMain, variant.itemAlternatives, diffs?.alternatives.items, player, (slot, ref) =>
-                          setPiecesIfWorn(player.items, slot, ref)
-                        )}
-                      />
-                      {hasSetItems(player.items) && <SetBonusesBlock items={player.items} />}
-                    </div>
-                  )}
-                  {hasSwap && (
-                    <div>
-                      <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Weapon Swap</h3>
-                      <WeaponSwapGrid
-                        items={swap.items}
-                        diffs={swap.diffs}
-                        notes={swap.notes}
-                        crafts={swap.crafts}
-                        craftData={craftData}
-                        {...slotRenderers('weaponSwap', swapMain, variant.weaponSwapAlternatives, diffs?.alternatives.weaponSwap, swap)}
-                      />
-                    </div>
-                  )}
-                </div>
-              )
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {`No ${hasMercGear ? 'player gear' : 'gear'} has been added to ${multiVariant ? 'this variant' : 'this build'} yet.`}
-              </p>
-            )}
-          </section>
-
-          {hasPlayerAside && (
-            <aside className="flex flex-col gap-6 lg:sticky lg:top-4 lg:self-start">
-              {variant.stats !== undefined && (
-                <section aria-labelledby="variant-stats-title">
-                  <SectionHeader id="variant-stats-title" title="Stats" />
-                  <StatsDisplay stats={variant.stats} />
-                </section>
+                <p className="text-sm text-muted-foreground">
+                  {`No ${hasMercGear ? 'player gear' : 'gear'} has been added to ${multiVariant ? 'this variant' : 'this build'} yet.`}
+                </p>
               )}
+            </section>
 
-              {charms.length > 0 && <BuildCharms charms={charms} compact={compact} />}
+            {charms.length > 0 && <BuildCharms charms={charms} />}
+          </div>
 
-              {ascendancyName !== null && (
-                <section>
-                  <SectionHeader title="Ascendancy" />
-                  <AscendancyDisplay name={ascendancyName} />
-                </section>
-              )}
+          {variant.stats !== undefined && (
+            <aside aria-labelledby="variant-stats-title" className={STATS_COLUMN_CLASS}>
+              <SectionHeader id="variant-stats-title" title="Stats" />
+              <StatsDisplay stats={variant.stats} />
             </aside>
           )}
         </div>
       </TabsContent>
+
+      {ascendancyName !== null && availableTabs.includes('ascendancy') && (
+        <TabsContent value="ascendancy">
+          <AscendancyDisplay name={ascendancyName} />
+        </TabsContent>
+      )}
 
       {hasSkills && (
         <TabsContent value="skills">
