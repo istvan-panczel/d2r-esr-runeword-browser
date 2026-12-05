@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CraftAnnotation } from '@/features/builds/buildData';
 import { craftLookups } from '@/features/builds/utils/crafts';
 import type { BasesBundle, CraftingBundle, EnhanceBundle } from '@/features/game-data/engine/schema';
-import { enhancementBlocks, entryTitle, groupEnhancements, isStackingKind } from './plannerEnhancements';
+import { enhancementBlocks, entryTitle, groupEnhancements, isStackingKind, setOutcomeChance, setOutcomeRoll } from './plannerEnhancements';
 
 const gameData = <T>(file: string): T => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf-8')) as T;
 const bases = gameData<BasesBundle>('bases.json').bases;
@@ -76,5 +76,38 @@ describe('entryTitle', () => {
     expect(entryTitle('Skill Forging · Amazon')).toBe('Skill Forging · Amazon');
     // stale titles keep their ids
     expect(entryTitle('Corruption (roll 3)')).toBe('Corruption (roll 3)');
+  });
+});
+
+describe('setOutcomeRoll / setOutcomeChance', () => {
+  const ranged = { min: 150, max: 200, stats: [[17, 0, 150, 200]] as [number, number, number, number][] };
+  const chance = { min: 2, max: 3, chance: 25, stats: [[127, 0, 2, 3]] as [number, number, number, number][] };
+  const list: CraftAnnotation[] = [
+    { kind: 'meld', material: 'y', uses: 1 },
+    { kind: 'corruption', slot: 'weapon', roll: 1 },
+  ];
+
+  it('writes every entry, the others at their defaults, and clamps the roll', () => {
+    expect(setOutcomeRoll(list, 1, [ranged, chance], 0, 160)[1]).toEqual({ kind: 'corruption', slot: 'weapon', roll: 1, rolls: [160, 0] });
+    expect(setOutcomeRoll(list, 1, [ranged], 0, 999)[1]).toEqual({ kind: 'corruption', slot: 'weapon', roll: 1, rolls: [200] });
+    expect(setOutcomeRoll(list, 0, [ranged], 0, 160)).toEqual(list);
+    expect(setOutcomeRoll(list, 1, [ranged], 3, 160)).toBe(list);
+  });
+
+  it('marks a chance mod rolled at its best roll, or not rolled (0)', () => {
+    const rolled = setOutcomeChance(list, 1, [ranged, chance], 1, true);
+    expect(rolled[1]).toEqual({ kind: 'corruption', slot: 'weapon', roll: 1, rolls: [200, 3] });
+    expect(setOutcomeChance(rolled, 1, [ranged, chance], 1, false)[1]).toEqual({
+      kind: 'corruption',
+      slot: 'weapon',
+      roll: 1,
+      rolls: [200, 0],
+    });
+    expect(setOutcomeChance(list, 1, [ranged, chance], 0, true)).toBe(list);
+  });
+
+  it('leaves an ESR 3.2 anointment alone (it has no rolls)', () => {
+    const legacy: CraftAnnotation[] = [{ kind: 'anointment', pool: 'weapon', roll: 1 }];
+    expect(setOutcomeRoll(legacy, 0, [ranged], 0, 160)).toEqual(legacy);
   });
 });

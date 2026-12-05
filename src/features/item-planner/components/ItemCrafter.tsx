@@ -384,11 +384,13 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           ) : (
             <>
               <p className="text-xs text-muted-foreground">
-                Corruption, anointment, forging, Dragon Stones and gem melds are listed under the item, not added into its numbers.
+                Corruption, anointment, forging, Dragon Stones and gem melds are added into the item&apos;s numbers. Set what a random bonus
+                rolled.
               </p>
               <EnhancementsEditor
                 slot={craftSlot}
                 base={base}
+                item={{ quality: item.q, itemText: data.itemText }}
                 crafts={item.crafts ?? []}
                 craftData={data.craftData}
                 onChange={(crafts) => {

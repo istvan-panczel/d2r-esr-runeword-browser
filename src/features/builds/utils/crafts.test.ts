@@ -290,6 +290,18 @@ describe('crafting list edits', () => {
     expect(removeCraft([forge, dstone], 0)).toEqual([dstone]);
   });
 
+  it("keeps the planner's corruption / anointment rolls through the editor's edits (it never writes them)", () => {
+    const corruption: CraftAnnotation = { kind: 'corruption', slot: 'weapon', roll: 1, rolls: [175] };
+    const anointment: CraftAnnotation = { kind: 'anointment', itemType: 'swor', roll: 7, rolls: [25] };
+    const list = [corruption, anointment, dstone];
+    expect(setCraftUses(list, 2, 4)).toEqual([corruption, anointment, { ...dstone, uses: 4 }]);
+    expect(addCraft(list, forge)).toEqual([...list, forge]);
+    expect(addCraft(list, dstone)).toEqual([corruption, anointment, { ...dstone, uses: 2 }]);
+    expect(removeCraft(list, 2)).toEqual([corruption, anointment]);
+    // a new pick replaces the corruption, rolls included (a new outcome starts at its best roll)
+    expect(addCraft(list, { kind: 'corruption', slot: 'weapon', roll: 2 })[0]).toEqual({ kind: 'corruption', slot: 'weapon', roll: 2 });
+  });
+
   it('compactCrafts drops empty and missing lists', () => {
     expect(compactCrafts({ weapon: [forge], helmet: [], belt: undefined })).toEqual({ weapon: [forge] });
   });

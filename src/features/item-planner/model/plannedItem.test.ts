@@ -17,7 +17,7 @@ const FULL: PlannedItem = {
   sockets: 3,
   socketed: ['r01', 'gpw'],
   crafts: [
-    { kind: 'corruption', slot: 'body', roll: 2 },
+    { kind: 'corruption', slot: 'body', roll: 2, rolls: [18] },
     { kind: 'dstone', material: 'x', uses: 3 },
   ],
   name: 'Grim Shell',

@@ -399,8 +399,8 @@ Snapshot fields for set items: `name`, `setName`, `setId`, `baseItem` (the base'
 
 ```ts
 type CraftAnnotation =
-  | { kind: 'corruption'; slot: string; roll: number } // enhance.json corruptionOutcomes (slot id + 1-based roll)
-  | { kind: 'anointment'; itemType: string; roll: number } // enhance.json anointmentOutcomes (ESR 3.3 item type pool + roll value)
+  | { kind: 'corruption'; slot: string; roll: number; rolls?: number[] } // enhance.json corruptionOutcomes (slot id + 1-based roll)
+  | { kind: 'anointment'; itemType: string; roll: number; rolls?: number[] } // enhance.json anointmentOutcomes (ESR 3.3 item type pool + roll value)
   | { kind: 'anointment'; pool: string; roll: number } // ESR 3.2 per-slot pool: kept when loaded, shown as outdated
   | { kind: 'forge'; forge: 'skill' | 'all' | 'stat' | 'rune' | 'aura'; key: string } // crafting.json forgings
   | { kind: 'dstone'; material: string; switchItem?: string; uses: number } // crafting.json stacking (D-stoning)
@@ -410,6 +410,19 @@ type CraftAnnotation =
 - **Ids, never text.** Every field is an id into a game-data bundle (`crafting.json`, `enhance.json`); the detail page renders the title and bonus lines from the viewer's current bundles (`utils/crafts.ts`, `renderCraft`), so a rebalanced forging shows its current values and no stored text can be spoofed or go out of date. The free-text notes stay as they are, for explanations ("D-Stone until very fast attack speed"); both are shown.
 - **Slot ids.** Corruption stores the enhance.json slot id of the builds slot family: weapon → `weapon`, shield → `shield`, armor → `body`, helmet → `helm`, gloves / boots / belt / amulet / ring → the same id (ring 1/2 and the weapon swap share their family). `crafts.test.ts` checks every family against the committed `enhance.json`.
 - **Anointment pools (ESR 3.3).** enhance.json has one anointment pool per item type (63, keyed by type code, class types first). The picker takes the pool from the item's base (`itemBase`: a runeword's chosen base, a unique / mythical / set item's `snapshot.baseItem` by name in bases.json; `useCraftData` loads bases.json too): the first pool its type or type2 is or descends from, headed "Anointment · <type>". Without a known base (freetext, gemword, a runeword without a base, or a base no pool matches) the picker offers every pool of the slot's equipment group (`anointmentPoolsFor`: 33 weapon types, 4 helmet and 4 shield types, 9 ring and 9 amulet types, one each for body armor, gloves, boots and belts): "Anointment: pick the item type" lists them, picking one shows that pool's outcomes (a group with a single pool shows its outcomes directly), so there is always something to pick. New picks store `itemType`. An anointment the slot's item cannot roll (`anointmentFits`: a saved ESR 3.2 one with `pool` = a slot id, or a 3.3 one whose `itemType` is not among the item's pools because the slot's item changed, e.g. an axe anointment left on a Short Sword) renders "Anointment outdated, pick again" (owner decision for 3.2, no migration: the 3.3 `helm` and `ring` pools share the old ids but not the old rolls), does not hide the Anointment group, and a new pick replaces it. Changing the item keeps the crafts, like corruption. The user-data scan (`scripts/lib/userData/resolve.ts`) reports such crafts as outdated.
+- **Rolls (optional, Item Planner).** A corruption or ESR 3.3 anointment can carry `rolls`, the last key: what the
+  outcome's random parts rolled, one entry per mod of the outcome (enhance.json `mods`; a corruption's `variants` entry
+  for the item's quality when it has one), so the planner can add the outcome into the item's numbers. A ranged mod
+  ("+(150 to 200)% Enhanced Damage") takes its entry, clamped to its range like an affix roll; a mod with a `chance`
+  ("+(2 to 3) to All Skills (25% chance)") counts only when its entry is not 0, at that value when it has a range; any
+  other entry is ignored. Absent, or shorter than the mods: a ranged mod at the data's max (its best roll), a chance mod
+  not rolled. Example, corruption roll 1 of a weapon rolled 175 and a helm corruption whose 25% All Skills bonus rolled
+  3: `{ "kind": "corruption", "slot": "weapon", "roll": 1, "rolls": [175] }`, `{ "kind": "corruption", "slot": "helm",
+"roll": 19, "rolls": [3] }` (`[0]` or no `rolls`: it did not roll). `asCraftAnnotation` accepts 1 to 8 whole numbers
+  of at most 1 000 000 in magnitude (charges values reach 65 535) and rejects the annotation otherwise; an ESR 3.2
+  anointment (`pool`) drops it. Only the planner's enhancements editor writes it; the build editor's `CraftsEditor`
+  ignores it and keeps it (its edits spread the annotation; a new pick replaces the outcome, rolls included).
+  Annotations without it round-trip byte for byte (`buildData.test.ts`).
 - **Stale ids.** An id that no longer exists in the bundles (or a forging / D-stoning without a row for the slot family) renders as a muted title built from the ids, e.g. "Corruption (roll 7)", "Forging (rune r19)", with "Not in the current game data"; when the bundles fail to load the block says "game data unavailable". Nothing throws.
 - **Limits** (`asBuildData`): each slot value must be an array; malformed entries are dropped (strings non-empty and at most 100 characters, `roll` / `uses` positive integers, `uses` at most 99, `forge` one of the five kinds; only the known fields are kept), at most 8 entries per slot, an empty list is dropped, and the build itself never fails. The form also keeps at most one forging, one corruption and one anointment per slot and one D-stoning / meld entry per (material, switch item), whose `uses` grows instead; the validator does not enforce those.
 - **Uses.** D-stoning can be repeated; the game caps the stat, which we do not model, so the detail page shows the first-step lines, the level requirement times `uses`, and the per-use steps ("per use: 5, 4, 3, 2, 1") without summing a total.

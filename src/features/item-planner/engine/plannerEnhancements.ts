@@ -7,7 +7,9 @@
 import type { CraftAnnotation, CraftAnnotationKind } from '@/features/builds/buildData';
 import { craftPickerGroups, type CraftLookups, type CraftPickerGroup } from '@/features/builds/utils/crafts';
 import type { PickerSlot } from '@/features/builds/utils/slotFit';
-import type { BaseItem } from '@/features/game-data/engine/schema';
+import type { BaseItem, EnhanceMod } from '@/features/game-data/engine/schema';
+import { defaultOutcomeRolls } from './plannerEnhancementStats';
+import { clampRoll } from './plannerStats';
 
 /** The blocks' order */
 export const ENHANCEMENT_KINDS: readonly CraftAnnotationKind[] = ['corruption', 'anointment', 'forge', 'dstone', 'meld'];
@@ -92,5 +94,57 @@ export function enhancementBlocks(
     const entries = entriesByKind.get(kind) ?? [];
     if (picker.length === 0 && entries.length === 0) return [];
     return [{ kind, label: ENHANCEMENT_LABELS[kind], entries, picker }];
+  });
+}
+
+type OutcomeMod = Pick<EnhanceMod, 'min' | 'max' | 'stats' | 'chance'>;
+
+/**
+ * The crafts with the roll entries of the corruption / anointment at `index` changed by `update` (all entries written,
+ * aligned with `mods`: a missing one at its default, `defaultOutcomeRolls`). Other entries and kinds are unchanged; an
+ * ESR 3.2 anointment has no rolls.
+ */
+function withOutcomeRolls(
+  crafts: readonly CraftAnnotation[],
+  index: number,
+  mods: readonly OutcomeMod[],
+  update: (rolls: number[]) => void
+): readonly CraftAnnotation[] {
+  return crafts.map((craft, position) => {
+    if (position !== index || craft.kind === 'forge' || craft.kind === 'dstone' || craft.kind === 'meld' || 'pool' in craft) return craft;
+    const defaults = defaultOutcomeRolls(mods);
+    const rolls = mods.map((_, m) => craft.rolls?.at(m) ?? defaults.at(m) ?? 0);
+    update(rolls);
+    return { ...craft, rolls };
+  });
+}
+
+/** Sets the roll of a ranged outcome mod (clamped to its range, like an affix roll) */
+export function setOutcomeRoll(
+  crafts: readonly CraftAnnotation[],
+  index: number,
+  mods: readonly OutcomeMod[],
+  modIndex: number,
+  value: number
+): readonly CraftAnnotation[] {
+  const mod = mods.at(modIndex);
+  if (mod === undefined) return crafts;
+  return withOutcomeRolls(crafts, index, mods, (rolls) => {
+    rolls[modIndex] = clampRoll(mod, value);
+  });
+}
+
+/** Marks a chance outcome mod as rolled (at its best roll) or not (0) */
+export function setOutcomeChance(
+  crafts: readonly CraftAnnotation[],
+  index: number,
+  mods: readonly OutcomeMod[],
+  modIndex: number,
+  rolled: boolean
+): readonly CraftAnnotation[] {
+  const mod = mods.at(modIndex);
+  if (mod?.chance === undefined) return crafts;
+  return withOutcomeRolls(crafts, index, mods, (rolls) => {
+    rolls[modIndex] = rolled ? mod.max : 0;
   });
 }

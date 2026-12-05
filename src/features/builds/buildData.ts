@@ -186,12 +186,17 @@ export type WeaponSwapSlot = 'weapon2' | 'shield2';
  * - anointment: enhance.json `anointmentOutcomes` (`itemType` = the pool, an item type code since ESR 3.3; `roll` = the
  *   row's value). The ESR 3.2 shape `{ pool: <slot id>, roll }` (one pool per slot) is kept when loaded so the detail
  *   page can show it as outdated; new picks never write it.
+ * - `rolls` (corruption and ESR 3.3 anointment, optional, the last key): what the outcome's random parts rolled, one
+ *   entry per mod of the outcome (`mods`, or the item quality's variant), the Item Planner's affix roll rule: a ranged
+ *   mod takes its entry (clamped to its range); a mod with a `chance` counts only when its entry is not 0 (a ranged one
+ *   at that value); other entries are ignored. Absent (or shorter than the mods): a ranged mod at its best roll, a
+ *   chance mod not rolled. Written only by the Item Planner; the build editor ignores it and keeps it.
  * - forge: crafting.json `forgings` (`forge` = the kind, `key` = the option key, e.g. rune / r19)
  * - dstone / meld: crafting.json `stacking` (`material` / `switchItem` item codes); `uses` = times applied
  */
 export type CraftAnnotation =
-  | { readonly kind: 'corruption'; readonly slot: string; readonly roll: number }
-  | { readonly kind: 'anointment'; readonly itemType: string; readonly roll: number }
+  | { readonly kind: 'corruption'; readonly slot: string; readonly roll: number; readonly rolls?: readonly number[] }
+  | { readonly kind: 'anointment'; readonly itemType: string; readonly roll: number; readonly rolls?: readonly number[] }
   /** ESR 3.2 anointment (per-slot pool): no longer resolves, shown as outdated */
   | { readonly kind: 'anointment'; readonly pool: string; readonly roll: number }
   | { readonly kind: 'forge'; readonly forge: ForgingKind; readonly key: string }
@@ -206,6 +211,10 @@ export const CRAFTS_MAX_PER_SLOT = 8;
 export const CRAFT_USES_MAX = 99;
 /** Longest id string (slot, pool, key, material, switch item) accepted. */
 export const CRAFT_ID_MAX_LENGTH = 100;
+/** Most entries of a corruption / anointment `rolls` list (ESR 3.3.04 outcomes have at most 3 mods). */
+export const CRAFT_ROLLS_MAX = 8;
+/** Largest roll magnitude accepted (charges are stored as `charges << 8 | charges`, up to 65 535). */
+export const CRAFT_ROLL_MAX_ABS = 1_000_000;
 
 const FORGING_KINDS: readonly ForgingKind[] = ['skill', 'all', 'stat', 'rune', 'aura'];
 
@@ -460,16 +469,35 @@ const isCraftId = (value: unknown): value is string => typeof value === 'string'
 const isPositiveInt = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0;
 const isUses = (value: unknown): value is number => isPositiveInt(value) && value <= CRAFT_USES_MAX;
 const isForgingKind = (value: unknown): value is ForgingKind => FORGING_KINDS.some((kind) => kind === value);
+const isRoll = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && Math.abs(value) <= CRAFT_ROLL_MAX_ABS;
+
+/**
+ * A corruption / anointment `rolls` list: `{ rolls }` when it is well formed (1..CRAFT_ROLLS_MAX whole numbers), `{}`
+ * when absent; undefined when malformed (the annotation is then rejected, like any other malformed field).
+ */
+function rollsField(value: unknown): { rolls?: readonly number[] } | undefined {
+  if (value === undefined) return {};
+  if (!Array.isArray(value) || value.length === 0 || value.length > CRAFT_ROLLS_MAX) return undefined;
+  const rolls = value as readonly unknown[];
+  return rolls.every(isRoll) ? { rolls: [...rolls] } : undefined;
+}
 
 /** A stored crafting annotation rebuilt with only its known fields, or undefined when malformed. */
 export function asCraftAnnotation(value: unknown): CraftAnnotation | undefined {
   if (!isRecord(value)) return undefined;
   switch (value.kind) {
-    case 'corruption':
-      return isCraftId(value.slot) && isPositiveInt(value.roll) ? { kind: 'corruption', slot: value.slot, roll: value.roll } : undefined;
+    case 'corruption': {
+      const rolls = rollsField(value.rolls);
+      if (!isCraftId(value.slot) || !isPositiveInt(value.roll) || rolls === undefined) return undefined;
+      return { kind: 'corruption', slot: value.slot, roll: value.roll, ...rolls };
+    }
     case 'anointment':
       if (!isPositiveInt(value.roll)) return undefined;
-      if (isCraftId(value.itemType)) return { kind: 'anointment', itemType: value.itemType, roll: value.roll };
+      if (isCraftId(value.itemType)) {
+        const rolls = rollsField(value.rolls);
+        return rolls === undefined ? undefined : { kind: 'anointment', itemType: value.itemType, roll: value.roll, ...rolls };
+      }
       return isCraftId(value.pool) ? { kind: 'anointment', pool: value.pool, roll: value.roll } : undefined;
     case 'forge':
       return isForgingKind(value.forge) && isCraftId(value.key) ? { kind: 'forge', forge: value.forge, key: value.key } : undefined;

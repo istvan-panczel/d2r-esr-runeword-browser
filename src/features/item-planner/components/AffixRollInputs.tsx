@@ -24,54 +24,69 @@ interface AffixRollInputsProps {
 export function AffixRollInputs({ mods, rolls, itemText, idPrefix, onRoll }: AffixRollInputsProps) {
   return (
     <ul className="space-y-1.5">
-      {mods.map((mod, index) => {
-        const roll = rolls[index] ?? mod.max;
-        const lines = modRollLines(mod, roll, itemText);
-        const range = modRange(mod);
-        const key = `${String(index)}:${mod.prop}`;
-        if (range === null) {
-          if (lines.length === 0) return null;
-          return (
-            <li key={key} className={STAT_LINE_CLASS}>
-              {lines.join(', ')}
-            </li>
-          );
-        }
-        const id = `${idPrefix}-roll-${String(index)}`;
-        return (
-          <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <label htmlFor={id} className={`min-w-0 flex-1 basis-48 ${STAT_LINE_CLASS}`}>
-              {lines.join(', ')}
-            </label>
-            <span className="flex items-center gap-2">
-              <RollInput
-                id={id}
-                value={roll}
-                range={range}
-                onCommit={(value) => {
-                  onRoll(index, value);
-                }}
-              />
-              <Slider
-                className="w-28"
-                min={range[0]}
-                max={range[1]}
-                step={1}
-                value={[roll]}
-                onValueChange={(values) => {
-                  const value = values.at(0);
-                  if (value !== undefined) onRoll(index, value);
-                }}
-                thumbProps={{ 'aria-label': `Roll of ${lines.join(', ')}` }}
-              />
-              <span className="w-20 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                {range[0]} to {range[1]}
-              </span>
-            </span>
-          </li>
-        );
-      })}
+      {mods.map((mod, index) => (
+        <RollRow
+          key={`${String(index)}:${mod.prop}`}
+          mod={mod}
+          roll={rolls[index] ?? mod.max}
+          itemText={itemText}
+          id={`${idPrefix}-roll-${String(index)}`}
+          onRoll={(value) => {
+            onRoll(index, value);
+          }}
+        />
+      ))}
     </ul>
+  );
+}
+
+interface RollRowProps {
+  /** An affix, runeword or enhancement outcome mod */
+  readonly mod: Pick<AffixMod, 'min' | 'max' | 'stats' | 'text'>;
+  readonly roll: number;
+  readonly itemText: ItemTextBundle;
+  /** The input's id (unique on the page) */
+  readonly id: string;
+  readonly onRoll: (value: number) => void;
+  /** Added to the line ("(25% chance)") */
+  readonly suffix?: string;
+  /** The roll cannot be changed now (a chance bonus that did not roll) */
+  readonly disabled?: boolean;
+}
+
+/** One mod at its roll (an `li`): a rollable mod with a number input and a slider limited to its range, else its line */
+export function RollRow({ mod, roll, itemText, id, onRoll, suffix, disabled = false }: RollRowProps) {
+  const text = [modRollLines(mod, roll, itemText).join(', '), ...(suffix === undefined ? [] : [suffix])].join(' ');
+  const range = modRange(mod);
+  if (range === null) {
+    if (text === '') return null;
+    return <li className={STAT_LINE_CLASS}>{text}</li>;
+  }
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <label htmlFor={id} className={`min-w-0 flex-1 basis-48 ${STAT_LINE_CLASS}`}>
+        {text}
+      </label>
+      <span className="flex items-center gap-2">
+        <RollInput id={id} value={roll} range={range} disabled={disabled} onCommit={onRoll} />
+        <Slider
+          className="w-28"
+          min={range[0]}
+          max={range[1]}
+          step={1}
+          value={[roll]}
+          disabled={disabled}
+          onValueChange={(values) => {
+            const value = values.at(0);
+            if (value !== undefined) onRoll(value);
+          }}
+          thumbProps={{ 'aria-label': `Roll of ${text}` }}
+        />
+        <span className="w-20 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {range[0]} to {range[1]}
+        </span>
+      </span>
+    </li>
   );
 }
 
@@ -79,11 +94,12 @@ interface RollInputProps {
   readonly id: string;
   readonly value: number;
   readonly range: readonly [number, number];
+  readonly disabled?: boolean;
   readonly onCommit: (value: number) => void;
 }
 
 /** A whole-number input that commits every value inside the range and shows the stored roll again on blur. */
-function RollInput({ id, value, range, onCommit }: RollInputProps) {
+function RollInput({ id, value, range, disabled = false, onCommit }: RollInputProps) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <Input
@@ -93,6 +109,7 @@ function RollInput({ id, value, range, onCommit }: RollInputProps) {
       min={range[0]}
       max={range[1]}
       value={draft ?? String(value)}
+      disabled={disabled}
       onChange={(event) => {
         setDraft(event.target.value);
         const parsed = Number(event.target.value);

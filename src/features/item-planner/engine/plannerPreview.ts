@@ -3,12 +3,6 @@ import type { Affix } from '@/features/game-data/engine/schema';
 import type { PlannedItem } from '../model/plannedItem';
 import { resolvePlannedAffix } from './plannerStats';
 
-/** The base lines with "(before enhancements)" after the required level when the item has enhancements. */
-export function baseLinesWithEnhancements(lines: readonly string[], hasEnhancements: boolean): string[] {
-  if (!hasEnhancements) return [...lines];
-  return lines.map((line) => (line.startsWith('Required Level:') ? `${line} (before enhancements)` : line));
-}
-
 /** The picked affixes that no longer resolve, with their index in `item.affixes` (for a remove button). */
 export function outdatedAffixes(item: Pick<PlannedItem, 'affixes'>, affixes: readonly Affix[]): { index: number; name: string }[] {
   return item.affixes.flatMap((planned, index) =>

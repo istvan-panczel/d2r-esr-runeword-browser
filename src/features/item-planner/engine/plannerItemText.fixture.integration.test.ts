@@ -14,7 +14,9 @@
  *
  * 3. The magic runewords (Archaeologist: Power Overwhelming; "Grand Leon" on SpinToWin.d2s): rebuilt with `rw` (the
  *    runeword's rolls read off its saved runeword stats, its runes as the socket fillers) and compared with the stash
- *    engine's text of the real item: the runeword's lines, the item's own stat lines, the base lines.
+ *    engine's text of the real item: the runeword's lines, the item's own stat lines, the base lines. An item whose own
+ *    stats show enhancements ("hand of Justice": Dragon Stone ×6) is rebuilt with them (`ENHANCED`) and compared the
+ *    same way plus its added-up lines, without the stats no known enhancement explains.
  *
  * Known differences are pinned by name below; a new kind of difference fails the test.
  */
@@ -26,6 +28,8 @@ import type {
   AffixesBundle,
   BaseItem,
   BasesBundle,
+  CraftingBundle,
+  EnhanceBundle,
   ItemTextBundle,
   MaterialsBundle,
   StashBundle,
@@ -37,7 +41,11 @@ import { createCharacterData } from '@/features/character/parser/characterData';
 import { parseCharacter } from '@/features/character/parser/parseCharacter';
 import { stashCatalog, withNames } from '@/features/stash/engine/catalog';
 import { buildItemTypeIndex } from '@/features/stash/engine/itemTypes';
-import { createItemTextContext, renderItemText } from '@/features/stash/engine/items/itemText';
+import type { CraftAnnotation } from '@/features/builds/buildData';
+import { craftLookups } from '@/features/builds/utils/crafts';
+import { totalStats } from '@/features/stash/engine/items/baseLines';
+import { createItemTextContext, renderItemText, statLines } from '@/features/stash/engine/items/itemText';
+import { createTextData } from '@/features/stash/engine/items/textData';
 import { itemDisplayName } from '@/features/stash/engine/items/itemNames';
 import { foldSecondary } from '@/features/stash/engine/items/textData';
 import { readStash } from '@/features/stash/engine/readStash';
@@ -47,7 +55,7 @@ import { plannedFromSave } from '@/features/character/engine/plannedFromSave';
 import type { PlannedItem } from '../model/plannedItem';
 import { isPlannerBase, itemProblems } from './plannerLegality';
 import { runewordRowFor } from './plannerRuneword';
-import { renderPlannedItem, type PlannerTextData } from './plannerItemText';
+import { plannedToStashItem, renderPlannedItem, type PlannerTextData } from './plannerItemText';
 
 const ROOT = resolve(__dirname, '../../../..');
 const STASH = resolve(ROOT, 'test-fixtures/stash');
@@ -82,6 +90,19 @@ const KNOWN_STAT_CLASSES: readonly string[] = ['charges-used'];
  */
 const KNOWN_LINE_CLASSES: readonly string[] = ['quantity'];
 
+/**
+ * Real magic runewords whose own stats show enhancements, by `<code> <runeword name>`: the enhancements that give
+ * exactly those saved stats, and the stat ids no known enhancement gives (left out of the comparison).
+ * - "hand of Justice" (Hellfire Sword, SpinToWin.d2s): `item_levelreq` 12, `item_fasterattackrate` 30 and its cap stat
+ *   `item_fasterattackrate_cap` (584) 30 are Dragon Stone ×6 on a weapon (crafting.json rows: +5 attack speed, +2
+ *   required level and +5 cap per use). `item_maxdamage_percent_perlevel` (219) 20 (+2.5% per level) is in no corruption,
+ *   anointment, forging, D-stoning or meld of the data (the Vessel of Souls tier 3 recipe gives +1.25% per use, max 2,
+ *   but on the Vessel only): unexplained.
+ */
+const ENHANCED: Readonly<Record<string, { crafts: CraftAnnotation[]; unexplained: number[] }>> = {
+  '0fb hand of Justice': { crafts: [{ kind: 'dstone', material: 'ppp', uses: 6 }], unexplained: [219] },
+};
+
 describe.skipIf(saves.length === 0)('planned items against the real saves', () => {
   const stashBundle = json<StashBundle>('stash.json');
   const types = json<TypesBundle>('types.json').types;
@@ -100,6 +121,15 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
   const characterData = createCharacterData(stashBundle);
   const stashNames = json<StashNamesBundle>('stashnames.json');
   const runewords = json<TxtRunewordsBundle>('runewords.json').runewords;
+  /** With the enhancement data and the storage limits (part 3's enhanced items) */
+  const fullData: PlannerTextData = {
+    ...data,
+    runewords,
+    craftLookups: craftLookups(json<CraftingBundle>('crafting.json'), json<EnhanceBundle>('enhance.json'), data.bases),
+    typeByCode: new Map(types.map((type) => [type.code, type])),
+    statSave: stashBundle.stats,
+  };
+  const textData = createTextData(itemText);
 
   /** Every listed item of every save, with the save's name (socketed items are their parent's children) */
   const items: { file: string; item: StashItem }[] = saves.flatMap((file) => {
@@ -376,9 +406,35 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
       };
       compare('runeword lines', view.runeword?.lines ?? [], text.runeword);
       compare('problems', itemProblems(planned, base, data.affixes, types, runewords), []);
-      // KNOWN: own stats no affix gives (an enhancement such as a corruption: listed apart by the planner) change the
-      // stat lines and the required level; such items are compared by their runeword lines only
       const extra = [...real.keys()].filter((statKey) => !predicted.has(statKey));
+      const enhanced = ENHANCED[`${item.code} ${runeword.name}`];
+      if (enhanced !== undefined) {
+        // rebuilt with its enhancements; the stats no known enhancement gives are left out of the real item's lines
+        const withCrafts: PlannedItem = { ...planned, crafts: enhanced.crafts };
+        const enhancedView = renderPlannedItem(withCrafts, fullData);
+        const unexplained = new Set(
+          statLines(
+            item.stats.filter((stat) => enhanced.unexplained.includes(stat.id)),
+            textData
+          )
+        );
+        const explainedOnly = (lines: readonly string[]) => lines.filter((line) => !unexplained.has(line));
+        compare(
+          'stat lines with its enhancements',
+          renderItemText(plannedToStashItem(withCrafts, fullData), ctx).stats,
+          explainedOnly(text.stats)
+        );
+        compare('added-up lines', enhancedView.addedUp.lines, explainedOnly(statLines(totalStats(item, textData), textData)));
+        compare('base lines with its enhancements', enhancedView.base, realBase);
+        compare('enhancement notes', [...enhancedView.addedUp.notAdded, ...enhancedView.storage, ...enhancedView.notes], []);
+        known.push(
+          `${label}: rebuilt with ${enhancedView.addedUp.sources.join(' · ')}; ${String(unexplained.size)} line(s) of unexplained stats ` +
+            `(${enhanced.unexplained.join(' ')}) not compared: ${[...unexplained].join(' / ')}`
+        );
+        continue;
+      }
+      // KNOWN: own stats no affix gives and no ENHANCED entry explains change the stat lines and the required level;
+      // such items are compared by their runeword lines only
       if (extra.length > 0) {
         known.push(`${label}: own stats beyond its affixes (${extra.join(' ')}), stat and base lines not compared`);
         continue;
@@ -391,6 +447,8 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
     );
     expect(rebuilt.length).toBeGreaterThan(0);
     expect(mismatches).toEqual([]);
+    // the enhanced item was found and compared (not silently skipped)
+    expect(known.filter((line) => line.includes('rebuilt with')).length).toBe(Object.keys(ENHANCED).length);
   });
 
   /**
