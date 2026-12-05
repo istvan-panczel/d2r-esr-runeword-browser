@@ -102,7 +102,8 @@ export function SaveImportPanel({ report, draft, disabled, onGoToSlot, onClearSl
   return (
     <section aria-label="Imported from a save file" className="space-y-2 rounded-xl border bg-card p-3 shadow-sm">
       <p className="font-medium">
-        Imported from {report.fileName}: {report.matched} matched, {rows.length} to review.
+        Imported from {report.fileName}: {report.matched} matched
+        {report.planned > 0 && ` (${String(report.planned)} of them magic or rare items with their affixes)`}, {rows.length} to review.
       </p>
       {age?.status === 'saved-before-release' && (
         <Banner>
@@ -150,8 +151,8 @@ export function SaveImportPanel({ report, draft, disabled, onGoToSlot, onClearSl
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Not imported: mercenary type, exact rolls and the inventory. The file itself is never uploaded; nothing is saved until you save the
-        build.
+        Not imported: mercenary type, the inventory and exact rolls (only items imported as planned items keep theirs). The file itself is
+        never uploaded; nothing is saved until you save the build.
       </p>
     </section>
   );

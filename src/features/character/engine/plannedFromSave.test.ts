@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest';
+import type { Affix } from '@/features/game-data/engine/schema';
+import { isPlannedItem } from '@/features/item-planner/model/plannedItem';
+import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
+import { affix, base } from '@/features/item-planner/engine/plannerRules.mock';
+import { mod, P_DEF, TEXT_DATA } from '@/features/item-planner/engine/plannerText.mock';
+import { makeItem } from '@/features/stash/testing/stashMocks.mock';
+import type { StashItem, StashStat } from '@/features/stash/parser/types';
+import { plannedFromSave } from './plannedFromSave';
+
+/** A second enhanced damage roll (suffix row 5, save id 6): shares stats 17 / 18 with Sharp */
+const S_ED: Affix = affix('s', 5, 'of Cutting', {
+  group: 30,
+  mods: [
+    mod('dmg%', 10, 20, [
+      [17, 0, 10, 20],
+      [18, 0, 10, 20],
+    ]),
+  ],
+});
+/** A fixed strength bonus (suffix row 6, save id 7) next to the ranged one of "of Might" */
+const S_FIXED_STR: Affix = affix('s', 6, 'of the Ox', { group: 31, mods: [mod('str', 3, 3, [[0, 0, 3, 3]])] });
+const CHARM = base('cm1', { name: 'Small Charm', kind: 'misc', type: 'scha', ancestors: ['scha', 'misc'], dmg1: null });
+
+const DATA: PlannerTextData = {
+  ...TEXT_DATA,
+  bases: [...TEXT_DATA.bases, CHARM],
+  affixes: [...TEXT_DATA.affixes, S_ED, S_FIXED_STR],
+  itemText: {
+    ...TEXT_DATA.itemText,
+    rareNames: [null, 'Havoc', 'Finger'],
+    autoAffixes: [null, 'Auto', 'Gone', null],
+  },
+};
+
+const ed = (value: number): StashStat[] => [
+  { id: 17, param: 0, value },
+  { id: 18, param: 0, value },
+];
+
+/** A magic Blade with Sharp (prefix save id 1) at `value`% enhanced damage */
+function sharpBlade(fields: Partial<StashItem> = {}): StashItem {
+  return makeItem('bld', { quality: 'magic', level: 30, prefixIds: [1], suffixIds: [0], stats: ed(50), ...fields });
+}
+
+describe('plannedFromSave', () => {
+  it('rebuilds a magic item: base, quality, item level, affix and its roll', () => {
+    const result = plannedFromSave(sharpBlade(), DATA);
+    expect(result).toEqual({
+      item: { v: 1, base: 'bld', q: 'magic', ilvl: 30, affixes: [expect.objectContaining({ k: 'p', id: 0, name: 'Sharp', rolls: [50] })] },
+      estimated: false,
+      notes: [],
+    });
+    expect(isPlannedItem(result?.item)).toBe(true);
+  });
+
+  it('keeps a rare its in-game name', () => {
+    const rare = sharpBlade({ quality: 'rare', prefixIds: [1, 0, 0], suffixIds: [0, 0, 0], rareNameIds: [1, 2] });
+    expect(plannedFromSave(rare, DATA)?.item).toMatchObject({ q: 'rare', name: 'Havoc Finger' });
+  });
+
+  it.each(['crafted', 'tempered', 'unique', 'set', 'normal'] as const)('leaves a %s item alone', (quality) => {
+    expect(plannedFromSave(sharpBlade({ quality }), DATA)).toBeNull();
+  });
+
+  it('leaves out bases the planner does not cover, unless asked for any base', () => {
+    const charm = makeItem('cm1', { quality: 'magic', level: 30, prefixIds: [1], suffixIds: [0], stats: ed(50) });
+    expect(plannedFromSave(charm, DATA)).toBeNull();
+    expect(plannedFromSave(charm, DATA, { anyBase: true })?.item.base).toBe('cm1');
+    expect(plannedFromSave(makeItem('xyz', { quality: 'magic', prefixIds: [1], suffixIds: [0] }), DATA)).toBeNull();
+  });
+
+  it('refuses an item with an affix that is not in the data', () => {
+    expect(plannedFromSave(sharpBlade({ prefixIds: [99] }), DATA)).toBeNull();
+    // a named automod (automagic.txt has a name for save id 2) that affixes.json does not have
+    expect(plannedFromSave(sharpBlade({ autoAffixId: 2 }), DATA)).toBeNull();
+  });
+
+  it('skips a nameless technical automod and keeps a known one', () => {
+    expect(plannedFromSave(sharpBlade({ autoAffixId: 3 }), DATA)?.item.affixes).toHaveLength(1);
+    const withAuto = plannedFromSave(sharpBlade({ autoAffixId: 1, stats: [...ed(50), { id: 7, param: 0, value: 15 }] }), DATA);
+    expect(withAuto?.item.affixes.map((entry) => [entry.k, entry.rolls])).toEqual([
+      ['p', [50]],
+      ['a', [15]],
+    ]);
+  });
+
+  it('clamps a value the affix cannot roll, with a note', () => {
+    const result = plannedFromSave(sharpBlade({ prefixIds: [0], suffixIds: [2], stats: [{ id: 0, param: 0, value: 15 }] }), DATA);
+    expect(result?.item.affixes[0].rolls).toEqual([10]);
+    expect(result?.estimated).toBe(false);
+    expect(result?.notes).toEqual(['of Might: the item has 15, which the affix cannot roll; set to 10']);
+  });
+
+  it('notes a rolled bonus the item does not have', () => {
+    const result = plannedFromSave(sharpBlade({ stats: [] }), DATA);
+    expect(result?.item.affixes[0].rolls).toEqual([60]);
+    expect(result?.notes).toEqual(['Sharp: a rolled bonus is missing on the item; set to its highest roll']);
+  });
+
+  it('subtracts a fixed entry before reading the roll (exact)', () => {
+    const rare = sharpBlade({ quality: 'rare', prefixIds: [0, 0, 0], suffixIds: [2, 7, 0], stats: [{ id: 0, param: 0, value: 11 }] });
+    const result = plannedFromSave(rare, DATA);
+    expect(result?.item.affixes.map((entry) => entry.rolls)).toEqual([[8], [3]]);
+    expect(result?.estimated).toBe(false);
+    expect(result?.notes).toEqual([]);
+  });
+
+  it('splits a stat two rolls share in affix order, as an estimate', () => {
+    const rare = sharpBlade({ quality: 'rare', prefixIds: [1, 0, 0], suffixIds: [6, 0, 0], stats: ed(70) });
+    const result = plannedFromSave(rare, DATA);
+    // Sharp takes as much as it can (60) while of Cutting keeps its minimum (10)
+    expect(result?.item.affixes.map((entry) => entry.rolls)).toEqual([[60], [10]]);
+    expect(result?.estimated).toBe(true);
+    expect(result?.notes).toEqual([]);
+  });
+
+  it('reads a range written high to low', () => {
+    const result = plannedFromSave(sharpBlade({ prefixIds: [0], suffixIds: [1], stats: [{ id: 120, param: 0, value: -30 }] }), DATA);
+    expect(result?.item.affixes[0].rolls).toEqual([-30]);
+    expect(result?.notes).toEqual([]);
+  });
+
+  it('leaves out stats the affixes do not write, with one note naming them', () => {
+    const result = plannedFromSave(
+      sharpBlade({
+        stats: [{ id: 0, param: 0, value: 5 }, ...ed(50), { id: 7, param: 0, value: 20 }],
+      }),
+      DATA
+    );
+    expect(result?.item.affixes).toHaveLength(1);
+    expect(result?.notes).toEqual([
+      'This item has other bonuses that were not imported (+5 to Strength, +20 to Life); add them as enhancements on the slot',
+    ]);
+    // a stat without a tooltip line is no bonus to mention
+    expect(plannedFromSave(sharpBlade({ stats: [...ed(50), { id: 56, param: 0, value: 50 }] }), DATA)?.notes).toEqual([]);
+  });
+
+  it('sets the extra-affix flag for a second prefix or suffix on a magic item', () => {
+    const result = plannedFromSave(
+      sharpBlade({
+        prefixIds: [0],
+        suffixIds: [2, 1],
+        stats: [
+          { id: 0, param: 0, value: 7 },
+          { id: 120, param: 0, value: -40 },
+        ],
+      }),
+      DATA
+    );
+    expect(result?.item.extra).toBe(true);
+    expect(result?.notes).toEqual([]);
+    expect(plannedFromSave(sharpBlade(), DATA)?.item.extra).toBeUndefined();
+  });
+
+  describe('defence, ethereal and sockets', () => {
+    const plate = (fields: Partial<StashItem>) =>
+      makeItem('plt', { quality: 'magic', level: 50, prefixIds: [0], suffixIds: [0], stats: [], ...fields });
+
+    it('finds the base defence of the saved one, ethereal included', () => {
+      expect(plannedFromSave(plate({ defense: 105 }), DATA)?.item).toMatchObject({ def: 105 });
+      const ethereal = plannedFromSave(plate({ defense: 165, ethereal: true }), DATA)?.item;
+      expect(ethereal).toMatchObject({ def: 110, eth: true });
+    });
+
+    it('stores no base defence with Enhanced Defense (the planner uses the maximum + 1)', () => {
+      const result = plannedFromSave(
+        plate({
+          defense: 121,
+          prefixIds: [2],
+          stats: [
+            { id: 16, param: 0, value: 25 },
+            { id: 31, param: 0, value: 5 },
+          ],
+        }),
+        DATA
+      );
+      expect(result?.item.def).toBeUndefined();
+      expect(result?.notes).toEqual([]);
+    });
+
+    it('notes a defence no base defence gives', () => {
+      const result = plannedFromSave(plate({ defense: 200 }), DATA);
+      expect(result?.item.def).toBeUndefined();
+      expect(result?.notes).toEqual(['The defence of 200 does not come from a base defence the planner can pick']);
+    });
+
+    it('keeps the sockets and the known fillers; a jewel leaves its socket empty', () => {
+      const jewel = makeItem('jew', { quality: 'magic', x: 1 });
+      const result = plannedFromSave(sharpBlade({ sockets: 2, socketed: [makeItem('r01', { compact: true }), jewel] }), DATA);
+      expect(result?.item).toMatchObject({ sockets: 2, socketed: ['r01'] });
+      expect(result?.notes).toEqual(['Socket 2: only gems, runes and other socket fillers can be planned, so it is left empty']);
+    });
+  });
+
+  it("returns the planner's problems among the notes instead of refusing", () => {
+    // Sturdy only spawns on armour
+    const result = plannedFromSave(
+      sharpBlade({
+        prefixIds: [2],
+        stats: [
+          { id: 16, param: 0, value: 25 },
+          { id: 31, param: 0, value: 5 },
+        ],
+      }),
+      DATA
+    );
+    expect(result?.item.affixes[0]).toMatchObject({ name: P_DEF.name, rolls: [25, 5] });
+    expect(result?.notes.some((note) => note.includes('"Sturdy"'))).toBe(true);
+  });
+});
