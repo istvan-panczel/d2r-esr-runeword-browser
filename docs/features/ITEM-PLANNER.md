@@ -195,6 +195,7 @@ interface ItemCrafterProps {
   onChange: (item: PlannedItem | null) => void;
   data: PlannerData; // usePlannerData()
   slot?: PickerSlot; // limits the bases to this gear slot's group (baseSlot)
+  hideEnhancements?: boolean; // leaves out the Enhancements section (the build editor's dialog)
 }
 ```
 
@@ -205,16 +206,29 @@ socket filler or base code the data does not know (also a crafted one such as `c
 is noted ("No stats are known for the socket filler …", "This item's base … is not in the current game data"): the
 stash text engine looks codes up as own properties only.
 
-## In builds (read side only for now)
+## In builds
 
 A build slot can hold a planned item (`{ "type": "planned", "name", "item" }`), and a runeword can be made in a planned
 magic item (`RunewordItemRef.magicBase`, the Archaeologist perk Power Overwhelming). The build stores the whole item, so
 every viewer sees it without local data; the build's slot crafts are its enhancements (the item's own `crafts` are
 stripped). Shapes, validation, refresh and diff: builds-feature-docs/FEATURE-BUILD-SHARING.md ("Planned item",
-"`magicBase`"). So far only the read side exists: the build page and the editor draw such items (the builds'
-`PlannedItemBuildCard` and `MagicModifiersBlock` reuse `PlannedItemTooltip`, the preview without the enhancements block
-and the editing buttons); placing an item from the slot picker, the magic runeword base editor and the save import come
-next. `affixSignature` / `resolvePlannedAffix` live in `engine/affixResolve.ts` (no path aliases) so the user-data scan
+"`magicBase`"). The build page and the editor draw such items (the builds' `PlannedItemBuildCard` and
+`MagicModifiersBlock` reuse `PlannedItemTooltip`, the preview without the enhancements block and the editing buttons).
+
+The build editor's slot picker (every slot: player, weapon swap, mercenary, alternatives; Full and Compact view) has
+three ways in (FEATURE-BUILD-SHARING.md, "Planned items in the picker"):
+
+- **Craft an item**: `PlannedItemDialog` (builds) hosts `ItemCrafter` with `slot` and `hideEnhancements`, beside
+  `PlannedItemPreview` (stacked with `PlannedItemSummary` on narrow screens). It loads `usePlannerData()` when it opens,
+  edits a local draft and writes to the build only on "Add to build" / "Save changes"; leaving with changes asks first.
+  "Save to my items" adds the draft to this library (the same `item-planner/library` as the page).
+- **My items**: the library entries that fit the slot (`baseSlotGroups` of the base), searched by label and name.
+- **A pasted code or link** in the picker's search (`decodePlannedItem`; the error text from `codeErrorText`).
+
+A saved or pasted item is loaded like on the page (`plannerActions.load`: stored affix ids made current) and its own
+enhancements become the slot's crafts. A planned item in a slot gets "Edit item", which opens the dialog with it.
+Not yet: the magic runeword base editor and the save import.
+`affixSignature` / `resolvePlannedAffix` live in `engine/affixResolve.ts` (no path aliases) so the user-data scan
 (`npm run esr:user-data`) reports planned items in PROD builds whose base or affixes no longer resolve.
 
 ## Files
