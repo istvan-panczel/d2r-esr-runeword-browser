@@ -19,6 +19,8 @@ interface ConfirmDeleteDialogProps {
   readonly confirmLabel?: string;
   /** Default "Cancel". */
   readonly cancelLabel?: string;
+  /** Where focus goes when the dialog closes (Radix `onCloseAutoFocus`): for a prompt opened without a trigger */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }
 
 /** Asks before deleting something (a library entry by default). */
@@ -31,6 +33,7 @@ export function ConfirmDeleteDialog({
   description,
   confirmLabel = 'Delete',
   cancelLabel = 'Cancel',
+  onCloseAutoFocus,
 }: ConfirmDeleteDialogProps) {
   return (
     <Dialog
@@ -39,7 +42,7 @@ export function ConfirmDeleteDialog({
         if (!next) onCancel();
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>

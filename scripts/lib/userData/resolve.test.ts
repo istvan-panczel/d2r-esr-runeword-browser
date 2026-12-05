@@ -400,6 +400,58 @@ describe('checkBuild with planned items', () => {
     ]);
   });
 
+  describe("a planned item's own runeword (item.rw)", () => {
+    // runewords.json rows: only the fields the resolution reads (key, name, the rows' ingredient codes)
+    const ICE = { key: 'Runeword651', name: 'Ice', rows: [{ codes: ['r19', 'r21', 'r09'] }] };
+    const RAIN_A = { key: 'Runeword700', name: 'Rain', rows: [{ codes: ['r04', 'r05'] }] };
+    const RAIN_B = { key: 'Runeword701', name: 'Rain', rows: [{ codes: ['r04', 'r05'] }] };
+    const withRunewords = (runewords: object[]) =>
+      buildCurrentData({ ...BUNDLES, affixes: { affixes: [AFFIX] }, runewords: { runewords } } as unknown as GameDataBundles, HTM);
+    const magicIce = (rw: object, socketed = ['r19', 'r21', 'r09']) =>
+      planned({ affixes: [affix()], sockets: socketed.length, socketed, rw: { rolls: [], ...rw } });
+
+    it('resolves by key and name, and by name and runes when the key moved', () => {
+      const data = withRunewords([ICE]);
+      const byKey = checkBuild('Paladin', { items: { ring1: magicIce({ key: 'Runeword651', name: 'Ice' }) } }, data);
+      expect(byKey.problems).toEqual([]);
+      // the class; base, affix and runeword
+      expect(byKey.checked).toBe(4);
+      expect(checkBuild('Paladin', { items: { ring1: magicIce({ key: 'Runeword999', name: 'Ice' }) } }, data).problems).toEqual([]);
+    });
+
+    it('reports a runeword that no longer resolves, like an outdated affix', () => {
+      const build = {
+        items: {
+          // the key is now another runeword's and no runeword is called Frost
+          ring1: magicIce({ key: 'Runeword651', name: 'Frost' }),
+          // two runewords are called Rain with these runes: ambiguous after the key moved
+          ring2: magicIce({ key: 'Runeword999', name: 'Rain' }, ['r04', 'r05']),
+        },
+        // the key still names Ice: resolves whatever the runes
+        itemAlternatives: { ring1: [{ ref: magicIce({ key: 'Runeword651', name: 'Ice' }, ['r01']) }] },
+      };
+      expect(checkBuild('Paladin', build, withRunewords([ICE, RAIN_A, RAIN_B])).problems).toEqual([
+        {
+          kind: 'planned runeword',
+          ref: 'items.ring1 planned "Shimmering Ring" runeword Runeword651 "Frost"',
+          reason: 'no runewords.json runeword with this key and name, or with this name and runes',
+        },
+        {
+          kind: 'planned runeword',
+          ref: 'items.ring2 planned "Shimmering Ring" runeword Runeword999 "Rain"',
+          reason: 'no runewords.json runeword with this key and name, or with this name and runes',
+        },
+      ]);
+    });
+
+    it('counts the runeword as unchecked without runewords.json, and skips a malformed one', () => {
+      const result = checkBuild('Paladin', { items: { ring1: magicIce({ key: 'Runeword651', name: 'Ice' }) } }, WITH_AFFIXES);
+      expect(result).toEqual({ checked: 3, unchecked: 1, problems: [] });
+      const malformed = checkBuild('Paladin', { items: { ring1: magicIce({ key: 651, name: 'Ice' }) } }, withRunewords([ICE]));
+      expect(malformed).toEqual({ checked: 3, unchecked: 0, problems: [] });
+    });
+  });
+
   it('counts the affixes as unchecked without affixes.json', () => {
     const result = checkBuild('Paladin', { items: { ring1: planned({ affixes: [affix(), affix({ k: 's' })] }) } }, DATA);
     // the class and the base checked, the two affixes not

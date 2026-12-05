@@ -1,15 +1,26 @@
 import { supportsSocketed, type ItemRef, type RunewordBaseChoice, type RunewordItemRef, type SocketableItemRef } from '../buildData';
 
+/** A runeword's `magicBase` moved back to the last key (where builds store it) after another key was set. */
+function magicBaseLast<T extends SocketableItemRef>(item: T): T {
+  if (item.type !== 'runeword' || item.magicBase === undefined) return item;
+  const { magicBase, ...rest } = item;
+  return { ...rest, magicBase } as T;
+}
+
 /** The ref with `socketed` set to the fillers, or removed when there are none (no empty arrays are stored). */
 export function withSocketed<T extends SocketableItemRef>(item: T, socketed: readonly string[]): T {
   const { socketed: _previous, ...rest } = item;
-  return (socketed.length > 0 ? { ...rest, socketed } : rest) as T;
+  return magicBaseLast((socketed.length > 0 ? { ...rest, socketed } : rest) as T);
 }
 
-/** The runeword ref with `base` set, or removed when undefined. */
+/**
+ * The runeword ref with `base` set, or removed when undefined. A `magicBase` (planned on a base) stays only while the
+ * base code is the same; otherwise it is removed too (the validator would drop it: `asMagicBase`).
+ */
 export function withBase(item: RunewordItemRef, base: RunewordBaseChoice | undefined): RunewordItemRef {
-  const { base: _previous, ...rest } = item;
-  return base === undefined ? rest : { ...rest, base };
+  const { base: _previous, magicBase, ...rest } = item;
+  if (base === undefined) return rest;
+  return magicBase !== undefined && magicBase.base === base.code ? { ...rest, base, magicBase } : { ...rest, base };
 }
 
 /** The ref's socket fillers ([] for refs that cannot carry them). */

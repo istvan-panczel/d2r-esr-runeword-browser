@@ -12,7 +12,16 @@ import type { PlannedItem } from '@/features/item-planner/model/plannedItem';
 import { KIND_NAME_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { CraftAnnotation, ItemRef } from '../buildData';
 import { useEquipmentPickerData, useEquipmentPickerDataQuery, type EquipmentPickerData } from '../hooks/useEquipmentPickerData';
-import { freetextRef, gemwordToRef, itemRefName, mythicalToRef, runewordToRef, setItemToRef, uniqueToRef } from '../utils/buildSnapshot';
+import {
+  freetextRef,
+  gemwordToRef,
+  itemRefName,
+  mythicalToRef,
+  plannedRef,
+  runewordToRef,
+  setItemToRef,
+  uniqueToRef,
+} from '../utils/buildSnapshot';
 import { loadPlannerTextData } from '../utils/plannedItems';
 import {
   libraryMatches,
@@ -155,8 +164,8 @@ function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPicker
         <PlannedItemDialog
           slot={slot}
           initial={dialog.initial}
-          onConfirm={(ref) => {
-            onChange(ref);
+          onConfirm={(item, name) => {
+            onChange(plannedRef(item, name));
           }}
           onClose={() => {
             setDialog(null);

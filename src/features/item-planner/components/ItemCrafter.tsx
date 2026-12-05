@@ -14,7 +14,7 @@ import { ItemIcon } from '@/features/game-data/components/ItemIcon';
 import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import { socketCapAt } from '@/features/game-data/engine/sockets';
 import { formatAffixLevel } from '@/features/game-data/utils/filterAffixes';
-import { PLANNED_ILVL_MAX, PLANNED_ILVL_MIN, PLANNED_NAME_MAX_LENGTH, type PlannedItem } from '../model/plannedItem';
+import { PLANNED_ILVL_MAX, PLANNED_ILVL_MIN, PLANNED_NAME_MAX_LENGTH, type PlannedItem, type PlannedQuality } from '../model/plannedItem';
 import { affixPickerSource, affixTitle, kindSlots, type SlotRow } from '../engine/plannerAffixList';
 import {
   affixBlockText,
@@ -50,6 +50,14 @@ export interface ItemCrafterProps {
    * edited on the slot). The item's own `crafts` are then neither shown nor changed here.
    */
   readonly hideEnhancements?: boolean;
+  /**
+   * Fixes parts of the item (the build editor's magic runeword base: the base is the runeword's, the quality magic):
+   * `base` shows the base without the picker and Clear; `quality` offers only that quality.
+   */
+  readonly lock?: { readonly base?: boolean; readonly quality?: PlannedQuality };
+  /** Leaves out the Sockets and Runeword sections (a magic runeword base: the runeword sets the sockets) */
+  readonly hideSockets?: boolean;
+  readonly hideRuneword?: boolean;
 }
 
 const PERK_LABELS: Readonly<Record<ExtraAffixPerk, string>> = {
@@ -61,7 +69,8 @@ const PERK_LABELS: Readonly<Record<ExtraAffixPerk, string>> = {
  * The item editor, controlled: every edit goes through the planner reducer (`reducePlanner`) and reaches the parent as
  * the next item through `onChange`. Self-contained (no store, no route) so a dialog can host it too.
  */
-export function ItemCrafter({ value, onChange, data, slot, hideEnhancements = false }: ItemCrafterProps) {
+export function ItemCrafter(props: ItemCrafterProps) {
+  const { value, onChange, data, slot, hideEnhancements = false, lock, hideSockets = false, hideRuneword = false } = props;
   const dispatch = (action: PlannerAction) => {
     const next = reducePlanner(value, action, data);
     if (next === value) return;
@@ -119,12 +128,39 @@ export function ItemCrafter({ value, onChange, data, slot, hideEnhancements = fa
     </Section>
   );
 
-  if (value === null || base === undefined) return <div className="space-y-4">{basePicker}</div>;
+  const baseSection = lock?.base === true && value !== null ? <LockedBase code={value.base} base={base} /> : basePicker;
+  if (value === null || base === undefined) return <div className="space-y-4">{baseSection}</div>;
   return (
     <div className="space-y-4">
-      {basePicker}
-      <CrafterBody item={value} base={base} data={data} dispatch={dispatch} hideEnhancements={hideEnhancements} />
+      {baseSection}
+      <CrafterBody
+        item={value}
+        base={base}
+        data={data}
+        dispatch={dispatch}
+        hideEnhancements={hideEnhancements}
+        lockQuality={lock?.quality}
+        hideSockets={hideSockets}
+        hideRuneword={hideRuneword}
+      />
     </div>
+  );
+}
+
+/** The base without the picker (`lock.base`): its icon and name */
+function LockedBase({ code, base }: { readonly code: string; readonly base: BaseItem | undefined }) {
+  return (
+    <Section title="Base">
+      <div className="flex items-center gap-3">
+        {base !== undefined && <ItemIcon item={{ kind: 'base', code: base.code }} size={48} />}
+        <span className="text-sm font-medium">{base?.name ?? code}</span>
+      </div>
+      {base === undefined && (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          This item&apos;s base &ldquo;{code}&rdquo; is not in the current game data.
+        </p>
+      )}
+    </Section>
   );
 }
 
@@ -134,17 +170,20 @@ interface CrafterBodyProps {
   readonly data: PlannerData;
   readonly dispatch: (action: PlannerAction) => void;
   readonly hideEnhancements: boolean;
+  readonly lockQuality: PlannedQuality | undefined;
+  readonly hideSockets: boolean;
+  readonly hideRuneword: boolean;
 }
 
 type PickerTarget = { readonly kind: Affix['kind']; readonly replaceIndex?: number } | null;
 
-function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBodyProps) {
+function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality, hideSockets, hideRuneword }: CrafterBodyProps) {
   const [picker, setPicker] = useState<PickerTarget>(null);
   // The affix row to focus once the picker has closed after a pick (the button that opened it may be gone)
   const focusRow = useRef<number | null>(null);
   const statuses = affixStatuses(item, base, data.affixes, data.types);
   const view = renderPlannedItem(item, data);
-  const qualities = baseQualities(base, data.types);
+  const qualities = baseQualities(base, data.types).filter((quality) => lockQuality === undefined || quality === lockQuality);
   const thresholds = baseThresholds(base, data.types);
   const perk = extraAffixPerk(base);
   const prefixes = kindSlots(item, base, statuses.picked, 'p');
@@ -210,7 +249,9 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBo
           Affix level <span className="font-semibold">{statuses.alvl}</span> at ilvl {item.ilvl} on {base.name} (qlvl {base.qlvl}
           {base.magicLvl > 0 && `, magic lvl +${String(base.magicLvl)}`})
         </p>
-        {qualities.length === 1 && qualities[0] === 'magic' && <p className="text-xs text-muted-foreground">This base cannot be rare.</p>}
+        {lockQuality === undefined && qualities.length === 1 && qualities[0] === 'magic' && (
+          <p className="text-xs text-muted-foreground">This base cannot be rare.</p>
+        )}
         {view.ethereal && item.eth !== true && <p className="text-xs text-muted-foreground">An affix makes the item ethereal.</p>}
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           {base.def !== null && (
@@ -296,7 +337,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBo
         </Section>
       )}
 
-      <Section title="Sockets">
+      <Section title="Sockets" hidden={hideSockets}>
         <SocketEditor
           sockets={view.sockets}
           cap={socketCapAt(base, item.ilvl, thresholds)}
@@ -316,7 +357,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBo
         />
       </Section>
 
-      {item.q === 'magic' && (
+      {item.q === 'magic' && !hideRuneword && (
         <Section title="Runeword (optional)">
           <RunewordEditor
             item={item}
@@ -405,7 +446,8 @@ function socketLock(view: PlannedItemView, item: PlannedItem): SocketLock | null
   return { name: runeword.name, codes: runeword.codes, runeNames: new Map(runes.map((code, i) => [code, runeword.runeNames[i] ?? code])) };
 }
 
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+function Section({ title, hidden = false, children }: { readonly title: string; readonly hidden?: boolean; readonly children: ReactNode }) {
+  if (hidden) return null;
   return (
     <section className="space-y-3 rounded-xl border bg-card p-3 shadow-sm sm:p-4">
       <h2 className="text-sm font-semibold">{title}</h2>

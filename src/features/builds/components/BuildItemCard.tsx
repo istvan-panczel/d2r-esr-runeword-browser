@@ -60,7 +60,7 @@ interface BuildItemCardProps {
  * from the viewer's current local data. Falls back to the saved snapshot text for
  * freetext items, items missing from the current ESR data, or while data loads.
  * A planned item draws the Item Planner's tooltip (PlannedItemBuildCard); a runeword made in a planned magic item gets
- * its "Magic modifiers" block under the runeword card.
+ * its "Magic modifiers" block under the runeword card and its base line.
  */
 export function BuildItemCard({ item, slot, setPieces, showChoices = true }: BuildItemCardProps) {
   const magicBase = item.type === 'runeword' ? item.magicBase : undefined;
@@ -69,8 +69,9 @@ export function BuildItemCard({ item, slot, setPieces, showChoices = true }: Bui
   return (
     <div className="flex h-full flex-col gap-1.5">
       <ItemCard item={item} slot={slot} setPieces={setPieces} />
-      {magicBase !== undefined && <MagicModifiersBlock magicBase={magicBase} />}
+      {/* The base line first: the magic block's "base numbers above" then covers the card and the base */}
       {choices && <ItemChoicesDisplay item={item} slot={slot} />}
+      {magicBase !== undefined && <MagicModifiersBlock magicBase={magicBase} />}
     </div>
   );
 }

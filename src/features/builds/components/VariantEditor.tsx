@@ -134,8 +134,8 @@ export function VariantEditor({
               <GearViewSwitch />
             </div>
             <p className="text-sm text-muted-foreground">
-              Select a slot, then search uniques, mythicals, runewords, and gemwords — or type a custom name. Each slot can list alternative
-              items.
+              Select a slot, then search uniques, mythicals, set items, runewords and gemwords, type a custom name, craft a magic or rare
+              item, or paste an item code from the Item Planner. Each slot can list alternative items.
             </p>
             <CompactGearEditor
               draft={draft}
@@ -155,7 +155,8 @@ export function VariantEditor({
                 <GearViewSwitch />
               </div>
               <p className="text-sm text-muted-foreground">
-                Search uniques, mythicals, runewords, and gemwords — or type a custom name. Each slot can list alternative items.
+                Search uniques, mythicals, set items, runewords and gemwords, type a custom name, craft a magic or rare item, or paste an
+                item code from the Item Planner. Each slot can list alternative items.
               </p>
               <EquipmentGrid {...gridProps('player', draft.player, draft.player.items)} />
             </section>
