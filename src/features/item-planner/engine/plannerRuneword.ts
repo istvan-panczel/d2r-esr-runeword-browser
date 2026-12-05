@@ -18,38 +18,16 @@ import type { AffixMod, BaseItem, TxtRuneword, TxtRunewordRow } from '@/features
 import type { StashStat } from '@/features/stash/parser/types';
 import type { PlannedItem, PlannedRuneword } from '../model/plannedItem';
 import { clampRoll, modRange, modStats } from './plannerStats';
+import { isJewelCode, resolvePlannedRuneword, rowRunes, sameRunes } from './runewordResolve';
 
-const JEWEL_CODES: ReadonlySet<string> = new Set(['jew', 'mjw']);
 /** Rune codes: r01…r99 (runes.txt ingredient codes of the rune item type) */
 const RUNE_CODE = /^r\d{2}$/;
 
-export const isJewelCode = (code: string) => JEWEL_CODES.has(code);
-
-/** The rune codes of a row in recipe order (its jewel codes left out) */
-export function rowRunes(row: { readonly codes: readonly string[] }): string[] {
-  return row.codes.filter((code) => !isJewelCode(code));
-}
+export { isJewelCode, resolvePlannedRuneword, rowRunes } from './runewordResolve';
 
 /** A row with an ingredient that is no rune and no jewel (a gem, skull or crystal): the perk excludes it. */
 export function isGemRow(row: Pick<TxtRunewordRow, 'codes'>): boolean {
   return row.codes.some((code) => !isJewelCode(code) && !RUNE_CODE.test(code));
-}
-
-const sameRunes = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((code, i) => code === b[i]);
-
-/**
- * The runeword a stored one is: the same key with the same name; otherwise (ESR moved the key) the only runeword with
- * that name that has a row with these runes; otherwise undefined (outdated).
- */
-export function resolvePlannedRuneword(
-  rw: Pick<PlannedRuneword, 'key' | 'name'>,
-  runes: readonly string[],
-  runewords: readonly TxtRuneword[]
-): TxtRuneword | undefined {
-  const byKey = runewords.find((runeword) => runeword.key === rw.key);
-  if (byKey !== undefined && byKey.name === rw.name) return byKey;
-  const byName = runewords.filter((runeword) => runeword.name === rw.name && runeword.rows.some((row) => sameRunes(rowRunes(row), runes)));
-  return byName.length === 1 ? byName[0] : undefined;
 }
 
 /** The row of `runeword` that applies: the first (file order) without gems that fits the base with these sockets and runes. */

@@ -9,7 +9,9 @@
  *   [name, variant], set items by name, the runeword base by bases.json code, skillPoints by skills.json id, crafts by
  *   `slot:roll` / `kind:key` / `kind:material:switchItem` (src/features/builds/utils/crafts.ts), class, ascendancy,
  *   the specialization by specializations.json tree slug and perk stat names, a planned item (`planned` ref, a runeword's
- *   `magicBase`) by its bases.json code and its affixes through the Item Planner's resolvePlannedAffix (affixes.json);
+ *   `magicBase`) by its bases.json code and its affixes through the Item Planner's resolvePlannedAffix (affixes.json),
+ *   a planned item's own runeword (`item.rw`, a runeword made in a magic item) through resolvePlannedRuneword
+ *   (runewords.json);
  *   in every build variant (the top level is variant 1, `variants[i]` the others, one level deep) and for the
  *   alternative items of each slot (`itemAlternatives` / `weaponSwapAlternatives` / `mercenaryAlternatives`: ref + crafts);
  * - loot filters: the filter file, through the loot filter validator (item codes and types, stat names and ids, area
@@ -20,6 +22,7 @@ import { parseLootFilter } from '../../../src/features/loot-filter/engine/parse.
 import type { LootFilter, StatCheck } from '../../../src/features/loot-filter/engine/types.ts';
 import { validateLootFilter } from '../../../src/features/loot-filter/engine/validate.ts';
 import { resolvePlannedAffix, type StoredAffixKey } from '../../../src/features/item-planner/engine/affixResolve.ts';
+import { resolvePlannedRuneword, rowRunes } from '../../../src/features/item-planner/engine/runewordResolve.ts';
 import { forgeKey, recipeKey, rollKey, stackingKey, type CurrentData, type HtmLookups, type HtmRecipe } from './currentData.ts';
 
 /** One reference that no longer resolves */
@@ -188,8 +191,9 @@ function plannedAffix(value: unknown): StoredAffixKey | undefined {
 
 /**
  * A planned item (a `planned` ref's `item`, a runeword's `magicBase`): its base by bases.json code, each affix through
- * resolvePlannedAffix (same kind and id with the same name and signature, else the only row with them); affixes are
- * unchecked without affixes.json.
+ * resolvePlannedAffix (same kind and id with the same name and signature, else the only row with them), its own
+ * runeword (`rw`) through resolvePlannedRuneword (the same key with the same name, else the only runeword with that
+ * name and the item's runes); affixes are unchecked without affixes.json, the runeword without runewords.json.
  */
 function checkPlannedItem(collector: Collector, label: string, value: unknown, data: CurrentData): void {
   if (!isRecord(value)) return;
@@ -208,6 +212,23 @@ function checkPlannedItem(collector: Collector, label: string, value: unknown, d
           : null;
     collector.add('planned affix', affixLabel, reason);
   }
+  checkPlannedRuneword(collector, label, value, data);
+}
+
+/** A planned item's runeword (`rw`: key + name), resolved with the item's socket fillers as its runes. */
+function checkPlannedRuneword(collector: Collector, label: string, item: UnknownRecord, data: CurrentData): void {
+  if (!isRecord(item.rw)) return;
+  const key = asString(item.rw.key);
+  const name = asString(item.rw.name);
+  if (key === undefined || name === undefined) return;
+  const runes = rowRunes({ codes: asStrings(item.socketed) });
+  const reason =
+    data.runewords === null
+      ? undefined
+      : resolvePlannedRuneword({ key, name }, runes, data.runewords) === undefined
+        ? 'no runewords.json runeword with this key and name, or with this name and runes'
+        : null;
+  collector.add('planned runeword', `${label} runeword ${key} "${name}"`, reason);
 }
 
 function checkItemRef(collector: Collector, ref: string, value: unknown, data: CurrentData): void {

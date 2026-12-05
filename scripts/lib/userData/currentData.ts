@@ -13,6 +13,8 @@ import type {
   SetsBundle,
   SkillsBundle,
   SpecializationsBundle,
+  TxtRuneword,
+  TxtRunewordsBundle,
   TypesBundle,
 } from '../../../src/features/game-data/engine/schema.ts';
 import { buildLootFilterReference } from '../../../src/features/loot-filter/engine/reference.ts';
@@ -49,6 +51,8 @@ export interface GameDataBundles {
   readonly itemTextSkills: readonly { readonly id: number }[];
   /** affixes.json: the planned items' affixes (absent: they are counted as unchecked) */
   readonly affixes?: Pick<AffixesBundle, 'affixes'>;
+  /** runewords.json: the runewords of planned magic items (`item.rw`; absent: they are counted as unchecked) */
+  readonly runewords?: Pick<TxtRunewordsBundle, 'runewords'>;
 }
 
 export interface HtmLookups {
@@ -75,6 +79,8 @@ export interface CurrentData {
   readonly baseCodes: ReadonlySet<string>;
   /** affixes.json `affixes` (planned items' affixes), null when not read */
   readonly affixes: readonly Affix[] | null;
+  /** runewords.json `runewords` (a planned item's runeword, `item.rw`), null when not read */
+  readonly runewords: readonly TxtRuneword[] | null;
   /** Craft annotation keys, built like the builds' craftLookups (src/features/builds/utils/crafts.ts) */
   readonly forgings: ReadonlySet<string>;
   readonly stacking: ReadonlySet<string>;
@@ -125,6 +131,7 @@ export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null)
     classes: new Set(bundles.skills.classes.map((cls) => cls.name)),
     baseCodes: new Set(bundles.bases.bases.map((base) => base.code)),
     affixes: bundles.affixes?.affixes ?? null,
+    runewords: bundles.runewords?.runewords ?? null,
     forgings: new Set(bundles.crafting.forgings.map((option) => forgeKey(option.kind, option.key))),
     stacking: new Set(bundles.crafting.stacking.map((option) => stackingKey(option.kind, option.material.code, option.switchItem?.code))),
     corruption: new Set(bundles.enhance.corruptionOutcomes.map((outcome) => rollKey(outcome.slot, outcome.roll))),
