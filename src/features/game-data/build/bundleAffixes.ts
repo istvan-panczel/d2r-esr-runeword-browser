@@ -33,6 +33,20 @@ export interface AffixStatTables {
   skills: SkillLookup;
 }
 
+/**
+ * Min / max damage stats a save stores without a param (no Save Param Bits in itemstatcost.txt) although their
+ * properties (`dmg-cold`, `dmg-pois`, `dmg-bleed`) give them the damage length as the param: `AffixMod.stats` gets
+ * param 0 for them, what a save stores. itemtext.json's socketables and the character sheet keep the reader's output.
+ */
+const PARAMLESS_DAMAGE_STATS: readonly string[] = [
+  'coldmindam',
+  'coldmaxdam',
+  'poisonmindam',
+  'poisonmaxdam',
+  'bleedmindam',
+  'bleedmaxdam',
+];
+
 /** automagic.txt uses "null" as the name of nameless automods; automods never show a name in game. */
 const PLACEHOLDER_NAME = 'null';
 
@@ -41,7 +55,8 @@ const PLACEHOLDER_NAME = 'null';
  * `id` = 0-based row index within its file (stable across regenerations as long as ESR only appends rows;
  * unique together with `kind`). Names resolve through strings, falling back to the raw `Name`. Rows that render no
  * text are left out (ESR's nameless `randomize` suffix, an empty dummy prefix). Each mod carries its saved stats with
- * their roll ranges (`AffixMod.stats`, via itemTextBases.ts `savedStatRanges`) or its text when it is no saved stat.
+ * their roll ranges (`AffixMod.stats`, via itemTextBases.ts `savedStatRanges`, param 0 for the damage stats a save stores
+ * without a param: see PARAMLESS_DAMAGE_STATS) or its text when it is no saved stat.
  */
 export function buildAffixesBundle(
   rows: readonly AffixRow[],
@@ -56,6 +71,8 @@ export function buildAffixesBundle(
   const savedStats = savedStatRanges(statIds, { properties: statTables.properties, strings, skills: statTables.skills }, (warning) =>
     warnings.add(`affixes: ${warning}`)
   );
+  const paramless = new Set(PARAMLESS_DAMAGE_STATS.flatMap((name) => statIds.get(name) ?? []));
+  for (const name of PARAMLESS_DAMAGE_STATS) if (!statIds.has(name)) warnings.add(`affixes: unknown paramless damage stat "${name}"`);
   const typeCodes = new Set(typesBundle.types.map((type) => type.code));
   const nextId = { p: 0, s: 0, a: 0 };
   const affixes: Affix[] = [];
@@ -94,7 +111,13 @@ export function buildAffixesBundle(
     const layers = statResolver.layersOf(mods);
     const modsWithStats = mods.map((mod): AffixMod => {
       const read = savedStats(mod.prop, mod.param ?? '', mod.min, mod.max, label);
-      for (const [, , min, max] of read.stats) {
+      const stats = read.stats.map(([statId, param, min, max]): (typeof read.stats)[number] => [
+        statId,
+        paramless.has(statId) ? 0 : param,
+        min,
+        max,
+      ]);
+      for (const [, , min, max] of stats) {
         if (min < max && (min !== mod.min || max !== mod.max)) {
           warnings.add(
             `affixes: ${label}: "${mod.prop}" saves a ${String(min)}-${String(max)} range, the mod rolls ${String(mod.min)}-${String(mod.max)}`
@@ -103,7 +126,7 @@ export function buildAffixesBundle(
       }
       return {
         ...mod,
-        ...(read.stats.length === 0 ? {} : { stats: read.stats }),
+        ...(stats.length === 0 ? {} : { stats }),
         ...(read.text.length === 0 ? {} : { text: read.text.join(', ') }),
       };
     });
