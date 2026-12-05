@@ -17,8 +17,14 @@
  * "Indestructible" stat line is shown), inferior / superior quality, the class-specific required level of class
  * affixes, the random class skills of a class base's staffmods, per-level bonuses in damage / defence, a quiver's
  * quantity, enhancements (listed apart by the UI).
+ *
+ * A runeword in a magic item (Power Overwhelming): its row's saved stats at their rolls are the item's
+ * `runewordStats` (the stash engine adds them into damage / defence and the required-level stat like a real runeword
+ * item's; its runes are the socket fillers, so their bonuses and level requirements count as on any socketed item) and
+ * the view's `runeword` group. The item's name stays its magic name: how the game titles a magic runeword is not known.
+ * Enhanced Defense from the runeword does not set the base defence (only the item's own, as above).
  */
-import type { Affix, AffixMod, BaseItem, ItemTextBundle, MaterialItem } from '@/features/game-data/engine/schema';
+import type { Affix, AffixMod, BaseItem, ItemTextBundle, MaterialItem, TxtRuneword } from '@/features/game-data/engine/schema';
 import { baseText, requiredLevel, socketStats } from '@/features/stash/engine/items/baseLines';
 import { statLines } from '@/features/stash/engine/items/itemText';
 import { magicItemName } from '@/features/stash/engine/items/itemNames';
@@ -27,6 +33,7 @@ import type { StashItem } from '@/features/stash/parser/types';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { affixSocketCount, baseThresholds, type PlannerType } from './plannerLegality';
+import { rowRunes, runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { modStats, plannedStats, resolvePlannedAffix } from './plannerStats';
 
 /** itemstatcost `item_armor_percent` (Enhanced Defense) */
@@ -44,6 +51,30 @@ export interface PlannerTextData {
   readonly itemText: ItemTextBundle;
   /** materials.json `items`: the socket fillers' names (the code when missing) */
   readonly materials: readonly Pick<MaterialItem, 'code' | 'name'>[];
+  /** runewords.json `runewords`: a magic runeword's stats; without it (not loaded) the runeword shows no lines */
+  readonly runewords?: readonly TxtRuneword[];
+}
+
+/** The runeword of a magic item (Power Overwhelming) as the preview and the crafter show it */
+export interface PlannedRunewordView {
+  readonly key: string;
+  readonly name: string;
+  /**
+   * `ok`: its stats count; `outdated`: not in the game data; `unfit`: no row of it fits the item's base, sockets and
+   * runes; `unknown`: the runeword data is not loaded. Only `ok` adds lines and stats.
+   */
+  readonly status: 'ok' | 'outdated' | 'unfit' | 'unknown';
+  /** The runeword's stat lines at its rolls (and its text mods), the game's order */
+  readonly lines: readonly string[];
+  /** The row's mods and the rolls aligned with them (the crafter's roll inputs); [] unless `ok` */
+  readonly mods: readonly AffixMod[];
+  readonly rolls: readonly number[];
+  /** The row's jewel sockets (left empty: jewels are not part of the planner yet) */
+  readonly jewels: number;
+  /** The row's runes and jewels in recipe order (jewels as `jew` / `mjw`); [] unless `ok` */
+  readonly codes: readonly string[];
+  /** The rune names of the recipe (runewords.json `ingredients`), aligned with the rune codes; [] unless `ok` */
+  readonly runeNames: readonly string[];
 }
 
 export interface PlannedSocketView {
@@ -77,6 +108,8 @@ export interface PlannedItemView {
    * Amazon Skill"). The `sock` and `ethereal` mods' texts are left out: "Socketed (N)" and "Ethereal" are base lines.
    */
   readonly textMods: readonly string[];
+  /** The runeword made in the magic item; null without one */
+  readonly runeword: PlannedRunewordView | null;
   /** The socket fillers in socket order */
   readonly socketed: readonly PlannedSocketView[];
   /** Names of the picked affixes that no longer resolve: left out of the numbers */
@@ -186,6 +219,7 @@ export function plannedToStashItem(item: PlannedItem, data: PlannerTextData): St
   const baseDef = baseDefense(item, base, stats);
   const sockets = socketCount(item, base, data);
   const fillers = (item.socketed ?? []).slice(0, sockets);
+  const rwState = runewordOf(item, base, data);
 
   return {
     ...blankItem(item.base),
@@ -201,10 +235,60 @@ export function plannedToStashItem(item: PlannedItem, data: PlannerTextData): St
     sockets: sockets > 0 ? sockets : null,
     socketed: fillers.map((code, socket) => ({ ...blankItem(code), compact: true, mode: 6, x: socket })),
     stats,
+    runewordStats: rwState?.status === 'ok' ? runewordStats(rwState.row, rwState.rw.rolls) : [],
   };
 }
 
-function notesOf(item: PlannedItem, base: BaseItem | undefined, affixes: readonly Affix[], stash: StashItem, text: TextData): string[] {
+/** The item's runeword state; null without a runeword or without the runeword data */
+function runewordOf(item: PlannedItem, base: BaseItem | undefined, data: PlannerTextData): RunewordState | null {
+  if (item.rw === undefined || data.runewords === undefined) return null;
+  return runewordState(item, base, data.runewords);
+}
+
+function runewordView(
+  item: PlannedItem,
+  base: BaseItem | undefined,
+  data: PlannerTextData,
+  stash: StashItem,
+  text: TextData
+): PlannedRunewordView | null {
+  const rw = item.rw;
+  if (rw === undefined) return null;
+  const empty = { mods: [], rolls: [], jewels: 0, codes: [], runeNames: [], lines: [] };
+  const state = runewordOf(item, base, data);
+  if (state === null) return { key: rw.key, name: rw.name, status: 'unknown', ...empty };
+  if (state.status !== 'ok')
+    return {
+      key: rw.key,
+      name: state.status === 'unfit' ? state.runeword.name : rw.name,
+      status: state.status === 'none' ? 'unknown' : state.status,
+      ...empty,
+    };
+  const mods = state.row.mods ?? [];
+  const textMods = mods.flatMap((mod) =>
+    mod.stats === undefined && mod.text !== undefined && !BASE_LINE_PROPS.has(mod.prop) ? [mod.text] : []
+  );
+  return {
+    key: state.runeword.key,
+    name: state.runeword.name,
+    status: 'ok',
+    lines: [...statLines(stash.runewordStats, text), ...textMods],
+    mods,
+    rolls: mods.map((mod, i) => state.rw.rolls[i] ?? mod.max),
+    jewels: state.row.jewels,
+    codes: state.row.codes,
+    runeNames: state.row.ingredients,
+  };
+}
+
+function notesOf(
+  item: PlannedItem,
+  base: BaseItem | undefined,
+  affixes: readonly Affix[],
+  stash: StashItem,
+  text: TextData,
+  data: PlannerTextData
+): string[] {
   const notes: string[] = [];
   if (base?.staffMods !== undefined) notes.push(`Random ${CLASS_NAMES[base.staffMods]} skills that this base can add are not included.`);
   for (const affix of affixes) {
@@ -219,6 +303,7 @@ function notesOf(item: PlannedItem, base: BaseItem | undefined, affixes: readonl
   if (base !== undefined && (base.ancestors.includes('bowq') || base.ancestors.includes('xboq')))
     notes.push("The quiver's quantity is not shown.");
   if ((item.crafts?.length ?? 0) > 0) notes.push('Enhancements are not included in these numbers.');
+  if (item.rw !== undefined && data.runewords === undefined) notes.push("The runeword's stats are not loaded here.");
   return notes;
 }
 
@@ -242,7 +327,12 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
   const stash = plannedToStashItem(item, data);
   const baseName = base?.name ?? item.base;
   const defense = baseDefense(item, base, stash.stats);
-  const fillerName = (code: string) => data.materials.find((entry) => entry.code === code)?.name ?? code;
+  const runeword = runewordView(item, base, data, stash, text);
+  // a rune without a materials.json row (Ko, r19, in ESR 3.3.04) is named by the runeword's recipe
+  const recipeNames = new Map(
+    runeword === null ? [] : rowRunes({ codes: runeword.codes }).map((code, i) => [code, runeword.runeNames[i] ?? code])
+  );
+  const fillerName = (code: string) => data.materials.find((entry) => entry.code === code)?.name ?? recipeNames.get(code) ?? code;
 
   return {
     name: displayName(item, stash, baseName, data.itemText),
@@ -258,13 +348,14 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     textMods: affixes.flatMap((affix) =>
       affix.mods.flatMap((mod) => (mod.text === undefined || BASE_LINE_PROPS.has(mod.prop) ? [] : [mod.text]))
     ),
+    runeword,
     socketed: stash.socketed.map((child) => ({
       code: child.code,
       name: fillerName(child.code),
       lines: statLines(socketStats(child, stash, text), text),
     })),
     outdated: item.affixes.filter((planned) => resolvePlannedAffix(planned, data.affixes) === undefined).map((planned) => planned.name),
-    notes: notesOf(item, base, affixes, stash, text),
+    notes: notesOf(item, base, affixes, stash, text, data),
   };
 }
 

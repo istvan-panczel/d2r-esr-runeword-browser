@@ -11,6 +11,7 @@ import {
   asVariantData,
   asVariantList,
   isItemRef,
+  magicBaseForBuild,
   refHasPlannedItem,
   sanitizeItemRef,
   SPECIALIZATION_ID_MAX_LENGTH,
@@ -609,6 +610,15 @@ describe('magic runeword bases (magicBase)', () => {
   it("strips the magic base's crafts", () => {
     const stored = { ...magicRuneword, magicBase: { ...MAGIC_BLADE, crafts: [{ kind: 'meld', material: 'grb', uses: 1 }] } };
     expect(asBuildData({ items: { weapon: stored } }).items?.weapon).toEqual(magicRuneword);
+  });
+
+  it("strips the magic base's own runeword (the ref is the runeword)", () => {
+    const rw = { key: 'Runeword789', name: 'Grand Leon', rolls: [] };
+    const runes = ['r33', 'r15', 'r40', 'r41'];
+    const stored = { ...magicRuneword, magicBase: { ...MAGIC_BLADE, sockets: 4, socketed: runes, rw } };
+    const ref = asBuildData({ items: { weapon: stored } }).items?.weapon;
+    expect(ref).toEqual({ ...magicRuneword, magicBase: { ...MAGIC_BLADE, sockets: 4, socketed: runes } });
+    expect(magicBaseForBuild({ ...MAGIC_BLADE, rw, crafts: [{ kind: 'meld', material: 'grb', uses: 1 }] })).toEqual(MAGIC_BLADE);
   });
 
   it('drops a magic base without a base, of another base, rare, or malformed, but keeps the runeword', () => {

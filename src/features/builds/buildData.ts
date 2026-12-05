@@ -342,6 +342,17 @@ export function plannedItemForBuild(item: PlannedItem): PlannedItem {
   return rest;
 }
 
+/**
+ * A planned magic item as a runeword's `magicBase`: without its crafts and without a runeword of its own (`rw`: the
+ * build's runeword ref is the runeword; the planner's magic runeword shape is for planned items and the library).
+ */
+export function magicBaseForBuild(item: PlannedItem): PlannedItem {
+  const plain = plannedItemForBuild(item);
+  if (plain.rw === undefined) return plain;
+  const { rw: _rw, ...rest } = plain;
+  return rest;
+}
+
 /** A stored planned item (asPlannedItem) without its crafts, or undefined when malformed. */
 function asBuildPlannedItem(value: unknown): PlannedItem | undefined {
   const item = asPlannedItem(value);
@@ -394,12 +405,13 @@ export function asSocketed(value: unknown): readonly string[] | undefined {
 
 /**
  * A stored magic runeword base, or undefined when absent, malformed, not magic, or not the runeword's chosen `base`
- * (`magicBase.base` must be `base.code`). Rebuilt by asPlannedItem, without its crafts.
+ * (`magicBase.base` must be `base.code`). Rebuilt by asPlannedItem, without its crafts and its own runeword
+ * (magicBaseForBuild).
  */
 export function asMagicBase(value: unknown, base: RunewordBaseChoice | undefined): PlannedItem | undefined {
   if (base === undefined) return undefined;
-  const item = asBuildPlannedItem(value);
-  return item !== undefined && item.q === 'magic' && item.base === base.code ? item : undefined;
+  const item = asPlannedItem(value);
+  return item !== undefined && item.q === 'magic' && item.base === base.code ? magicBaseForBuild(item) : undefined;
 }
 
 /**
