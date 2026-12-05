@@ -279,8 +279,8 @@ had been picked, and clears the history state once the form shows (a reload does
 reaches the import panel (`SaveImportReport.sidecarVersion`), which then warns about a different ESR version instead of guessing
 from the date. Hidden without the Supabase backend; signed out, it opens the sign-in dialog. `/builds/new` alone is unchanged.
 
-**Gear** (`components/tabs/GearTab.tsx`, `components/gear/`): a paperdoll (`GearDoll`, the in-game arrangement as CSS grid areas) of
-`ItemTile`s (icon, name in its quality colour, slot); a Set I / Set II switch (the active set marked and shown first). A tile is a
+**Gear** (`components/tabs/GearTab.tsx`, `components/gear/gearTiles.ts`): a paperdoll (the shared `src/components/gear/GearDoll`, the
+in-game arrangement as CSS grid areas, also used by the builds Compact gear view) of `GearTile`s (icon, name in its quality colour, slot); a Set I / Set II switch (the active set marked and shown first). A tile is a
 button: the full All Items tooltip card (`ItemCard`: name links, skill and modifier peeks) shows in a sticky side column on wide
 pages and under the section on narrow ones; the active weapon is selected first. The side column starts at a 1024 px page
 (`@5xl/page`): `minmax(32rem,2fr)` for the gear (the doll's `max-w-md` plus padding) and `minmax(0,3fr)` for the card, so
