@@ -445,7 +445,7 @@ export function plannerBaseCheck(
     return info(
       id,
       title,
-      `No planner base or filler lost; ${s(changed.length)} changed (socket caps cut stored sockets on the next edit, automod pools, numbers).`,
+      `No planner base or filler lost; ${s(changed.length)} changed (stored sockets above a new cap are listed as a problem, automod pools, numbers).`,
       details
     );
   }

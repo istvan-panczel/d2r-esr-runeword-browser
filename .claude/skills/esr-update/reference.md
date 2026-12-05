@@ -1,18 +1,19 @@
 # esr-update reference
 
 Read by the `/esr-update` skill before step 4. Background docs: `docs/features/GAME-DATA.md` (Regenerating),
-`docs/features/GUIDE.md` (Body syntax, Staleness), `docs/features/LOOT-FILTER.md`, `docs/features/STASH.md`.
+`docs/features/GUIDE.md` (Body syntax, Staleness), `docs/features/LOOT-FILTER.md`, `docs/features/STASH.md`,
+`docs/features/ITEM-PLANNER.md`.
 
 ## Tools
 
-| Command                           | What it does                                                                                                                                                                                                                                                                                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run game-data:update`        | Pull the clone (`--tag`, `--no-pull`), keep `test-fixtures/previous/`, generate bundles + icons + guide + sitemap, refresh fixtures (`--no-fixtures`), `game-data --check`, `guide:check`, full test suite, summary. Never commits.                                                                                                                                |
-| `npm run esr:diff`                | What changed in the clone between two revisions: launcher versions, patch notes, changelog, tables (marked "read by the app"), strings, docs (once per page with its locales), launcher configs, `LootFilters/`, everything else; files the app follows get an `app [kind]: …` line. `--from/--to`, `--json`, `--out`.                                             |
-| `npm run esr:review`              | Read-only review of the regenerated working tree against `HEAD` (the previous version), the clone and the live sites; every check below. `--out x.md` (+ `x.json`), `--json`, `--offline`, `--from <rev>`. Exit 0 when it ran (findings included), 2 when it cannot run.                                                                                           |
-| `npm run esr:user-data`           | Read-only GET scan of PROD (publishable key from `.env.production`): public builds (every variant and alternative item, the specialization tree and perks), `favorite_counts`, public loot filters; lists references that no longer resolve in the new data. `--review <review.json>` also lists ids the review's findings mention. Exit 2 without env or network. |
-| `npm run esr:changelog`           | The shareable PDF: every patch-note line against what the files show. `--init --diff <esr:diff json> --out <json>` writes the file to fill in; `--in <json> --diff <esr:diff json> --out <pdf>` validates and renders it (headless Chrome, `CHROME_PATH`; HTML only without Chrome). See "Patch-note check".                                                       |
-| `npm run guide:report` / `:check` | Guide freshness report / the committed guide is current.                                                                                                                                                                                                                                                                                                           |
+| Command                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run game-data:update`        | Pull the clone (`--tag`, `--no-pull`), keep `test-fixtures/previous/`, generate bundles + icons + guide + sitemap, refresh fixtures (`--no-fixtures`), `game-data --check`, `guide:check`, full test suite, summary. Never commits.                                                                                                                                                                                                                                                                     |
+| `npm run esr:diff`                | What changed in the clone between two revisions: launcher versions, patch notes, changelog, tables (marked "read by the app"), strings, docs (once per page with its locales), launcher configs, `LootFilters/`, everything else; files the app follows get an `app [kind]: …` line. `--from/--to`, `--json`, `--out`.                                                                                                                                                                                  |
+| `npm run esr:review`              | Read-only review of the regenerated working tree against `HEAD` (the previous version), the clone and the live sites; every check below. `--out x.md` (+ `x.json`), `--json`, `--offline`, `--from <rev>`. Exit 0 when it ran (findings included), 2 when it cannot run.                                                                                                                                                                                                                                |
+| `npm run esr:user-data`           | Read-only GET scan of PROD (publishable key from `.env.production`): public builds (every variant and alternative item, the specialization tree and perks), `favorite_counts`, public loot filters; lists references that no longer resolve in the new data (planned items: `planned base` by bases.json code, `planned affix` and `planned runeword` through the Item Planner's own resolution). `--review <review.json>` also lists ids the review's findings mention. Exit 2 without env or network. |
+| `npm run esr:changelog`           | The shareable PDF: every patch-note line against what the files show. `--init --diff <esr:diff json> --out <json>` writes the file to fill in; `--in <json> --diff <esr:diff json> --out <pdf>` validates and renders it (headless Chrome, `CHROME_PATH`; HTML only without Chrome). See "Patch-note check".                                                                                                                                                                                            |
+| `npm run guide:report` / `:check` | Guide freshness report / the committed guide is current.                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 The review derives every baseline from `HEAD`, so this file holds no counts to keep in sync. The integrity test
 (`src/features/game-data/bundleIntegrity.test.ts`) and `src/features/game-data/runtimeConstants.test.ts` pin the
@@ -51,6 +52,12 @@ numbers and ids that matter.
 | `net.links`, `net.discord`                           | an official or community URL is not 200 / the invite expired                                                                                                                                                                  | fix official URLs (below); report community tools and the invite                                                                                                                                                |
 | `docs.old-version`                                   | files quoting the old version                                                                                                                                                                                                 | update them (below)                                                                                                                                                                                             |
 | `self.coverage`, `self.commits`                      | data the review does not know / feature commits since the skill changed                                                                                                                                                       | SKILL step 8                                                                                                                                                                                                    |
+| `planner.affixes`                                    | a stored planned affix (kind + id + name + signature) no longer resolves (`outdated`), or its id now holds a same-name sibling row (`swapped`, silent); info: moved ids, other roll ranges, saved stats or rules              | "Item Planner" below: explain each with the affix table diff; report the count with the user-data scan's `planned affix` lines; never rewrite stored items                                                      |
+| `planner.runewords`                                  | a magic runeword recipe (key + name + runes + socket count) no longer resolves or lost its row; info: moved key, other mods (rolls realign by index), item types, gem rows                                                    | "Item Planner": report with the scan's `planned runeword` lines                                                                                                                                                 |
+| `planner.enhancements`                               | a corruption / anointment outcome changed its number of mods (stored `rolls` are read by index); info: other ranges, forging stats or stacking totals (uses to the cap, stats at the cap)                                     | "Item Planner": re-pin `plannerEnhancementStats.test.ts` / `stackingCraft.test.ts` from the cubemain diff                                                                                                       |
+| `planner.storage`                                    | a stat's save range changed (info): the planner holds summed stats at it                                                                                                                                                      | "Item Planner": re-pin `plannerAddedUp.test.ts` and the docs' 500% numbers from the itemstatcost.txt diff                                                                                                       |
+| `planner.bases`                                      | a planner base is gone, no longer plannable or lost a quality, or a socket filler is gone; info: other socket caps, automods, numbers, new bases                                                                              | "Item Planner": report; new item types and quality flags are owner questions, not code changes                                                                                                                  |
+| `planner.perks`                                      | Power Overwhelming (`archaeology_13`), Scribe's Blessing or Hidden Potential moved or is gone; info: a perk text changed                                                                                                      | "Item Planner": the rules are hand-coded; report and ask the owner                                                                                                                                              |
 
 **Review coverage**: `self.coverage` also runs as a unit test (`scripts/lib/esrReview/coverageGuard.test.ts`) on
 the committed `public/game-data/` files, so a feature that adds a bundle file, section, count key or warning class
@@ -203,6 +210,110 @@ gone one means the page or the files caught up. `enhance:` warnings "matches no 
 rows with output `useitem` adding the hidden `item-upgraded` (`std` plus a unique charm, 12 rows). An `enhance:` warning
 about another reagent or a row no longer gated on `item_upgraded` (`op 17`) is a finding; so is a new charm upgrade
 outside that shape (Tyrael's Might's four-input rows set the same marker on purpose and are not listed).
+
+**Item Planner** (`/item-planner`, docs/features/ITEM-PLANNER.md; in builds `planned` refs and a runeword's `magicBase`,
+builds-feature-docs/FEATURE-BUILD-SHARING.md). A planned item stores its base and socket fillers by code, each affix as
+kind + row id + name + signature (`affixSignature`: the affix level and its mods' property codes with params,
+`"51:dmg%"`), a magic runeword as runes.txt key + name (its runes are the socket fillers) and its enhancements as the
+builds' craft keys with optional `rolls` (one per outcome mod, by index). After an update it is re-resolved on load
+(`resolvePlannedAffix`: same kind and id with the same name and signature, else the only row of that kind with them;
+`resolvePlannedRuneword`: the same key with the same name, else the only runeword with that name and these runes) or
+shown as "Outdated affix: <name>" / "Outdated runeword" with its stats left out. **There is no saved-id migration and
+none is to be added**: an outdated planned item is shown as outdated, never silently rewritten (owner rule, as for the
+ESR 3.3 anointments). Planned items live in three places: the browser (localStorage `item-planner/library` and
+`item-planner/draft`), share codes and `?item=` links posted on Discord, and PROD builds. Only the PROD builds can be
+scanned; say so whenever you give a number.
+
+- What a release can break, and where the review shows it: affix rows inserted, removed or reordered in
+  magicprefix.txt / magicsuffix.txt / automagic.txt (ids shift: `planner.affixes` moved / outdated / swapped,
+  `ids.itemtext` for the stash name tables), a renamed affix (strings), a changed affix level or mod list (signature);
+  roll ranges, item types, groups and levels of the same row (`planner.affixes` info: stored rolls outside a new range
+  show "roll … is outside its range", other rules show legality problems). ESR 3.3.04 has 643 affixes in 264 groups that
+  share kind + name + signature (tiers that differ only by item types or ranges, `Stout`, `Bronze`): an inserted row
+  above them makes the shifted ones ambiguous (outdated) or swaps a sibling into the stored id (`swapped`: the stored
+  affix silently takes the sibling's ranges and item types). A big outdated / swapped count from one inserted row is
+  this, not a bug; report it with the scan's numbers and leave the resolution alone (a change there is app code, ask).
+- Runewords (`planner.runewords`): a renamed or re-keyed runeword, a changed recipe or socket count, rows that became gem
+  rows (a rune + gem recipe cannot be made in a magic item, `isGemRow`), new rows of the same key with other item types
+  (the planner takes the first matching row in file order: Grief, Unlawful, Plague), changed mods (stored rolls realign
+  by index, clamped). A runeword ref's `magicBase` is a planned item too (its base and affixes), but its runeword is the
+  ref's (`variants.runewords`).
+- Bases (`planner.bases`, with the planner's own `isPlannerBase` / `baseQualities`): a removed or renamed code, quality
+  flags in itemtypes.txt (Magic / Rare / Normal: which bases can be magic or rare), socket caps (`socketCaps` by item
+  level, `gemSockets`; a stored socket count above the new cap is listed as a problem, "N sockets: <base> allows up to
+  M"), automod pools (`autoGroup`), a removed socket filler (itemtext.json `socketables`: "No stats are known for the
+  socket filler"). New item types or bases appear on their own when the flags allow; check that a new type of gear has a
+  `baseSlot` (builds `slotFit.ts`), else its enhancements show "not included".
+- Enhancement numbers (`planner.enhancements`; `builds.crafts` compares the shown lines and keys): corruption and
+  anointment outcome mods (roll ids, ranges, chances, quality `variants`), forging `statsBySlot`, D-stoning steps and
+  caps and the gem-meld limit (`stackingRows`, applied with `stackingCraftStats` as the planner does: "24 uses add
+  93:120" is Dragon Stone on a weapon). A changed number of mods misaligns stored `rolls`: report it as a finding.
+- Storage limits (`planner.storage`, `ids.stash`): stash.json save bits / add; the planner holds summed stats at them
+  (Enhanced Damage and Enhanced Defense −11 to 500 at 3.3.04, the mod author's "500% weapon cap is the save bits").
+- Perks (`planner.perks`): Power Overwhelming is pinned as `archaeology_13` (`builds/utils/powerOverwhelming.ts`, its
+  test); Scribe's Blessing (Blacksmith, weapons and armour) and Hidden Potential (Jeweler, rings and amulets) are
+  hard-coded in `plannerLegality.ts` `extraAffixPerk` and `ItemCrafter.tsx`. A moved perk or a reworded rule (two
+  affixes, other item types) is an owner question; never change the rule from a perk text alone.
+- Generator warnings for the planner's saved-stat data (`build/savedStatMods.ts`, "Affix mod stat ranges" under "When
+  things go wrong"): `affixes:` / `runewords:` / `enhance:` / `crafting:` "… saves a X-Y range, the mod rolls …" (a mod
+  whose saved stats no longer follow its roll: the planner's numbers for it are wrong), "… unknown stat / skill /
+  property" (a new property or stat the reader does not know: the mod has no numbers), "… property group … rolls a
+  random pool, kept as text" (shown as text, not added), and the `crafting:` stacking-row warnings (a D-stoning or meld
+  row changed shape: new blocker, qualifier, op or level requirement step). None at 3.3.04; each new one is a finding:
+  explain it with the properties.txt / cubemain.txt diff, fix only with the owner's OK (generator code).
+- Pinned tests: what a failure after an update means and how to re-pin it honestly (the expected value follows the
+  release diff; never loosen an assertion, widen a bound or add a "known" entry to make it pass):
+  - `bundleIntegrity.test.ts` "give every affix text, every mod saved-stat ranges or text, and the names itemtext.json
+    stores at id + 1": a mod with neither stats nor text or a stat id itemtext.json lacks → a property the reader does
+    not know (generator follow-up); `affixesNoTextDropped` (2: s1466, p9) moved → read the dropped rows in the
+    generator log, re-pin only for genuinely empty rows; a name at `id + 1` that differs → the save name tables and
+    affixes.json disagree (the save import and stash names would read other affixes): a generator bug, never re-pin. The
+    runeword, enhance and forging / stacking blocks after it fail the same way for their bundles.
+  - `plannerItemText.fixture.integration.test.ts` (skipped without the owner's gitignored saves in `test-fixtures/stash/`
+    and `test-fixtures/character/`): its counts are printed, not pinned (at 3.3.04: 835 of 860 checked items with every
+    predicted stat in range, 464 of 562 simple items rendering exactly, the two magic runewords, "hand of Justice" with
+    Dragon Stone ×6); the assertions are lower bounds and "no new kind of mismatch". The saves are from the old version
+    and store affix ids (save id − 1), so after an id shift they read other affixes: a new mismatch kind then means the
+    fixtures are stale, not that the planner broke. Say so, compare with the `planner.affixes` moved list, and ask the
+    owner for saves from the new version; never add the mismatch kind to `KNOWN_STAT_CLASSES` / `KNOWN_LINE_CLASSES`.
+    Counts move only when the fixtures or the affix data change; report the new numbers in the final report.
+  - `plannerAddedUp.test.ts` (Enhanced Damage held at 500 by 9 save bits, add 11; the owner's sword at 747%) →
+    `planner.storage` or a changed corruption / Forging Hammer: re-derive the numbers from the itemstatcost.txt /
+    cubemain diff and update the docs' examples with them.
+  - `plannerEnhancementStats.test.ts` (the owner's sword: corruption, anointment, rune forging, D-stonings, a meld; the
+    20 / 10 meld counter; corruption variants only for Superior / Normal / Low Quality) and
+    `game-data/engine/stackingCraft.test.ts` (Dragon Stone 24 uses to +120% IAS, Spider's Silk 40 × 12 then 12 and 8,
+    Holy Symbol, Forging Hammer uncapped, shared strength cap, meld counter, tiers): a changed cubemain row → re-pin from
+    the row (`planner.enhancements` lists the totals); a new op, qualifier or blocker shape → `stackingCraft.ts`
+    follow-up (ask).
+  - `plannerRuneword.data.test.ts` (every runeword row without gems made on every planner base it is for; only the
+    `char` recipes have no base): a failing pair is a new item type, socket cap or gem row; read it, do not exclude it.
+  - `builds/utils/powerOverwhelming.test.ts`: the perk moved (`planner.perks`); change `POWER_OVERWHELMING_PERK` only
+    with the owner's OK (stored builds' perks are ids too: report the scan's specialization lines).
+  - The save import (`src/features/character/engine/plannedFromSave.ts`, `buildDraft.fixture.integration.test.ts`,
+    `characterItems.fixture.integration.test.ts`; CHARACTER-SAVE.md "Start a build from a save"): reads affixes by save
+    id − 1, so the same stale-fixture rule applies; "an affix affixes.json no longer has" keeps the item custom.
+- New saves: when the owner supplies saves written by the new version (`test-fixtures/stash/*Modern*.d2i`,
+  `test-fixtures/character/*.d2s`, gitignored), run
+  `npx vitest run src/features/item-planner/engine/plannerItemText.fixture.integration.test.ts src/features/character`
+  and read the printed counts. A new magic runeword or an item with enhancements in its own stats becomes a new case:
+  add it to `ENHANCED` only with the crafts that explain it (from the save's cap stats, as Dragon Stone ×6 was) and list
+  what stays unexplained by stat id; a new mismatch kind is a planner bug or an unmodelled rule to report, not a known
+  class. Update the counts in ITEM-PLANNER.md and CHARACTER-SAVE.md.
+- Game facts: re-read the release's patch notes and changed loader configs (`celestialrayone.archaeology.toml`
+  `[magic_runewords]`, the blacksmith / jeweler perk tomls, `docs/specializations.htm`) for anything that answers an
+  item of ITEM-PLANNER.md "Game facts not verified" (affix level formula, automods, Ethereal, sockets per method,
+  enhancements on rare items and magic runewords, class affix levels, the extra affix, the magic runeword's title, row
+  order, jewel sockets, how the cube writes enhancement stats, stats past the save limit, D-stoning rows) and for
+  anything that changes magic / rare / runeword / enhancement rules (affix count limits, the perks, corruption on new
+  qualities, Enhanced Damage caps, new socketing methods). Report each to the owner with the patch-note line; never
+  change a planner rule from it without asking. The owner's in-game list is `owner-notes/item-planner-in-game-checks.md`
+  (gitignored): name the items a release answers or makes urgent.
+- Docs to refresh: ITEM-PLANNER.md (affix / runeword / pair counts in "Data model" and the data test, the "at most 69
+  characters" signature length, examples whose ids or rolls moved, the ground-truth counts, the 16 gem rows, the Ko
+  `r19` note), GAME-DATA.md "Saved-stat ranges per mod" (mod counts, text-only mods, file sizes of affixes.json,
+  runewords.json, enhance.json, the 361 `stackingRows`), CHARACTER-SAVE.md (save import counts). Counts that come
+  straight from the bundles are edits in step 5; the ground-truth counts need the owner's saves.
 
 Known genuine data, not findings: Sully's template has long validated with few or no warnings (`docs/features/LOOT-FILTER.md`; up to v0.7.0 6 for `item_addskill_tab`, gone since its `statMax` formulas), and the parser's single-number `activeInLevels` warning on his Ancient Scroll hide rule is expected (`npm run loot-filter:template` prints the current counts); the official `changelogs.html` stopped at 3.2.02 (patch notes live in the
 repo's `patchnotes/`); `modinfo.json` in the clone is stale upstream (3.2.09), ignore it.
@@ -408,7 +519,17 @@ not check." Then:
    test failure with the release diff (table rows, patch notes), and every `refs.followed` and `mapbosses.page` line:
    which hand-kept item needs an edit (file, old → new, the page or config line it comes from). Name what breaks for
    players or saved data and how many public builds / favourites / filters the scan found. Propose the exact integrity-test pin changes and the
-   doc-count updates (file, old → new, source of the new number).
+   doc-count updates (file, old → new, source of the new number). **Item Planner** (the "Item Planner" block above):
+   explain every `planner.*` line with the table diff (magicprefix / magicsuffix / automagic.txt rows inserted, removed,
+   renamed or re-levelled; runes.txt keys and recipes; itemtypes.txt quality flags; cubemain corruption / anointment /
+   forging / D-stoning / meld rows; itemstatcost.txt save bits); count the PROD builds with scan lines of the kinds
+   `planned base`, `planned affix`, `planned runeword` and `craft`, and say that browser libraries, drafts and shared
+   codes cannot be counted; list every new `affixes:` / `runewords:` / `enhance:` / `crafting:` warning with its meaning; for
+   each failing planner test (`plannerItemText.fixture.integration.test.ts`, `plannerAddedUp`, `plannerEnhancementStats`,
+   `plannerRuneword.data`, `stackingCraft`, `powerOverwhelming`, the save-import fixture tests) say whether the data
+   moved (propose the re-pin with its source) or the fixtures are stale (old saves after an id shift: ask for new
+   saves); and list the patch-note lines that answer or touch an ITEM-PLANNER.md "Game facts not verified" item or a
+   magic / rare / runeword / enhancement rule, as owner questions.
 2. **guide-review** → `guide-edits.md` plus a unified diff `guide-edits.patch` against `content/guide/`. Read
    `$S/summary.md`, the review's `guide.*` checks, `npm run guide:report`, and every note named there or touching a
    changed system (`grep -rn -i '<term>' content/guide`), and every note whose `<!-- verify: … -->` comment names a
@@ -523,6 +644,14 @@ mapped`, `lootfilter skills:`, `stash:`, `itemtext:`, `skillcalc:` missing strin
 requirement …`, `condition op N is not read`, `item qualifiers … are not read`, `a use rolls X-Y`) mean a D-stoning or
   meld row changed shape (a new blocker, qualifier or op): check the cubemain diff, `build/bundleCrafting.ts`
   `stackingRowIndex` and `engine/stackingCraft.ts`. Explain with the properties.txt / cubemain.txt diff.
+- **Item Planner tests fail** (`src/features/item-planner/engine/*`, `stackingCraft.test.ts`, `powerOverwhelming.test.ts`,
+  the save-import fixture tests): the "Item Planner" block above says per test what moved and how to re-pin from the
+  release diff; old saves after an affix id shift are stale fixtures, not a planner bug.
+- **The scan's planned-item lines** (`planned base`, `planned affix`, `planned runeword` in `$S/user-data.txt`): each is
+  a PROD build slot whose planned item (or a runeword's `magicBase`) now shows "not in the current game data",
+  "Outdated affix" or "Outdated runeword". The scan does not check socket filler codes, rolls against new ranges, quality
+  flags, socket caps or a `swapped` affix (it resolves, to the sibling): take those from `planner.*`. Browser libraries,
+  drafts and shared codes are never scanned.
 - **Integrity test fails**: if the release diff explains the new count, update the pin (step 5); otherwise
   investigate. It also pins `r48` Fu Rune as the only spawnable item that never drops, disabled uniques 0 and 690–695,
   the five map tiers at 4 zones on the 100–108 ladder, The Hidden Vault, the five towns, and every cube family keeping
