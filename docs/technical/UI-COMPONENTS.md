@@ -74,11 +74,25 @@ Reusable components used across features:
 - `SectionHeader.tsx` - In-page section heading with a hairline (Build detail, Cube and Materials sections); `action`
   holds right-aligned content (the build page's `Compact | Full` gear view switch)
 - `gear/GearDoll.tsx` + `gear/GearTile.tsx` - The paperdoll of item tiles (the in-game equipment arrangement as CSS
-  grid areas, `max-w-md`) and one tile (icon, name in its quality colour, slot label, corner badges). A selectable tile
+  grid areas, `max-w-md`, or the parent's width with `fill`) and one tile (icon, name in its quality colour, slot label, corner badges). A selectable tile
   (`onSelect` given; on the doll `GearDollSlot.selectable`, default: filled tiles) is a button with `aria-pressed`; a
   tile that is not is a plain box with the same look and no hover, a dashed "Empty" box when the slot is empty. Used by
   My Character's Gear tab (every filled tile selectable) and the builds Compact gear view (`gearDollSlots` turns a build
   section into doll slots)
+- `PaneSplitter.tsx` + `useStoredPaneWidth.ts` (helpers in `src/lib/paneWidth.ts`) - A draggable vertical divider that
+  resizes one pane of a two-pane row. The layout's CSS reads the pane width from a custom property on the row (`cssVar`,
+  with a default in the classes and the same bounds in a `clamp()`); the splitter renders inside the sized pane (a
+  positioned element) and sits in the gap beside it (`gapRem`, default 1rem), on the right of a `side="start"` pane
+  (dragging right grows it) or the left of a `side="end"` pane (dragging left grows it). Props: `rowRef`, `paneRef`,
+  `paneId` (`aria-controls`), `limits` (`minRem`, `maxRem` and / or `maxFraction` of the row), `label`, `title`,
+  `onResize(rem | null)` (null: double-click reset) and `className` with the display classes (`hidden lg:flex`,
+  `hidden @5xl/page:flex`). Drag with pointer capture: the width goes straight to the row's CSS variable once per
+  animation frame (no React render per pointer move) and is committed on release; ArrowLeft / ArrowRight move the
+  divider 1rem (Shift: 4rem; `stepRem` / `bigStepRem`), Home / End go to the minimum / maximum. A focusable
+  `role="separator"` whose `aria-valuenow/min/max` (px) follow a ResizeObserver and whose `aria-valuetext` reads "24 rem,
+  31% of the row". `useStoredPaneWidth(key, limits)` keeps the width in localStorage (rem, try/catch; a stored value
+  outside the rem limits is clamped, a corrupt one ignored). Used by the loot filter's rule list (`RuleListSplitter`)
+  and the build editor's Compact gear doll
 - `CopyLinkButton.tsx` - Copy shareable URL to clipboard
 - `CopyLinkHelpButton.tsx` - Help info for copy link
 - `ScrollToTopButton.tsx` - Floating action button to scroll to top, mounted once by `AppLayout` so screens never add it (bottom-right, `z-40`; the terror zone widget takes bottom-left)
