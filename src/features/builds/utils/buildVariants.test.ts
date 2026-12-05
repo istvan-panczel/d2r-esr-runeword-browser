@@ -9,13 +9,16 @@ import {
   variantHasAscendancy,
   variantHasCrafts,
   variantHasMerc,
+  variantHasPlannedItems,
   variantHasSkills,
   variantHasSpecialization,
   variantHasStats,
   variantLabel,
 } from './buildVariants';
+import { MAGIC_BLADE, rareRef, SPIRIT_IN_BLADE } from './plannedItems.mock';
 
 const item = (name: string): ItemRef => ({ type: 'freetext', name });
+
 const forge = { kind: 'forge', forge: 'rune', key: 'r19' } as const;
 const meld = { kind: 'meld', material: 'grb', uses: 1 } as const;
 
@@ -200,5 +203,24 @@ describe('variant gates', () => {
   it('variantHasStats is a stored stats block', () => {
     expect(variantHasStats({})).toBe(false);
     expect(variantHasStats({ stats: { source: 'manual', difficulty: 2, values: {} } })).toBe(true);
+  });
+});
+
+describe('planned items', () => {
+  it('variantHasPlannedItems: planned refs and magic runeword bases in any section or alternative', () => {
+    expect(variantHasPlannedItems(TODAY)).toBe(false);
+    expect(variantHasPlannedItems({ ...TODAY, items: { ...TODAY.items, ring1: rareRef } })).toBe(true);
+    expect(variantHasPlannedItems({ mercenary: { weapon: { ...SPIRIT_IN_BLADE, magicBase: MAGIC_BLADE } } })).toBe(true);
+    expect(variantHasPlannedItems({ weaponSwapAlternatives: { weapon2: [{ ref: rareRef }] } })).toBe(true);
+    expect(variantHasPlannedItems({ items: { weapon: SPIRIT_IN_BLADE } })).toBe(false);
+  });
+
+  it('packs and unpacks a build with planned items byte for byte', () => {
+    const build: BuildData = {
+      items: { weapon: { ...SPIRIT_IN_BLADE, magicBase: MAGIC_BLADE }, ring1: rareRef },
+      skills: 'x',
+      variants: [{ items: { ring1: item('Ring') }, itemAlternatives: { ring1: [{ ref: rareRef }] } }],
+    };
+    expect(JSON.stringify(packVariants(unpackVariants(build)))).toBe(JSON.stringify(build));
   });
 });

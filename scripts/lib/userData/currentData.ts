@@ -4,6 +4,8 @@
  * reads the files and parses the pages.
  */
 import type {
+  Affix,
+  AffixesBundle,
   BasesBundle,
   CraftingBundle,
   EnhanceBundle,
@@ -45,6 +47,8 @@ export interface GameDataBundles {
   readonly specializations: { readonly trees: readonly Pick<SpecializationsBundle['trees'][number], 'slug' | 'perks'>[] };
   /** itemtext.json `skills`: the skills items carry (lootfilter.json lists the class trees and the skill pickers' ids) */
   readonly itemTextSkills: readonly { readonly id: number }[];
+  /** affixes.json: the planned items' affixes (absent: they are counted as unchecked) */
+  readonly affixes?: Pick<AffixesBundle, 'affixes'>;
 }
 
 export interface HtmLookups {
@@ -69,6 +73,8 @@ export interface CurrentData {
   /** skills.json class names (builds `class`) */
   readonly classes: ReadonlySet<string>;
   readonly baseCodes: ReadonlySet<string>;
+  /** affixes.json `affixes` (planned items' affixes), null when not read */
+  readonly affixes: readonly Affix[] | null;
   /** Craft annotation keys, built like the builds' craftLookups (src/features/builds/utils/crafts.ts) */
   readonly forgings: ReadonlySet<string>;
   readonly stacking: ReadonlySet<string>;
@@ -118,6 +124,7 @@ export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null)
     skillIds: new Set(bundles.skills.classes.flatMap((cls) => cls.tabs.flatMap((tab) => tab.skills.map((skill) => skill.id)))),
     classes: new Set(bundles.skills.classes.map((cls) => cls.name)),
     baseCodes: new Set(bundles.bases.bases.map((base) => base.code)),
+    affixes: bundles.affixes?.affixes ?? null,
     forgings: new Set(bundles.crafting.forgings.map((option) => forgeKey(option.kind, option.key))),
     stacking: new Set(bundles.crafting.stacking.map((option) => stackingKey(option.kind, option.material.code, option.switchItem?.code))),
     corruption: new Set(bundles.enhance.corruptionOutcomes.map((outcome) => rollKey(outcome.slot, outcome.roll))),

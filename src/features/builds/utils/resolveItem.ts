@@ -26,13 +26,16 @@ export function itemRefKey(ref: ItemRef): string {
       return `set:${ref.name}`;
     case 'freetext':
       return `freetext:${ref.name}`;
+    case 'planned':
+      // The item's JSON has a fixed key order (asPlannedItem), so the same item gives the same key
+      return `planned:${JSON.stringify(ref.item)}`;
   }
 }
 
 /**
  * Resolves the full local-DB record behind an item reference, so the rich browse-page
  * cards (which need the complete item, not just the saved snapshot) can be reused.
- * Returns null when the item no longer exists locally or the ref is freetext.
+ * Returns null when the item no longer exists locally or the ref is freetext or planned (it has no local record).
  */
 export async function resolveFullItem(ref: ItemRef): Promise<ResolvedFullItem | null> {
   switch (ref.type) {
@@ -55,6 +58,7 @@ export async function resolveFullItem(ref: ItemRef): Promise<ResolvedFullItem | 
     case 'set':
       return resolveSetItem(ref);
     case 'freetext':
+    case 'planned':
       return null;
   }
 }

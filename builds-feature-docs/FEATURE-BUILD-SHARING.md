@@ -209,7 +209,7 @@ The database stores **typed item references** with full item snapshots. Each equ
 
 #### Item Reference Types
 
-There are six types of item references:
+There are seven types of item references:
 
 **Unique item** — references a unique item from `htmUniqueItems`, includes a full snapshot of the item's stats at the time the build was created/edited. The stored `id` is informational only: the local auto-increment ID is reassigned on every data re-sync, so the item is resolved by snapshot `name` and, among same-name variants, by snapshot similarity (base item, category, properties, level — see `utils/itemLookup.ts`):
 
@@ -327,6 +327,32 @@ Snapshot fields for set items: `name`, `setName`, `setId`, `baseItem` (the base'
 }
 ```
 
+**Planned item** — a magic or rare item planned in the Item Planner (`/item-planner`, docs/features/ITEM-PLANNER.md), stored whole (owner decision: every viewer sees it without local data). `item` is a `PlannedItem` (`asPlannedItem`); `name` is its display name when it was placed or last refreshed (magic: prefix + base + suffix; rare: its own name, else the base name), so lists, tile labels, alt texts and exports have a name without loading the planner bundles:
+
+```json
+{
+  "type": "planned",
+  "name": "Rune Loop",
+  "item": {
+    "v": 1,
+    "base": "rin",
+    "q": "rare",
+    "ilvl": 85,
+    "affixes": [
+      { "k": "p", "id": 247, "name": "Garnet", "sig": "35:res-fire", "rolls": [40] },
+      { "k": "s", "id": 508, "name": "of the Fox", "sig": "7:hp", "rolls": [10] }
+    ],
+    "name": "Rune Loop"
+  }
+}
+```
+
+- The planned item's own socket fillers stay inside `item` (`item.socketed`, bases.json / materials codes); the ref has no build-level `socketed` (`supportsSocketed` is false for it). The planned item's own `crafts` are **not** used in a build: the slot's crafts map is the one place for enhancements, so the validator strips `item.crafts` (`plannedItemForBuild`); the item editor moves them into the slot's crafts when it places an item.
+- Built with `plannedRef(item, name)` (`utils/buildSnapshot.ts`; `name` from `plannedItemName(item, data)` / `renderPlannedItem(item, data).name`). `itemRefName` returns the stored `name`.
+- Snapshot refresh: a planned ref resolves to itself with its `name` re-rendered from the planner bundles (`refreshPlannedRef`, `utils/plannedItems.ts`), loaded only when a ref needs them; the name is kept as stored when the bundles fail to load or when its base or an affix no longer resolves (the re-rendered name would be wrong then).
+- Version diff (`diffPlannedRef`): `missing` when its base code is no longer in bases.json, `changed` when an affix no longer resolves (`resolvePlannedAffix`: same kind and id with the same name and signature, else the only row with them), else `unchanged` (also when the bundles fail to load). A planned item has no saved snapshot to compare with, so its slot shows a static "Outdated affix" badge instead of the "Stats updated" toggle; the card itself lists the outdated affixes.
+- **Old clients** (before this kind) do not know `planned`: `isItemRef` rejects it, so they do not show it and **drop it when they save** the build (accepted).
+
 **Author choices: `base` and `socketed` (optional).** Two optional fields record what the author chose for an item. They are _author choices, not snapshots_:
 
 - `base` (runeword refs only): `{ "code": "kit", "name": "Kite Shield" }`, the runeword's base item; `code` is the `public/game-data/bases.json` code, `name` its display name at save time (shown as is when the code no longer resolves).
@@ -334,6 +360,27 @@ Snapshot fields for set items: `name`, `setName`, `setId`, `baseItem` (the base'
 - Limits: strings trimmed, non-empty, at most 100 characters; at most 6 fillers. `asBuildData` drops a malformed `base` or `socketed` (and blank or over-long fillers) but always keeps the item itself; unknown keys stay ignored.
 - They never make an item "changed" in the version diff, and a snapshot refresh (`resolveCurrentRef`, `refreshBuildData` on save) carries both over from the stored ref onto the rebuilt one, so an edit never drops the base or the jewels.
 - Builds saved before these fields existed simply lack them and read and render exactly as before; `build_data` is JSONB, so **no migration** is needed.
+- `magicBase` (runeword refs only, the last key): the runeword is made in this planned **magic** item (the Archaeologist perk Power Overwhelming, `archaeology_13`: "You can create runewords in magic items"); the item keeps its magic stats and gains the runeword's. A `PlannedItem` validated by `asPlannedItem` with `q: "magic"`, its `crafts` stripped, kept only when `base` is present and `base.code === magicBase.base`; otherwise just `magicBase` is dropped. The ref stays a runeword, so every runeword path works unchanged; the refresh carries it over like `base` (`withAuthorChoices`) and the version diff ignores it. Old clients: their reader keeps unknown keys on a runeword ref (`sanitizeItemRef` spreads the rest), so they show the runeword without it, but **their save drops it**: the snapshot refresh on save rebuilds the runeword and copies over only `base` and `socketed` (their `withAuthorChoices`). A runeword missing from their local data keeps its stored ref, `magicBase` included.
+
+```json
+{
+  "type": "runeword",
+  "name": "Spirit",
+  "variant": 1,
+  "snapshot": { "...": "..." },
+  "base": { "code": "crs", "name": "Crystal Sword" },
+  "magicBase": {
+    "v": 1,
+    "base": "crs",
+    "q": "magic",
+    "ilvl": 85,
+    "affixes": [
+      { "k": "p", "id": 60, "name": "Cruel", "sig": "51:dmg%", "rolls": [300] },
+      { "k": "s", "id": 69, "name": "of Alacrity", "sig": "25:swing2", "rolls": [20] }
+    ]
+  }
+}
+```
 
 ```json
 {
@@ -853,6 +900,7 @@ The shareable page for a single build. The URL itself (`/build/:buildId`) is the
   - **Description** (only when the build has a non-blank description): the author's freetext notes/guide with its line breaks kept, at most `max-w-prose` wide. The description belongs to the build, so every variant of a described build has this tab, last in the row; nothing about it sits above the tabs, so the gear starts as high as on an undescribed build.
   - The tab bar itself is hidden when Player is the only tab. The chosen tab is not persisted; if it isn't available for the build being shown, Player is used.
 - **Charms** (`components/BuildCharms.tsx`; charms stay free text, split at the first ": " by `splitCharmLine`, rows from `charmRows`): under the whole gear section in both gear views, the header with the count, then every charm as its name with its stats line under it (a charm without a stats part is just its name), always visible. The list flows into columns by the Charms block's own width (a container query, `@container/charms`, CSS multi-column so a short charm leaves no gap beside a long one; a charm never breaks across columns): one column below 32rem, 2 from 32rem, 3 from 48rem, 4 from 64rem.
+- **Planned items** (`planned` refs, a runeword's `magicBase`): the screen loads the planner bundles (`affixes`, `bases`, `types`, `itemtext`, `materials`, about 1.5 MB before gzip) once, only when a variant has one (`hooks/usePlannedItemData.ts`, gated by `variantHasPlannedItems`; the editor by `draftHasPlannedItems`), and hands them to the cards through `PlannedItemContext` (provided by `VariantDetail` / `VariantEditor` with the variant's `hasPowerOverwhelming`). A planned item's card (`components/PlannedItemBuildCard.tsx`) is the Item Planner's tooltip (`PlannedItemTooltip`: what cannot roll as planned, the name in its quality colour, base lines, stats, socket fillers, outdated affixes, quality and item level, the notes), without the planner's enhancements block and editing (the slot's crafting box shows the build's enhancements); while the bundles load the stored name and a skeleton, when they fail the name and "Item details unavailable". Its gear tile shows the base's icon and the stored name in the quality colour (magic blue, rare yellow; `itemRefNameClass`). A runeword with a `magicBase` keeps its runeword card; under it a **Magic modifiers** block (`components/MagicModifiersBlock.tsx`) lists the magic item's name and its own stat lines (`renderPlannedItem(...).stats` and `textMods`, outdated affixes named), the note "Needs the Archaeologist perk Power Overwhelming" (a warning "This variant's specialization does not have Power Overwhelming" when the variant's stored perks lack `archaeology_13`, `utils/powerOverwhelming.ts`) and "The base numbers above do not include the magic modifiers." (the runeword card's defence and damage are not recomputed). A build without planned items never requests these files.
 - Per-slot crafting/corruption notes and the "Stats updated" diff badge stay on each slot card inside the tabs (in the Compact view: on the selected slot's card).
 - Per-slot crafting annotations render under each item card (player gear, weapon swap and mercenary) as a "Crafting:" box listing each annotation's title with its bonus lines in muted text. The screen loads `crafting.json` + `enhance.json` once, only when the build has annotations; stale ids and a failed load are handled as described under "Crafting annotations". The Mercenary tab also shows when only merc crafting annotations exist.
 
@@ -923,7 +971,7 @@ When viewing a build, item stats are displayed using the **current data** from t
 3. **Tap/click badge**: Reveals the **original snapshot stats** from when the build author created or last edited the build
 4. **Item not found**: If the referenced item no longer exists in the viewer's current data (removed or renamed in a newer ESR version), fall back to displaying the snapshot data with a note: "This item may no longer exist in the current ESR version"
 
-The author choices `base` and `socketed` are not part of the comparison: a ref whose snapshot matches is `unchanged` whatever base or fillers it carries.
+Planned items are diffed against the planner bundles instead (see "Planned item" under Item Reference Types). The author choices `base`, `socketed` and `magicBase` are not part of the comparison: a ref whose snapshot matches is `unchanged` whatever base or fillers it carries.
 
 ### Mobile Responsive
 
@@ -1137,6 +1185,8 @@ Browser `beforeunload` prompt when navigating away from the create/edit form wit
 | Item / alternative note  | No               | —   | 500 characters                                   |
 | `build_data` size        | —                | —   | 1 MiB app (`JSON.stringify` bytes), 2 MiB DB     |
 | Display name             | Yes              | 1   | 50 characters                                    |
+
+Item refs are validated by `isItemRef` / `sanitizeItemRef` (`buildData.ts`); a malformed ref is dropped, a malformed optional author choice only drops that choice. A `planned` ref needs a `name` of 1–100 characters (trimmed) and an `item` that `asPlannedItem` accepts (version 1, a base code, `magic` / `rare`, item level 1–99, at most 8 affixes with rolls in range, sockets 0–6, socket fillers at most the sockets, a name on rares only); anything else drops the whole ref. It is rebuilt with only `type`, `name`, `item`, and the item without `crafts`. A runeword's `magicBase` follows the same item rules, must be magic and on the chosen `base`, and is dropped alone when it is not.
 
 ### Display Name Validation
 

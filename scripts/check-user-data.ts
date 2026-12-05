@@ -126,6 +126,7 @@ function readBundles(): GameDataBundles {
     types: readBundle('types'),
     specializations: readBundle('specializations'),
     itemTextSkills: (readBundle('itemtext') as { skills: { id: number }[] }).skills,
+    affixes: readBundle('affixes'),
   } as GameDataBundles;
 }
 

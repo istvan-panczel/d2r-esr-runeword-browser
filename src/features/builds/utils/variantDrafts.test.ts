@@ -3,10 +3,12 @@ import { asBuildData, type BuildData, type CraftAnnotation, type ItemRef, type V
 import type { BuildStats } from '../buildStats';
 import { ALTERNATIVES_MAX_PER_SLOT, VARIANTS_MAX } from '../constants';
 import type { VariantDraft } from '../components/buildFormModel';
+import { MAGIC_BLADE, rareRef, SPIRIT_IN_BLADE } from './plannedItems.mock';
 import {
   addAlternativeAction,
   addVariantAction,
   buildFormValuesFromBuild,
+  draftHasPlannedItems,
   draftLabel,
   draftLevelValid,
   draftStatsValid,
@@ -632,5 +634,32 @@ describe('character stats in the drafts', () => {
     expect(draftStatsValid(draft)).toBe(false);
     expect(draftStatsValid(run([draft], { type: 'setStatValue', variant: 0, key: 'fr', text: '' })[0])).toBe(true);
     expect(draftStatsValid(emptyVariantDraft('a'))).toBe(true);
+  });
+});
+
+describe('planned items in drafts', () => {
+  const PLANNED_BUILD: BuildData = {
+    items: { helmet: item('Shako'), weapon: { ...SPIRIT_IN_BLADE, socketed: ['r01'], magicBase: MAGIC_BLADE }, ring1: rareRef },
+    itemCrafts: { ring1: [forge] },
+    skills: 'x',
+    itemAlternatives: { helmet: [{ ref: rareRef, note: 'Budget' }] },
+    specialization: { tree: 'archaeologist', perks: ['archaeology_13'] },
+  };
+  const load = (build: BuildData) =>
+    initialVariantDrafts(buildFormValuesFromBuild({ name: 'x', description: '', class: 'Paladin', build_data: build }).variants);
+
+  it('a build with planned refs and a magic runeword round-trips byte for byte', () => {
+    const stored = asBuildData(JSON.parse(JSON.stringify(PLANNED_BUILD)));
+    expect(JSON.stringify(stored)).toBe(JSON.stringify(PLANNED_BUILD));
+    expect(JSON.stringify(draftsToBuildData(load(stored)))).toBe(JSON.stringify(PLANNED_BUILD));
+  });
+
+  it('draftHasPlannedItems finds planned refs and magic runeword bases, in main items and alternatives', () => {
+    expect(load(PLANNED_BUILD).map(draftHasPlannedItems)).toEqual([true]);
+    expect(load({ items: { helmet: item('Shako') }, itemAlternatives: { helmet: [{ ref: rareRef }] } }).map(draftHasPlannedItems)).toEqual([
+      true,
+    ]);
+    expect(load({ weaponSwap: { weapon2: { ...SPIRIT_IN_BLADE, magicBase: MAGIC_BLADE } } }).map(draftHasPlannedItems)).toEqual([true]);
+    expect(load(OLD_BUILD).map(draftHasPlannedItems)).toEqual([false]);
   });
 });

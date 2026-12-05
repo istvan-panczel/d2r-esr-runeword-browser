@@ -205,26 +205,39 @@ socket filler or base code the data does not know (also a crafted one such as `c
 is noted ("No stats are known for the socket filler …", "This item's base … is not in the current game data"): the
 stash text engine looks codes up as own properties only.
 
+## In builds (read side only for now)
+
+A build slot can hold a planned item (`{ "type": "planned", "name", "item" }`), and a runeword can be made in a planned
+magic item (`RunewordItemRef.magicBase`, the Archaeologist perk Power Overwhelming). The build stores the whole item, so
+every viewer sees it without local data; the build's slot crafts are its enhancements (the item's own `crafts` are
+stripped). Shapes, validation, refresh and diff: builds-feature-docs/FEATURE-BUILD-SHARING.md ("Planned item",
+"`magicBase`"). So far only the read side exists: the build page and the editor draw such items (the builds'
+`PlannedItemBuildCard` and `MagicModifiersBlock` reuse `PlannedItemTooltip`, the preview without the enhancements block
+and the editing buttons); placing an item from the slot picker, the magic runeword base editor and the save import come
+next. `affixSignature` / `resolvePlannedAffix` live in `engine/affixResolve.ts` (no path aliases) so the user-data scan
+(`npm run esr:user-data`) reports planned items in PROD builds whose base or affixes no longer resolve.
+
 ## Files
 
-| Path                                                      | What                                                                                                                                                                   |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/features/item-planner/model/plannedItem.ts`          | `PlannedItem`, `asPlannedItem`, limits                                                                                                                                 |
-| `src/features/item-planner/engine/plannerReducer.ts`      | `reducePlanner`, `plannerActions`, `newPlannedItem`, `PlannerRules`                                                                                                    |
-| `src/features/item-planner/engine/plannerLegality.ts`     | `affixStatuses`, `itemProblems`, `affixBlockText`, perk, qualities, ethereal, sockets                                                                                  |
-| `src/features/item-planner/engine/plannerStats.ts`        | rolls → saved stats, `isRollableMod`, `modRange`, affix resolution                                                                                                     |
-| `src/features/item-planner/engine/plannerItemText.ts`     | `plannedToStashItem`, `renderPlannedItem` (`PlannedItemView`), `modRollLines`                                                                                          |
-| `src/features/item-planner/engine/plannerCode.ts`         | share code and link                                                                                                                                                    |
-| `src/features/item-planner/engine/plannerAffixList.ts`    | the picker's entries and list (search, order, hidden types, page size), slot rows                                                                                      |
-| `src/features/item-planner/engine/plannerOptions.ts`      | bases per slot, socket filler options                                                                                                                                  |
-| `src/features/item-planner/engine/plannerPreview.ts`      | "(before enhancements)", outdated affixes, decode error texts, the base-change message                                                                                 |
-| `src/features/item-planner/engine/plannerEnhancements.ts` | enhancements by kind: fixed order, labels, the editor's blocks and pickers, entry titles                                                                               |
-| `src/features/item-planner/store/plannerLibrary.ts`       | the library envelope, its read / write / change, unsaved-work checks                                                                                                   |
-| `src/features/item-planner/hooks/usePlannerData.ts`       | the game data of the planner                                                                                                                                           |
-| `src/features/item-planner/hooks/usePlannerLibrary.ts`    | the library in the page: re-read before each write, other tabs' writes followed                                                                                        |
-| `src/features/item-planner/components/`                   | `ItemCrafter`, `AffixSlotPicker`, `AffixRollInputs`, `SocketEditor`, `EnhancementsEditor`, `PlannedItemPreview`, `PlannedItemSummary`, `PlannerLibrary`, `copyItem.ts` |
-| `src/features/item-planner/screens/ItemPlannerScreen.tsx` | the page: draft, `?item=` links, layout                                                                                                                                |
-| `src/features/game-data/utils/baseOptions.ts`             | base picker options (shared with the Affixes page)                                                                                                                     |
+| Path                                                      | What                                                                                                                                                                                             |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/features/item-planner/model/plannedItem.ts`          | `PlannedItem`, `asPlannedItem`, limits                                                                                                                                                           |
+| `src/features/item-planner/engine/plannerReducer.ts`      | `reducePlanner`, `plannerActions`, `newPlannedItem`, `PlannerRules`                                                                                                                              |
+| `src/features/item-planner/engine/plannerLegality.ts`     | `affixStatuses`, `itemProblems`, `affixBlockText`, perk, qualities, ethereal, sockets                                                                                                            |
+| `src/features/item-planner/engine/plannerStats.ts`        | rolls → saved stats, `isRollableMod`, `modRange`; re-exports the affix resolution                                                                                                                |
+| `src/features/item-planner/engine/affixResolve.ts`        | `affixSignature`, `resolvePlannedAffix` (no path aliases: the user-data scan imports it)                                                                                                         |
+| `src/features/item-planner/engine/plannerItemText.ts`     | `plannedToStashItem`, `renderPlannedItem` (`PlannedItemView`), `modRollLines`                                                                                                                    |
+| `src/features/item-planner/engine/plannerCode.ts`         | share code and link                                                                                                                                                                              |
+| `src/features/item-planner/engine/plannerAffixList.ts`    | the picker's entries and list (search, order, hidden types, page size), slot rows                                                                                                                |
+| `src/features/item-planner/engine/plannerOptions.ts`      | bases per slot, socket filler options                                                                                                                                                            |
+| `src/features/item-planner/engine/plannerPreview.ts`      | "(before enhancements)", outdated affixes, decode error texts, the base-change message                                                                                                           |
+| `src/features/item-planner/engine/plannerEnhancements.ts` | enhancements by kind: fixed order, labels, the editor's blocks and pickers, entry titles                                                                                                         |
+| `src/features/item-planner/store/plannerLibrary.ts`       | the library envelope, its read / write / change, unsaved-work checks                                                                                                                             |
+| `src/features/item-planner/hooks/usePlannerData.ts`       | the game data of the planner                                                                                                                                                                     |
+| `src/features/item-planner/hooks/usePlannerLibrary.ts`    | the library in the page: re-read before each write, other tabs' writes followed                                                                                                                  |
+| `src/features/item-planner/components/`                   | `ItemCrafter`, `AffixSlotPicker`, `AffixRollInputs`, `SocketEditor`, `EnhancementsEditor`, `PlannedItemPreview` (on `PlannedItemTooltip`), `PlannedItemSummary`, `PlannerLibrary`, `copyItem.ts` |
+| `src/features/item-planner/screens/ItemPlannerScreen.tsx` | the page: draft, `?item=` links, layout                                                                                                                                                          |
+| `src/features/game-data/utils/baseOptions.ts`             | base picker options (shared with the Affixes page)                                                                                                                                               |
 
 The data side (per-mod saved-stat ranges in `affixes.json`) is described in
 [GAME-DATA.md](./GAME-DATA.md) ("Saved-stat ranges per mod").

@@ -8,7 +8,8 @@
  * - builds `build_data` (src/features/builds/buildData.ts): unique / mythical by snapshot name, runeword / gemword by
  *   [name, variant], set items by name, the runeword base by bases.json code, skillPoints by skills.json id, crafts by
  *   `slot:roll` / `kind:key` / `kind:material:switchItem` (src/features/builds/utils/crafts.ts), class, ascendancy,
- *   the specialization by specializations.json tree slug and perk stat names;
+ *   the specialization by specializations.json tree slug and perk stat names, a planned item (`planned` ref, a runeword's
+ *   `magicBase`) by its bases.json code and its affixes through the Item Planner's resolvePlannedAffix (affixes.json);
  *   in every build variant (the top level is variant 1, `variants[i]` the others, one level deep) and for the
  *   alternative items of each slot (`itemAlternatives` / `weaponSwapAlternatives` / `mercenaryAlternatives`: ref + crafts);
  * - loot filters: the filter file, through the loot filter validator (item codes and types, stat names and ids, area
@@ -18,6 +19,7 @@ import { decodeSkillLevelLayer, statLayerKind } from '../../../src/features/game
 import { parseLootFilter } from '../../../src/features/loot-filter/engine/parse.ts';
 import type { LootFilter, StatCheck } from '../../../src/features/loot-filter/engine/types.ts';
 import { validateLootFilter } from '../../../src/features/loot-filter/engine/validate.ts';
+import { resolvePlannedAffix, type StoredAffixKey } from '../../../src/features/item-planner/engine/affixResolve.ts';
 import { forgeKey, recipeKey, rollKey, stackingKey, type CurrentData, type HtmLookups, type HtmRecipe } from './currentData.ts';
 
 /** One reference that no longer resolves */
@@ -175,6 +177,39 @@ function alternatives(variant: UnknownRecord): { path: string; alt: UnknownRecor
   return entries;
 }
 
+/** A stored planned affix with the fields resolvePlannedAffix reads, or undefined when they are malformed. */
+function plannedAffix(value: unknown): StoredAffixKey | undefined {
+  if (!isRecord(value)) return undefined;
+  const { k, id, name, sig } = value;
+  if ((k !== 'p' && k !== 's' && k !== 'a') || typeof id !== 'number' || typeof name !== 'string' || typeof sig !== 'string')
+    return undefined;
+  return { k, id, name, sig };
+}
+
+/**
+ * A planned item (a `planned` ref's `item`, a runeword's `magicBase`): its base by bases.json code, each affix through
+ * resolvePlannedAffix (same kind and id with the same name and signature, else the only row with them); affixes are
+ * unchecked without affixes.json.
+ */
+function checkPlannedItem(collector: Collector, label: string, value: unknown, data: CurrentData): void {
+  if (!isRecord(value)) return;
+  const code = asString(value.base);
+  if (code !== undefined) collector.add('planned base', `${label} base ${code}`, data.baseCodes.has(code) ? null : 'not in bases.json');
+  if (!Array.isArray(value.affixes)) return;
+  for (const entry of value.affixes as readonly unknown[]) {
+    const affix = plannedAffix(entry);
+    if (affix === undefined) continue;
+    const affixLabel = `${label} affix ${affix.k}${String(affix.id)} "${affix.name}"`;
+    const reason =
+      data.affixes === null
+        ? undefined
+        : resolvePlannedAffix(affix, data.affixes) === undefined
+          ? 'no affixes.json row with this name and signature'
+          : null;
+    collector.add('planned affix', affixLabel, reason);
+  }
+}
+
 function checkItemRef(collector: Collector, ref: string, value: unknown, data: CurrentData): void {
   if (!isRecord(value)) return;
   const snapshot = isRecord(value.snapshot) ? value.snapshot : {};
@@ -202,6 +237,12 @@ function checkItemRef(collector: Collector, ref: string, value: unknown, data: C
         const code = asString(value.base.code);
         if (code !== undefined) collector.add('base', `${ref} base ${code}`, data.baseCodes.has(code) ? null : 'not in bases.json');
       }
+      if (type === 'runeword' && value.magicBase !== undefined) checkPlannedItem(collector, `${ref} magicBase`, value.magicBase, data);
+      return;
+    }
+    case 'planned': {
+      const name = asString(value.name) ?? '';
+      checkPlannedItem(collector, `${ref} planned "${name}"`, value.item, data);
       return;
     }
     case 'set': {

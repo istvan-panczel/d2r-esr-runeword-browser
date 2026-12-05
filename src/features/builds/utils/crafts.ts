@@ -131,14 +131,16 @@ export function craftLookups(
 }
 
 /**
- * The base of a build item: a runeword's chosen base, a unique / mythical / set item's base by name; else undefined
- * (also while the bundles load: no lookups yet).
+ * The base of a build item: a runeword's chosen base, a planned item's base by code, a unique / mythical / set item's
+ * base by name; else undefined (also while the bundles load: no lookups yet).
  */
 export function itemBase(item: ItemRef | null | undefined, lookups: CraftLookups | undefined): BaseItem | undefined {
   if (item === null || item === undefined || lookups === undefined) return undefined;
   switch (item.type) {
     case 'runeword':
       return item.base === undefined ? undefined : lookups.baseByCode.get(item.base.code);
+    case 'planned':
+      return lookups.baseByCode.get(item.item.base);
     case 'unique':
     case 'mythical':
     case 'set':

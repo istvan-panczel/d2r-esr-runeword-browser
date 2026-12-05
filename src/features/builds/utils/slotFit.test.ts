@@ -8,6 +8,7 @@ import { parseGemwordsHtml } from '@/features/data-sync/parsers/gemwordsParser';
 import type { BasesBundle, SetsBundle, TypesBundle } from '@/features/game-data/engine/schema';
 import {
   baseSlot,
+  baseSlotGroups,
   isKnownMythicalCategory,
   itemFitsSlot,
   mythicalSlots,
@@ -276,5 +277,29 @@ describe('baseSlot', () => {
       return group !== undefined && BODY_LOC_SLOTS[bodyLoc]?.includes(group) ? [] : [`${base.name}: ${String(slot)} (${bodyLoc})`];
     });
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('planned items (baseSlotGroups + itemFitsSlot)', () => {
+  const bases = gameData<BasesBundle>('bases.json').bases;
+  const typeByCode = new Map(gameData<TypesBundle>('types.json').types.map((type) => [type.code, type]));
+  const groupsOf = (name: string) => {
+    const base = bases.find((entry) => entry.name === name);
+    return base === undefined ? 'missing' : baseSlotGroups(base, typeByCode);
+  };
+
+  it("gives a base's slot groups: one-handed weapons both hands, two-handed the main hand, rings ring", () => {
+    expect(groupsOf('Short Sword')).toEqual(['weapon', 'shield']);
+    expect(groupsOf('Bardiche')).toEqual(['weapon']);
+    expect(groupsOf('Ring')).toEqual(['ring']);
+    expect(groupsOf('Small Charm')).toEqual([]);
+    expect(baseSlotGroups({ type: 'nope' }, typeByCode)).toBeUndefined();
+  });
+
+  it('fits a planned item where its base fits; an unknown base everywhere', () => {
+    expect(slotsFor({ type: 'planned', slotGroups: baseSlotGroups({ type: 'ring' }, typeByCode) })).toEqual(['ring1', 'ring2']);
+    expect(slotsFor({ type: 'planned', slotGroups: ['weapon', 'shield'] })).toEqual(['weapon', 'shield', 'weapon2', 'shield2']);
+    expect(slotsFor({ type: 'planned', slotGroups: [] })).toEqual([]);
+    expect(slotsFor({ type: 'planned', slotGroups: undefined })).toEqual(ALL_SLOTS);
   });
 });

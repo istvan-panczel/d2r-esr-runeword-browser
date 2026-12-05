@@ -1,8 +1,9 @@
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
 import type { SkillRefItem } from '@/features/skills/utils/skillRefs';
-import type { EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
+import type { EquipmentSlot, ItemRef, PlannedItemRef, WeaponSwapSlot } from '../buildData';
 import { slotToColumn } from '../utils/buildSnapshot';
+import { itemRefNameClass } from '../utils/gearTiles';
 import { SET_NAME_CLASS } from '../utils/setItems';
 import { SetPartialGroups } from './SetItemBuildCard';
 
@@ -26,6 +27,24 @@ function AffixList({ lines, skillItem }: { readonly lines: readonly string[]; re
   );
 }
 
+/**
+ * A planned item from its stored fields only (no planner bundles): base icon, name in its quality colour, quality and
+ * item level. PlannedItemBuildCard draws the full item once the bundles are loaded.
+ */
+export function PlannedRefSummary({ item }: { readonly item: PlannedItemRef }) {
+  return (
+    <div className="flex min-w-0 items-start gap-2">
+      <ItemIcon item={{ kind: 'base', code: item.item.base }} size={32} className="rounded bg-muted/50" />
+      <div className="min-w-0">
+        <p className={`text-sm font-medium ${itemRefNameClass(item)}`}>{item.name}</p>
+        <p className="text-xs text-muted-foreground">
+          {item.item.q === 'magic' ? 'Magic' : 'Rare'} item · Item level {item.item.ilvl}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /** Renders a single item reference (name + stats) for the build detail page. */
 export function ItemRefDisplay({ item, slot, setPieces }: ItemRefDisplayProps) {
   if (item.type === 'freetext') {
@@ -35,6 +54,8 @@ export function ItemRefDisplay({ item, slot, setPieces }: ItemRefDisplayProps) {
       </p>
     );
   }
+
+  if (item.type === 'planned') return <PlannedRefSummary item={item} />;
 
   if (item.type === 'unique' || item.type === 'mythical') {
     return (
