@@ -18,17 +18,13 @@ import {
   isFull,
   PLANNER_LABEL_MAX_LENGTH,
   PLANNER_LIBRARY_MAX_ENTRIES,
-  readPlannerLibrary,
   renameEntry,
   updateEntry,
-  writePlannerLibrary,
-  type PlannerLibrary as Library,
   type PlannerLibraryEntry,
 } from '../store/plannerLibrary';
 import type { PlannerData } from '../hooks/usePlannerData';
+import type { PlannerLibraryState } from '../hooks/usePlannerLibrary';
 import { copyItemCode, copyItemLink } from './copyItem';
-
-const storage = () => (typeof window === 'undefined' ? null : window.localStorage);
 
 interface PlannerLibraryProps {
   /** The item being edited (null: nothing to save) */
@@ -36,23 +32,22 @@ interface PlannerLibraryProps {
   /** The library entry the item was loaded from or last saved to */
   readonly entryId: string | null;
   readonly data: PlannerData;
-  /** Load an item into the crafter: from an entry (its id) or from a pasted code (null) */
-  readonly onLoad: (item: PlannedItem, entryId: string | null) => void;
+  /** The stored library and its change function (usePlannerLibrary) */
+  readonly store: PlannerLibraryState;
+  /**
+   * Load an item into the crafter: from an entry (its id) or from a pasted code (null). The screen asks first when the
+   * working item would be lost.
+   */
+  readonly onLoad: (item: PlannedItem, entryId: string | null, source: 'entry' | 'code') => void;
   /** The item was saved to a new entry */
   readonly onSaved: (entryId: string) => void;
 }
 
 /** "My items": the planned items kept in this browser, and the paste-a-code field. */
-export function PlannerLibrary({ item, entryId, data, onLoad, onSaved }: PlannerLibraryProps) {
-  const [library, setLibrary] = useState<Library>(() => readPlannerLibrary(storage()));
+export function PlannerLibrary({ item, entryId, data, store, onLoad, onSaved }: PlannerLibraryProps) {
+  const { library, change } = store;
   const [deleting, setDeleting] = useState<PlannerLibraryEntry | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-
-  const commit = (next: Library) => {
-    if (next === library) return;
-    setLibrary(next);
-    if (!writePlannerLibrary(storage(), next)) toast.error('Could not save to this browser: its storage is full or blocked');
-  };
   const displayName = (planned: PlannedItem) => renderPlannedItem(planned, data).name;
   const loaded = entryId === null ? undefined : library.entries.find((entry) => entry.id === entryId);
   const changed = loaded !== undefined && item !== null && JSON.stringify(loaded.item) !== JSON.stringify(item);
@@ -60,12 +55,10 @@ export function PlannerLibrary({ item, entryId, data, onLoad, onSaved }: Planner
   const saveNew = () => {
     if (item === null) return;
     const id = crypto.randomUUID();
-    const next = addEntry(library, { id, label: displayName(item), item }, Date.now());
-    if (next === library) {
+    if (!change((stored) => addEntry(stored, { id, label: displayName(item), item }, Date.now()))) {
       toast.error(`The library is full (${String(PLANNER_LIBRARY_MAX_ENTRIES)} items). Delete one first.`);
       return;
     }
-    commit(next);
     onSaved(id);
     toast.success('Item saved');
   };
@@ -84,8 +77,8 @@ export function PlannerLibrary({ item, entryId, data, onLoad, onSaved }: Planner
               size="sm"
               disabled={!changed}
               onClick={() => {
-                commit(updateEntry(library, loaded.id, item, Date.now()));
-                toast.success(`“${loaded.label}” updated`);
+                if (change((stored) => updateEntry(stored, loaded.id, item, Date.now()))) toast.success(`“${loaded.label}” updated`);
+                else toast.error(`“${loaded.label}” is no longer in the library (deleted in another tab?)`);
               }}
             >
               <Save className="size-4" />
@@ -131,7 +124,7 @@ export function PlannerLibrary({ item, entryId, data, onLoad, onSaved }: Planner
                   label={entry.label}
                   onDone={(label) => {
                     setRenaming(null);
-                    if (label !== null && label.trim() !== '') commit(renameEntry(library, entry.id, label, Date.now()));
+                    if (label !== null && label.trim() !== '') change((stored) => renameEntry(stored, entry.id, label, Date.now()));
                   }}
                 />
               ) : (
@@ -140,7 +133,7 @@ export function PlannerLibrary({ item, entryId, data, onLoad, onSaved }: Planner
                   className="min-w-0 flex-1 text-left"
                   title="Load into the planner"
                   onClick={() => {
-                    onLoad(entry.item, entry.id);
+                    onLoad(entry.item, entry.id, 'entry');
                   }}
                 >
                   <span className="block truncate text-sm font-medium">{entry.label}</span>
@@ -152,7 +145,7 @@ export function PlannerLibrary({ item, entryId, data, onLoad, onSaved }: Planner
                   <IconButton
                     label={`Load ${entry.label}`}
                     onClick={() => {
-                      onLoad(entry.item, entry.id);
+                      onLoad(entry.item, entry.id, 'entry');
                     }}
                   >
                     <Upload className="size-4" />
@@ -198,7 +191,7 @@ export function PlannerLibrary({ item, entryId, data, onLoad, onSaved }: Planner
 
       <PasteCode
         onLoad={(pasted) => {
-          onLoad(pasted, null);
+          onLoad(pasted, null, 'code');
         }}
       />
 
@@ -211,7 +204,7 @@ export function PlannerLibrary({ item, entryId, data, onLoad, onSaved }: Planner
           setDeleting(null);
         }}
         onConfirm={() => {
-          if (deleting !== null) commit(deleteEntry(library, deleting.id));
+          if (deleting !== null) change((stored) => deleteEntry(stored, deleting.id));
           setDeleting(null);
         }}
       />
@@ -291,7 +284,6 @@ function PasteCode({ onLoad }: { readonly onLoad: (item: PlannedItem) => void })
     setError(null);
     setText('');
     onLoad(result.item);
-    toast.success('Item loaded from the code');
   };
   return (
     <form
