@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -38,7 +38,16 @@ interface RunewordEditorProps {
  */
 export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRoll }: RunewordEditorProps) {
   const [open, setOpen] = useState(false);
+  const pickRef = useRef<HTMLButtonElement>(null);
+  const replaceRef = useRef<HTMLButtonElement>(null);
+  /** Remove was pressed: focus "Pick a runeword" once it is back (the pressed button is gone) */
+  const focusPick = useRef(false);
   const runeword = view.runeword;
+  useEffect(() => {
+    if (!focusPick.current || pickRef.current === null) return;
+    focusPick.current = false;
+    pickRef.current.focus();
+  });
   const source = open ? runewordPickerSource(item, base, data) : null;
   const jewels = runeword?.jewels ?? 0;
 
@@ -51,6 +60,7 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
       <PowerOverwhelmingNote />
       {runeword === null ? (
         <Button
+          ref={pickRef}
           variant="outline"
           size="sm"
           className="w-full justify-start border-dashed text-muted-foreground"
@@ -74,6 +84,7 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
             </span>
             <span className="flex items-center gap-1">
               <Button
+                ref={replaceRef}
                 variant="ghost"
                 size="sm"
                 className="h-7 px-2 text-xs"
@@ -84,7 +95,16 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
                 <RefreshCw className="size-3.5" />
                 Replace
               </Button>
-              <Button variant="ghost" size="icon" className="size-7" aria-label={`Remove the runeword ${runeword.name}`} onClick={onRemove}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={`Remove the runeword ${runeword.name}`}
+                onClick={() => {
+                  focusPick.current = true;
+                  onRemove();
+                }}
+              >
                 <X className="size-4" />
               </Button>
             </span>
@@ -124,6 +144,8 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
             onPick(key, row);
             setOpen(false);
           }}
+          // The button that opened it may be gone ("Pick a runeword" becomes the picked one's Replace)
+          returnFocus={() => replaceRef.current ?? pickRef.current}
         />
       )}
     </>
@@ -138,13 +160,22 @@ interface RunewordPickerProps {
   readonly base: BaseItem;
   readonly ilvl: number;
   readonly onPick: (key: string, row: number) => void;
+  readonly returnFocus: () => HTMLElement | null;
 }
 
 /** The runewords a magic item can take, in a dialog (the affix picker's look and rules for blocked entries). */
-function RunewordPicker({ open, onOpenChange, replacing, source, base, ilvl, onPick }: RunewordPickerProps) {
+function RunewordPicker({ open, onOpenChange, replacing, source, base, ilvl, onPick, returnFocus }: RunewordPickerProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-3 sm:max-w-2xl">
+      <DialogContent
+        className="flex max-h-[90vh] flex-col gap-3 sm:max-w-2xl"
+        onCloseAutoFocus={(event) => {
+          const target = returnFocus();
+          if (target === null) return;
+          event.preventDefault();
+          target.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{replacing === undefined ? 'Pick a runeword' : `Replace ${replacing}`}</DialogTitle>
           <DialogDescription>

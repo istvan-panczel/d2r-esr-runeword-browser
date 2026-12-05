@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertTriangle, ChevronsUpDown, ClipboardPaste, Hammer, Pencil, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -83,6 +83,8 @@ function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPicker
   const [showAll, setShowAll] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [placing, setPlacing] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
@@ -120,6 +122,7 @@ function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPicker
             size="sm"
             className="h-6 gap-1 px-1.5 text-xs"
             disabled={disabled}
+            ref={editRef}
             aria-label={`Edit item: ${value.name}`}
             onClick={() => {
               openCrafter(value.item);
@@ -133,6 +136,7 @@ function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPicker
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <Button
+            ref={triggerRef}
             variant="outline"
             disabled={disabled === true || placing}
             className="w-full justify-between font-normal"
@@ -170,6 +174,8 @@ function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPicker
           onClose={() => {
             setDialog(null);
           }}
+          // Back to "Edit item" when the slot holds a planned item (after Add to build too), else the slot's button
+          returnFocus={() => editRef.current ?? triggerRef.current}
         />
       )}
     </div>

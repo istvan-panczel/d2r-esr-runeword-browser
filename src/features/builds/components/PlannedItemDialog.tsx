@@ -31,6 +31,11 @@ interface PlannedItemDialogProps {
   readonly onClose: () => void;
   /** Plans the magic item a runeword is made in (`RunewordItemRef.magicBase`) instead of the slot's item */
   readonly magicBase?: MagicBaseMode;
+  /**
+   * The control focus returns to when the dialog closes (the slot's picker button, "Edit item", the magic base's
+   * button): the dialog has no trigger, and the one that opened it may be gone (a picker entry, a replaced button)
+   */
+  readonly returnFocus?: () => HTMLElement | null;
 }
 
 /** The runeword a magic base is planned for: the base is locked to its chosen one, the quality to Magic. */
@@ -53,7 +58,7 @@ const json = (item: PlannedItem | null) => JSON.stringify(item);
  * without the Sockets and Runeword sections (the runeword sets the sockets), a new one starting as a bare magic item on
  * the base, and a Socketed affix that cannot hold the runeword listed as a problem.
  */
-export function PlannedItemDialog({ slot, initial, onConfirm, onClose, magicBase }: PlannedItemDialogProps) {
+export function PlannedItemDialog({ slot, initial, onConfirm, onClose, magicBase, returnFocus }: PlannedItemDialogProps) {
   const planner = usePlannerData();
   const [draft, setDraft] = useState<PlannedItem | null>(null);
   const [baseline, setBaseline] = useState<string | null>(null);
@@ -100,7 +105,16 @@ export function PlannedItemDialog({ slot, initial, onConfirm, onClose, magicBase
         if (!next) requestClose();
       }}
     >
-      <DialogContent ref={contentRef} className="flex h-[min(94dvh,64rem)] max-w-[calc(100%-1rem)] flex-col gap-0 p-0 sm:max-w-6xl">
+      <DialogContent
+        ref={contentRef}
+        className="flex h-[min(94dvh,64rem)] max-w-[calc(100%-1rem)] flex-col gap-0 p-0 sm:max-w-6xl"
+        onCloseAutoFocus={(event) => {
+          const target = returnFocus?.();
+          if (target == null) return;
+          event.preventDefault();
+          target.focus();
+        }}
+      >
         <DialogHeader className="border-b px-4 py-3 pr-12">
           {magicBase === undefined ? (
             <>
@@ -241,6 +255,7 @@ function DialogBody({
           <PlannedItemSummary
             item={draft}
             data={data}
+            extraProblems={problems.length}
             className="sticky top-0 z-20 lg:hidden"
             onShow={() => {
               document.getElementById(PREVIEW_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -310,7 +325,7 @@ function SaveToLibraryButton({
  */
 function ProblemsHint({ item, data, extra }: { readonly item: PlannedItem; readonly data: PlannerData; readonly extra: number }) {
   const base = data.bases.find((entry) => entry.code === item.base);
-  const count = itemProblems(item, base, data.affixes, data.types).length + extra;
+  const count = itemProblems(item, base, data.affixes, data.types, data.runewords).length + extra;
   if (count === 0) return null;
   return (
     <span className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">

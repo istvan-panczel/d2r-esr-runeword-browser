@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ChevronsUpDown, Pencil, Plus, Sparkles, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -124,10 +124,12 @@ function MagicBaseControl({
   readonly onChange: (ref: ItemRef) => void;
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const makeRef = useRef<HTMLButtonElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
   const { data } = usePlannedItemContext();
   const offer = magicBaseOffer(item, rows);
   const magicBase = item.magicBase;
-  const label = <span className="w-12 shrink-0 text-xs font-medium text-muted-foreground">Magic</span>;
+  const label = <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">Magic base</span>;
 
   if (magicBase === undefined && offer !== 'ok') {
     return (
@@ -155,6 +157,7 @@ function MagicBaseControl({
       {name === null ? (
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <Button
+            ref={makeRef}
             type="button"
             variant="outline"
             size="sm"
@@ -178,6 +181,7 @@ function MagicBaseControl({
             size="sm"
             className="h-7 gap-1 px-1.5 text-xs"
             disabled={disabled}
+            ref={editRef}
             aria-label={`Edit the magic item: ${name}`}
             onClick={() => {
               setDialogOpen(true);
@@ -213,6 +217,7 @@ function MagicBaseControl({
           onClose={() => {
             setDialogOpen(false);
           }}
+          returnFocus={() => editRef.current ?? makeRef.current}
         />
       )}
     </div>
@@ -246,7 +251,7 @@ function BasePicker({ candidates, typeNames, unmatched, currentLabel, disabled, 
 
   return (
     <div className="flex items-center gap-2">
-      <span className="w-12 shrink-0 text-xs font-medium text-muted-foreground">Base</span>
+      <span className="w-16 shrink-0 text-xs font-medium text-muted-foreground">Base</span>
       <Popover
         open={open}
         onOpenChange={(next) => {
