@@ -836,7 +836,8 @@ Two panes from `lg` up (list left, sticky; editor right), stacked below (list ca
 rule scrolls the editor into view). Wide and Full pages widen the list and give the editor more columns (see
 [Wide and Full pages](#wide-and-full-pages)).
 
-- **Splitter** (`rules/RuleListSplitter.tsx`, `utils/ruleListWidth.ts`): on two-pane layouts, at every page width, a
+- **Splitter** (`rules/RuleListSplitter.tsx`, a thin wrapper of the shared `src/components/PaneSplitter.tsx`; the rule
+  list's bounds, key steps and storage in `utils/ruleListWidth.ts` over `src/lib/paneWidth.ts`): on two-pane layouts, at every page width, a
   vertical handle in the gap between the list and the editor resizes the list. The grid column is
   `clamp(18rem, var(--rule-list-width), 60%)`: the classes set the variable to the per-page-width defaults of the Wide and Full pages table
   (24, 28, 32, 36, 40rem), a moved splitter sets it inline in rem (so it follows the Text size setting), and the
