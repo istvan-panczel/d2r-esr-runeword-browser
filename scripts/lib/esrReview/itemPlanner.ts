@@ -1,0 +1,504 @@
+/**
+ * The Item Planner's view of an update (docs/features/ITEM-PLANNER.md): what a regenerated bundle set changes for the
+ * planned items players keep in their browsers (library, draft, share codes and `?item=` links) and in PROD builds
+ * (`planned` refs, a runeword's `magicBase`, the slot crafts with their `rolls`). A planned item stores an affix as kind +
+ * id + name + signature, a magic runeword as key + name (+ its runes in the sockets), its base and socket fillers by
+ * code and its enhancements as the builds' craft keys; the numbers come from the saved-stat data of affixes.json,
+ * runewords.json, enhance.json, crafting.json and the save limits of stash.json. Each check below compares HEAD (the
+ * previous version) with the working tree through the planner's own resolution (`affixResolve.ts`,
+ * `runewordResolve.ts`), so "outdated" here means exactly what the planner will show.
+ */
+import type { Affix, StackingCraftRow, TxtRuneword } from '../../../src/features/game-data/engine/schema.ts';
+import { stackingCraftStats } from '../../../src/features/game-data/engine/stackingCraft.ts';
+import { affixSignature, resolvePlannedAffix } from '../../../src/features/item-planner/engine/affixResolve.ts';
+import { isJewelCode, resolvePlannedRuneword, rowRunes, sameRunes } from '../../../src/features/item-planner/engine/runewordResolve.ts';
+import { capLines, finding, info, ok, type Check } from './report.ts';
+
+type Doc = Readonly<Record<string, unknown>>;
+
+const isRecord = (value: unknown): value is Doc => typeof value === 'object' && value !== null && !Array.isArray(value);
+const rows = (doc: Doc | null, name: string): Doc[] => {
+  const value = doc?.[name];
+  return Array.isArray(value) ? (value as unknown[]).filter(isRecord) : [];
+};
+const json = (value: unknown) => JSON.stringify(value ?? null);
+const s = (n: number) => String(n);
+
+const STORED_WHERE =
+  "browsers (My items library, drafts, share codes and ?item= links posted on Discord: not scannable) and PROD builds (`planned` refs and runeword `magicBase`: the user-data scan's 'planned …' lines)";
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Affixes
+
+const affixLabel = (affix: Pick<Affix, 'kind' | 'id' | 'name'>) => `${affix.kind}${s(affix.id)} "${affix.name}"`;
+const modRanges = (affix: Affix) => affix.mods.map((mod) => `${mod.prop}${mod.param ? `=${mod.param}` : ''} ${s(mod.min)}-${s(mod.max)}`);
+/** The fields the planner's legality reads besides identity and rolls (a change can make a stored affix illegal on its base) */
+const RULE_FIELDS = ['maxLvl', 'reqLvl', 'freq', 'group', 'rare', 'cls', 'reqCls', 'itypes', 'etypes'] as const;
+
+/** An affix row without its id: the same content at another id is the same row moved */
+const content = (affix: Affix) => json({ ...affix, id: undefined });
+
+/**
+ * Every HEAD affix as a stored planned affix (kind, id, name, signature) resolved in the working data:
+ * outdated (the planner shows "Outdated affix" and leaves its stats out), moved (followed by id), swapped (the id now
+ * holds a sibling row with the same name and signature while the old row moved elsewhere: resolution keeps the id, so
+ * the stored affix silently takes the sibling's ranges and item types), or the same row with other roll ranges, saved
+ * stats or rules. ESR 3.3.04 has 643 affixes in 264 groups that share kind + name + signature (tiers differing only by
+ * item types or ranges): when an inserted row shifts them, the fallback finds several rows and they turn outdated.
+ */
+export function plannerAffixCheck(head: readonly Affix[], working: readonly Affix[]): Check {
+  const id = 'planner.affixes';
+  const title = 'Item Planner: stored affixes';
+  const outdated: string[] = [];
+  const moved: string[] = [];
+  const ranges: string[] = [];
+  const stats: string[] = [];
+  const rules: string[] = [];
+  const swapped: string[] = [];
+  const byKey = new Map(working.map((affix) => [`${affix.kind}${s(affix.id)}`, affix]));
+  const byContent = new Map<string, Affix[]>();
+  for (const affix of working) byContent.set(content(affix), [...(byContent.get(content(affix)) ?? []), affix]);
+  for (const old of head) {
+    const sig = affixSignature(old);
+    const now = resolvePlannedAffix({ k: old.kind, id: old.id, name: old.name, sig }, working);
+    const label = `${affixLabel(old)} (${sig})`;
+    if (now === undefined) {
+      const atId = byKey.get(`${old.kind}${s(old.id)}`);
+      const same = working.filter((affix) => affix.kind === old.kind && affix.name === old.name && affixSignature(affix) === sig);
+      const why =
+        same.length > 1
+          ? `${s(same.length)} rows now have this name and signature (${same.map((affix) => affix.kind + s(affix.id)).join(', ')})`
+          : atId === undefined
+            ? 'gone (no row with this name and signature)'
+            : atId.name !== old.name && affixSignature(atId) === sig
+              ? `renamed to "${atId.name}"`
+              : atId.name === old.name
+                ? `signature now ${affixSignature(atId)}`
+                : `no row with this name and signature (${old.kind}${s(old.id)} is now "${atId.name}" ${affixSignature(atId)})`;
+      outdated.push(`outdated ${label}: ${why}`);
+      continue;
+    }
+    if (now.id !== old.id) moved.push(`moved ${affixLabel(old)} → ${now.kind}${s(now.id)}`);
+    else if (content(now) !== content(old)) {
+      const elsewhere = (byContent.get(content(old)) ?? []).filter((affix) => affix.id !== old.id);
+      if (elsewhere.length > 0) {
+        swapped.push(
+          `swapped ${affixLabel(old)}: the row moved to ${elsewhere.map((affix) => affix.kind + s(affix.id)).join(', ')}, the id now holds a sibling with the same name and signature`
+        );
+        continue;
+      }
+    }
+    const before = modRanges(old).join(', ');
+    const after = modRanges(now).join(', ');
+    if (before !== after) ranges.push(`ranges ${affixLabel(old)}: ${before} → ${after}`);
+    else if (json(old.mods.map((mod) => mod.stats ?? mod.text)) !== json(now.mods.map((mod) => mod.stats ?? mod.text)))
+      stats.push(
+        `saved stats ${affixLabel(old)}: ${json(old.mods.map((mod) => mod.stats ?? mod.text))} → ${json(now.mods.map((mod) => mod.stats ?? mod.text))}`
+      );
+    const changedRules = RULE_FIELDS.filter((field) => json(old[field]) !== json(now[field]));
+    if (changedRules.length > 0) rules.push(`rules ${affixLabel(old)}: ${changedRules.join(', ')}`);
+  }
+  const headKeys = new Set(head.map((affix) => `${affix.kind}:${affix.name}:${affixSignature(affix)}`));
+  const added = working.filter((affix) => !headKeys.has(`${affix.kind}:${affix.name}:${affixSignature(affix)}`)).length;
+  const counts =
+    `${s(head.length)} → ${s(working.length)} affixes; ${s(outdated.length)} outdated, ${s(swapped.length)} swapped, ${s(moved.length)} moved, ` +
+    `${s(ranges.length)} with other roll ranges, ${s(stats.length)} with other saved stats, ${s(rules.length)} with other rules, ${s(added)} new`;
+  const details = [
+    counts,
+    ...capLines(outdated, 25),
+    ...capLines(swapped, 10),
+    ...capLines(moved, 10),
+    ...capLines(ranges, 10),
+    ...capLines(stats, 5),
+    ...capLines(rules, 10),
+  ];
+  if (outdated.length + swapped.length > 0) {
+    return finding(
+      id,
+      title,
+      `${s(outdated.length)} affixes a planned item can store no longer resolve (same kind and id with the same name and signature, or one row elsewhere with them) and ${s(swapped.length)} silently resolve to a sibling row`,
+      `planned items in ${STORED_WHERE} now show "Outdated affix: <name>" and leave its stats out (no migration, by design), or take a sibling's ranges and item types without notice`,
+      details
+    );
+  }
+  if (moved.length + ranges.length + stats.length + rules.length + added > 0) {
+    return info(
+      id,
+      title,
+      `No stored affix turns outdated. ${s(moved.length)} moved id (followed on load), ${s(ranges.length)} changed roll ranges ` +
+        `(stored rolls outside them show "roll … is outside its range"), ${s(stats.length)} changed saved stats, ${s(rules.length)} changed rules (level, group, item types).`,
+      details
+    );
+  }
+  return ok(id, title, `All ${s(head.length)} affixes resolve to the same row with the same ranges, stats and rules.`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Runewords in magic items
+
+const RUNE_CODE = /^r\d{2}$/;
+/** plannerRuneword.ts `isGemRow`: an ingredient that is neither a rune nor a jewel (gemwords, rune + gem helms) */
+const isGemRow = (row: { codes: readonly string[] }) => row.codes.some((code) => !isJewelCode(code) && !RUNE_CODE.test(code));
+type RwRow = TxtRuneword['rows'][number];
+const rowMods = (row: RwRow) =>
+  (row.mods ?? []).map((mod) => `${mod.prop}${mod.param ? `=${mod.param}` : ''} ${s(mod.min)}-${s(mod.max)}`).join(', ');
+const recipeOf = (row: RwRow) => `${rowRunes(row).join('+')}, ${s(row.sockets)} sockets`;
+
+/**
+ * Every recipe (runes + socket count) of a HEAD runeword without gems, as a stored magic runeword (key + name, the runes
+ * in the sockets) resolved in the working data like the planner does: outdated, moved key, recipe gone (the item's
+ * sockets and runes no longer match a row), or the same row with other mods (rolls realign by index) or item types.
+ */
+export function plannerRunewordCheck(head: readonly TxtRuneword[], working: readonly TxtRuneword[]): Check {
+  const id = 'planner.runewords';
+  const title = 'Item Planner: runewords in magic items';
+  const outdated: string[] = [];
+  const moved: string[] = [];
+  const recipeGone: string[] = [];
+  const mods: string[] = [];
+  const types: string[] = [];
+  let recipes = 0;
+  for (const old of head) {
+    const seen = new Set<string>();
+    for (const row of old.rows) {
+      if (isGemRow(row)) continue;
+      const recipe = recipeOf(row);
+      if (seen.has(recipe)) continue;
+      seen.add(recipe);
+      recipes++;
+      const label = `${old.key} "${old.name}" (${recipe})`;
+      const now = resolvePlannedRuneword({ key: old.key, name: old.name }, rowRunes(row), working);
+      if (now === undefined) {
+        const atKey = working.find((runeword) => runeword.key === old.key);
+        outdated.push(
+          `outdated ${label}: ${atKey === undefined ? 'key gone' : `key now "${atKey.name}"`}, no single runeword with this name and runes`
+        );
+        continue;
+      }
+      if (now.key !== old.key) moved.push(`moved ${old.key} "${old.name}" → ${now.key}`);
+      const match = now.rows.find(
+        (candidate) => !isGemRow(candidate) && candidate.sockets === row.sockets && sameRunes(rowRunes(candidate), rowRunes(row))
+      );
+      if (match === undefined) {
+        recipeGone.push(
+          `recipe gone ${label}: now ${
+            now.rows
+              .filter((r) => !isGemRow(r))
+              .map(recipeOf)
+              .join(' / ') || 'gem rows only'
+          }`
+        );
+        continue;
+      }
+      if (rowMods(row) !== rowMods(match)) mods.push(`mods ${label}: ${rowMods(row)} → ${rowMods(match)}`);
+      else if (json(row.mods?.map((mod) => mod.stats ?? mod.text)) !== json(match.mods?.map((mod) => mod.stats ?? mod.text)))
+        mods.push(`saved stats ${label} changed`);
+      if (json([row.itypes, row.etypes]) !== json([match.itypes, match.etypes]))
+        types.push(`item types ${label}: ${json([row.itypes, row.etypes])} → ${json([match.itypes, match.etypes])}`);
+    }
+  }
+  const gemRows = (list: readonly TxtRuneword[]) => list.flatMap((runeword) => runeword.rows).filter(isGemRow).length;
+  const headNames = new Set(head.map((runeword) => runeword.name));
+  const newNames = working.filter((runeword) => !headNames.has(runeword.name) && runeword.rows.some((row) => !isGemRow(row)));
+  const counts =
+    `${s(recipes)} recipes without gems at HEAD; ${s(outdated.length)} outdated, ${s(moved.length)} moved key, ${s(recipeGone.length)} recipe gone, ` +
+    `${s(mods.length)} with other mods, ${s(types.length)} with other item types; gem rows (not plannable) ${s(gemRows(head))} → ${s(gemRows(working))}; ` +
+    `${s(newNames.length)} new runewords${
+      newNames.length > 0
+        ? `: ${newNames
+            .slice(0, 8)
+            .map((runeword) => runeword.name)
+            .join(', ')}`
+        : ''
+    }`;
+  const details = [
+    counts,
+    ...capLines(outdated, 15),
+    ...capLines(recipeGone, 15),
+    ...capLines(moved, 10),
+    ...capLines(mods, 10),
+    ...capLines(types, 10),
+  ];
+  if (outdated.length + recipeGone.length > 0) {
+    return finding(
+      id,
+      title,
+      `${s(outdated.length)} magic runeword recipes no longer resolve and ${s(recipeGone.length)} lost their row (runes + socket count)`,
+      `planned items with that runeword (\`item.rw\`) in ${STORED_WHERE} show "Outdated runeword" or "the item's sockets and runes do not match its recipe" and leave its stats out; a runeword ref's \`magicBase\` is unaffected (the ref is the runeword)`,
+      details
+    );
+  }
+  if (moved.length + mods.length + types.length + newNames.length > 0 || gemRows(head) !== gemRows(working)) {
+    return info(
+      id,
+      title,
+      `No stored magic runeword turns outdated; ${s(moved.length)} moved key (followed on load), ${s(mods.length)} changed mods (stored rolls realign by index, clamped).`,
+      details
+    );
+  }
+  return ok(id, title, `All ${s(recipes)} recipes without gems resolve to the same row, mods and item types.`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Enhancement numbers (what the planner adds into an item; builds.crafts compares the shown lines)
+
+const outcomeMods = (outcome: Doc) => {
+  const variants = Array.isArray(outcome.variants) ? (outcome.variants as unknown[]).filter(isRecord) : [];
+  const modsOf = (entry: Doc) =>
+    (Array.isArray(entry.mods) ? (entry.mods as unknown[]).filter(isRecord) : []).map((mod) => [
+      mod.code,
+      mod.param ?? null,
+      mod.min,
+      mod.max,
+      mod.chance ?? null,
+      mod.stats ?? mod.text ?? null,
+    ]);
+  return json([modsOf(outcome), variants.map((variant) => [variant.qualities ?? null, modsOf(variant)])]);
+};
+const modCount = (outcome: Doc) => (Array.isArray(outcome.mods) ? outcome.mods.length : 0);
+
+/** The saved numbers of every craft key: corruption / anointment outcome mods, forging statsBySlot, stacking crafts applied without an item. */
+export function enhancementNumbers(enhance: Doc | null, crafting: Doc | null): Map<string, { value: string; mods?: number }> {
+  const map = new Map<string, { value: string; mods?: number }>();
+  for (const outcome of rows(enhance, 'corruptionOutcomes'))
+    map.set(`corruption ${String(outcome.slot)}:${String(outcome.roll)}`, { value: outcomeMods(outcome), mods: modCount(outcome) });
+  for (const outcome of rows(enhance, 'anointmentOutcomes'))
+    map.set(`anointment ${String(outcome.pool)}:${String(outcome.roll)}`, { value: outcomeMods(outcome), mods: modCount(outcome) });
+  for (const option of rows(crafting, 'forgings'))
+    map.set(`forging ${String(option.kind)}:${String(option.key)}`, { value: json([option.statsBySlot, option.textBySlot]) });
+  const stackingRows = (Array.isArray(crafting?.stackingRows) ? crafting.stackingRows : []) as StackingCraftRow[];
+  for (const option of rows(crafting, 'stacking')) {
+    const material = isRecord(option.material) ? String(option.material.code) : '';
+    const switchItem = isRecord(option.switchItem) ? String(option.switchItem.code) : '';
+    const bySlot = isRecord(option.bySlot) ? option.bySlot : {};
+    for (const [slot, step] of Object.entries(bySlot)) {
+      if (!isRecord(step)) continue;
+      // a fresh item and no item filter: the untiered rows, what renderCraft's lines and cap describe
+      const total = stackingCraftStats(step, stackingRows, 1000);
+      const stats = [...total.stats]
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+        .map(([stat, param, value]) => `${s(stat)}${param ? `/${s(param)}` : ''}:${s(value)}`);
+      map.set(`stacking ${String(option.kind)}:${material}:${switchItem} ${slot}`, {
+        value: `${s(total.applied)} uses add ${stats.join(' ')}`,
+      });
+    }
+  }
+  return map;
+}
+
+export function plannerEnhancementCheck(
+  head: { enhance: Doc | null; crafting: Doc | null },
+  working: { enhance: Doc | null; crafting: Doc | null }
+): Check {
+  const id = 'planner.enhancements';
+  const title = 'Item Planner: enhancement numbers (corruption, anointment, forging, D-stoning, melds)';
+  const before = enhancementNumbers(head.enhance, head.crafting);
+  const after = enhancementNumbers(working.enhance, working.crafting);
+  const clip = (value: string) => (value.length > 160 ? `${value.slice(0, 159)}…` : value);
+  const realigned: string[] = [];
+  const changed: string[] = [];
+  for (const [key, old] of before) {
+    const now = after.get(key);
+    if (now === undefined || now.value === old.value) continue;
+    if (old.mods !== undefined && old.mods !== now.mods) realigned.push(`mod count ${key}: ${s(old.mods)} → ${s(now.mods ?? 0)}`);
+    else changed.push(`~ ${key}: ${clip(old.value)} → ${clip(now.value)}`);
+  }
+  const details = capLines([...realigned, ...changed]);
+  if (realigned.length > 0) {
+    return finding(
+      id,
+      title,
+      `${s(realigned.length)} corruption / anointment outcomes changed their number of mods and ${s(changed.length)} other keys changed their saved numbers`,
+      'stored `rolls` (planned items and build slot crafts) are read by mod index, so they now apply to other mods; removed or re-keyed outcomes are builds.crafts and the user-data scan',
+      details
+    );
+  }
+  if (changed.length > 0) {
+    return info(
+      id,
+      title,
+      `${s(changed.length)} craft keys add other numbers (ranges, stats, steps or caps); stored rolls are clamped to the new ranges.`,
+      details
+    );
+  }
+  return ok(id, title, `The saved numbers of all ${s(after.size)} craft keys are unchanged.`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Storage limits (stash.json save bits)
+
+/** stash.json `stats[id]` = [save bits, save add, param bits]: one stat list holds −add … 2^bits − 1 − add. */
+export function storageLimits(stash: Doc | null, itemtext: Doc | null): Map<string, string> {
+  const map = new Map<string, string>();
+  const stats = Array.isArray(stash?.stats) ? (stash.stats as unknown[]) : [];
+  const names = Array.isArray(itemtext?.stats) ? (itemtext.stats as unknown[]) : [];
+  stats.forEach((entry, index) => {
+    if (!Array.isArray(entry)) return;
+    const [bits, add] = entry as number[];
+    const name = isRecord(names[index]) ? String(names[index].stat) : '';
+    map.set(`${s(index)} ${name}`, `${s(-add)} to ${s(2 ** bits - 1 - add)}`);
+  });
+  return map;
+}
+
+export function plannerStorageCheck(
+  head: { stash: Doc | null; itemtext: Doc | null },
+  working: { stash: Doc | null; itemtext: Doc | null }
+): Check {
+  const id = 'planner.storage';
+  const title = 'Item Planner: storage limits (save bits)';
+  const before = storageLimits(head.stash, head.itemtext);
+  const after = storageLimits(working.stash, working.itemtext);
+  const lines: string[] = [];
+  for (const [key, limit] of before) {
+    const now = after.get(key);
+    if (now !== undefined && now !== limit) lines.push(`${key}: ${limit} → ${now}`);
+  }
+  if (lines.length === 0) return ok(id, title, `The limits of all ${s(after.size)} stats are unchanged.`);
+  return info(
+    id,
+    title,
+    `${s(lines.length)} stats store another range: the planner holds summed stats at these limits (Enhanced Damage 500% at 3.3.04); re-pin plannerAddedUp.test.ts and the docs' numbers.`,
+    capLines(lines)
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Bases and socket fillers
+
+export interface PlannerBaseRules {
+  /** plannerLegality.ts `isPlannerBase` */
+  isPlannerBase: (base: Doc, types: readonly Doc[]) => boolean;
+  /** plannerLegality.ts `baseQualities` */
+  baseQualities: (base: Doc, types: readonly Doc[]) => readonly string[];
+}
+
+/**
+ * The planner bases at HEAD against the working data (with the planner's own rules): gone, no longer plannable, lost a
+ * quality, other socket caps or automod pool; socket fillers (itemtext.json socketables) gone or with other stats.
+ */
+export function plannerBaseCheck(
+  head: { bases: Doc | null; types: Doc | null; itemtext: Doc | null },
+  working: { bases: Doc | null; types: Doc | null; itemtext: Doc | null },
+  rules: PlannerBaseRules
+): Check {
+  const id = 'planner.bases';
+  const title = 'Item Planner: bases and socket fillers';
+  const plannable = (side: typeof head) => {
+    const types = rows(side.types, 'types');
+    const map = new Map<string, { base: Doc; qualities: string }>();
+    for (const base of rows(side.bases, 'bases')) {
+      if (!rules.isPlannerBase(base, types)) continue;
+      map.set(String(base.code), { base, qualities: rules.baseQualities(base, types).join('+') });
+    }
+    return map;
+  };
+  const before = plannable(head);
+  const after = plannable(working);
+  const workingCodes = new Set(rows(working.bases, 'bases').map((base) => String(base.code)));
+  const broken: string[] = [];
+  const changed: string[] = [];
+  for (const [code, { base, qualities }] of before) {
+    const label = `${code} (${String(base.name)})`;
+    const now = after.get(code);
+    if (now === undefined) {
+      broken.push(`${label}: ${workingCodes.has(code) ? 'no longer a planner base (kind or quality flags)' : 'gone from bases.json'}`);
+      continue;
+    }
+    if (now.qualities !== qualities) broken.push(`${label}: qualities ${qualities} → ${now.qualities}`);
+    for (const field of [
+      'socketCaps',
+      'gemSockets',
+      'autoGroup',
+      'automods',
+      'type',
+      'ancestors',
+      'def',
+      'dmg1',
+      'dmg2',
+      'reqLvl',
+    ] as const) {
+      if (json(base[field]) !== json(now.base[field])) changed.push(`${label}: ${field} ${json(base[field])} → ${json(now.base[field])}`);
+    }
+  }
+  const added = [...after.keys()].filter((code) => !before.has(code));
+  const fillers = (side: typeof head) => (isRecord(side.itemtext?.socketables) ? side.itemtext.socketables : {});
+  const fillersBefore = fillers(head);
+  const fillersAfter = fillers(working);
+  for (const code of Object.keys(fillersBefore)) {
+    if (!Object.hasOwn(fillersAfter, code))
+      broken.push(`socket filler ${code}: gone (planned items show "No stats are known for the socket filler")`);
+    else if (json(fillersBefore[code]) !== json(fillersAfter[code])) changed.push(`socket filler ${code}: other stats`);
+  }
+  const summary = `${s(before.size)} → ${s(after.size)} planner bases (${s(added.length)} new${added.length > 0 ? `: ${added.slice(0, 10).join(', ')}` : ''}); ${s(Object.keys(fillersBefore).length)} → ${s(Object.keys(fillersAfter).length)} socket fillers`;
+  const details = [summary, ...capLines(broken, 25), ...capLines(changed, 25)];
+  if (broken.length > 0) {
+    return finding(
+      id,
+      title,
+      `${s(broken.length)} planner bases or socket fillers are gone, no longer plannable or lost a quality`,
+      `planned items on them in ${STORED_WHERE} render "not in the current game data", list a quality problem or lose the filler's stats; the scan reports gone base codes only`,
+      details
+    );
+  }
+  if (changed.length + added.length > 0) {
+    return info(
+      id,
+      title,
+      `No planner base or filler lost; ${s(changed.length)} changed (stored sockets above a new cap are listed as a problem, automod pools, numbers).`,
+      details
+    );
+  }
+  return ok(id, title, `Same ${s(after.size)} planner bases and ${s(Object.keys(fillersAfter).length)} socket fillers.`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The perks the planner names (hard-coded rules)
+
+/** Tree slug → perk slug → what the planner assumes (statName pinned in builds/utils/powerOverwhelming.ts for one). */
+export const PLANNER_PERKS: readonly { tree: string; slug: string; statName?: string; rule: string }[] = [
+  { tree: 'archaeologist', slug: 'power-overwhelming', statName: 'archaeology_13', rule: 'runewords in magic items' },
+  { tree: 'blacksmith', slug: 'scribes-blessing', rule: 'one more affix on weapons and armour' },
+  { tree: 'jeweler', slug: 'hidden-potential', rule: 'one more affix on rings and amulets' },
+];
+
+export function plannerPerksCheck(head: Doc | null, working: Doc | null): Check {
+  const id = 'planner.perks';
+  const title = 'Item Planner: Power Overwhelming and the extra-affix perks';
+  const find = (doc: Doc | null, tree: string, slug: string): Doc | undefined => {
+    const perks = rows(doc, 'trees').find((entry) => entry.slug === tree)?.perks;
+    return (Array.isArray(perks) ? (perks as unknown[]).filter(isRecord) : []).find((entry) => entry.slug === slug);
+  };
+  const missing: string[] = [];
+  const changed: string[] = [];
+  for (const { tree, slug, statName, rule } of PLANNER_PERKS) {
+    const now = find(working, tree, slug);
+    const old = find(head, tree, slug);
+    if (now === undefined) {
+      missing.push(`${tree}/${slug}: gone (the planner assumes ${rule})`);
+      continue;
+    }
+    if (statName !== undefined && now.statName !== statName)
+      missing.push(`${tree}/${slug}: statName ${String(now.statName)}, the app pins ${statName}`);
+    if (old !== undefined && (old.description !== now.description || old.title !== now.title))
+      changed.push(`${tree}/${slug}: "${String(old.description)}" → "${String(now.description)}"`);
+  }
+  if (missing.length > 0) {
+    return finding(
+      id,
+      title,
+      `${s(missing.length)} perks the planner names are gone or moved`,
+      'builds check Power Overwhelming by stat name (archaeology_13) and the crafter offers the extra affix by perk; a moved perk warns wrongly or offers a rule the game no longer has',
+      [...missing, ...changed]
+    );
+  }
+  if (changed.length > 0) {
+    return info(
+      id,
+      title,
+      `${s(changed.length)} perk texts changed: re-read them against the planner's rules (affix count, magic runewords).`,
+      changed
+    );
+  }
+  return ok(id, title, `The ${s(PLANNER_PERKS.length)} perks are where the planner expects them, texts unchanged.`);
+}
