@@ -11,6 +11,7 @@ import type {
   ForgingOption,
   SkillHint,
   StackingCraftOption,
+  StackingCraftRow,
 } from '@/features/game-data/engine/schema';
 import { enhanceSkillHints } from '@/features/game-data/utils/skillHints';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type ItemRef } from '../buildData';
@@ -78,6 +79,8 @@ export interface CraftLookups {
   /** Picker lists: all forging / stacking options in bundle order, outcomes per enhance slot in roll order */
   readonly forgingList: readonly ForgingOption[];
   readonly stackingList: readonly StackingCraftOption[];
+  /** crafting.json `stackingRows`: the cube rows of the D-stonings and gem melds (stackingCraftStats) */
+  readonly stackingRows: readonly StackingCraftRow[];
   readonly corruptionBySlot: ReadonlyMap<string, readonly CorruptionOutcome[]>;
   readonly anointmentByPool: ReadonlyMap<string, readonly AnointmentOutcome[]>;
   /** enhance.json anointment pools (one per item type), in bundle order: an item rolls the first its type is */
@@ -92,6 +95,35 @@ export interface CraftLookups {
 const forgeId = (kind: string, key: string) => `${kind}:${key}`;
 const stackingId = (kind: string, material: string, switchItem: string | undefined) => `${kind}:${material}:${switchItem ?? ''}`;
 const rollId = (slot: string, roll: number) => `${slot}:${String(roll)}`;
+
+/** The corruption outcome of an annotation; undefined when the bundles do not have it */
+export function corruptionOutcomeOf(
+  craft: Extract<CraftAnnotation, { kind: 'corruption' }>,
+  lookups: CraftLookups
+): CorruptionOutcome | undefined {
+  return lookups.corruption.get(rollId(craft.slot, craft.roll));
+}
+
+/** The anointment outcome of an ESR 3.3 annotation (by item type pool); undefined for an ESR 3.2 one or when unknown */
+export function anointmentOutcomeOf(
+  craft: Extract<CraftAnnotation, { kind: 'anointment' }>,
+  lookups: CraftLookups
+): AnointmentOutcome | undefined {
+  return 'itemType' in craft ? lookups.anointment.get(rollId(craft.itemType, craft.roll)) : undefined;
+}
+
+/** The forging option of an annotation; undefined when unknown */
+export function forgingOf(craft: Extract<CraftAnnotation, { kind: 'forge' }>, lookups: CraftLookups): ForgingOption | undefined {
+  return lookups.forgings.get(forgeId(craft.forge, craft.key));
+}
+
+/** The D-stoning / gem meld option of an annotation; undefined when unknown */
+export function stackingOf(
+  craft: Extract<CraftAnnotation, { kind: 'dstone' | 'meld' }>,
+  lookups: CraftLookups
+): StackingCraftOption | undefined {
+  return lookups.stacking.get(stackingId(craft.kind, craft.material, craft.kind === 'dstone' ? craft.switchItem : undefined));
+}
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
   const result = new Map<string, T[]>();
@@ -121,6 +153,7 @@ export function craftLookups(
     anointment: new Map(anointmentOutcomes.map((outcome) => [rollId(outcome.pool, outcome.roll), outcome])),
     forgingList,
     stackingList,
+    stackingRows: crafting?.stackingRows ?? [],
     corruptionBySlot: groupBy(corruptionOutcomes, (outcome) => outcome.slot),
     anointmentByPool: groupBy(anointmentOutcomes, (outcome) => outcome.pool),
     anointmentSlots: enhance?.anointmentSlots ?? [],
