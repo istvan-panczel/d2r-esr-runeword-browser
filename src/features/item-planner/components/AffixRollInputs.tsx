@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
-import type { Affix, ItemTextBundle } from '@/features/game-data/engine/schema';
+import type { AffixMod, ItemTextBundle } from '@/features/game-data/engine/schema';
 import { STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
-import type { PlannedAffix } from '../model/plannedItem';
 import { modRollLines } from '../engine/plannerItemText';
 import { modRange } from '../engine/plannerStats';
 
 interface AffixRollInputsProps {
-  readonly affix: Affix;
-  readonly planned: PlannedAffix;
+  /** An affix's (or a runeword row's) mods */
+  readonly mods: readonly AffixMod[];
+  /** The stored rolls, aligned with `mods` */
+  readonly rolls: readonly number[];
   readonly itemText: ItemTextBundle;
   /** Unique per row: the inputs' ids */
   readonly idPrefix: string;
@@ -17,14 +18,14 @@ interface AffixRollInputsProps {
 }
 
 /**
- * One line per mod of the affix at its roll: a rollable mod gets a number input and a slider limited to its range,
- * a fixed mod just its line.
+ * One line per mod of an affix (or a runeword) at its roll: a rollable mod gets a number input and a slider limited
+ * to its range, a fixed mod just its line.
  */
-export function AffixRollInputs({ affix, planned, itemText, idPrefix, onRoll }: AffixRollInputsProps) {
+export function AffixRollInputs({ mods, rolls, itemText, idPrefix, onRoll }: AffixRollInputsProps) {
   return (
     <ul className="space-y-1.5">
-      {affix.mods.map((mod, index) => {
-        const roll = planned.rolls[index] ?? mod.max;
+      {mods.map((mod, index) => {
+        const roll = rolls[index] ?? mod.max;
         const lines = modRollLines(mod, roll, itemText);
         const range = modRange(mod);
         const key = `${String(index)}:${mod.prop}`;

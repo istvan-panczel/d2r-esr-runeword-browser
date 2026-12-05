@@ -2,6 +2,16 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ComboPicker, type ComboOption } from '@/features/game-data/components/ComboPicker';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
+import { isJewelCode } from '../engine/plannerRuneword';
+import { fillerName } from '../engine/plannerOptions';
+
+/** A runeword holds the sockets: its name and its recipe in socket order (runes, jewel sockets as `jew` / `mjw`) */
+export interface SocketLock {
+  readonly name: string;
+  readonly codes: readonly string[];
+  /** Rune names by code (the recipe's), for runes the filler list has no name for */
+  readonly runeNames?: ReadonlyMap<string, string>;
+}
 
 interface SocketEditorProps {
   readonly sockets: number;
@@ -14,10 +24,13 @@ interface SocketEditorProps {
   readonly onSockets: (count: number) => void;
   readonly onFiller: (index: number, code: string) => void;
   readonly onClearFiller: (index: number) => void;
+  /** A runeword in the item: the count and the fillers are shown read-only */
+  readonly lock?: SocketLock | null;
 }
 
 /** Socket count (0 to the base's limit at the item level) and a filler per socket, filled in socket order. */
-export function SocketEditor({ sockets, cap, fromAffix, socketed, fillers, onSockets, onFiller, onClearFiller }: SocketEditorProps) {
+export function SocketEditor({ sockets, cap, fromAffix, socketed, fillers, onSockets, onFiller, onClearFiller, lock }: SocketEditorProps) {
+  if (lock != null) return <LockedSockets sockets={sockets} lock={lock} fillers={fillers} />;
   const counts = Array.from({ length: cap + 1 }, (_, count) => count);
   // A filler can go into the first empty socket only (fillers are kept in socket order)
   const pickers = Math.min(sockets, socketed.length + 1);
@@ -86,6 +99,48 @@ export function SocketEditor({ sockets, cap, fromAffix, socketed, fillers, onSoc
             );
           })}
         </ol>
+      )}
+    </div>
+  );
+}
+
+/** The sockets of a runeword: its count and recipe, read-only (the Runeword section changes them). */
+function LockedSockets({
+  sockets,
+  lock,
+  fillers,
+}: {
+  readonly sockets: number;
+  readonly lock: SocketLock;
+  readonly fillers: readonly ComboOption[];
+}) {
+  const jewels = lock.codes.filter(isJewelCode).length;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">
+        The runeword {lock.name} sets {sockets} socket{sockets === 1 ? '' : 's'} and holds its runes. Remove the runeword (below) to change
+        them.
+      </p>
+      <ol className="space-y-1.5">
+        {lock.codes.map((code, index) => (
+          <li key={`${String(index)}:${code}`} className="flex items-center gap-2 text-sm">
+            <span className="w-16 shrink-0 text-xs text-muted-foreground">Socket {index + 1}</span>
+            {isJewelCode(code) ? (
+              <span className="text-muted-foreground">Jewel socket: empty</span>
+            ) : (
+              <>
+                <ItemIcon item={{ kind: 'item', code }} size={24} />
+                <span>{lock.runeNames?.get(code) ?? fillerName(code, fillers)}</span>
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+      {jewels > 0 && (
+        <p className="text-xs text-muted-foreground">
+          The recipe takes {jewels === 1 ? 'a jewel' : `${String(jewels)} jewels`} as well. Jewels are not part of the planner yet: the
+          jewel socket{jewels === 1 ? ' stays' : 's stay'} empty here.
+        </p>
       )}
     </div>
   );
