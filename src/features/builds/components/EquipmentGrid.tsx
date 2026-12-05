@@ -1,22 +1,10 @@
 import type { ReactNode } from 'react';
 import type { CraftAnnotation, EquipmentSlot, ItemRef } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
+import { GEAR_SLOT_LABELS } from '../utils/gearTiles';
 import type { ItemDiff } from '../utils/itemDiff';
 import { setPieceCounts } from '../utils/setBonuses';
 import { SlotCell } from './SlotCell';
-
-const SLOT_LABELS: Record<EquipmentSlot, string> = {
-  helmet: 'Helmet',
-  weapon: 'Weapon',
-  armor: 'Armor',
-  shield: 'Shield',
-  gloves: 'Gloves',
-  belt: 'Belt',
-  boots: 'Boots',
-  ring1: 'Ring 1',
-  amulet: 'Amulet',
-  ring2: 'Ring 2',
-};
 
 type Cell = { readonly kind: 'slot'; readonly slot: EquipmentSlot } | { readonly kind: 'spacer'; readonly id: string };
 
@@ -87,7 +75,7 @@ export function EquipmentGrid({
         return (
           <SlotCell
             key={slot}
-            label={SLOT_LABELS[slot]}
+            label={GEAR_SLOT_LABELS[slot]}
             slot={slot}
             item={item}
             setPieces={item?.type === 'set' ? pieceCounts.get(item.snapshot.setId) : undefined}

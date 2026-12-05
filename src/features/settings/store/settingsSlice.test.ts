@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_WIDTH_STORAGE_KEY, isPageWidthMode } from '../constants/pageWidth';
 import { RULE_VIEW_STORAGE_KEY, isRuleViewMode } from '../constants/ruleView';
+import { GEAR_VIEW_STORAGE_KEY, isGearViewMode } from '../constants/gearView';
 
 afterEach(() => {
   localStorage.clear();
@@ -119,5 +120,69 @@ describe('isRuleViewMode', () => {
     expect(isRuleViewMode('advanced')).toBe(true);
     expect(isRuleViewMode('expert')).toBe(false);
     expect(isRuleViewMode(null)).toBe(false);
+  });
+});
+
+describe('settingsSlice gear view', () => {
+  it('defaults to compact when nothing (or an unknown value) is stored', async () => {
+    const empty = await loadSlice();
+    expect(empty.default(undefined, { type: '@@INIT' }).gearView).toBe('compact');
+
+    for (const stored of ['grid', 'Full', '', 'toString']) {
+      localStorage.setItem(GEAR_VIEW_STORAGE_KEY, stored);
+      const slice = await loadSlice();
+      expect(slice.default(undefined, { type: '@@INIT' }).gearView).toBe('compact');
+    }
+  });
+
+  it('restores a stored view', async () => {
+    for (const stored of ['compact', 'full'] as const) {
+      localStorage.setItem(GEAR_VIEW_STORAGE_KEY, stored);
+      const slice = await loadSlice();
+      expect(slice.default(undefined, { type: '@@INIT' }).gearView).toBe(stored);
+    }
+  });
+
+  it('sets and persists the view, and the selector reads it', async () => {
+    const slice = await loadSlice();
+    let state = slice.default(undefined, { type: '@@INIT' });
+    state = slice.default(state, slice.setGearView('full'));
+    expect(state.gearView).toBe('full');
+    expect(localStorage.getItem(GEAR_VIEW_STORAGE_KEY)).toBe('full');
+    expect(slice.selectGearView({ settings: state } as Parameters<typeof slice.selectGearView>[0])).toBe('full');
+
+    state = slice.default(state, slice.setGearView('compact'));
+    expect(state.gearView).toBe('compact');
+    expect(localStorage.getItem(GEAR_VIEW_STORAGE_KEY)).toBe('compact');
+  });
+
+  it('falls back to compact and still switches when its storage throws', async () => {
+    const realGetItem = Storage.prototype.getItem;
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
+      if (key === GEAR_VIEW_STORAGE_KEY) throw new Error('blocked');
+      return realGetItem.call(this, key);
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      const slice = await loadSlice();
+      let state = slice.default(undefined, { type: '@@INIT' });
+      expect(state.gearView).toBe('compact');
+      state = slice.default(state, slice.setGearView('full'));
+      expect(state.gearView).toBe('full');
+    } finally {
+      getItem.mockRestore();
+      setItem.mockRestore();
+    }
+  });
+});
+
+describe('isGearViewMode', () => {
+  it('accepts the two views only', () => {
+    expect(isGearViewMode('compact')).toBe(true);
+    expect(isGearViewMode('full')).toBe(true);
+    expect(isGearViewMode('grid')).toBe(false);
+    expect(isGearViewMode(undefined)).toBe(false);
   });
 });
