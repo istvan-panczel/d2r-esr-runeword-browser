@@ -303,6 +303,9 @@ interface ItemCrafterProps {
   data: PlannerData; // usePlannerData()
   slot?: PickerSlot; // limits the bases to this gear slot's group (baseSlot)
   hideEnhancements?: boolean; // leaves out the Enhancements section (the build editor's dialog)
+  lock?: { base?: boolean; quality?: PlannedQuality }; // base shown without picker / Clear; only this quality offered
+  hideSockets?: boolean; // leaves out the Sockets section (a magic runeword base: the runeword sets the sockets)
+  hideRuneword?: boolean; // leaves out the Runeword section (a magic runeword base)
 }
 ```
 
@@ -334,7 +337,14 @@ three ways in (FEATURE-BUILD-SHARING.md, "Planned items in the picker"):
 
 A saved or pasted item is loaded like on the page (`plannerActions.load`: stored affix ids made current) and its own
 enhancements become the slot's crafts. A planned item in a slot gets "Edit item", which opens the dialog with it.
-Not yet: the magic runeword base editor.
+
+**Magic runeword base.** A runeword in a slot with a chosen base gets a "Magic" row (`ItemChoicesEditor`): "Make it in a
+magic item…" opens `PlannedItemDialog` in its magic base mode, `ItemCrafter` with `lock: { base: true, quality: 'magic' }`,
+`hideSockets`, `hideRuneword` and `hideEnhancements` (the base is the runeword's, the runeword sets the sockets, the
+slot's crafts are the enhancements). The item is stored as the ref's `magicBase`; Edit and Remove follow; another base
+removes it with a toast. A Socketed affix of another count than the runeword's is listed as a problem (the planner's
+`runeword-sockets` rule). Details: FEATURE-BUILD-SHARING.md ("Magic base" under Item Selection; "Two representations of
+a magic runeword").
 
 **Items from a save.** "Start from a save file" on `/builds/new` turns equipped magic and rare items into planned items, and a
 magic runeword into a runeword with a `magicBase` (`src/features/character/engine/plannedFromSave.ts`; details and limits in
@@ -345,11 +355,13 @@ slot's enhancements. Crafted and tempered items, and items with an affix that `a
 items. The same function rebuilds the real items of the ground-truth test (`plannerItemText.fixture.integration.test.ts`).
 
 A runeword's `magicBase` never carries an `rw` of its own (`asMagicBase` strips it with `magicBaseForBuild`: the ref is
-the runeword). A `planned` ref's item may carry one; the builds' planner text data does not load `runewords.json` yet, so
-such an item shows the runeword's name without its lines and the note "The runeword's stats are not loaded here."
+the runeword). A `planned` ref's item may carry one (planned in the crafter's Runeword section); the builds' planner data
+loads `runewords.json`, so such an item renders with its runeword lines. Both shapes stay as they are in a build.
 
-`affixSignature` / `resolvePlannedAffix` live in `engine/affixResolve.ts` (no path aliases) so the user-data scan
-(`npm run esr:user-data`) reports planned items in PROD builds whose base or affixes no longer resolve.
+`affixSignature` / `resolvePlannedAffix` live in `engine/affixResolve.ts` and `resolvePlannedRuneword` / `rowRunes` in
+`engine/runewordResolve.ts` (no path aliases; `plannerRuneword.ts` re-exports them) so the user-data scan
+(`npm run esr:user-data`) reports planned items in PROD builds whose base, affixes or own runeword (`item.rw`) no longer
+resolve.
 
 ## Files
 
@@ -366,6 +378,7 @@ such an item shows the runeword's name without its lines and the note "The runew
 | `src/features/item-planner/engine/plannerOptions.ts`      | bases per slot, socket filler options                                                                                                                                                                                                       |
 | `src/features/item-planner/engine/plannerPreview.ts`      | "(before enhancements)", outdated affixes, decode error texts, the base-change message                                                                                                                                                      |
 | `src/features/item-planner/engine/plannerRuneword.ts`     | runewords in magic items: rows, gem recipes, resolution, row reasons, state, rolls and stats                                                                                                                                                |
+| `src/features/item-planner/engine/runewordResolve.ts`     | `resolvePlannedRuneword`, `rowRunes` (no path aliases: the user-data scan imports it)                                                                                                                                                       |
 | `src/features/item-planner/engine/plannerRunewordList.ts` | the runeword picker's entries (one per recipe variant) and list                                                                                                                                                                             |
 | `src/features/item-planner/engine/plannerEnhancements.ts` | enhancements by kind: fixed order, labels, the editor's blocks and pickers, entry titles                                                                                                                                                    |
 | `src/features/item-planner/store/plannerLibrary.ts`       | the library envelope, its read / write / change, unsaved-work checks                                                                                                                                                                        |
