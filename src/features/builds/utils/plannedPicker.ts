@@ -100,7 +100,8 @@ export interface PlannedPlacement {
  * enhancements (`item.crafts`) become the slot's crafts, replacing the slot's; without any the slot keeps its own.
  */
 export function plannedPlacement(item: PlannedItem, data: PlannerTextData | null, fallbackName: string): PlannedPlacement {
-  const loaded = data === null ? item : (reducePlanner(null, plannerActions.load(item), data) ?? item);
+  const loaded =
+    data === null ? item : (reducePlanner(null, plannerActions.load(item), { ...data, runewords: data.runewords ?? [] }) ?? item);
   const name = data === null ? fallbackName : plannedItemName(loaded, data);
   const crafts = loaded.crafts !== undefined && loaded.crafts.length > 0 ? loaded.crafts : undefined;
   return { ref: plannedRef(loaded, name), crafts };

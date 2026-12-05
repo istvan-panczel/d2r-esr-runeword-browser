@@ -226,6 +226,7 @@ describe.skipIf(!READY)('build draft from the real saves', () => {
       types,
       itemtext: itemText,
       materials: json<MaterialsBundle>('materials'),
+      runewords: json<TxtRunewordsBundle>('runewords'),
     });
     const withPlanner: BuildDraftData = { ...data, planner };
     const files = new Map(

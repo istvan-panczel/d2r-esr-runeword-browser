@@ -8,6 +8,7 @@ import type { PlannedItem } from '../model/plannedItem';
 import { itemProblems } from '../engine/plannerLegality';
 import { renderPlannedItem, type PlannerTextData } from '../engine/plannerItemText';
 import { baseLinesWithEnhancements, outdatedAffixes } from '../engine/plannerPreview';
+import { PowerOverwhelmingNote } from './PowerOverwhelmingNote';
 
 interface PlannedItemTooltipProps {
   readonly item: PlannedItem;
@@ -36,7 +37,7 @@ export function PlannedItemTooltip({
 }: PlannedItemTooltipProps) {
   const view = renderPlannedItem(item, data);
   const base = data.bases.find((entry) => entry.code === item.base);
-  const problems = itemProblems(item, base, data.affixes, data.types);
+  const problems = itemProblems(item, base, data.affixes, data.types, data.runewords);
   const outdated = outdatedAffixes(item, data.affixes);
   const facts = [item.q === 'magic' ? 'Magic' : 'Rare', `Item level ${String(item.ilvl)}`];
 
@@ -67,6 +68,21 @@ export function PlannedItemTooltip({
         <PlannedLines lines={baseLinesWithEnhancements(view.base, hasEnhancements)} />
         <PlannedLines lines={view.stats} className={STAT_LINE_CLASS} />
         <PlannedLines lines={view.textMods} className={STAT_LINE_CLASS} />
+        {view.runeword !== null && (
+          <div className="space-y-1 border-t pt-2">
+            <p className={cn('font-medium', view.runeword.status !== 'ok' && 'text-amber-700 dark:text-amber-400')}>
+              Runeword: {view.runeword.name}
+            </p>
+            {view.runeword.status === 'outdated' && (
+              <p className="text-xs text-amber-700 dark:text-amber-400">Outdated runeword: its stats are left out.</p>
+            )}
+            {view.runeword.status === 'unfit' && (
+              <p className="text-xs text-amber-700 dark:text-amber-400">It cannot be made in this item as it is: its stats are left out.</p>
+            )}
+            <PlannedLines lines={view.runeword.lines} className={STAT_LINE_CLASS} />
+            <PowerOverwhelmingNote />
+          </div>
+        )}
         {view.socketed.length > 0 && (
           <div className="space-y-1 border-t pt-2">
             <p className="text-xs text-muted-foreground">Socketed with</p>

@@ -22,7 +22,7 @@ interface PlannedItemSummaryProps {
 export function PlannedItemSummary({ item, data, onShow, className }: PlannedItemSummaryProps) {
   const view = renderPlannedItem(item, data);
   const base = data.bases.find((entry) => entry.code === item.base);
-  const problems = itemProblems(item, base, data.affixes, data.types).length;
+  const problems = itemProblems(item, base, data.affixes, data.types, data.runewords).length;
   const headline = view.base.filter((line) => line.startsWith('Defense:') || line.includes('Damage:')).slice(0, 2);
   const facts = [...headline, `Required Level: ${String(view.requiredLevel)}`];
   return (

@@ -12,6 +12,10 @@
  *    durability, the magic name). The planner's base defence comes from the item: the saved one, or the Enhanced Defense
  *    rule (max + 1), which is checked on every armour piece with Enhanced Defense.
  *
+ * 3. The magic runewords (Archaeologist: Power Overwhelming; "Grand Leon" on SpinToWin.d2s): rebuilt with `rw` (the
+ *    runeword's rolls read off its saved runeword stats, its runes as the socket fillers) and compared with the stash
+ *    engine's text of the real item: the runeword's lines, the item's own stat lines, the base lines.
+ *
  * Known differences are pinned by name below; a new kind of difference fails the test.
  */
 import { existsSync, readdirSync, readFileSync } from 'fs';
@@ -26,6 +30,7 @@ import type {
   MaterialsBundle,
   StashBundle,
   StashNamesBundle,
+  TxtRunewordsBundle,
   TypesBundle,
 } from '@/features/game-data/engine/schema';
 import { createCharacterData } from '@/features/character/parser/characterData';
@@ -39,7 +44,9 @@ import { readStash } from '@/features/stash/engine/readStash';
 import { walkStashItems } from '@/features/stash/engine/walk';
 import type { StashItem } from '@/features/stash/parser/types';
 import { plannedFromSave } from '@/features/character/engine/plannedFromSave';
-import { isPlannerBase } from './plannerLegality';
+import type { PlannedItem } from '../model/plannedItem';
+import { isPlannerBase, itemProblems } from './plannerLegality';
+import { runewordRowFor } from './plannerRuneword';
 import { renderPlannedItem, type PlannerTextData } from './plannerItemText';
 
 const ROOT = resolve(__dirname, '../../../..');
@@ -91,6 +98,8 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
   const affixByKey = new Map(data.affixes.map((affix) => [`${affix.kind}${String(affix.id)}`, affix]));
   const baseByCode = new Map(data.bases.map((base) => [base.code, base]));
   const characterData = createCharacterData(stashBundle);
+  const stashNames = json<StashNamesBundle>('stashnames.json');
+  const runewords = json<TxtRunewordsBundle>('runewords.json').runewords;
 
   /** Every listed item of every save, with the save's name (socketed items are their parent's children) */
   const items: { file: string; item: StashItem }[] = saves.flatMap((file) => {
@@ -327,6 +336,61 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
     expect(lines.candidates).toBeGreaterThan(150);
     expect(lines.coldFromTwo).toBeGreaterThan(0);
     expect([...lineMismatches.keys()].filter((kind) => !KNOWN_LINE_CLASSES.includes(kind))).toEqual([]);
+  });
+
+  it('rebuilds the real magic runewords like the stash engine', () => {
+    const rebuilt: string[] = [];
+    const mismatches: string[] = [];
+    const known: string[] = [];
+    for (const { file, item, real, predicted } of checked) {
+      if (item.quality !== 'magic' || item.runewordId === null) continue;
+      const base = baseByCode.get(item.code);
+      const key = stashNames.runewords.find((entry) => entry.id === item.runewordId)?.key;
+      const runeword = runewords.find((entry) => entry.key === key);
+      if (base === undefined || runeword === undefined) {
+        mismatches.push(`${file} ${item.code}: runeword ${String(item.runewordId)} (${String(key)}) or its base not in the data`);
+        continue;
+      }
+      const runes = item.socketed.map((child) => child.code);
+      const row = runewordRowFor(runeword, base, item.sockets ?? 0, runes);
+      if (row === undefined) {
+        mismatches.push(`${file} ${item.code} ${runeword.name}: no row for ${runes.join(',')} in ${String(item.sockets)} sockets`);
+        continue;
+      }
+      // a rollable mod's roll: the saved value of its first ranged stat
+      const rwRolls = (row.mods ?? []).map((mod) => {
+        const ranged = (mod.stats ?? []).find(([, , min, max]) => min !== max);
+        if (ranged === undefined) return mod.max;
+        return item.runewordStats.find((stat) => stat.id === ranged[0] && stat.param === ranged[1])?.value ?? mod.max;
+      });
+      const own = toPlanned(item, base).item;
+      const planned: PlannedItem = { ...own, rw: { key: runeword.key, name: runeword.name, rolls: rwRolls } };
+      const view = renderPlannedItem(planned, { ...data, runewords });
+      const text = renderItemText(item, ctx);
+      const label = `${file} ${item.code} magic runeword ${runeword.name}`;
+      rebuilt.push(label);
+      const realBase = text.base.filter((line) => !line.startsWith('Durability:') && line !== 'Indestructible');
+      const compare = (what: string, planned: readonly string[], actual: readonly string[]) => {
+        if (JSON.stringify(planned) !== JSON.stringify(actual))
+          mismatches.push(`${label} ${what}:\n      planned ${JSON.stringify(planned)}\n      real    ${JSON.stringify(actual)}`);
+      };
+      compare('runeword lines', view.runeword?.lines ?? [], text.runeword);
+      compare('problems', itemProblems(planned, base, data.affixes, types, runewords), []);
+      // KNOWN: own stats no affix gives (an enhancement such as a corruption: listed apart by the planner) change the
+      // stat lines and the required level; such items are compared by their runeword lines only
+      const extra = [...real.keys()].filter((statKey) => !predicted.has(statKey));
+      if (extra.length > 0) {
+        known.push(`${label}: own stats beyond its affixes (${extra.join(' ')}), stat and base lines not compared`);
+        continue;
+      }
+      compare('stat lines', view.stats, text.stats);
+      compare('base lines', view.base, realBase);
+    }
+    console.log(
+      `Planner ground truth (magic runewords): ${String(rebuilt.length)} rebuilt\n  ${[...rebuilt, ...known, ...mismatches].join('\n  ')}`
+    );
+    expect(rebuilt.length).toBeGreaterThan(0);
+    expect(mismatches).toEqual([]);
   });
 
   /**

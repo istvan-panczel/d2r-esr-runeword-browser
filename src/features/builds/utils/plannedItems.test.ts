@@ -13,12 +13,17 @@ import { MAGIC_BLADE, MAGIC_BLADE_NAME, magicRef, OUTDATED_AFFIX, RARE_BLADE, ra
 const { loadGameDataFile } = vi.hoisted(() => ({ loadGameDataFile: vi.fn<(file: GameDataFile) => Promise<unknown>>() }));
 vi.mock('@/features/game-data/engine/browser/loadGameData', () => ({ loadGameDataFile }));
 
+// A magic runeword's stats come from runewords.json; the text mock has none, so the loader's list is an empty one here
+const RUNEWORDS: never[] = [];
+const LOADED = { ...TEXT_DATA, runewords: RUNEWORDS };
+
 const BUNDLES: Partial<Record<GameDataFile, unknown>> = {
   affixes: { affixes: TEXT_DATA.affixes },
   bases: { bases: TEXT_DATA.bases },
   types: { types: TEXT_DATA.types },
   itemtext: TEXT_DATA.itemText,
   materials: { items: TEXT_DATA.materials },
+  runewords: { runewords: RUNEWORDS },
 };
 
 beforeEach(() => {
@@ -27,11 +32,18 @@ beforeEach(() => {
 });
 
 describe('plannerTextDataOf / loadPlannerTextData', () => {
-  it('assembles the planner text data from the five bundles', async () => {
+  it('assembles the planner text data from the six bundles', async () => {
     loadGameDataFile.mockImplementation((file) => Promise.resolve(BUNDLES[file]));
-    expect(await loadPlannerTextData()).toEqual(TEXT_DATA);
-    expect(loadGameDataFile.mock.calls.map(([file]) => file).sort()).toEqual(['affixes', 'bases', 'itemtext', 'materials', 'types']);
-    expect(plannerTextDataOf(BUNDLES as Parameters<typeof plannerTextDataOf>[0])).toEqual(TEXT_DATA);
+    expect(await loadPlannerTextData()).toEqual(LOADED);
+    expect(loadGameDataFile.mock.calls.map(([file]) => file).sort()).toEqual([
+      'affixes',
+      'bases',
+      'itemtext',
+      'materials',
+      'runewords',
+      'types',
+    ]);
+    expect(plannerTextDataOf(BUNDLES as Parameters<typeof plannerTextDataOf>[0])).toEqual(LOADED);
   });
 
   it('is null when a file fails to load', async () => {

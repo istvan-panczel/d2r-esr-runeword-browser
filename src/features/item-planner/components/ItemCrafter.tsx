@@ -27,15 +27,17 @@ import {
   type ExtraAffixPerk,
   type PickedAffixStatus,
 } from '../engine/plannerLegality';
-import { renderPlannedItem } from '../engine/plannerItemText';
+import { renderPlannedItem, type PlannedItemView } from '../engine/plannerItemText';
+import { rowRunes } from '../engine/plannerRuneword';
 import { plannerBaseOptions } from '../engine/plannerOptions';
-import { baseChangeMessage } from '../engine/plannerPreview';
+import { baseChangeMessage, runewordRemovedMessage } from '../engine/plannerPreview';
 import { plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
 import type { PlannerData } from '../hooks/usePlannerData';
 import { AffixRollInputs } from './AffixRollInputs';
 import { AffixSlotPicker } from './AffixSlotPicker';
 import { EnhancementsEditor } from './EnhancementsEditor';
-import { SocketEditor } from './SocketEditor';
+import { RunewordEditor } from './RunewordEditor';
+import { SocketEditor, type SocketLock } from './SocketEditor';
 
 export interface ItemCrafterProps {
   readonly value: PlannedItem | null;
@@ -62,7 +64,13 @@ const PERK_LABELS: Readonly<Record<ExtraAffixPerk, string>> = {
 export function ItemCrafter({ value, onChange, data, slot, hideEnhancements = false }: ItemCrafterProps) {
   const dispatch = (action: PlannerAction) => {
     const next = reducePlanner(value, action, data);
-    if (next !== value) onChange(next);
+    if (next === value) return;
+    onChange(next);
+    // a quality or item level change can remove the runeword: say so (the base change has its own message)
+    if (value !== null && next !== null && (action.type === 'setQuality' || action.type === 'setItemLevel')) {
+      const message = runewordRemovedMessage(value, next);
+      if (message !== null) toast.info(message);
+    }
   };
   const base = value === null ? undefined : data.bases.find((entry) => entry.code === value.base);
 
@@ -134,7 +142,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBo
   const [picker, setPicker] = useState<PickerTarget>(null);
   // The affix row to focus once the picker has closed after a pick (the button that opened it may be gone)
   const focusRow = useRef<number | null>(null);
-  const statuses = affixStatuses(item, base, data.affixes);
+  const statuses = affixStatuses(item, base, data.affixes, data.types);
   const view = renderPlannedItem(item, data);
   const qualities = baseQualities(base, data.types);
   const thresholds = baseThresholds(base, data.types);
@@ -144,7 +152,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBo
   const automodRows = statuses.picked.filter((status) => status.planned.k === 'a');
   const hasAutomodPool = statuses.automods.some((status) => !status.reasons.includes('automod-pool'));
   const craftSlot = baseSlot(base, data.typeByCode);
-  const pickerSource = picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex);
+  const pickerSource = picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types);
   const replacedStatus = picker?.replaceIndex === undefined ? undefined : statuses.picked.at(picker.replaceIndex);
   const replacing =
     replacedStatus === undefined
@@ -304,8 +312,29 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBo
           onClearFiller={(index) => {
             dispatch(plannerActions.clearFiller(index));
           }}
+          lock={socketLock(view, item)}
         />
       </Section>
+
+      {item.q === 'magic' && (
+        <Section title="Runeword (optional)">
+          <RunewordEditor
+            item={item}
+            base={base}
+            data={data}
+            view={view}
+            onPick={(key, row) => {
+              dispatch(plannerActions.setRuneword(key, row));
+            }}
+            onRemove={() => {
+              dispatch(plannerActions.removeRuneword());
+            }}
+            onRoll={(mod, value) => {
+              dispatch(plannerActions.setRunewordRoll(mod, value));
+            }}
+          />
+        </Section>
+      )}
 
       {!hideEnhancements && (
         <Section title="Enhancements">
@@ -326,6 +355,9 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBo
                 }}
               />
             </>
+          )}
+          {item.rw !== undefined && (
+            <p className="text-xs text-muted-foreground">Which enhancements a magic runeword can take is not verified.</p>
           )}
         </Section>
       )}
@@ -362,6 +394,15 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBo
       )}
     </>
   );
+}
+
+/** The runeword's hold on the sockets: its recipe (with the rune names), else the stored runes; null without a runeword */
+function socketLock(view: PlannedItemView, item: PlannedItem): SocketLock | null {
+  const runeword = view.runeword;
+  if (runeword === null) return null;
+  if (runeword.status !== 'ok') return { name: runeword.name, codes: item.socketed ?? [] };
+  const runes = rowRunes({ codes: runeword.codes });
+  return { name: runeword.name, codes: runeword.codes, runeNames: new Map(runes.map((code, i) => [code, runeword.runeNames[i] ?? code])) };
 }
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
@@ -481,8 +522,8 @@ function AffixRow({
         </span>
       </div>
       <AffixRollInputs
-        affix={affix}
-        planned={planned}
+        mods={affix.mods}
+        rolls={planned.rolls}
         itemText={data.itemText}
         idPrefix={`planner-affix-${String(index)}-${item.base}`}
         onRoll={(mod, value) => {

@@ -25,11 +25,18 @@ export function usePlannedItemData(enabled: boolean): PlannedItemDataState {
   if (game.status !== 'ready') return { status: game.status, data: undefined };
   // The state can briefly hold the result of the previous (empty) file list after `enabled` flips on.
   const bundles = game.data as Partial<Pick<GameDataBundles, PlannedItemFile>>;
-  const { affixes, bases, types, itemtext, materials } = bundles;
-  if (affixes === undefined || bases === undefined || types === undefined || itemtext === undefined || materials === undefined) {
+  const { affixes, bases, types, itemtext, materials, runewords } = bundles;
+  if (
+    affixes === undefined ||
+    bases === undefined ||
+    types === undefined ||
+    itemtext === undefined ||
+    materials === undefined ||
+    runewords === undefined
+  ) {
     return { status: 'loading', data: undefined };
   }
-  return { status: 'ready', data: plannerTextDataOf({ affixes, bases, types, itemtext, materials }) };
+  return { status: 'ready', data: plannerTextDataOf({ affixes, bases, types, itemtext, materials, runewords }) };
 }
 
 /** What the planned item cards of one variant need: the screen's planner data and the variant's perk. */

@@ -60,6 +60,10 @@ function Intro() {
           <li>
             Durability, inferior and superior quality, and the different required level of class affixes for their class are not shown.
           </li>
+          <li>
+            A runeword in a magic item keeps the item&apos;s magic name: how the game names it is not known. The jewels of a runeword with
+            jewel sockets are not planned yet.
+          </li>
           <li>Crafted items, charms and jewels are not covered.</li>
         </ul>
       </details>
