@@ -24,6 +24,7 @@ import {
   forgingOf,
   renderCraft,
   stackingOf,
+  unusedUsesText,
   type CraftLookups,
 } from '@/features/builds/utils/crafts';
 import type { BaseItem, CraftingSlot, EnhanceBonus, EnhanceMod, EnhanceQuality } from '@/features/game-data/engine/schema';
@@ -169,16 +170,8 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
         });
         caps = total.caps;
         const switchLabel = option.switchItem === undefined ? '' : ` + ${option.switchItem.label}`;
-        const notAdded = [
-          ...(total.applied < craft.uses
-            ? [
-                total.applied === 0
-                  ? `None of the ${String(craft.uses)} uses adds anything: no cube recipe applies to this item any more.`
-                  : `Only ${String(total.applied)} of the ${String(craft.uses)} uses add anything: after that no cube recipe applies to this item.`,
-              ]
-            : []),
-          ...total.text.map((line) => `${line}: not added to the numbers.`),
-        ];
+        const unused = unusedUsesText(total.applied, craft.uses);
+        const notAdded = [...(unused === undefined ? [] : [unused]), ...total.text.map((line) => `${line}: not added to the numbers.`)];
         return {
           index,
           craft,

@@ -52,13 +52,40 @@ describe('stackingCraftStats (committed crafting.json, ESR 3.3.04)', () => {
     }
     expect(valueOf(stackingCraftStats(step, rows, 24).stats, ias)).toBe(step.cap);
     expect(rendered('dstone', 'ppp', 'weapon', 24).note).toBe('per use: 5, 4, 3, 2, 1 · cap: +120% Increased Attack Speed');
-    // past the cap the cube does nothing: no more bonus and no more level requirement, while renderCraft keeps
-    // multiplying the level requirement by the uses entered
+    // past the cap the cube does nothing: no more bonus and no more level requirement; renderCraft says so
     const beyond = stackingCraftStats(step, rows, 30);
     expect(beyond.applied).toBe(24);
     expect(valueOf(beyond.stats, ias)).toBe(120);
     expect(valueOf(beyond.stats, LEVEL_REQ)).toBe(48);
-    expect(rendered('dstone', 'ppp', 'weapon', 30).lines.at(-1)).toBe('+60 Level Required');
+    expect(rendered('dstone', 'ppp', 'weapon', 30)).toMatchObject({
+      lines: ['+5% Increased Attack Speed', '+48 Level Required'],
+      unused: 'Only 24 of the 30 uses add anything: after that no cube recipe applies to this item.',
+    });
+  });
+
+  it('gives every untiered D-stoning and meld the per-use level requirement times the uses until the cap (renderCraft unchanged there)', () => {
+    // renderCraft reads the level requirement off stackingCraftStats; without an item (the untiered rows) that is the
+    // step's `levelReq` per use for every use that applies, so its lines read as before the rows were used. Pinned
+    // exception (ESR 3.3.04): Void Shard on armour, shields and helmets, whose 16th use on switches to a second bonus
+    // (Summon Physical Resist) at +4 level each; renderCraft's note says later uses add other bonuses. A new entry
+    // after an ESR update: check its rows in crafting.json (`stackingRows`) and the D-stoning page, then list it here
+    const exceptions = new Set(['dstone vvv on shield', 'dstone vvv on helmet', 'dstone vvv on armor']);
+    const mismatches: string[] = [];
+    for (const option of crafting.stacking) {
+      for (const [slot, step] of Object.entries(option.bySlot)) {
+        const name = `${option.kind} ${option.material.code}${option.switchItem === undefined ? '' : `+${option.switchItem.code}`} on ${slot}`;
+        if (exceptions.has(name)) continue;
+        const capped = stackingCraftStats(step, rows, 300).applied;
+        for (let uses = 1; uses <= capped; uses++) {
+          const level = valueOf(stackingCraftStats(step, rows, uses).stats, LEVEL_REQ);
+          if (level !== step.levelReq * uses) mismatches.push(`${name} ×${String(uses)}: ${String(level)}`);
+        }
+      }
+    }
+    expect(mismatches, 'a stacking craft whose rows add another level requirement than levelReq per use').toEqual([]);
+    const voidShard = renderCraft({ kind: 'dstone', material: 'vvv', uses: 30 }, 'armor', lookups);
+    expect(voidShard.lines.at(-1)).toBe('+105 Level Required');
+    expect(voidShard.note).toMatch(/later uses add other bonuses too$/);
   });
 
   it("takes the smaller step once the larger one no longer fits (Spider's Silk on a weapon: 40 × 12, then 12 and 8)", () => {
