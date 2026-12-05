@@ -9,6 +9,8 @@ import { BUILD_DESCRIPTION_MAX_LENGTH, BUILD_NAME_MAX_LENGTH, CHARACTER_CLASSES,
 import { useCraftData } from '../hooks/useCraftData';
 import { EquipmentPickerDataContext, useEquipmentPickerDataQuery } from '../hooks/useEquipmentPickerData';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
+import { DEFAULT_GEAR_SELECTION, selectGearSlot } from '../utils/gearEditorSelection';
+import { gearSlotKey } from '../utils/gearTiles';
 import type { DraftReviewRow, SaveImportReport } from '@/features/character/engine/buildDraft';
 import {
   draftLabel,
@@ -19,6 +21,7 @@ import {
   variantDraftsReducer,
   type VariantDraftAction,
 } from '../utils/variantDrafts';
+import { revealCompactPanel } from './compactGearScroll';
 import { SaveImportPanel } from './SaveImportPanel';
 import { VariantEditor } from './VariantEditor';
 import { VariantToolbar } from './VariantToolbar';
@@ -65,6 +68,8 @@ export function BuildForm({
   const [touched, setTouched] = useState(importReport !== null);
   // The import fills the first variant; its key keeps finding it after a reorder.
   const [importedKey] = useState(drafts[0].key);
+  // The Compact gear view's selected slot and shown weapon set, here so "Go to slot" can select one (kept across variants).
+  const [gearSelection, setGearSelection] = useState(DEFAULT_GEAR_SELECTION);
 
   const markTouched = () => {
     setTouched(true);
@@ -90,25 +95,30 @@ export function BuildForm({
 
   const importedIndex = drafts.findIndex((draft) => draft.key === importedKey);
 
-  const scrollToSlot = (anchorId: string) => {
-    const cell = document.getElementById(anchorId);
-    cell?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    cell?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
+  const scrollToSlot = (cell: HTMLElement) => {
+    // The Compact view's panel carries the slot's id: bring the doll and the panel into view; a Full view cell is centred.
+    if (cell.dataset.compactPanel === undefined) cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else revealCompactPanel(cell);
+    cell.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
   };
 
-  // Only the active variant is mounted, so a slot of another variant can be reached once its tab has rendered.
+  // The slot's element exists once its variant's tab and (Compact view) its selection have rendered: scroll after that render.
   const pendingSlot = useRef<string | null>(null);
   useEffect(() => {
     if (pendingSlot.current === null) return;
-    scrollToSlot(pendingSlot.current);
+    const cell = document.getElementById(pendingSlot.current);
     pendingSlot.current = null;
-  }, [active]);
+    if (cell !== null) scrollToSlot(cell);
+  });
 
   const goToSlot = (row: DraftReviewRow) => {
     if (importedIndex === -1) return;
     const anchorId = slotAnchorId(row.section, row.slot);
-    if (importedIndex === active) {
-      scrollToSlot(anchorId);
+    // Compact view: select the slot (the Mercenary doll or Set II when it is one of theirs); Full view ignores the selection.
+    setGearSelection(selectGearSlot(gearSelection, gearSlotKey(row.section, row.slot)));
+    const cell = importedIndex === active ? document.getElementById(anchorId) : null;
+    if (cell !== null) {
+      scrollToSlot(cell);
     } else {
       pendingSlot.current = anchorId;
       setActiveIndex(importedIndex);
@@ -213,6 +223,8 @@ export function BuildForm({
               craftData={craftData}
               disabled={saving}
               dispatch={update}
+              gearSelection={gearSelection}
+              onGearSelectionChange={setGearSelection}
             />
           </TabsContent>
         </Tabs>
