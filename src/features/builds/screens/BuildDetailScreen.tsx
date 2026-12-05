@@ -18,7 +18,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CopyLinkButton } from '@/components/CopyLinkButton';
-import { SectionHeader } from '@/components/SectionHeader';
 import { db } from '@/core/db';
 import { RequestState } from '@/core/types';
 import { avatarInitials, formatProfileTag, openSignInDialog, selectAuthUserId, selectIsAuthenticated } from '@/features/auth';
@@ -179,7 +178,6 @@ export function BuildDetailScreen() {
   const updatedVersion = build.esr_version_updated;
   const effectiveVersion = updatedVersion ?? build.esr_version;
   const versionMismatch = effectiveVersion !== null && currentEsrVersion !== null && effectiveVersion !== currentEsrVersion;
-  const hasDescription = build.description !== null && build.description.trim().length > 0;
   const variant = variantList[variantIndex];
   // Only surface diff badges once local data is loaded (esrVersion present); before
   // that, computeVariantItemDiffs would report every item as "missing".
@@ -298,13 +296,6 @@ export function BuildDetailScreen() {
           </div>
         </Card>
 
-        {hasDescription && (
-          <section className="mb-6">
-            <SectionHeader title="Description" />
-            <p className="whitespace-pre-wrap text-sm">{build.description}</p>
-          </section>
-        )}
-
         {variantList.length > 1 ? (
           <VariantSelector
             labels={variantList.map((entry, index) => variantLabel(entry, index))}
@@ -325,6 +316,7 @@ export function BuildDetailScreen() {
           craftData={craftData}
           skillData={skillData}
           specializationData={specializationData}
+          description={build.description}
           tab={tab}
           onTabChange={setTab}
         />

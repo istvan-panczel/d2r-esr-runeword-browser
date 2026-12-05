@@ -12,7 +12,7 @@ import type { SkillTreeState } from '../hooks/useSkillTree';
 import type { SpecializationsState } from '../hooks/useSpecializations';
 import { compactItems } from '../utils/buildSnapshot';
 import { variantHasStats } from '../utils/buildVariants';
-import { ascendancyTabLabel, availableDetailTabs, shownDetailTab, type DetailTab } from '../utils/detailTabs';
+import { ascendancyTabLabel, availableDetailTabs, hasDescriptionText, shownDetailTab, type DetailTab } from '../utils/detailTabs';
 import {
   displayedSection,
   sectionHasAlternatives,
@@ -108,13 +108,15 @@ interface VariantDetailProps {
   readonly craftData: CraftDataState;
   readonly skillData: SkillTreeState;
   readonly specializationData: SpecializationsState;
+  /** The build's description (shared by every variant); a non-blank one gets the last tab. */
+  readonly description: string | null;
   /** The tab choice lives in the screen so it survives a variant switch; unavailable tabs fall back to Player. */
   readonly tab: DetailTab;
   readonly onTabChange: (tab: DetailTab) => void;
 }
 
 /**
- * Everything the detail page shows for one variant: the Player / Skills / ascendancy / Mercenary / Specialization tabs. Keyed by the variant
+ * Everything the detail page shows for one variant: the Player / Skills / ascendancy / Mercenary / Specialization / Description tabs. Keyed by the variant
  * index in the screen, so the swapped-in alternatives and "Show all" toggles reset on a variant switch.
  */
 export function VariantDetail({
@@ -125,6 +127,7 @@ export function VariantDetail({
   craftData,
   skillData,
   specializationData,
+  description,
   tab,
   onTabChange,
 }: VariantDetailProps) {
@@ -258,7 +261,7 @@ export function VariantDetail({
   // Stats sit beside the gear and charms on wide screens (below them on narrow ones).
   const hasStats = variantHasStats(variant);
   const gearSideBySide = hasPlayerGear && hasSwap;
-  const availableTabs = availableDetailTabs(variant);
+  const availableTabs = availableDetailTabs(variant, description);
   const hasSkills = availableTabs.includes('skills');
   const hasMercTab = availableTabs.includes('mercenary');
   const activeTab = shownDetailTab(tab, availableTabs);
@@ -296,6 +299,11 @@ export function VariantDetail({
             {specialization !== undefined && (
               <TabsTrigger value="specialization" className="sm:px-4">
                 Specialization
+              </TabsTrigger>
+            )}
+            {hasDescriptionText(description) && (
+              <TabsTrigger value="description" className="sm:px-4">
+                Description
               </TabsTrigger>
             )}
           </TabsList>
@@ -484,6 +492,16 @@ export function VariantDetail({
           <section>
             <SectionHeader title="Specialization" />
             <SpecializationDisplay specialization={specialization} data={specializationData} />
+          </section>
+        </TabsContent>
+      )}
+
+      {hasDescriptionText(description) && (
+        <TabsContent value="description">
+          {/* A readable line length, so the text never stretches across a wide page. */}
+          <section className="max-w-prose">
+            <SectionHeader title="Description" />
+            <p className="whitespace-pre-wrap text-sm">{description}</p>
           </section>
         </TabsContent>
       )}

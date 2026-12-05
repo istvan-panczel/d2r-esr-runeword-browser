@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VariantData } from '../buildData';
-import { ascendancyTabLabel, availableDetailTabs, shownDetailTab } from './detailTabs';
+import { ascendancyTabLabel, availableDetailTabs, hasDescriptionText, shownDetailTab } from './detailTabs';
 
 const FULL: VariantData = {
   skills: 'Zeal',
@@ -11,29 +11,62 @@ const FULL: VariantData = {
 
 describe('availableDetailTabs', () => {
   it('is only Player for an empty variant', () => {
-    expect(availableDetailTabs({})).toEqual(['player']);
+    expect(availableDetailTabs({}, null)).toEqual(['player']);
   });
 
   it('orders Player, Skills, the ascendancy, Mercenary, Specialization', () => {
-    expect(availableDetailTabs(FULL)).toEqual(['player', 'skills', 'ascendancy', 'mercenary', 'specialization']);
+    expect(availableDetailTabs(FULL, null)).toEqual(['player', 'skills', 'ascendancy', 'mercenary', 'specialization']);
   });
 
   it('adds the ascendancy tab only for a named ascendancy', () => {
-    expect(availableDetailTabs({ ascendancy: null })).toEqual(['player']);
-    expect(availableDetailTabs({ ascendancy: '  ' })).toEqual(['player']);
-    expect(availableDetailTabs({ ascendancy: 'Warden', specialization: { tree: 'jeweler', perks: [] } })).toEqual([
+    expect(availableDetailTabs({ ascendancy: null }, null)).toEqual(['player']);
+    expect(availableDetailTabs({ ascendancy: '  ' }, null)).toEqual(['player']);
+    expect(availableDetailTabs({ ascendancy: 'Warden', specialization: { tree: 'jeweler', perks: [] } }, null)).toEqual([
       'player',
       'ascendancy',
       'specialization',
     ]);
   });
+
+  it('puts the build description last, in any variant', () => {
+    expect(availableDetailTabs({}, 'Farm Cows.\nThen Baal.')).toEqual(['player', 'description']);
+    expect(availableDetailTabs(FULL, 'Farm Cows.')).toEqual([
+      'player',
+      'skills',
+      'ascendancy',
+      'mercenary',
+      'specialization',
+      'description',
+    ]);
+  });
+
+  it('adds no description tab for a missing or blank description', () => {
+    expect(availableDetailTabs({ skills: 'Zeal' }, null)).toEqual(['player', 'skills']);
+    expect(availableDetailTabs({ skills: 'Zeal' }, '')).toEqual(['player', 'skills']);
+    expect(availableDetailTabs({ skills: 'Zeal' }, ' \n\t ')).toEqual(['player', 'skills']);
+  });
+});
+
+describe('hasDescriptionText', () => {
+  it('is true only for a description with visible text', () => {
+    expect(hasDescriptionText('Notes')).toBe(true);
+    expect(hasDescriptionText('  Notes\n')).toBe(true);
+    expect(hasDescriptionText(null)).toBe(false);
+    expect(hasDescriptionText('   ')).toBe(false);
+  });
 });
 
 describe('shownDetailTab', () => {
   it('keeps an available choice and falls back to Player otherwise', () => {
-    expect(shownDetailTab('ascendancy', availableDetailTabs(FULL))).toBe('ascendancy');
-    expect(shownDetailTab('ascendancy', availableDetailTabs({ skills: 'Zeal' }))).toBe('player');
+    expect(shownDetailTab('ascendancy', availableDetailTabs(FULL, null))).toBe('ascendancy');
+    expect(shownDetailTab('ascendancy', availableDetailTabs({ skills: 'Zeal' }, null))).toBe('player');
     expect(shownDetailTab('player', ['player'])).toBe('player');
+  });
+
+  it('keeps the Description tab across variants of a described build', () => {
+    expect(shownDetailTab('description', availableDetailTabs({}, 'Notes'))).toBe('description');
+    expect(shownDetailTab('description', availableDetailTabs(FULL, 'Notes'))).toBe('description');
+    expect(shownDetailTab('description', availableDetailTabs(FULL, null))).toBe('player');
   });
 });
 
