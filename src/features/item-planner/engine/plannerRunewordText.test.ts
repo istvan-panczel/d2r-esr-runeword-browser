@@ -59,6 +59,16 @@ describe('a runeword in a magic item', () => {
     expect(view.stats).toEqual([]);
   });
 
+  it('marks the damage line modified when its Enhanced Damage comes only from the runeword', () => {
+    // El runes without their weapon column: the +25% is the runeword's alone
+    const [, helm, shield] = DATA.itemText.socketables.r01;
+    const quiet: PlannerTextData = { ...DATA, itemText: { ...DATA.itemText, socketables: { r01: [[], helm, shield] } } };
+    const view = renderPlannedItem(MAGIC_EDGE, quiet);
+    expect(view.base[0]).toBe('One-Hand Damage: 12 to 25');
+    expect(view.baseModified).toEqual([0]);
+    expect(renderPlannedItem(item({ q: 'magic' }), quiet).baseModified).toEqual([]);
+  });
+
   it('shows an outdated or unfit runeword without stats, and says when the data is not loaded', () => {
     const gone = renderPlannedItem({ ...MAGIC_EDGE, rw: { key: 'X', name: 'Gone', rolls: [] } }, DATA);
     expect(gone.runeword).toMatchObject({ name: 'Gone', status: 'outdated', lines: [] });

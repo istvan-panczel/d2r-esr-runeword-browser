@@ -5,6 +5,7 @@ import type { SkillRefItem } from '@/features/skills/utils/skillRefs';
 import { cn } from '@/lib/utils';
 import { kindLabel, type ItemRow } from '../../engine/items/allItems';
 import { formatLocation } from '../../engine/locations';
+import { BaseLines } from './BaseLines';
 import { baseTypeText, EtherealBadge, ItemName } from './ItemParts';
 import { SET_LINE_CLASS, STAT_LINE_CLASS } from './itemClasses';
 
@@ -73,7 +74,7 @@ export function ItemCard({ row, className, where }: { readonly row: ItemRow; rea
         <span className="text-xs text-muted-foreground">{baseTypeText(row)}</span>
         {row.info.set !== null && <span className={cn('text-xs', SET_LINE_CLASS)}>{row.info.set.name}</span>}
       </header>
-      <Lines lines={text.base} />
+      <BaseLines lines={text.base} modified={text.baseModified} />
       <Lines lines={text.stats} className={STAT_LINE_CLASS} item={item} />
       {text.runeword.length > 0 && <Lines lines={text.runeword} className={STAT_LINE_CLASS} item={item} />}
       {row.socketed.length > 0 && (

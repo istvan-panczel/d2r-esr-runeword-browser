@@ -78,7 +78,9 @@ charms or jewels.
   base name under a named rare, the base lines, the storage-limit notes in the warning colour, the stats in the chosen
   view, outdated affixes with a remove button, quality and item level); a long rare name wraps; the view's `notes`. The
   base lines (damage, defence, requirements, required level) are the final numbers, enhancements included, in both
-  views (an item has one damage).
+  views (an item has one damage). A damage or Defense line whose number the item's stats changed (affixes, runeword, socket
+  fillers or enhancements; `PlannedItemView.baseModified`) has its numbers in the stat blue after the white label, as in
+  the game, here and in the narrow summary bar; ethereal alone does not count.
   - **By source** (`source`, the default): the item's own stat lines and text mods, a runeword as its own block between
     them and the socket fillers ("Runeword: Ice", its lines, the perk note; the item's own name stays its magic name: how
     the game titles a magic runeword is not known), the socket fillers with their lines, the enhancements under one

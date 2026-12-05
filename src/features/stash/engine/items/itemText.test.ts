@@ -479,6 +479,29 @@ describe('socket fillers, damage and requirements', () => {
     expect(renderItemText(makeItem('lsd', { stats: [s(21, 30)] }), ctx).base[0]).toBe('One-Hand Damage: 33 to 34');
   });
 
+  it('marks the base lines whose number the stats changed (damage, defense), never ethereal alone or the other lines', () => {
+    const marked = (code: string, item: Parameters<typeof makeItem>[1]) => renderItemText(makeItem(code, item), ctx).baseModified;
+    const durable = { maxDurability: 44, durability: 40, sockets: 2 };
+    expect(marked('lsd', durable)).toEqual([]);
+    // enhanced damage, or only + minimum damage: the damage line (0), not durability, requirements or sockets
+    expect(marked('lsd', { ...durable, stats: [s(17, 100), s(18, 100)] })).toEqual([0]);
+    expect(marked('lsd', { stats: [s(21, 2)] })).toEqual([0]);
+    expect(marked('lsd', { ethereal: true })).toEqual([]);
+    // armour: Enhanced Defense, or only + defense
+    expect(marked('cap', { defense: 10, stats: [s(16, 20)] })).toEqual([0]);
+    expect(marked('cap', { defense: 10, stats: [s(31, 5)] })).toEqual([0]);
+    expect(marked('cap', { defense: 10, ethereal: true })).toEqual([]);
+    // a two-hander with one- and two-hand damage, and a throwing weapon: every damage line
+    const both = { ...BUNDLE, bases: { ...BUNDLE.bases, bsw: { d1: [7, 19] as [number, number], d2: [10, 26] as [number, number] } } };
+    const bothCtx = createItemTextContext(both, catalog);
+    const twoHanded = renderItemText(makeItem('bsw', { stats: [s(22, 5)] }), bothCtx);
+    expect(twoHanded.base.slice(0, 2)).toEqual(['One-Hand Damage: 7 to 24', 'Two-Hand Damage: 10 to 31']);
+    expect(twoHanded.baseModified).toEqual([0, 1]);
+    expect(renderItemText(makeItem('bsw'), bothCtx).baseModified).toEqual([]);
+    expect(marked('jav', { stats: [s(17, 50), s(18, 50)] })).toEqual([0, 1]);
+    expect(marked('jav', {})).toEqual([]);
+  });
+
   it('takes the highest required level of the base, unique, affixes and sockets, plus crafted and + level stats', () => {
     const level = (item: Parameters<typeof makeItem>[1]) => value(statValues(makeItem('cap', item), ctx), 'b.reqlvl')?.value;
     expect(level({})).toBe(3);
@@ -542,6 +565,9 @@ describe('item text at a character level', () => {
     expect(leveled.stats).toContain('+306% Enhanced Maximum Damage (Based on Character Level)');
     // flat per level: 24 / 8 × 10 = 30
     expect(renderItemText(makeItem('flail', { stats: [s(218, 24)] }), star, atLevel(10)).base[0]).toBe('One-Hand Damage: 25 to 104');
+    // per-level damage alone marks the line only with a level (without one it is left out of the numbers)
+    expect(renderItemText(makeItem('flail', { stats: [s(219, 24)] }), star).baseModified).toEqual([]);
+    expect(renderItemText(makeItem('flail', { stats: [s(219, 24)] }), star, atLevel(10)).baseModified).toEqual([0]);
   });
 
   it('adds per-level defense (percent of the base, then flat), and does nothing without a level', () => {
