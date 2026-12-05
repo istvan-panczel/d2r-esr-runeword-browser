@@ -6,10 +6,12 @@ import {
   unpackVariants,
   variantAt,
   variantCount,
+  variantHasAscendancy,
   variantHasCrafts,
   variantHasMerc,
   variantHasSkills,
   variantHasSpecialization,
+  variantHasStats,
   variantLabel,
 } from './buildVariants';
 
@@ -186,5 +188,17 @@ describe('variant gates', () => {
     expect(variantHasMerc({ mercenaryAlternatives: { helmet: [{ ref: item('Andariel') }] } })).toBe(true);
     expect(variantHasMerc({ mercenaryNotes: { armor: 'Insight' } })).toBe(true);
     expect(variantHasMerc({ mercenaryCrafts: { armor: [forge] } })).toBe(true);
+  });
+
+  it('variantHasAscendancy is a named ascendancy', () => {
+    expect(variantHasAscendancy({})).toBe(false);
+    expect(variantHasAscendancy({ ascendancy: null })).toBe(false);
+    expect(variantHasAscendancy({ ascendancy: ' ' })).toBe(false);
+    expect(variantHasAscendancy({ ascendancy: 'Blademaster' })).toBe(true);
+  });
+
+  it('variantHasStats is a stored stats block', () => {
+    expect(variantHasStats({})).toBe(false);
+    expect(variantHasStats({ stats: { source: 'manual', difficulty: 2, values: {} } })).toBe(true);
   });
 });

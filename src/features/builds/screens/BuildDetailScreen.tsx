@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Calendar, Heart, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar, Heart, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ProfileAvatarImage } from '@/components/ProfileAvatarImage';
 import { Badge } from '@/components/ui/badge';
@@ -23,12 +23,20 @@ import { db } from '@/core/db';
 import { RequestState } from '@/core/types';
 import { avatarInitials, formatProfileTag, openSignInDialog, selectAuthUserId, selectIsAuthenticated } from '@/features/auth';
 import { selectPageWidth } from '@/features/settings';
+import { PATCH_NOTES_PATH } from '@/features/patch-notes/utils/patchNotesView';
 import { asBuildData } from '../buildData';
 import { useCraftData } from '../hooks/useCraftData';
 import { useSkillTree } from '../hooks/useSkillTree';
 import { useSpecializations } from '../hooks/useSpecializations';
 import { hasSkillPoints } from '../utils/skillTree';
-import { unpackVariants, variantAt, variantHasCrafts, variantHasSpecialization, variantLabel } from '../utils/buildVariants';
+import {
+  unpackVariants,
+  variantAt,
+  variantHasCrafts,
+  variantHasSpecialization,
+  variantHasStats,
+  variantLabel,
+} from '../utils/buildVariants';
 import { computeVariantItemDiffs } from '../utils/itemDiff';
 import { VARIANT_PARAM, variantIndexFromParam, variantParamValue, withVariantParam } from '../utils/variantParam';
 import { VariantDetail, type DetailTab } from '../components/VariantDetail';
@@ -176,11 +184,12 @@ export function BuildDetailScreen() {
   // Only surface diff badges once local data is loaded (esrVersion present); before
   // that, computeVariantItemDiffs would report every item as "missing".
   const diffsReady = currentEsrVersion !== null && variantDiffs?.index === variantIndex ? variantDiffs.diffs : undefined;
-  // Charms + ascendancy sit beside the player gear on wide screens, so the Standard page breaks out for them. Any
-  // variant with them does it, so a variant switch never changes the page frame.
-  const hasPlayerAside = variantList.some((entry) => (entry.charms?.length ?? 0) > 0 || (entry.ascendancy ?? null) !== null);
-  const breakout = hasPlayerAside && pageWidth === 'standard';
+  // Stats sit beside the player gear on wide screens, so the Standard page breaks out for them. Any variant with stats
+  // does it, so a variant switch never changes the page frame.
+  const hasStatsColumn = variantList.some(variantHasStats);
+  const breakout = hasStatsColumn && pageWidth === 'standard';
   const esrLabel = `ESR ${effectiveVersion ?? 'Unknown'}`;
+  const versionNote = versionMismatch ? `Made on ESR ${effectiveVersion}, you are on ${currentEsrVersion}` : undefined;
 
   return (
     // With the sidebar and the Standard page width, break out of the app container so the gear column can grow;
@@ -217,13 +226,25 @@ export function BuildDetailScreen() {
                   <Calendar className="size-3.5" />
                   {dateFormatter.format(new Date(build.created_at))}
                 </span>
-                <Badge
-                  variant="outline"
-                  className={versionMismatch ? 'border-amber-500 text-amber-600 dark:text-amber-400' : undefined}
-                  title={versionMismatch ? `You are on ESR ${currentEsrVersion}` : undefined}
-                >
-                  {esrLabel}
-                </Badge>
+                {versionMismatch ? (
+                  <>
+                    <Badge variant="outline" className="border-amber-500 text-amber-600 dark:text-amber-400" title={versionNote}>
+                      <span aria-hidden>
+                        {esrLabel} → {currentEsrVersion}
+                      </span>
+                      <span className="sr-only">{versionNote}</span>
+                    </Badge>
+                    <Link
+                      to={PATCH_NOTES_PATH}
+                      className="inline-flex items-center gap-1 text-xs underline-offset-2 hover:text-foreground hover:underline"
+                    >
+                      Patch notes
+                      <ArrowRight className="size-3" aria-hidden />
+                    </Link>
+                  </>
+                ) : (
+                  <Badge variant="outline">{esrLabel}</Badge>
+                )}
               </div>
               {updatedVersion !== null && updatedVersion !== build.esr_version && (
                 <p className="text-xs text-muted-foreground">
@@ -275,12 +296,6 @@ export function BuildDetailScreen() {
               )}
             </div>
           </div>
-
-          {versionMismatch && (
-            <div className="mt-4 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
-              This build was created on ESR {effectiveVersion} (you are on {currentEsrVersion}) — check the changelogs for balance changes.
-            </div>
-          )}
         </Card>
 
         {hasDescription && (

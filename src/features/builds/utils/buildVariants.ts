@@ -181,6 +181,16 @@ export function variantHasSpecialization(variant: VariantData): boolean {
   return variant.specialization !== undefined;
 }
 
+/** Whether the variant has an ascendancy (the ascendancy tab). */
+export function variantHasAscendancy(variant: VariantData): boolean {
+  return hasText(variant.ascendancy);
+}
+
+/** Whether the variant has character stats (the Stats column beside the Player tab's gear). */
+export function variantHasStats(variant: VariantData): boolean {
+  return variant.stats !== undefined;
+}
+
 /** Whether the variant has anything for the Mercenary tab: an item, an alternative, a note or a crafting annotation. */
 export function variantHasMerc(variant: VariantData): boolean {
   return (

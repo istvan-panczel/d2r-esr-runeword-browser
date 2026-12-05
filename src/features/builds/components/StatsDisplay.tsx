@@ -1,14 +1,21 @@
 import type { BuildStats } from '../buildStats';
 import { statedGroups, statGroupTitle, statsNote, statsProvenance } from '../utils/statLabels';
 
+/*
+ * The groups flow into as many columns as the block's own width holds (CSS multi-column, each column at least 15rem,
+ * so one column at 24rem and two from about 31.5rem); a group never breaks across columns. Bottom padding instead of
+ * a margin between groups, so a column never starts with a gap.
+ */
+const GROUPS_CLASS = 'columns-[15rem] gap-x-6';
+
 /** The read-only character stats of a variant: only the stated numbers, grouped, with where they came from. */
 export function StatsDisplay({ stats }: { readonly stats: BuildStats }) {
   const groups = statedGroups(stats.values);
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-1">
+    <div>
+      <div className={GROUPS_CLASS}>
         {groups.map(({ group, stats: rows }) => (
-          <div key={group.id} className="min-w-0">
+          <div key={group.id} className="min-w-0 break-inside-avoid pb-3">
             <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               {statGroupTitle(group, stats.difficulty)}
             </h3>
