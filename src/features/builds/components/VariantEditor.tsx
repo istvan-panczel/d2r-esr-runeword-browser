@@ -5,7 +5,7 @@ import { selectGearView } from '@/features/settings';
 import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
 import { SKILLS_MAX_LENGTH, type CharacterClass } from '../constants';
 import type { CraftDataState } from '../hooks/useCraftData';
-import type { GearSelection } from '../utils/gearSelection';
+import type { GearSelection } from '../utils/gearEditorSelection';
 import type { SlotTarget, VariantDraftAction } from '../utils/variantDrafts';
 import { AscendancyPicker } from './AscendancyPicker';
 import { slotAnchorId, type GearSection, type SectionDraft, type VariantDraft } from './buildFormModel';

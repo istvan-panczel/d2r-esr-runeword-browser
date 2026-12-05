@@ -9,7 +9,7 @@ import {
   selectWeaponSet,
   selectedSlotOf,
   type GearSelection,
-} from './gearSelection';
+} from './gearEditorSelection';
 
 const at = (key: string, weaponSet: GearSelection['weaponSet'] = 'I'): GearSelection => ({ key, weaponSet });
 

@@ -14,7 +14,7 @@ import {
   type GearSelection,
   type GearSide,
   type WeaponSet,
-} from '../utils/gearSelection';
+} from '../utils/gearEditorSelection';
 import type { BuildGearSlot } from '../utils/gearTiles';
 import { setPieceCounts } from '../utils/setBonuses';
 import type { VariantDraftAction } from '../utils/variantDrafts';

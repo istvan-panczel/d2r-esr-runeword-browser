@@ -9,7 +9,7 @@ import { BUILD_DESCRIPTION_MAX_LENGTH, BUILD_NAME_MAX_LENGTH, CHARACTER_CLASSES,
 import { useCraftData } from '../hooks/useCraftData';
 import { EquipmentPickerDataContext, useEquipmentPickerDataQuery } from '../hooks/useEquipmentPickerData';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
-import { DEFAULT_GEAR_SELECTION, selectGearSlot } from '../utils/gearSelection';
+import { DEFAULT_GEAR_SELECTION, selectGearSlot } from '../utils/gearEditorSelection';
 import { gearSlotKey } from '../utils/gearTiles';
 import type { DraftReviewRow, SaveImportReport } from '@/features/character/engine/buildDraft';
 import {
