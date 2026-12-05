@@ -286,6 +286,44 @@ describe('asBuildData with crafting annotations', () => {
     });
   });
 
+  it('round-trips the optional corruption / anointment rolls byte for byte, and annotations without them unchanged', () => {
+    const withRolls = [
+      { kind: 'corruption', slot: 'weapon', roll: 1, rolls: [175] },
+      { kind: 'corruption', slot: 'helm', roll: 19, rolls: [0] },
+      { kind: 'anointment', itemType: 'swor', roll: 7, rolls: [25, -3, 25600] },
+    ];
+    const value = { ...FULL_EXAMPLE, itemCrafts: { weapon: [...crafts, ...withRolls].slice(0, 8) } };
+    const data = asBuildData(JSON.parse(JSON.stringify(value)));
+    expect(JSON.stringify(data.itemCrafts)).toBe(JSON.stringify(value.itemCrafts));
+    expect(JSON.parse(JSON.stringify(data))).toEqual(value);
+    // without rolls: the same keys in the same order as before the field existed
+    for (const craft of crafts) expect(JSON.stringify(asCraftAnnotation(structuredClone(craft)))).toBe(JSON.stringify(craft));
+    // shuffled keys come back in the fixed order, rolls last
+    expect(Object.keys(asCraftAnnotation({ rolls: [1], roll: 1, slot: 'weapon', kind: 'corruption' }) ?? {})).toEqual([
+      'kind',
+      'slot',
+      'roll',
+      'rolls',
+    ]);
+  });
+
+  it('rejects malformed rolls and drops them from an ESR 3.2 anointment', () => {
+    for (const rolls of [[], [1.5], ['3'], [null], 'x', Array.from({ length: 9 }, () => 1), [1_000_001]]) {
+      expect(asCraftAnnotation({ kind: 'corruption', slot: 'weapon', roll: 1, rolls })).toBeUndefined();
+      expect(asCraftAnnotation({ kind: 'anointment', itemType: 'swor', roll: 1, rolls })).toBeUndefined();
+    }
+    expect(asCraftAnnotation({ kind: 'anointment', pool: 'weapon', roll: 1, rolls: [3] })).toEqual({
+      kind: 'anointment',
+      pool: 'weapon',
+      roll: 1,
+    });
+    expect(asCraftAnnotation({ kind: 'forge', forge: 'rune', key: 'r19', rolls: [3] })).toEqual({
+      kind: 'forge',
+      forge: 'rune',
+      key: 'r19',
+    });
+  });
+
   it('keeps at most eight annotations per slot', () => {
     const many = Array.from({ length: 10 }, (_, index) => ({ kind: 'meld', material: `m${String(index)}`, uses: 1 }));
     const list = asBuildData({ itemCrafts: { weapon: many } }).itemCrafts?.weapon;
