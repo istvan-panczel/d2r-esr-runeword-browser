@@ -33,7 +33,10 @@ export function magicBaseRemovedMessage(before: RunewordItemRef, after: Runeword
  * `gem` when every recipe row for the base has a gem (the perk excludes gem ingredients), else `ok`. `rows` are the
  * runeword's runes.txt rows for the chosen base (empty when the recipe is not matched to the game files: then `ok`).
  */
-export function magicBaseOffer(ref: Pick<RunewordItemRef, 'base'>, rows: readonly Pick<TxtRunewordRow, 'codes'>[]): 'no-base' | 'gem' | 'ok' {
+export function magicBaseOffer(
+  ref: Pick<RunewordItemRef, 'base'>,
+  rows: readonly Pick<TxtRunewordRow, 'codes'>[]
+): 'no-base' | 'gem' | 'ok' {
   if (ref.base === undefined) return 'no-base';
   return rows.length > 0 && rows.every(isGemRow) ? 'gem' : 'ok';
 }

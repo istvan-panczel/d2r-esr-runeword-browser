@@ -55,7 +55,9 @@ describe('withBase / withSocketed with a magic base', () => {
     );
     const none = withBase(ref, undefined);
     expect(none).not.toHaveProperty('magicBase');
-    expect(magicBaseRemovedMessage(ref, none)).toBe('Removed the magic item Spirit was made in (a magic Blade): a magic item needs the runeword’s base.');
+    expect(magicBaseRemovedMessage(ref, none)).toBe(
+      'Removed the magic item Spirit was made in (a magic Blade): a magic item needs the runeword’s base.'
+    );
   });
 
   it('has no message when nothing was removed', () => {
