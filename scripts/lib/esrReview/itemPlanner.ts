@@ -59,22 +59,22 @@ export function plannerAffixCheck(head: readonly Affix[], working: readonly Affi
   const byContent = new Map<string, Affix[]>();
   for (const affix of working) byContent.set(content(affix), [...(byContent.get(content(affix)) ?? []), affix]);
   for (const old of head) {
-    const sig = affixSignature(old);
+    const sig = affixSignature(old, head);
     const now = resolvePlannedAffix({ k: old.kind, id: old.id, name: old.name, sig }, working);
     const label = `${affixLabel(old)} (${sig})`;
     if (now === undefined) {
       const atId = byKey.get(`${old.kind}${s(old.id)}`);
-      const same = working.filter((affix) => affix.kind === old.kind && affix.name === old.name && affixSignature(affix) === sig);
+      const same = working.filter((affix) => affix.kind === old.kind && affix.name === old.name && affixSignature(affix, working) === sig);
       const why =
         same.length > 1
           ? `${s(same.length)} rows now have this name and signature (${same.map((affix) => affix.kind + s(affix.id)).join(', ')})`
           : atId === undefined
             ? 'gone (no row with this name and signature)'
-            : atId.name !== old.name && affixSignature(atId) === sig
+            : atId.name !== old.name && affixSignature(atId, working) === sig
               ? `renamed to "${atId.name}"`
               : atId.name === old.name
-                ? `signature now ${affixSignature(atId)}`
-                : `no row with this name and signature (${old.kind}${s(old.id)} is now "${atId.name}" ${affixSignature(atId)})`;
+                ? `signature now ${affixSignature(atId, working)}`
+                : `no row with this name and signature (${old.kind}${s(old.id)} is now "${atId.name}" ${affixSignature(atId, working)})`;
       outdated.push(`outdated ${label}: ${why}`);
       continue;
     }
@@ -98,8 +98,8 @@ export function plannerAffixCheck(head: readonly Affix[], working: readonly Affi
     const changedRules = RULE_FIELDS.filter((field) => json(old[field]) !== json(now[field]));
     if (changedRules.length > 0) rules.push(`rules ${affixLabel(old)}: ${changedRules.join(', ')}`);
   }
-  const headKeys = new Set(head.map((affix) => `${affix.kind}:${affix.name}:${affixSignature(affix)}`));
-  const added = working.filter((affix) => !headKeys.has(`${affix.kind}:${affix.name}:${affixSignature(affix)}`)).length;
+  const headKeys = new Set(head.map((affix) => `${affix.kind}:${affix.name}:${affixSignature(affix, head)}`));
+  const added = working.filter((affix) => !headKeys.has(`${affix.kind}:${affix.name}:${affixSignature(affix, working)}`)).length;
   const counts =
     `${s(head.length)} → ${s(working.length)} affixes; ${s(outdated.length)} outdated, ${s(swapped.length)} swapped, ${s(moved.length)} moved, ` +
     `${s(ranges.length)} with other roll ranges, ${s(stats.length)} with other saved stats, ${s(rules.length)} with other rules, ${s(added)} new`;
