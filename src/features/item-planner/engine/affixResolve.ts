@@ -48,7 +48,7 @@ function signaturesOf(affixes: readonly SignatureFields[]): Map<SignatureFields,
 /**
  * The affix's signature, stored with a picked affix (`PlannedAffix.sig`): `lvl:mods|itypes|g<group>[|r][|<class>]`,
  * its level, its mods' property codes with their params, its item types (`itypes`), its group, `|r` when rare items
- * roll it and its class (`cls`) when class-specific, e.g. `"48:ac%|tors,shld|g104|r"`. Rows of the same kind and name
+ * roll it and its class (`cls`) when class-specific, e.g. `"48:ac%|armo|g101|r"`. Rows of the same kind and name
  * that are alike in all of that too (ESR 3.3.04: 9 pairs that differ only in their ranges and frequency, the class
  * skill prefixes `Valkyrie's` … +2 / +3 and `Fascinating`) get `#2`, `#3` … in file order after the first, so an
  * inserted or removed unrelated row never makes a stored affix another one. `affixes` is the list the affix is from
