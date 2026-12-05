@@ -1,25 +1,27 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { GearDoll } from '@/components/gear/GearDoll';
-import { cn } from '@/lib/utils';
 import type { AlternativesMap, EquipmentSlot, ItemAlternative, ItemRef, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import type { DisplayedSection } from '../utils/displayedSection';
 import {
-  initialWeaponSet,
+  compactSlotLabel,
+  dollMainSlots,
   mercDollKeys,
   playerDollKeys,
   selectableKeys,
   selectionAfterSetSwitch,
   shownDollSelection,
+  shownWeaponSet,
   type CompactGearState,
-  type WeaponSet,
 } from '../utils/gearSelection';
-import { DOLL_EQUIPMENT_SLOTS, GEAR_SLOT_LABELS, WEAPON_SWAP_SLOTS, parseGearSlotKey, type BuildGearSlot } from '../utils/gearTiles';
+import { WEAPON_SWAP_SLOTS, parseGearSlotKey, type BuildGearSlot } from '../utils/gearTiles';
 import { setPieceCounts } from '../utils/setBonuses';
 import { alternativeEntries } from '../utils/slotAlternatives';
+import { COMPACT_GEAR_ATTRIBUTE, revealStackedPanel } from './compactGearScroll';
 import { gearDollSlots } from './gearDollSlots';
 import { AlternativeEntryList } from './SlotAlternativesView';
 import { SlotCell } from './SlotCell';
+import { WeaponSetSwitch } from './WeaponSetSwitch';
 
 /** One gear section as the compact view needs it: what it shows (picks applied), its main items and alternatives. */
 export interface CompactSection<K extends BuildGearSlot> {
@@ -35,34 +37,14 @@ export interface CompactSection<K extends BuildGearSlot> {
 /*
  * The doll column and the selected panel sit side by side once the gear section is 48rem wide (the doll's 24rem, the
  * gap and at least 22.5rem of panel: the Standard page width at 1280 px with the aside); the panel is capped at 44rem
- * so a card never stretches across a wide page. Narrower, the panel goes under the doll (above the set bonuses). A
- * container query on the section itself: the screen's `page` container exists only for the Wide and Full page widths.
+ * so a card never stretches across a wide page. Narrower, everything is one flex column: the doll column's wrapper is
+ * `display: contents` so its children join that column, and flex `order` puts the one panel node under the doll and
+ * above the set bonuses. A container query on the section itself: the screen's `page` container exists only for the
+ * Wide and Full page widths.
  */
 const LAYOUT_CLASS = 'flex flex-col gap-4 @3xl/gear:grid @3xl/gear:grid-cols-[minmax(0,24rem)_minmax(0,44rem)] @3xl/gear:gap-6';
-
-function WeaponSetSwitch({ shown, onShow }: { readonly shown: WeaponSet; readonly onShow: (set: WeaponSet) => void }) {
-  const sets: readonly WeaponSet[] = [0, 1];
-  return (
-    <div role="group" aria-label="Weapon set shown" className="inline-flex rounded-md border bg-muted/40 p-0.5">
-      {sets.map((set) => (
-        <button
-          key={set}
-          type="button"
-          aria-pressed={shown === set}
-          className={cn(
-            'rounded px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            shown === set ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-          )}
-          onClick={() => {
-            onShow(set);
-          }}
-        >
-          {set === 0 ? 'Set I' : 'Set II'}
-        </button>
-      ))}
-    </div>
-  );
-}
+const DOLL_COLUMN_CLASS =
+  'contents @3xl/gear:sticky @3xl/gear:top-4 @3xl/gear:flex @3xl/gear:min-w-0 @3xl/gear:flex-col @3xl/gear:gap-4 @3xl/gear:self-start';
 
 interface SelectedSlotProps<K extends BuildGearSlot> {
   readonly slot: K;
@@ -124,19 +106,20 @@ interface CompactGearProps {
 
 /**
  * The Compact gear view of one section on the build page: a paperdoll of the shown items (with their markers) and one
- * panel with the selected slot's card, item list and annotations. Clicking a tile selects it; the weapon is selected
- * first. With a weapon swap, a `Set I | Set II` switch swaps the doll's two hands.
+ * panel with the selected slot's card, item list and annotations. Clicking a tile selects it (and, with the panel under
+ * the doll, scrolls the panel up when it sits low on the screen); the weapon is selected first. With a weapon swap, a
+ * `Set I | Set II` switch swaps the doll's two hands.
  */
 export function CompactGear({ kind, main, swap, state, onStateChange, craftData, below }: CompactGearProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
   const selectable = new Set([
     ...selectableKeys(kind, main.shown.items, main.alternatives),
     ...(swap === undefined ? [] : selectableKeys('swap', swap.shown.items, swap.alternatives)),
   ]);
-  const set: WeaponSet = swap === undefined ? 0 : (state.set ?? initialWeaponSet(selectable));
+  const set = shownWeaponSet(swap !== undefined, state.set, selectable);
   const keys = kind === 'merc' ? mercDollKeys() : playerDollKeys(set);
   const selected = shownDollSelection(state.picked, keys, selectable);
 
-  const mainSlots = set === 1 ? DOLL_EQUIPMENT_SLOTS.filter((slot) => slot !== 'weapon' && slot !== 'shield') : DOLL_EQUIPMENT_SLOTS;
   const markersOf =
     <K extends BuildGearSlot>(section: CompactSection<K>) =>
     (slot: K) => ({
@@ -146,62 +129,58 @@ export function CompactGear({ kind, main, swap, state, onStateChange, craftData,
       diff: section.shown.diffs?.[slot],
     });
   const slots = [
-    ...gearDollSlots({ section: kind, slots: mainSlots, items: main.shown.items, markersOf: markersOf(main) }),
-    ...(set === 1 && swap !== undefined
+    ...gearDollSlots({ section: kind, slots: dollMainSlots(set), items: main.shown.items, markersOf: markersOf(main) }),
+    ...(set === 'II' && swap !== undefined
       ? gearDollSlots({ section: 'swap', slots: WEAPON_SWAP_SLOTS, items: swap.shown.items, markersOf: markersOf(swap) })
       : []),
   ].map((slot) => ({ ...slot, selectable: selectable.has(slot.key) }));
 
+  // `below` is often `cond && <Block />`: a false one gets no wrapper (an empty wrapper would add a gap).
+  const hasBelow = below !== undefined && below !== null && below !== false;
   const ref = selected === null ? null : parseGearSlotKey(selected);
-  const setLabel = (slot: BuildGearSlot) =>
-    swap !== undefined && (slot === 'weapon' || slot === 'shield' || slot === 'weapon2' || slot === 'shield2')
-      ? `${GEAR_SLOT_LABELS[slot]} (Set ${set === 0 ? 'I' : 'II'})`
-      : GEAR_SLOT_LABELS[slot];
+  const label = (slot: BuildGearSlot) => compactSlotLabel(slot, set, swap !== undefined);
   let panel: ReactNode;
   if (ref === null) {
     panel = <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">No item to show.</p>;
   } else if (ref.section === 'swap') {
     panel =
       swap === undefined ? null : (
-        <SelectedSlot
-          key={selected}
-          slot={ref.slot}
-          label={setLabel(ref.slot)}
-          section={swap}
-          countSetPieces={false}
-          craftData={craftData}
-        />
+        <SelectedSlot key={selected} slot={ref.slot} label={label(ref.slot)} section={swap} countSetPieces={false} craftData={craftData} />
       );
   } else {
-    panel = <SelectedSlot key={selected} slot={ref.slot} label={setLabel(ref.slot)} section={main} countSetPieces craftData={craftData} />;
+    panel = <SelectedSlot key={selected} slot={ref.slot} label={label(ref.slot)} section={main} countSetPieces craftData={craftData} />;
   }
 
   return (
     <div className="@container/gear">
-      <div className={LAYOUT_CLASS}>
-        <div className="flex min-w-0 flex-col gap-4 @3xl/gear:sticky @3xl/gear:top-4 @3xl/gear:self-start">
+      <div {...{ [COMPACT_GEAR_ATTRIBUTE]: '' }} className={LAYOUT_CLASS}>
+        <div className={DOLL_COLUMN_CLASS}>
           {swap !== undefined && (
-            <div className="flex max-w-md justify-center">
+            <div className="flex">
               <WeaponSetSwitch
-                shown={set}
-                onShow={(next) => {
+                value={set}
+                onChange={(next) => {
                   onStateChange({ set: next, picked: selectionAfterSetSwitch(selected, next, selectable) });
                 }}
               />
             </div>
           )}
-          <GearDoll
-            slots={slots}
-            selected={selected}
-            onSelect={(key) => {
-              onStateChange({ set, picked: key });
-            }}
-          />
-          {/* Narrow: the panel under the doll (the wide layout shows it in its own column) */}
-          <div className="@3xl/gear:hidden">{panel}</div>
-          {below}
+          <div data-compact-doll className="min-w-0">
+            <GearDoll
+              slots={slots}
+              selected={selected}
+              onSelect={(key) => {
+                onStateChange({ set, picked: key });
+                if (panelRef.current !== null) revealStackedPanel(panelRef.current);
+              }}
+            />
+          </div>
+          {hasBelow && <div className="order-2 min-w-0 @3xl/gear:order-none">{below}</div>}
         </div>
-        <div className="hidden min-w-0 @3xl/gear:block">{panel}</div>
+        {/* The one panel: under the doll (order 1, before the set bonuses) when narrow, the second column when wide. */}
+        <div ref={panelRef} data-compact-panel className="order-1 min-w-0 scroll-mt-4 @3xl/gear:order-none">
+          {panel}
+        </div>
       </div>
     </div>
   );

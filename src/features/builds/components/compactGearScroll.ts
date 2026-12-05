@@ -1,9 +1,12 @@
 /**
- * Scrolling of the editor's Compact gear view (DOM only): the doll column and the slot panel sit side by side on wide
- * pages and stacked (panel under the doll) on narrow ones.
+ * Scrolling of the Compact gear views, the build page's and the editor's (DOM only): the doll column and the slot panel
+ * sit side by side on wide pages and stacked (panel under the doll) on narrow ones.
  */
 
-/** Marks the Compact gear block (switches, doll and panel); the panel carries `data-compact-panel`. */
+/**
+ * Marks the Compact gear block (switches, doll and panel); inside it the doll (or its column) carries
+ * `data-compact-doll` and the panel `data-compact-panel`. The doll element must have a box (not `display: contents`).
+ */
 export const COMPACT_GEAR_ATTRIBUTE = 'data-compact-gear';
 
 /** Whether the panel sits under the doll column (the narrow layout) rather than beside it. */
@@ -22,7 +25,7 @@ export function revealCompactPanel(panel: HTMLElement): void {
   block.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/** After a tile tap on a narrow page: scroll the panel up when its top is in the lower part of the screen or below it. */
+/** After a tile tap (only then, not on render or a switch) on a narrow page: scroll the panel up when its top is in the lower part of the screen or below it. */
 export function revealStackedPanel(panel: HTMLElement): void {
   if (!panelIsStacked(panel)) return;
   if (panel.getBoundingClientRect().top > window.innerHeight * 0.6) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });

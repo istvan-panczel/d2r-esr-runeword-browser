@@ -3,10 +3,20 @@
  * and where the selection goes when the `Set I | Set II` switch swaps the hands. Keys are `gearSlotKey` keys
  * (`player:helmet`, `swap:weapon2`, `merc:armor`). No React.
  */
-import { DOLL_EQUIPMENT_SLOTS, SWAP_SLOT_OF, gearSlotKey, parseGearSlotKey } from './gearTiles';
-
-/** The weapon set the player doll shows: 0 = Set I (weapon / shield), 1 = Set II (the weapon swap). */
-export type WeaponSet = 0 | 1;
+import type { EquipmentSlot } from '../buildData';
+import {
+  DOLL_EQUIPMENT_SLOTS,
+  GEAR_SLOT_LABELS,
+  gearSlotKey,
+  handOf,
+  handRef,
+  isHand,
+  parseGearSlotKey,
+  type BuildGearSlot,
+  type GearSlotRef,
+  type Hand,
+  type WeaponSet,
+} from './gearTiles';
 
 /** The doll's view state: the weapon set shown (null: not switched yet) and the picked slot (null: the default). */
 export interface CompactGearState {
@@ -16,11 +26,15 @@ export interface CompactGearState {
 
 export const INITIAL_COMPACT_GEAR_STATE: CompactGearState = { set: null, picked: null };
 
+/** The key of a hand on a weapon set. */
+function handKey(hand: Hand, set: WeaponSet): string {
+  const ref = handRef(hand, set);
+  return gearSlotKey(ref.section, ref.slot);
+}
+
 /** The player doll's keys in doll reading order; Set II swaps the two hands for the weapon swap's. */
 export function playerDollKeys(set: WeaponSet): string[] {
-  return DOLL_EQUIPMENT_SLOTS.map((slot) =>
-    set === 1 && (slot === 'weapon' || slot === 'shield') ? gearSlotKey('swap', SWAP_SLOT_OF[slot]) : gearSlotKey('player', slot)
-  );
+  return DOLL_EQUIPMENT_SLOTS.map((slot) => (isHand(slot) ? handKey(slot, set) : gearSlotKey('player', slot)));
 }
 
 /** The mercenary doll's keys in doll reading order. */
@@ -28,18 +42,15 @@ export function mercDollKeys(): string[] {
   return DOLL_EQUIPMENT_SLOTS.map((slot) => gearSlotKey('merc', slot));
 }
 
-/** The hand a key names (`weapon` / `shield`, the swap's two included), or null for any other slot. */
-function handOf(key: string): 'weapon' | 'shield' | null {
-  const ref = parseGearSlotKey(key);
-  if (ref === null) return null;
-  if (ref.slot === 'weapon' || ref.slot === 'weapon2') return 'weapon';
-  if (ref.slot === 'shield' || ref.slot === 'shield2') return 'shield';
-  return null;
+/** The player (or mercenary) section's slots the doll draws: all ten, or on Set II all but the hands (the swap's two show there). */
+export function dollMainSlots(set: WeaponSet): readonly EquipmentSlot[] {
+  return set === 'II' ? DOLL_EQUIPMENT_SLOTS.filter((slot) => !isHand(slot)) : DOLL_EQUIPMENT_SLOTS;
 }
 
-/** The key of a hand on a weapon set. */
-function handKey(hand: 'weapon' | 'shield', set: WeaponSet): string {
-  return set === 0 ? gearSlotKey('player', hand) : gearSlotKey('swap', SWAP_SLOT_OF[hand]);
+/** The hand a key names (`weapon` / `shield`, the swap's two included), or null for any other slot. */
+function handOfKey(key: string): Hand | null {
+  const ref: GearSlotRef | null = parseGearSlotKey(key);
+  return ref === null ? null : handOf(ref.slot);
 }
 
 /**
@@ -47,14 +58,26 @@ function handKey(hand: 'weapon' | 'shield', set: WeaponSet): string {
  * order, else null (nothing to show).
  */
 export function defaultDollSelection(keys: readonly string[], selectable: ReadonlySet<string>): string | null {
-  const weapon = keys.find((key) => handOf(key) === 'weapon' && selectable.has(key));
+  const weapon = keys.find((key) => handOfKey(key) === 'weapon' && selectable.has(key));
   return weapon ?? keys.find((key) => selectable.has(key)) ?? null;
 }
 
 /** The weapon set shown first: Set I, unless only Set II's doll has anything to select. */
 export function initialWeaponSet(selectable: ReadonlySet<string>): WeaponSet {
   const hasAny = (set: WeaponSet) => playerDollKeys(set).some((key) => selectable.has(key));
-  return !hasAny(0) && hasAny(1) ? 1 : 0;
+  return !hasAny('I') && hasAny('II') ? 'II' : 'I';
+}
+
+/** The weapon set the player doll shows: Set I without a weapon swap, else the one switched to or the initial one. */
+export function shownWeaponSet(hasSwap: boolean, chosen: WeaponSet | null, selectable: ReadonlySet<string>): WeaponSet {
+  if (!hasSwap) return 'I';
+  return chosen ?? initialWeaponSet(selectable);
+}
+
+/** The selected slot's panel label: a hand names its weapon set ("Weapon (Set II)") when the build has a weapon swap. */
+export function compactSlotLabel(slot: BuildGearSlot, set: WeaponSet, hasSwap: boolean): string {
+  const label = GEAR_SLOT_LABELS[slot];
+  return hasSwap && handOf(slot) !== null ? `${label} (Set ${set})` : label;
 }
 
 /**
@@ -62,7 +85,7 @@ export function initialWeaponSet(selectable: ReadonlySet<string>): WeaponSet {
  * be selected, else to the new doll's first selection; any other slot stays selected.
  */
 export function selectionAfterSetSwitch(selected: string | null, next: WeaponSet, selectable: ReadonlySet<string>): string | null {
-  const hand = selected === null ? null : handOf(selected);
+  const hand = selected === null ? null : handOfKey(selected);
   if (hand === null) return selected;
   const same = handKey(hand, next);
   return selectable.has(same) ? same : defaultDollSelection(playerDollKeys(next), selectable);

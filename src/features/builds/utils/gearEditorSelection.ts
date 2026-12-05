@@ -7,18 +7,18 @@ import type { GearSection } from '../components/buildFormModel';
 import {
   DOLL_EQUIPMENT_SLOTS,
   GEAR_SLOT_LABELS,
-  SWAP_SLOT_OF,
+  MAIN_HAND_OF,
   WEAPON_SWAP_SLOTS,
   gearSlotKey,
+  handRef,
+  isHand,
   parseGearSlotKey,
   type GearSlotRef,
+  type WeaponSet,
 } from './gearTiles';
 
 /** The doll shown: the player's (with the weapon swap) or the mercenary's. */
 export type GearSide = 'player' | 'merc';
-
-/** The Player doll's weapon set: Set I = the main hands, Set II = the weapon swap. */
-export type WeaponSet = 'I' | 'II';
 
 export interface GearSelection {
   /** The selected slot's key (`gearSlotKey`), always a valid one */
@@ -41,12 +41,6 @@ export function gearSideOf(selection: GearSelection): GearSide {
   return selectedSlotOf(selection).section === 'merc' ? 'merc' : 'player';
 }
 
-const MAIN_HAND_OF: Readonly<Record<WeaponSwapSlot, 'weapon' | 'shield'>> = { weapon2: 'weapon', shield2: 'shield' };
-
-function isHand(slot: EquipmentSlot): slot is 'weapon' | 'shield' {
-  return slot === 'weapon' || slot === 'shield';
-}
-
 /** The equipment slot a selection names, with a Set II hand read as the same hand of Set I. */
 function equipmentSlotOf(ref: GearSlotRef): EquipmentSlot {
   return ref.section === 'swap' ? MAIN_HAND_OF[ref.slot] : ref.slot;
@@ -54,7 +48,7 @@ function equipmentSlotOf(ref: GearSlotRef): EquipmentSlot {
 
 /** The player's slot for an equipment slot on the given set: Set II's hands are the swap's. */
 function playerRef(slot: EquipmentSlot, weaponSet: WeaponSet): GearSlotRef {
-  return weaponSet === 'II' && isHand(slot) ? { section: 'swap', slot: SWAP_SLOT_OF[slot] } : { section: 'player', slot };
+  return isHand(slot) ? handRef(slot, weaponSet) : { section: 'player', slot };
 }
 
 /** Select a tile: a Set II hand shows Set II, a Set I hand Set I; any other slot keeps the shown set. */

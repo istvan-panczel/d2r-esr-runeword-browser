@@ -15,7 +15,7 @@ export interface GearDollSlot {
   readonly item: GearTileItem | null;
   /** Markers over the tile's corner (see GearTile) */
   readonly badges?: ReactNode;
-  /** Whether the tile can be selected; default: filled tiles only (an empty one is a plain box) */
+  /** Whether the tile can be selected; default: filled tiles only. A tile that cannot, filled or empty, is a plain box */
   readonly selectable?: boolean;
 }
 

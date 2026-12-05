@@ -65,7 +65,7 @@ export const DOLL_EQUIPMENT_SLOTS: readonly EquipmentSlot[] = [
 export const WEAPON_SWAP_SLOTS: readonly WeaponSwapSlot[] = ['weapon2', 'shield2'];
 
 /** Set II's slot in the same hand as a Set I hand slot, and back. */
-export const SWAP_SLOT_OF: Readonly<Record<'weapon' | 'shield', WeaponSwapSlot>> = { weapon: 'weapon2', shield: 'shield2' };
+export const SWAP_SLOT_OF: Readonly<Record<Hand, WeaponSwapSlot>> = { weapon: 'weapon2', shield: 'shield2' };
 
 /**
  * Generic art for slots whose item type has its own icon in icons.json `types`: only rings (`ring`) and amulets (`amul`).
@@ -191,4 +191,28 @@ export function parseGearSlotKey(key: string): GearSlotRef | null {
   }
   if (section === 'swap' && SWAP_SLOT_SET.has(slot)) return { section, slot: slot as WeaponSwapSlot };
   return null;
+}
+
+/** The Player doll's weapon set (the build page's and the editor's switch): Set I = the main hands, Set II = the weapon swap. */
+export type WeaponSet = 'I' | 'II';
+
+/** A hand slot of Set I; Set II's are its weapon swap slots (`SWAP_SLOT_OF`). */
+export type Hand = 'weapon' | 'shield';
+
+/** Set I's hand in the same hand as a weapon swap slot. */
+export const MAIN_HAND_OF: Readonly<Record<WeaponSwapSlot, Hand>> = { weapon2: 'weapon', shield2: 'shield' };
+
+export function isHand(slot: BuildGearSlot): slot is Hand {
+  return slot === 'weapon' || slot === 'shield';
+}
+
+/** The hand a slot is in (the weapon swap's two read as the same hand of Set I), or null for any other slot. */
+export function handOf(slot: BuildGearSlot): Hand | null {
+  if (slot === 'weapon2' || slot === 'shield2') return MAIN_HAND_OF[slot];
+  return isHand(slot) ? slot : null;
+}
+
+/** A hand's player slot on a weapon set: Set I's main hand, Set II's weapon swap slot. */
+export function handRef(hand: Hand, set: WeaponSet): GearSlotRef {
+  return set === 'II' ? { section: 'swap', slot: SWAP_SLOT_OF[hand] } : { section: 'player', slot: hand };
 }

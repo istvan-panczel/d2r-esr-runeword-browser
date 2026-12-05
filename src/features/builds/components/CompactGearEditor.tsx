@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { GearDoll } from '@/components/gear/GearDoll';
 import { SegmentedControl, type SegmentedOption } from '@/features/loot-filter/components/rules/conditions/SegmentedControl';
 import type { CraftAnnotation, EquipmentSlot, ItemRef } from '../buildData';
@@ -13,7 +13,6 @@ import {
   selectedSlotOf,
   type GearSelection,
   type GearSide,
-  type WeaponSet,
 } from '../utils/gearEditorSelection';
 import type { BuildGearSlot } from '../utils/gearTiles';
 import { setPieceCounts } from '../utils/setBonuses';
@@ -23,15 +22,11 @@ import { COMPACT_GEAR_ATTRIBUTE, revealStackedPanel } from './compactGearScroll'
 import { gearDollSlots } from './gearDollSlots';
 import { SlotAlternativesEditor } from './SlotAlternativesEditor';
 import { SlotCell } from './SlotCell';
+import { WeaponSetSwitch } from './WeaponSetSwitch';
 
 const SIDE_OPTIONS: readonly SegmentedOption<GearSide>[] = [
   { value: 'player', label: 'Player' },
   { value: 'merc', label: 'Mercenary' },
-];
-
-const SET_OPTIONS: readonly SegmentedOption<WeaponSet>[] = [
-  { value: 'I', label: 'Set I', title: 'The main weapon and shield' },
-  { value: 'II', label: 'Set II', title: 'The weapon swap' },
 ];
 
 /** A section's maps with the slot type widened, so one slot of any section can be read and drawn the same way. */
@@ -63,6 +58,7 @@ interface CompactGearEditorProps {
  */
 export function CompactGearEditor({ draft, index, craftData, disabled, dispatch, selection, onSelectionChange }: CompactGearEditorProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   const side = gearSideOf(selection);
   const selected = selectedSlotOf(selection);
   const { section, slot } = selected;
@@ -101,11 +97,8 @@ export function CompactGearEditor({ draft, index, craftData, disabled, dispatch,
             }}
           />
           {side === 'player' && (
-            <SegmentedControl
-              aria-label="Weapon set shown"
-              className="h-8"
+            <WeaponSetSwitch
               value={selection.weaponSet}
-              options={SET_OPTIONS}
               onChange={(next) => {
                 onSelectionChange(selectWeaponSet(selection, next));
               }}
@@ -126,12 +119,14 @@ export function CompactGearEditor({ draft, index, craftData, disabled, dispatch,
         ref={panelRef}
         id={slotAnchorId(section, slot)}
         data-compact-panel
-        aria-label={`Editing ${gearSelectionTitle(selection)}`}
+        aria-labelledby={titleId}
         role="region"
         className="flex w-full max-w-176 min-w-0 scroll-mt-4 flex-col gap-3 rounded-xl border p-3 sm:p-4"
       >
-        <h3 className="font-semibold">{gearSelectionTitle(selection)}</h3>
-        {/* Keyed by the slot: the cell's and the alternatives' local state (expanded row, saved-snapshot toggle) reset per slot. */}
+        <h3 id={titleId} className="font-semibold">
+          {gearSelectionTitle(selection)}
+        </h3>
+        {/* Keyed by the slot: the cell's local state and its footer's (the alternatives' expanded row, saved-snapshot toggle) reset per slot. */}
         <SlotCell
           key={selection.key}
           label="Main item"
@@ -153,7 +148,6 @@ export function CompactGearEditor({ draft, index, craftData, disabled, dispatch,
           }}
           footer={
             <SlotAlternativesEditor
-              key={selection.key}
               target={target}
               mainItem={item}
               alternatives={maps.alternatives[slot] ?? []}

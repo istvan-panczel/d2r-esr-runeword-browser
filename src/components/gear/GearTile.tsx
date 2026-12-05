@@ -23,7 +23,7 @@ interface GearTileProps {
   /** null: an empty slot */
   readonly item: GearTileItem | null;
   readonly selected: boolean;
-  /** Filled tiles are always buttons; an empty tile is a button only when this is given (else a plain box) */
+  /** Makes the tile a button (`aria-pressed` while selected); without it, filled or empty, the tile is a plain box */
   readonly onSelect?: () => void;
   /** Small markers drawn over the tile's top right corner (alternatives, changed stats …) */
   readonly badges?: ReactNode;
@@ -62,9 +62,10 @@ function TileIcon({ item, size }: { readonly item: GearTileItem; readonly size: 
 }
 
 /**
- * One compact item: icon, name in its quality colour and the slot. A button: clicking, tapping or Enter / Space shows the
- * item's full card next to the grid (`aria-pressed` while it is the one shown). An empty slot is a dashed "Empty" box,
- * a button too when `onSelect` is given (the editor picks an empty slot to fill it).
+ * One compact item: icon, name in its quality colour and the slot. With `onSelect` it is a button: clicking, tapping or
+ * Enter / Space shows the item's full card next to the grid (`aria-pressed` while it is the one shown); without it, a
+ * plain box with the same look (no hover). An empty slot is a dashed "Empty" box, a button too when `onSelect` is given
+ * (the editor picks an empty slot to fill it).
  */
 export function GearTile({ label, item, selected, onSelect, badges, iconSize = 44, className, style }: GearTileProps) {
   if (item === null) {
@@ -96,25 +97,33 @@ export function GearTile({ label, item, selected, onSelect, badges, iconSize = 4
       </button>
     );
   }
+  const title = `${item.name}${label === undefined ? '' : ` (${label})`}`;
+  const filledContent = (
+    <>
+      {label !== undefined && <span className={cn(LABEL_CLASS, 'text-muted-foreground')}>{label}</span>}
+      <TileIcon item={item} size={iconSize} />
+      <span className={cn('line-clamp-2 text-xs leading-tight font-medium break-words', item.nameClass)}>{item.name}</span>
+      <Badges badges={badges} />
+    </>
+  );
+  const filledClass = 'justify-start border bg-card shadow-sm';
+  if (onSelect === undefined) {
+    return (
+      <div style={style} title={title} className={cn(TILE_CLASS, filledClass, className)}>
+        {filledContent}
+      </div>
+    );
+  }
   return (
     <button
       type="button"
       style={style}
       aria-pressed={selected}
-      title={`${item.name}${label === undefined ? '' : ` (${label})`}`}
-      className={cn(
-        TILE_CLASS,
-        BUTTON_CLASS,
-        'justify-start border bg-card shadow-sm hover:bg-accent/50',
-        selected && SELECTED_CLASS,
-        className
-      )}
+      title={title}
+      className={cn(TILE_CLASS, BUTTON_CLASS, filledClass, 'hover:bg-accent/50', selected && SELECTED_CLASS, className)}
       onClick={onSelect}
     >
-      {label !== undefined && <span className={cn(LABEL_CLASS, 'text-muted-foreground')}>{label}</span>}
-      <TileIcon item={item} size={iconSize} />
-      <span className={cn('line-clamp-2 text-xs leading-tight font-medium break-words', item.nameClass)}>{item.name}</span>
-      <Badges badges={badges} />
+      {filledContent}
     </button>
   );
 }
