@@ -2,6 +2,79 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.78.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.77.0...v1.78.0) (2026-12-05)
+
+### Features
+
+* **builds:** craft, pick, paste and edit planned items in the slot picker ([92b4942](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/92b49423b4d099e022621acafa595a47002f5967))
+* **builds:** magic runeword base editor ([953d534](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/953d534569e732dcbb97029ab4bde454024e935a))
+* **builds:** optional rolls on corruption and anointment annotations ([5754476](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5754476e976de1b7159d96c1e358c92e14723651))
+* **builds:** planned item picker logic (saved items per slot, pasted codes, placement crafts) ([0baffb7](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/0baffb79f555128380c2644627c417a0c65890ed))
+* **builds:** planned items and magic runeword bases in builds (read side) ([6950125](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/69501254e0f9f80a21eeaf15ba72b9588a137052))
+* **builds:** user-data scan checks planned items against the planner's rules ([be8371e](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/be8371e4be2e70c05f11a4816da43221def135e8))
+* **builds:** user-data scan reports a planned item's runeword that no longer resolves ([4775f54](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4775f549a90555954df7fa78dcf7dd20b07d6dbc))
+* **character:** magic and rare items from a save become planned items ([90931bc](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/90931bc22c24cef1ed688e5d963cfaedffb2b9bc))
+* **esr-review:** Item Planner identity and enhancement changes ([cc44336](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/cc44336486690dab6892e2bd2ebcce80a5d7b89a))
+* **game-data:** saved-stat ranges on affix mods ([1e97dcb](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1e97dcbae1912518ed34389430f2f5f7fbefdbe7))
+* **game-data:** saved-stat ranges on runeword, corruption, anointment and crafting bonuses ([9ab4ef0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/9ab4ef0368a10de62e29e22c663d77bb90333ad2))
+* **item-planner:** add the enhancements' saved stats into the item's numbers ([f73949b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/f73949b7ec917126bc8489cce6e0a37fe51bc774))
+* **item-planner:** By source / Added up switch and enhancement rolls ([8f8d4a1](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8f8d4a1e2349cf239d9e9335ecb773eff849da0e))
+* **item-planner:** item numbers through the stash text engine ([24d3ce9](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/24d3ce99e88ab50fcc40759b4f11bd3715aaf1e1))
+* **item-planner:** Item Planner page with crafter, preview and local library ([59d7816](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/59d7816fa89d8e9ecac52cbb50a93f20c0d1ba31))
+* **item-planner:** planned item model, legality rules, share code, reducer and library ([c7bf082](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c7bf0821045fb9880dfa45739d3514fc1a1652d3))
+* **item-planner:** Runeword section, picker and preview block for magic items ([3897427](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/38974277ea058a78373fba592a809f8d85f2d39c))
+* **item-planner:** runewords in magic items (model, rules, numbers) ([2d0cec3](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/2d0cec3ca9e3d72eee0999e8e708bb347f7ad99a))
+* **item-planner:** safer editing, enhancements by kind and a narrow-page summary ([207a847](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/207a847e08f2ffee2c056605b665bf4b273ba505))
+* **stash:** modified damage and defense numbers in the stat colour, as in game ([c0d2bfd](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c0d2bfd33cf69663a6139e9417ac15b8f1ea99b0))
+
+### Bug Fixes
+
+* **builds:** D-stoning and meld lines stop at the cube's cap ([a880081](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/a8800812664e46095ed6b44905c6c701616bbd9a))
+* **builds:** magic bases without socket fillers; alternatives placed by key ([bd25ab9](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/bd25ab97d5337f9043046d6b0b19e14f5b41fd64))
+* **builds:** no magic base row where the runeword has no base row (charm runewords) ([b85b272](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/b85b272c8ff510f4a30d70f9d4777717820e088b))
+* **builds:** planned item cards show the Item Planner's numbers with the slot's enhancements ([91f2e7b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/91f2e7bdb83b850dc348acdbca964ac2ab865310))
+* **character:** save import keeps enhancement-made defence, flags enhanced rolls, true socket notes ([d49cb3b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/d49cb3b34fadad10114033ae3c4a33335e9260b1))
+* **esr-review:** affix signatures take their affix list ([d7350db](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/d7350db402d2b56096cd6ddfff51e3a7012b00a3))
+* **esr-review:** Item Planner affix check follows the stronger signature ([8d04849](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8d048493c68040657ad657118808e74bdf69d289)), references [#n](https://github.com/istvan-panczel/d2r-esr-runeword-browser/issues/n)
+* **game-data:** affix saved stats write param 0 for cold, poison and bleed damage ([e99f338](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/e99f338abe4e9788fdf0fe9d2b0b4989af1cfa7e))
+* **item-planner:** a rune code without a materials row is listed as a rune ([743d566](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/743d5665bba48535cf984d47ef48e6a64d09ea90))
+* **item-planner:** affix signature tells same-name siblings apart ([ba56cc2](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/ba56cc28595cf2a5643137f8f53f9ee401b8790f)), references [#2](https://github.com/istvan-panczel/d2r-esr-runeword-browser/issues/2) [#3](https://github.com/istvan-panczel/d2r-esr-runeword-browser/issues/3)
+* **item-planner:** crafted codes, socket caps, affix signatures and base changes ([bee752a](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/bee752a48408a63123b7a4d2d65eff046e75c728))
+* **item-planner:** dialogs return focus, links inside them open new tabs, magic base problems counted ([5a9ff20](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5a9ff20d298c0ae6ec3b64918d74232025c5bd35))
+* **item-planner:** name every socket filler (Ko Rune through its item string) ([7d4f234](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7d4f234b9a70facd8cb0726c06e2f3d86959ef97))
+* **item-planner:** name the stat list a storage-limit note is about ([cf978a6](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/cf978a6f7f509e6a28788a2ffedf22c46d73f90d))
+
+### Documentation
+
+* **esr-update:** cover the Item Planner ([0178c17](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/0178c176a1beb76c71a34e0ec64023406d1353b4))
+* **esr-update:** describe the stronger affix signature and its review outcomes ([020ac69](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/020ac69499febdf513f20058ca02d5e39be3420e)), references [#n](https://github.com/istvan-panczel/d2r-esr-runeword-browser/issues/n)
+* Item Planner added-up numbers, the two views, enhancement rolls and storage limits ([1346408](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/13464089ec5683fc3f399fbdf7337843cb2f9c3b))
+* Item Planner after the fix pass ([56701ec](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/56701ec6d2630c9e76fe0454c5667e580faab06f))
+* Item Planner after the second fix pass ([017a45a](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/017a45a40cef9216639b5d0710ff203d0232b5ff))
+* Item Planner feature page, route table and navigation ([9282930](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/92829302ef609f9ff8c3aa8f473745e4e7db2ef0))
+* Item Planner runewords in magic items ([a1a0001](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/a1a0001dbda6cbebf531d2ee43d3c7580f5c3d61))
+* modified base line numbers in the stat colour ([6ed19a8](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/6ed19a81db78db9abbe28b45e8e1551aae912652))
+* planned items and magic runeword bases in builds ([8312f70](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8312f70e01af563db4a2107702b2373762c22414))
+* planned items in the build editor's slot picker ([5d37ec4](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5d37ec44f0ba1da6df00364bc443fa0babdf1448))
+* the magic runeword base editor and the two magic runeword shapes in builds ([24f2606](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/24f2606a50914883d6d8ee9661aa9828e9b6c706))
+
+### Chores
+
+* prettier on the magic base util ([6f6ac7f](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/6f6ac7ffcbc51c939301c58d93fdcb9325b6f9fe))
+* prettier on the planned card data test ([f858273](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/f8582737808f1c1ce0e4e5dea5d38321ac5d3e0e))
+
+### Refactoring
+
+* **affixes:** base picker options in game-data/utils/baseOptions.ts ([3a5f499](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/3a5f4995a0c8cddf789350a88abf1d5406a81711))
+* **builds:** crafts editor and renderers work from a base item ([69950c6](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/69950c6db022d53acdc73c87a16eb9e7cd368a8c))
+* **item-planner:** presentational tooltip and alias-free affix resolution ([516700f](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/516700f22751ec413824885d72c75ef003b6b97b))
+
+### Tests
+
+* **item-planner:** pin the extra-affix perks to specializations.json ([db98674](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/db98674e9e836487e15c055ec0a83f3e6482e678))
+* **item-planner:** rebuild hand of Justice with its Dragon Stones against the real save ([63bf7c7](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/63bf7c79506603d38915c9ab0a6afe890c1310bb))
+* **item-planner:** say what to re-pin when an ESR update changes the pinned numbers ([bc42de2](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/bc42de21b682cf67ed3e9630d0f2bdafcba39190))
+
 ## [1.77.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.76.0...v1.77.0) (2026-12-05)
 
 ### Features
