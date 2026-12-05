@@ -77,7 +77,7 @@ misread. Schema 2 came with ESR 3.3 (`WeaponMastery.property` replaced `value`; 
 | `types.json`           | ESR 3.3: 45 KB / 5 KB (3.2.12: 44 / 5)                                                                                             |
 | `bases.json`           | ESR 3.3: 354 KB / 33 KB (3.2.12: 292 / 26; 3.2.24 with automods, staffmods and range: 322 / 27, + superior: 340 / 31)              |
 | `runewords.json`       | ESR 3.3: 229 KB / 29 KB (3.2.12: 197 / 28)                                                                                         |
-| `affixes.json`         | ESR 3.3: 900 KB / 72 KB (3.2.12: 795 / 61; 3.2.24 with `stats`: 852 / 67, + `layers`: 894 / 72)                                    |
+| `affixes.json`         | ESR 3.3.04: 982 KB / 87 KB with mod `stats` / `text` (3.3: 900 / 72; 3.2.24 with `stats`: 852 / 67, + `layers`: 894 / 72)          |
 | `sources.json`         | ESR 3.3: 303 KB / 30 KB (3.2.12: 298 / 29)                                                                                         |
 | `lootfilter.json`      | ESR 3.3.04: 892 KB / 131 KB (3.3: 879 / 130; 3.2.24: 829 / 118; 825 / 117 before labels, 771 / 103 before skills)                  |
 | `enhance.json`         | ESR 3.3: 1,186 KB / 70 KB, per-item-type anointment pools (3.2.24: 416 / 35; 357 / 32 before sanctification)                       |
@@ -246,13 +246,33 @@ Bases page cards and on the Skills page cards
 
 ### Affixes
 
-`affixes.json` (`AffixesBundle`, ~900 KB / 72 KB gzip) holds the spawnable rows of `magicprefix.txt` (kind `p`),
+`affixes.json` (`AffixesBundle`, ~982 KB / 87 KB gzip) holds the spawnable rows of `magicprefix.txt` (kind `p`),
 `magicsuffix.txt` (`s`) and `automagic.txt` (`a`): ESR 3.3 → 2564 affixes (896 / 1526 / 142). Per affix: `id` (0-based
 row index within its file, unique together with `kind`), string-resolved `name`, `lvl`, `maxLvl`, `reqLvl`, `cls`
 (`classspecific`), `reqCls` + `clsReqLvl` (`class` / `classlevelreq`), `freq`, `group`, `rare`, `itypes`, `etypes`,
 structured `mods` and rendered `text`. Rows with `spawnable != 1` are dropped (`counts.affixesDropped`, 95 in ESR 3.3; 111 before 3.3 re-enabled 16 "of Arrows" / "of Axes" suffixes); automagic
 placeholders named "null" are kept with an empty name when a stat is visible, otherwise dropped
-(`counts.affixesPlaceholdersDropped`, 1). `runewords.json` rows also carry `text`, rendered from `T1Code1-7`.
+(`counts.affixesPlaceholdersDropped`, 1). Rows that render no text are dropped too (`counts.affixesNoTextDropped`, 2 in
+ESR 3.3.04: the nameless `randomize` suffix s1466 and the empty dummy prefix p9; ESR 3.3.04 → 2563 affixes, 895 / 1526
+/ 142); modifiers.json still counts their stats. `runewords.json` rows also carry `text`, rendered from `T1Code1-7`.
+
+Saved-stat ranges per mod (for the Item Planner; `build/itemTextBases.ts` `savedStatRanges`, the range-keeping core of
+the itemtext.json `savedStatsReader`): each mod carries `stats` = `[statId, param, min, max][]`, the stats a save stores
+for it with their roll range, or `text` (a string) when it is no saved stat (ESR 3.3.04: `sock` 6, `skill-rand` 8,
+`ethereal` 1; no mod has neither). `param` is encoded as itemtext.json's saved stats are (event / charged
+`skill << 6 | level`, tab `class << 3 | tab`, skill id, class index, a numeric property param, else 0), so
+`[statId, param, value]` feeds the stash text renderer as it is. `dmg-cold` / `dmg-pois` / `dmg-bleed` give their
+min / max damage stats (`coldmindam`, `coldmaxdam`, `poisonmindam`, `poisonmaxdam`, `bleedmindam`, `bleedmaxdam`) the
+damage length as the param, but a save stores those six stats without one (no Save Param Bits), so `bundleAffixes.ts`
+writes param 0 for them (`PARAMLESS_DAMAGE_STATS`): `stats` is what a save stores, and two affixes' cold damage add up
+into one line. Checked against the fixture saves (`plannerItemText.fixture.integration.test.ts`: no affix stat keeps a
+param a save does not store). itemtext.json's socketables and charsheet.json keep the reader's output (`savedStatsReader`
+is unchanged). A ranged entry rolls the mod's own `min`–`max` (one roll for all of a
+mod's ranged entries; a different range is an `affixes:` warning, none in ESR 3.3.04); fixed entries have min = max:
+the halves of a pair (`dmg-fire`), per-level stats (value = the param), event skills (value = chance) and charges
+(value = `charges << 8 | charges`). ESR 3.3.04: 1883 of 3173 mods roll a range (in 1605 affixes); 5 mods have
+min > max (`dmg-ac` ×3, `dmg-demon`, `dmg-undead`) and are kept as written; the 11 "Poison Enhanced Arrow" procs
+(skill 1581) get a param above 16 bits (see the `lootfilter skills:` warning).
 
 Item stats (for the loot filter's affix browser; `build/affixStats.ts`): per affix `stats` = the distinct itemstatcost
 ids its mods write, ascending, and a top-level `stats` list `{ id, name, label }` of every stat some affix writes (ESR

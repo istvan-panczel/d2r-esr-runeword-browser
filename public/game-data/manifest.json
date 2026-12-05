@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-11-25T17:18:38.212Z",
+  "generatedAt": "2026-12-05T15:33:37.883Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -19,8 +19,8 @@
       "bytes": 234575
     },
     "affixes": {
-      "hash": "091d92119f75f9c0837c56059ea7a4fc7f96dc1121a54e177b23d3addcbb1121",
-      "bytes": 921875
+      "hash": "fcad0365421f44aaa06a76991758c8a885645ea0f23737274db041840a9bd7da",
+      "bytes": 1005280
     },
     "sources": {
       "hash": "4f94986c2bdc2141552579e6e783769ba9d63fb9f0a6ac713f39e749e9cca65f",
@@ -149,12 +149,13 @@
     "superiorWeightedRows": 150,
     "runewords": 391,
     "runewordRows": 521,
-    "affixes": 2565,
-    "affixesPrefix": 896,
-    "affixesSuffix": 1527,
+    "affixes": 2563,
+    "affixesPrefix": 895,
+    "affixesSuffix": 1526,
     "affixesAutomagic": 142,
     "affixesDropped": 95,
     "affixesPlaceholdersDropped": 1,
+    "affixesNoTextDropped": 2,
     "sourcesUnique": 1107,
     "sourcesSet": 270,
     "sourcesMisc": 833,

@@ -1,0 +1,418 @@
+/**
+ * Ground truth for the planner's numbers: the magic and rare items of the owner's real saves (the modern shared stash
+ * in test-fixtures/stash/ and every test-fixtures/character/*.d2s, gitignored: personal saves) against the affix data
+ * and the planner's renderer.
+ *
+ * 1. Every item whose prefix / suffix ids all resolve in affixes.json: each saved stat its affixes predict (plannerStats
+ *    `AffixMod.stats`) is on the real item, within the summed range of the affixes writing it. The real item may
+ *    carry more (sockets, corruption, anointment, Dragon Stones, staffmods, a nameless technical automod).
+ * 2. The simple ones (every rolled stat from exactly one mod; no stat beyond the predicted ones; only runes / gems in
+ *    the sockets; no runeword; jewels and charms included, they render the same way): rebuilt as a `PlannedItem` with the rolls read off the real values, rendered
+ *    by `renderPlannedItem`, and compared with the stash engine's text of the real item (stat lines, base lines without
+ *    durability, the magic name). The planner's base defence comes from the item: the saved one, or the Enhanced Defense
+ *    rule (max + 1), which is checked on every armour piece with Enhanced Defense.
+ *
+ * Known differences are pinned by name below; a new kind of difference fails the test.
+ */
+import { existsSync, readdirSync, readFileSync } from 'fs';
+import { resolve } from 'path';
+import { describe, expect, it } from 'vitest';
+import type {
+  Affix,
+  AffixesBundle,
+  BaseItem,
+  BasesBundle,
+  ItemTextBundle,
+  MaterialsBundle,
+  StashBundle,
+  StashNamesBundle,
+  TypesBundle,
+} from '@/features/game-data/engine/schema';
+import { createCharacterData } from '@/features/character/parser/characterData';
+import { parseCharacter } from '@/features/character/parser/parseCharacter';
+import { stashCatalog, withNames } from '@/features/stash/engine/catalog';
+import { buildItemTypeIndex } from '@/features/stash/engine/itemTypes';
+import { createItemTextContext, renderItemText } from '@/features/stash/engine/items/itemText';
+import { itemDisplayName } from '@/features/stash/engine/items/itemNames';
+import { foldSecondary } from '@/features/stash/engine/items/textData';
+import { readStash } from '@/features/stash/engine/readStash';
+import { walkStashItems } from '@/features/stash/engine/walk';
+import type { StashItem } from '@/features/stash/parser/types';
+import type { PlannedAffix, PlannedItem } from '../model/plannedItem';
+import { isPlannerBase } from './plannerLegality';
+import { renderPlannedItem, type PlannerTextData } from './plannerItemText';
+import { affixSignature, isRollableMod } from './plannerStats';
+
+const ROOT = resolve(__dirname, '../../../..');
+const STASH = resolve(ROOT, 'test-fixtures/stash');
+const CHARACTERS = resolve(ROOT, 'test-fixtures/character');
+const json = <T>(file: string) => JSON.parse(readFileSync(resolve(ROOT, 'public/game-data', file), 'utf-8')) as T;
+const files = (dir: string, ext: string) =>
+  existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith(ext))
+        .map((name) => resolve(dir, name))
+    : [];
+
+// The old shared stash (save version 0x63) is not readable: only the modern one
+const saves = [...files(STASH, '.d2i').filter((file) => file.includes('Modern')), ...files(CHARACTERS, '.d2s')];
+
+/** item_armor_percent (Enhanced Defense) */
+const ARMOR_PERCENT = 16;
+/** item_charged_skill: value `max charges << 8 | charges left` */
+const CHARGED = 204;
+
+/**
+ * Known differences between the affix data and the real items, by class. Each is a fact about the saves, not a bug
+ * of the planner (the planner shows a fresh item):
+ * - `charges-used`: a charged skill's charges left (low byte) go down with use; the max charges (high byte) match.
+ */
+const KNOWN_STAT_CLASSES: readonly string[] = ['charges-used'];
+
+/**
+ * Known differences of the rendered lines (part 2), by class:
+ * - `quantity`: a quiver's "Quantity: N" base line. The planner has no quantity (the stack a rare quiver drops with
+ *   is not in the data it reads); otherwise the lines are the same.
+ */
+const KNOWN_LINE_CLASSES: readonly string[] = ['quantity'];
+
+describe.skipIf(saves.length === 0)('planned items against the real saves', () => {
+  const stashBundle = json<StashBundle>('stash.json');
+  const types = json<TypesBundle>('types.json').types;
+  const catalog = stashCatalog(withNames(stashBundle, json<StashNamesBundle>('stashnames.json')), buildItemTypeIndex(types));
+  const itemText = json<ItemTextBundle>('itemtext.json');
+  const ctx = createItemTextContext(itemText, catalog);
+  const data: PlannerTextData = {
+    bases: json<BasesBundle>('bases.json').bases,
+    affixes: json<AffixesBundle>('affixes.json').affixes,
+    types,
+    itemText,
+    materials: json<MaterialsBundle>('materials.json').items,
+  };
+  const affixByKey = new Map(data.affixes.map((affix) => [`${affix.kind}${String(affix.id)}`, affix]));
+  const baseByCode = new Map(data.bases.map((base) => [base.code, base]));
+  const characterData = createCharacterData(stashBundle);
+
+  /** Every listed item of every save, with the save's name (socketed items are their parent's children) */
+  const items: { file: string; item: StashItem }[] = saves.flatMap((file) => {
+    const bytes = new Uint8Array(readFileSync(file));
+    const name = file.slice(ROOT.length + 1);
+    if (file.endsWith('.d2i')) {
+      const result = readStash(bytes, catalog.bundle);
+      if (!result.ok) throw new Error(`${name}: ${result.error.message}`);
+      return walkStashItems(result.stash, { tabs: 'all' }).map(({ item }) => ({ file: name, item }));
+    }
+    const character = parseCharacter(bytes, characterData);
+    return [...character.items.player, ...character.items.merc].map((item) => ({ file: name, item }));
+  });
+
+  interface Resolved {
+    affixes: Affix[];
+    /** A nameless automagic row (quivers' `noconsume`, weapons' tinkering points): not in affixes.json, its stats are extra */
+    technicalAutomod: boolean;
+  }
+
+  /** The item's affixes as affixes.json rows; null when a prefix, suffix or named automod does not resolve */
+  const resolveItem = (item: StashItem): Resolved | null => {
+    const keys = [
+      ...item.prefixIds.filter((id) => id > 0).map((id) => `p${String(id - 1)}`),
+      ...item.suffixIds.filter((id) => id > 0).map((id) => `s${String(id - 1)}`),
+    ];
+    const affixes: Affix[] = [];
+    for (const key of keys) {
+      const affix = affixByKey.get(key);
+      if (affix === undefined) return null;
+      affixes.push(affix);
+    }
+    let technicalAutomod = false;
+    if (item.autoAffixId !== null && item.autoAffixId > 0) {
+      const automod = affixByKey.get(`a${String(item.autoAffixId - 1)}`);
+      if (automod !== undefined) affixes.push(automod);
+      else if ((itemText.autoAffixes[item.autoAffixId] ?? null) === null) technicalAutomod = true;
+      else return null;
+    }
+    return { affixes, technicalAutomod };
+  };
+
+  const statKey = (id: number, param: number) => `${String(id)}|${String(param)}`;
+
+  interface Prediction {
+    lo: number;
+    hi: number;
+    /** The mods writing the stat */
+    from: string[];
+    /** Some mod writes it with a range (rolled) */
+    ranged: boolean;
+  }
+
+  /** The predicted ranges by stat key */
+  const predict = (affixes: readonly Affix[]) => {
+    const predicted = new Map<string, Prediction>();
+    for (const affix of affixes) {
+      for (const mod of affix.mods) {
+        for (const [id, param, min, max] of mod.stats ?? []) {
+          const key = statKey(id, param);
+          const entry = predicted.get(key) ?? { lo: 0, hi: 0, from: [], ranged: false };
+          predicted.set(key, {
+            lo: entry.lo + Math.min(min, max),
+            hi: entry.hi + Math.max(min, max),
+            from: [...entry.from, `${affix.kind}${String(affix.id)} ${affix.name} (${mod.prop})`],
+            ranged: entry.ranged || min !== max,
+          });
+        }
+      }
+    }
+    return predicted;
+  };
+
+  /** The real item's own stats by key, two-hand damage folded like the stash renderer does */
+  const realStats = (item: StashItem) => {
+    const real = new Map<string, number>();
+    for (const { id, param, value } of foldSecondary(item.stats)) real.set(statKey(id, param), (real.get(statKey(id, param)) ?? 0) + value);
+    return real;
+  };
+
+  interface Checked {
+    file: string;
+    item: StashItem;
+    resolved: Resolved;
+    predicted: Map<string, Prediction>;
+    real: Map<string, number>;
+    classes: Set<string>;
+  }
+
+  const counts = { magicRare: 0, unresolved: 0, checked: 0, clean: 0 };
+  const statMismatches = new Map<string, string[]>();
+  const checked: Checked[] = [];
+
+  for (const { file, item } of items) {
+    if (item.quality !== 'magic' && item.quality !== 'rare') continue;
+    counts.magicRare++;
+    const resolved = resolveItem(item);
+    if (resolved === null) {
+      counts.unresolved++;
+      continue;
+    }
+    counts.checked++;
+    const predicted = predict(resolved.affixes);
+    const real = realStats(item);
+    const classes = new Set<string>();
+    for (const [key, range] of predicted) {
+      const id = Number(key.split('|')[0]);
+      const where = `${file} ${item.code} ${item.quality} [${range.from.join(', ')}] stat ${key}: predicted ${String(range.lo)}..${String(range.hi)}`;
+      const value = real.get(key);
+      let kind: string | null = null;
+      let detail = '';
+      if (value === undefined) {
+        kind = `missing-${String(id)}`;
+        detail = `real has ${[...real.keys()].filter((other) => other.startsWith(`${String(id)}|`)).join(' ') || 'no such stat'}`;
+      } else if (id === CHARGED && value >> 8 === range.hi >> 8 && (value & 0xff) < (range.hi & 0xff)) {
+        kind = 'charges-used';
+        detail = `real ${String(value >> 8)} max charges, ${String(value & 0xff)} left`;
+      } else if (value < range.lo || value > range.hi) {
+        kind = `range-${String(id)}`;
+        detail = `real ${String(value)}`;
+      }
+      if (kind === null) continue;
+      classes.add(kind);
+      statMismatches.set(kind, [...(statMismatches.get(kind) ?? []), `${where}, ${detail}`]);
+    }
+    if (classes.size === 0) counts.clean++;
+    checked.push({ file, item, resolved, predicted, real, classes });
+  }
+
+  const show = (groups: Map<string, string[]>) =>
+    [...groups]
+      .sort((a, b) => b[1].length - a[1].length)
+      .map(([kind, lines]) => `  ${kind}: ${String(lines.length)}\n    ${lines.slice(0, 3).join('\n    ')}`)
+      .join('\n');
+
+  it('finds every predicted stat on the real items, within the summed range', () => {
+    console.log(
+      `Planner ground truth (stats): ${String(counts.magicRare)} magic / rare items, ${String(counts.unresolved)} with an affix ` +
+        `not in affixes.json, ${String(counts.checked)} checked, ${String(counts.clean)} with every predicted stat in range\n${show(statMismatches)}`
+    );
+    expect(counts.checked).toBeGreaterThan(100);
+    expect([...statMismatches.keys()].filter((kind) => !KNOWN_STAT_CLASSES.includes(kind))).toEqual([]);
+  });
+
+  it('gives no affix stat a param that a save does not store (affixes.json writes param 0 for them)', () => {
+    const paramless = new Set<number>();
+    for (const affix of data.affixes) {
+      for (const mod of affix.mods) {
+        for (const [id, param] of mod.stats ?? []) {
+          // stash.json stats: [save bits, save add, save param bits]
+          const def = stashBundle.stats[id];
+          if (param !== 0 && def !== null && def !== undefined && def[2] === 0) paramless.add(id);
+        }
+      }
+    }
+    expect([...paramless]).toEqual([]);
+  });
+
+  const hasEnhancedDefense = (item: StashItem) => item.stats.some((entry) => entry.id === ARMOR_PERCENT && entry.value !== 0);
+
+  it('confirms that Enhanced Defense sets the base defence to its maximum + 1', () => {
+    const outcome = { maxPlusOne: 0, other: [] as string[] };
+    for (const { file, item } of items) {
+      const base = baseByCode.get(item.code);
+      if (base?.def == null || item.defense === null || !hasEnhancedDefense(item) || item.runewordId !== null) continue;
+      if (item.quality === 'unique' || item.quality === 'set') continue;
+      const atMax = Math.floor(item.ethereal ? (base.def[1] + 1) * 1.5 : base.def[1] + 1);
+      if (item.defense === atMax) outcome.maxPlusOne++;
+      else outcome.other.push(`${file} ${item.code} ${String(item.quality)}: ${String(item.defense)}, base ${JSON.stringify(base.def)}`);
+    }
+    console.log(`Enhanced Defense rule: ${String(outcome.maxPlusOne)} items at max + 1, ${String(outcome.other.length)} others`);
+    expect(outcome.maxPlusOne).toBeGreaterThan(10);
+    expect(outcome.other).toEqual([]);
+  });
+
+  it('renders the simple real items like the stash engine', () => {
+    const lines = { candidates: 0, plannerBases: 0, matched: 0, shared: 0, technicalAutomod: 0, coldFromTwo: 0 };
+    const lineMismatches = new Map<string, string[]>();
+    const add = (kind: string, line: string) => lineMismatches.set(kind, [...(lineMismatches.get(kind) ?? []), line]);
+
+    for (const { file, item, resolved, predicted, real, classes } of checked) {
+      const base = baseByCode.get(item.code);
+      // jewels and charms are no planner bases, but they render the same way (and carry the cold damage pairs); a
+      // technical automod's stats are the only extras allowed (the line comparison shows whether they are visible)
+      if (base === undefined || classes.size > 0) continue;
+      if (!resolved.technicalAutomod && [...real.keys()].some((key) => !predicted.has(key))) continue;
+      if (item.socketed.some((child) => !child.compact)) continue;
+      // a magic runeword (Archaeologist: Power Overwhelming) carries runeword stats and the runeword's name
+      if (item.runewordId !== null) continue;
+      lines.candidates++;
+      if (isPlannerBase(base, types)) lines.plannerBases++;
+
+      const planned = toPlanned(item, base, resolved.affixes, real);
+      const view = renderPlannedItem(planned.item, data);
+      const text = renderItemText(item, ctx);
+      const affixNames = resolved.affixes.map((affix) => `${affix.kind}${String(affix.id)} ${affix.name}`).join(', ');
+      const label = `${file} ${item.code} ${item.quality} [${affixNames}]`;
+      let ok = true;
+      if (planned.defenseClass !== null) {
+        ok = false;
+        add(planned.defenseClass, `${label}: saved defense ${String(item.defense)}, base ${JSON.stringify(base.def)}`);
+      }
+      if (JSON.stringify(view.stats) !== JSON.stringify(text.stats)) {
+        ok = false;
+        add('stat-lines', `${label}:\n      planned ${JSON.stringify(view.stats)}\n      real    ${JSON.stringify(text.stats)}`);
+      }
+      // durability is deliberately not shown (plannerItemText.ts header): neither "Durability: x of y" nor "Indestructible"
+      const realBase = text.base.filter((line) => !line.startsWith('Durability:') && line !== 'Indestructible');
+      if (planned.defenseClass === null && JSON.stringify(view.base) !== JSON.stringify(realBase)) {
+        ok = false;
+        const withoutQuantity = realBase.filter((line) => !line.startsWith('Quantity:'));
+        const kind = JSON.stringify(view.base) === JSON.stringify(withoutQuantity) ? 'quantity' : 'base-lines';
+        add(kind, `${label}:\n      planned ${JSON.stringify(view.base)}\n      real    ${JSON.stringify(realBase)}`);
+      }
+      const realName = itemDisplayName(item, catalog, ctx);
+      if (item.quality === 'magic' && view.name !== realName) {
+        ok = false;
+        add('name', `${label}: planned "${view.name}", real "${realName}"`);
+      }
+      if (ok) lines.matched++;
+      if ([...predicted.values()].some((range) => range.from.length > 1)) lines.shared++;
+      if (resolved.technicalAutomod) lines.technicalAutomod++;
+      if ((predicted.get('54|0')?.from.length ?? 0) > 1) {
+        lines.coldFromTwo++;
+        if (ok) console.log(`Cold damage from two affixes, ${label}: ${view.stats.filter((line) => line.includes('Cold')).join(' / ')}`);
+      }
+    }
+    console.log(
+      `Planner ground truth (lines): ${String(lines.candidates)} simple items rebuilt (${String(lines.plannerBases)} on planner bases), ` +
+        `${String(lines.matched)} render exactly like the real item ` +
+        `(${String(lines.shared)} with a stat from two affixes, ${String(lines.coldFromTwo)} of them cold damage; ` +
+        `${String(lines.technicalAutomod)} with a nameless technical automod)\n${show(lineMismatches)}`
+    );
+    expect(lines.candidates).toBeGreaterThan(150);
+    expect(lines.coldFromTwo).toBeGreaterThan(0);
+    expect([...lineMismatches.keys()].filter((kind) => !KNOWN_LINE_CLASSES.includes(kind))).toEqual([]);
+  });
+
+  /**
+   * The planned item of a real one: rolls read off the real values. A mod's roll is solved from a ranged stat whose
+   * other writers are fixed or solved already (res-all is read off the fire resist when a res-cold mod shares the cold
+   * one); what stays open is split greedily (any split gives the same summed lines).
+   */
+  function toPlanned(item: StashItem, base: BaseItem, affixes: readonly Affix[], real: ReadonlyMap<string, number>) {
+    interface Writer {
+      at: string;
+      lo: number;
+      hi: number;
+    }
+    const writers = new Map<string, Writer[]>();
+    const rolls = new Map<string, number>();
+    const rollable: { at: string; keys: string[]; mod: Affix['mods'][number] }[] = [];
+    affixes.forEach((affix, a) =>
+      affix.mods.forEach((mod, m) => {
+        const at = `${String(a)}.${String(m)}`;
+        const keys: string[] = [];
+        for (const [id, param, min, max] of mod.stats ?? []) {
+          const key = statKey(id, param);
+          writers.set(key, [...(writers.get(key) ?? []), { at, lo: Math.min(min, max), hi: Math.max(min, max) }]);
+          if (min !== max) keys.push(key);
+        }
+        if (isRollableMod(mod)) rollable.push({ at, keys, mod });
+      })
+    );
+    // the value of a writer when known: a fixed entry, or a solved roll
+    const known = (writer: Writer) => (writer.lo === writer.hi ? writer.lo : rolls.get(writer.at));
+    for (let progress = true; progress;) {
+      progress = false;
+      for (const { at, keys } of rollable) {
+        if (rolls.has(at)) continue;
+        for (const key of keys) {
+          const others = (writers.get(key) ?? []).filter((writer) => writer.at !== at).map(known);
+          const value = real.get(key);
+          if (value === undefined || others.some((other) => other === undefined)) continue;
+          rolls.set(at, value - others.reduce<number>((sum, other) => sum + (other ?? 0), 0));
+          progress = true;
+          break;
+        }
+      }
+    }
+    for (const { at, keys, mod } of rollable) {
+      if (rolls.has(at)) continue;
+      const key = keys[0] ?? '';
+      const list = writers.get(key) ?? [];
+      let left = real.get(key) ?? mod.max;
+      for (const [i, writer] of list.entries()) {
+        const later = list.slice(i + 1).reduce((sum, next) => sum + (known(next) ?? next.lo), 0);
+        const value = known(writer) ?? Math.min(writer.hi, Math.max(writer.lo, left - later));
+        if (writer.at === at) rolls.set(at, value);
+        left -= value;
+      }
+    }
+    const planned: PlannedAffix[] = affixes.map((affix, a) => ({
+      k: affix.kind,
+      id: affix.id,
+      name: affix.name,
+      sig: affixSignature(affix),
+      rolls: affix.mods.map((mod, m) => rolls.get(`${String(a)}.${String(m)}`) ?? mod.max),
+    }));
+    // The saved defense is the base defence, × 1.5 when ethereal: find the base defence that gives it (with Enhanced
+    // Defense the planner uses max + 1 itself)
+    let def: number | undefined;
+    let defenseClass: string | null = null;
+    if (base.def !== null && item.defense !== null && !hasEnhancedDefense(item)) {
+      const [low, high] = base.def;
+      for (let value = low; value <= high && def === undefined; value++) {
+        if (Math.floor(item.ethereal ? value * 1.5 : value) === item.defense) def = value;
+      }
+      if (def === undefined) defenseClass = 'defense-not-in-base-range';
+    }
+    const result: PlannedItem = {
+      v: 1,
+      base: item.code,
+      q: item.quality === 'magic' ? 'magic' : 'rare',
+      ilvl: item.level ?? 99,
+      ...(item.ethereal ? { eth: true as const } : {}),
+      ...(def !== undefined ? { def } : {}),
+      affixes: planned,
+      ...((item.sockets ?? 0) > 0 ? { sockets: item.sockets ?? 0 } : {}),
+      ...(item.socketed.length > 0 ? { socketed: item.socketed.map((child) => child.code) } : {}),
+    };
+    return { item: result, defenseClass };
+  }
+});

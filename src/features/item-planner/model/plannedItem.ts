@@ -1,0 +1,169 @@
+/**
+ * A planned magic or rare item: one self-contained JSON value used by the local library, the share code and (later) a
+ * build's item. {@link asPlannedItem} is the only way in: it checks the shape and ranges without game data (whether the
+ * affixes may roll on the base is engine/plannerLegality.ts) and rebuilds the item with a fixed key order, so the JSON
+ * of an item is stable.
+ */
+import { asCraftAnnotation, CRAFTS_MAX_PER_SLOT, type CraftAnnotation } from '@/features/builds/buildData';
+
+export const PLANNED_ITEM_VERSION = 1;
+
+export type PlannedQuality = 'magic' | 'rare';
+
+/** `k`: prefix, suffix or automod (automagic.txt); `id`: `Affix.id` (0-based row of its own txt file) */
+export interface PlannedAffix {
+  readonly k: 'p' | 's' | 'a';
+  readonly id: number;
+  /** The affix name when it was picked: tells an outdated id apart after an ESR update */
+  readonly name: string;
+  /**
+   * The affix's signature when it was picked (plannerStats.ts `affixSignature`: its level and its mods' property codes
+   * and params, e.g. `"48:ac%"`): with the name it tells apart same-name rows of different stats or tiers
+   */
+  readonly sig: string;
+  /** One roll per `Affix.mods` entry, aligned by index */
+  readonly rolls: readonly number[];
+}
+
+export interface PlannedItem {
+  readonly v: 1;
+  /** bases.json code */
+  readonly base: string;
+  readonly q: PlannedQuality;
+  /** 1..99 */
+  readonly ilvl: number;
+  readonly eth?: true;
+  /** Chosen base defence (armour) */
+  readonly def?: number;
+  /** In pick order; at most one automod (`k: 'a'`) */
+  readonly affixes: readonly PlannedAffix[];
+  /** Scribe's Blessing / Hidden Potential: one affix more than the quality allows */
+  readonly extra?: true;
+  /** Omitted when 0 */
+  readonly sockets?: number;
+  /** Socket filler codes in socket order, at most `sockets`; omitted when empty */
+  readonly socketed?: readonly string[];
+  /** Omitted when empty */
+  readonly crafts?: readonly CraftAnnotation[];
+  /** Rare items only, 1..60 characters */
+  readonly name?: string;
+}
+
+export const PLANNED_ILVL_MIN = 1;
+export const PLANNED_ILVL_MAX = 99;
+export const PLANNED_NAME_MAX_LENGTH = 60;
+/** Highest socket count of any base */
+export const PLANNED_SOCKETS_MAX = 6;
+/** Most prefixes (or suffixes) on any item: 3 on a rare plus the extra-affix perk */
+export const PLANNED_AFFIXES_PER_KIND_MAX = 4;
+/** 4 prefixes or suffixes in total with the perk (3 + 3 + 1 fits) + one automod */
+export const PLANNED_AFFIXES_MAX = 8;
+/** Most mods of one affix in the data is 3 */
+export const PLANNED_ROLLS_MAX = 8;
+export const PLANNED_DEF_MAX = 9999;
+const ROLL_LIMIT = 1_000_000;
+const AFFIX_ID_MAX = 100_000;
+const AFFIX_NAME_MAX_LENGTH = 100;
+const AFFIX_SIG_MAX_LENGTH = 200;
+const CODE_MAX_LENGTH = 32;
+
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+const isIntIn = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+
+const isCode = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= CODE_MAX_LENGTH;
+
+function asPlannedAffix(value: unknown): PlannedAffix | undefined {
+  if (!isRecord(value)) return undefined;
+  const { k, id, name, sig, rolls } = value;
+  if (k !== 'p' && k !== 's' && k !== 'a') return undefined;
+  if (!isIntIn(id, 0, AFFIX_ID_MAX)) return undefined;
+  if (typeof name !== 'string' || name.length > AFFIX_NAME_MAX_LENGTH) return undefined;
+  if (typeof sig !== 'string' || sig.length === 0 || sig.length > AFFIX_SIG_MAX_LENGTH) return undefined;
+  if (!Array.isArray(rolls) || rolls.length > PLANNED_ROLLS_MAX) return undefined;
+  const list: readonly unknown[] = rolls;
+  if (!list.every((roll) => isIntIn(roll, -ROLL_LIMIT, ROLL_LIMIT))) return undefined;
+  return { k, id, name, sig, rolls: [...list] };
+}
+
+function asAffixList(value: unknown): readonly PlannedAffix[] | undefined {
+  if (!Array.isArray(value) || value.length > PLANNED_AFFIXES_MAX) return undefined;
+  const affixes: PlannedAffix[] = [];
+  for (const entry of value as readonly unknown[]) {
+    const affix = asPlannedAffix(entry);
+    if (affix === undefined) return undefined;
+    affixes.push(affix);
+  }
+  const count = (kind: PlannedAffix['k']) => affixes.filter((affix) => affix.k === kind).length;
+  if (count('p') > PLANNED_AFFIXES_PER_KIND_MAX || count('s') > PLANNED_AFFIXES_PER_KIND_MAX || count('a') > 1) return undefined;
+  return affixes;
+}
+
+/** Optional `true` flag: absent is fine, anything but `true` is malformed. */
+const flagOk = (value: unknown) => value === undefined || value === true;
+
+/**
+ * A stored or pasted planned item rebuilt with only its known keys, in a fixed order; undefined when any field is
+ * malformed. Empty `socketed` / `crafts` and `sockets: 0` are dropped (they mean the same as absent).
+ */
+export function asPlannedItem(value: unknown): PlannedItem | undefined {
+  if (!isRecord(value)) return undefined;
+  const { v, base, q, ilvl, eth, def, extra, name } = value;
+  if (v !== PLANNED_ITEM_VERSION) return undefined;
+  if (!isCode(base)) return undefined;
+  if (q !== 'magic' && q !== 'rare') return undefined;
+  if (!isIntIn(ilvl, PLANNED_ILVL_MIN, PLANNED_ILVL_MAX)) return undefined;
+  if (!flagOk(eth) || !flagOk(extra)) return undefined;
+  if (def !== undefined && !isIntIn(def, 0, PLANNED_DEF_MAX)) return undefined;
+
+  const affixes = asAffixList(value.affixes);
+  if (affixes === undefined) return undefined;
+
+  const sockets = value.sockets ?? 0;
+  if (!isIntIn(sockets, 0, PLANNED_SOCKETS_MAX)) return undefined;
+
+  let socketed: readonly string[] = [];
+  if (value.socketed !== undefined) {
+    if (!Array.isArray(value.socketed)) return undefined;
+    const list: readonly unknown[] = value.socketed;
+    if (!list.every(isCode) || list.length > sockets) return undefined;
+    socketed = [...list];
+  }
+
+  let crafts: readonly CraftAnnotation[] = [];
+  if (value.crafts !== undefined) {
+    if (!Array.isArray(value.crafts) || value.crafts.length > CRAFTS_MAX_PER_SLOT) return undefined;
+    const list = (value.crafts as readonly unknown[]).map(asCraftAnnotation);
+    if (list.some((craft) => craft === undefined)) return undefined;
+    crafts = list as readonly CraftAnnotation[];
+  }
+
+  if (name !== undefined) {
+    if (typeof name !== 'string' || name.length === 0 || name.length > PLANNED_NAME_MAX_LENGTH || q !== 'rare') return undefined;
+  }
+
+  return {
+    v: PLANNED_ITEM_VERSION,
+    base,
+    q,
+    ilvl,
+    ...(eth === true ? { eth: true as const } : {}),
+    ...(def !== undefined ? { def } : {}),
+    affixes,
+    ...(extra === true ? { extra: true as const } : {}),
+    ...(sockets > 0 ? { sockets } : {}),
+    ...(socketed.length > 0 ? { socketed } : {}),
+    ...(crafts.length > 0 ? { crafts } : {}),
+    ...(name !== undefined ? { name } : {}),
+  };
+}
+
+/** True when {@link asPlannedItem} accepts the value (it may still hold unknown keys or empty optional fields). */
+export function isPlannedItem(value: unknown): value is PlannedItem {
+  return asPlannedItem(value) !== undefined;
+}

@@ -1,0 +1,80 @@
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { describe, expect, it } from 'vitest';
+import type { CraftAnnotation } from '@/features/builds/buildData';
+import { craftLookups } from '@/features/builds/utils/crafts';
+import type { BasesBundle, CraftingBundle, EnhanceBundle } from '@/features/game-data/engine/schema';
+import { enhancementBlocks, entryTitle, groupEnhancements, isStackingKind } from './plannerEnhancements';
+
+const gameData = <T>(file: string): T => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf-8')) as T;
+const bases = gameData<BasesBundle>('bases.json').bases;
+const lookups = craftLookups(gameData<CraftingBundle>('crafting.json'), gameData<EnhanceBundle>('enhance.json'), bases);
+
+const CRAFTS: CraftAnnotation[] = [
+  { kind: 'dstone', material: 'x', uses: 2 },
+  { kind: 'forge', forge: 'rune', key: 'r19' },
+  { kind: 'meld', material: 'y', uses: 1 },
+  { kind: 'corruption', slot: 'body', roll: 3 },
+  { kind: 'dstone', material: 'z', uses: 1 },
+];
+
+describe('groupEnhancements', () => {
+  it('groups by kind in the fixed order, keeping each entry’s index', () => {
+    expect(groupEnhancements(CRAFTS).map((group) => [group.label, group.entries.map((entry) => entry.index)])).toEqual([
+      ['Corruption', [3]],
+      ['Forging', [1]],
+      ['D-stoning (Dragon Stones)', [0, 4]],
+      ['Gem melding', [2]],
+    ]);
+    expect(groupEnhancements([])).toEqual([]);
+  });
+
+  it('marks D-stoning and gem melds as stacking kinds', () => {
+    expect(
+      ['corruption', 'anointment', 'forge', 'dstone', 'meld'].filter((kind) => isStackingKind(kind as CraftAnnotation['kind']))
+    ).toEqual(['dstone', 'meld']);
+  });
+});
+
+describe('enhancementBlocks', () => {
+  const armour = bases.find((base) => base.code === 'xtp'); // Mage Plate
+
+  it('gives each kind a picker of only that kind, in the fixed order', () => {
+    const blocks = enhancementBlocks('armor', lookups, [], armour);
+    expect(blocks.map((block) => block.kind)).toEqual(['corruption', 'anointment', 'forge', 'dstone', 'meld']);
+    for (const block of blocks) {
+      const kinds = new Set(block.picker.flatMap((group) => group.options.map((option) => option.craft?.kind ?? 'pool')));
+      expect([...kinds]).toEqual([block.kind]);
+    }
+  });
+
+  it('keeps offering a one-choice kind that is set (a pick replaces it) and lists the entries in their block', () => {
+    const corruption = lookups.corruptionBySlot.get('body')?.[0];
+    if (corruption === undefined) throw new Error('no body corruption in the data');
+    const crafts: CraftAnnotation[] = [{ kind: 'corruption', slot: 'body', roll: corruption.roll }];
+    const block = enhancementBlocks('armor', lookups, crafts, armour).find((entry) => entry.kind === 'corruption');
+    expect(block?.entries).toEqual([{ craft: crafts[0], index: 0 }]);
+    expect(block?.picker.flatMap((group) => group.options).length).toBeGreaterThan(1);
+  });
+
+  it('leaves out a kind with nothing to offer and no entry, but shows an entry of it', () => {
+    const none = craftLookups(undefined, undefined, bases);
+    expect(enhancementBlocks('armor', none, [], armour)).toEqual([]);
+    const forge: CraftAnnotation = { kind: 'forge', forge: 'rune', key: 'r19' };
+    expect(enhancementBlocks('armor', none, [forge], armour)).toEqual([
+      { kind: 'forge', label: 'Forging', entries: [{ craft: forge, index: 0 }], picker: [] },
+    ]);
+  });
+});
+
+describe('entryTitle', () => {
+  it('drops the kind its heading already says', () => {
+    expect(entryTitle('Corruption')).toBeNull();
+    expect(entryTitle('Anointment · of Abyss')).toBe('of Abyss');
+    expect(entryTitle("D-stoning · Spider's Silk ×2")).toBe("Spider's Silk ×2");
+    expect(entryTitle('Gem melding · Perfect Ruby ×1')).toBe('Perfect Ruby ×1');
+    expect(entryTitle('Skill Forging · Amazon')).toBe('Skill Forging · Amazon');
+    // stale titles keep their ids
+    expect(entryTitle('Corruption (roll 3)')).toBe('Corruption (roll 3)');
+  });
+});

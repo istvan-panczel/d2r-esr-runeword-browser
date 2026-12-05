@@ -7,6 +7,7 @@ import type { EquipmentSlot, ItemRef } from '../buildData';
 import { ALTERNATIVES_MAX_PER_SLOT, ITEM_NOTE_MAX_LENGTH } from '../constants';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { itemRefName } from '../utils/buildSnapshot';
+import { itemBase } from '../utils/crafts';
 import { setPieceCounts } from '../utils/setBonuses';
 import { addAlternativeAction, type AlternativePatch, type SlotTarget, type VariantDraftAction } from '../utils/variantDrafts';
 import type { DraftAlternative } from './buildFormModel';
@@ -170,7 +171,7 @@ export function SlotAlternativesEditor({
                     <BuildItemCard item={ref} slot={slot} setPieces={setPieces} showChoices={false} />
                     <CraftsEditor
                       slot={slot}
-                      item={ref}
+                      base={itemBase(ref, craftData.lookups)}
                       crafts={alternative.crafts}
                       craftData={craftData}
                       disabled={disabled}

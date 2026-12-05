@@ -1,0 +1,370 @@
+/**
+ * Which affixes a planned item may take, and what is wrong with a planned item as a whole. Vanilla rules (see
+ * game-data/engine/affixEligibility.ts) plus the item's own picks: one affix per group, the quality's slot limits and
+ * the extra-affix perk (Scribe's Blessing / Hidden Potential: one more affix that follows every other rule).
+ */
+import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
+import type { Affix, BaseItem, ItemTypeInfo } from '@/features/game-data/engine/schema';
+import { socketCapAt } from '@/features/game-data/engine/sockets';
+import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
+import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
+import { affixSignature, clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
+
+export type AffixBlock = 'type' | 'alvl-low' | 'alvl-high' | 'group' | 'not-rare' | 'class' | 'slots-full' | 'automod-pool' | 'outdated';
+
+export interface AffixStatus {
+  affix: Affix;
+  ok: boolean;
+  reasons: AffixBlock[];
+}
+
+/** A picked affix: `affix` is null when the stored one no longer resolves (reason `outdated`). */
+export interface PickedAffixStatus {
+  /** Index in `item.affixes` */
+  index: number;
+  planned: PlannedAffix;
+  affix: Affix | null;
+  ok: boolean;
+  reasons: AffixBlock[];
+}
+
+export interface AffixStatuses {
+  alvl: number;
+  /** Every plannable prefix of the data, in data order, with the reasons it cannot be ADDED (picked ones included) */
+  prefixes: AffixStatus[];
+  suffixes: AffixStatus[];
+  automods: AffixStatus[];
+  /** The item's own affixes in pick order, with the reasons each is not legal where it is */
+  picked: PickedAffixStatus[];
+}
+
+export type ExtraAffixPerk = 'scribes-blessing' | 'hidden-potential';
+
+/** Prefixes (and suffixes) per quality */
+export const SLOT_LIMITS: Readonly<Record<PlannedQuality, number>> = { magic: 1, rare: 3 };
+
+type Thresholds = [number, number];
+type AffixKind = Affix['kind'];
+
+/** What the planner reads of a types.json row: the socket thresholds and the quality flags */
+export type PlannerType = Pick<ItemTypeInfo, 'code' | 'thresholds' | 'magic' | 'rare' | 'normal'>;
+
+const DEFAULT_THRESHOLDS: Thresholds = [25, 40];
+
+/** Socket thresholds of the base's own type ([25, 40] when the type is missing). */
+export function baseThresholds(base: Pick<BaseItem, 'type'>, types: readonly Pick<ItemTypeInfo, 'code' | 'thresholds'>[]): Thresholds {
+  return types.find((type) => type.code === base.type)?.thresholds ?? DEFAULT_THRESHOLDS;
+}
+
+/**
+ * The qualities a base can have, from the itemtypes.txt flags of its own `type` row (the game reads the item's own
+ * type; every planner base's `type2` row has the same flags in ESR 3.3.04): `Normal` = only ever normal quality
+ * (throwing potions: neither magic nor rare), `Rare` = can be rare. `Magic` (always at least magic: rings, amulets)
+ * does not limit the planner. A type missing from the data allows both.
+ */
+export function baseQualities(base: Pick<BaseItem, 'type'>, types: readonly PlannerType[]): PlannedQuality[] {
+  const type = types.find((entry) => entry.code === base.type);
+  if (type === undefined) return ['magic', 'rare'];
+  if (type.normal) return [];
+  return type.rare ? ['magic', 'rare'] : ['magic'];
+}
+
+/** The quality a new item on the base starts with: rare where the base can be rare, else magic. */
+export function defaultQuality(base: Pick<BaseItem, 'type'>, types: readonly PlannerType[]): PlannedQuality {
+  return baseQualities(base, types).includes('rare') ? 'rare' : 'magic';
+}
+
+/** Scribe's Blessing applies to weapons and armour (`weap` / `armo`), Hidden Potential to rings and amulets. */
+export function extraAffixPerk(base: Pick<BaseItem, 'ancestors'>): ExtraAffixPerk | null {
+  if (base.ancestors.includes('weap') || base.ancestors.includes('armo')) return 'scribes-blessing';
+  if (base.ancestors.includes('ring') || base.ancestors.includes('amul')) return 'hidden-potential';
+  return null;
+}
+
+/** Weapons (quivers included), armour, rings and amulets, whatever their type's quality flags. */
+function isGear(base: Pick<BaseItem, 'kind' | 'ancestors'>): boolean {
+  return base.kind === 'weapon' || base.kind === 'armor' || base.ancestors.includes('ring') || base.ancestors.includes('amul');
+}
+
+/**
+ * Gear the planner covers: weapons (quivers included), armour, rings and amulets that can be magic (leaves out the
+ * throwing potions, whose type is normal-only).
+ */
+export function isPlannerBase(base: Pick<BaseItem, 'kind' | 'ancestors' | 'type'>, types: readonly PlannerType[]): boolean {
+  return isGear(base) && baseQualities(base, types).includes('magic');
+}
+
+/** Only weapons and armour get the Ethereal switch (`weap` / `armo` ancestors: not quivers, rings or amulets). */
+export function canBeEthereal(base: Pick<BaseItem, 'ancestors'>): boolean {
+  return base.ancestors.includes('weap') || base.ancestors.includes('armo');
+}
+
+/** An affix row a player can get: it can spawn and has text (leaves out placeholder rows such as s1466). */
+export function isPlannableAffix(affix: Affix): boolean {
+  return affix.freq > 0 && affix.text.length > 0;
+}
+
+export function toPlannedAffix(affix: Affix): PlannedAffix {
+  return { k: affix.kind, id: affix.id, name: affix.name, sig: affixSignature(affix), rolls: defaultRolls(affix) };
+}
+
+/** How many affixes go past the quality's prefix and suffix limits. */
+export function affixOverflow(prefixes: number, suffixes: number, quality: PlannedQuality): number {
+  const limit = SLOT_LIMITS[quality];
+  return Math.max(0, prefixes - limit) + Math.max(0, suffixes - limit);
+}
+
+/** 1 when the item uses the extra-affix perk and the perk applies to the base, else 0. */
+export function allowedOverflow(item: Pick<PlannedItem, 'extra'>, base: Pick<BaseItem, 'ancestors'>): number {
+  return item.extra === true && extraAffixPerk(base) !== null ? 1 : 0;
+}
+
+function kindCount(item: PlannedItem, kind: AffixKind): number {
+  return item.affixes.filter((affix) => affix.k === kind).length;
+}
+
+/** Whether a prefix or suffix slot is free (counting the perk's extra affix). Automods replace each other: always true. */
+export function hasFreeSlot(item: PlannedItem, base: Pick<BaseItem, 'ancestors'>, kind: AffixKind): boolean {
+  if (kind === 'a') return true;
+  const prefixes = kindCount(item, 'p') + (kind === 'p' ? 1 : 0);
+  const suffixes = kindCount(item, 's') + (kind === 's' ? 1 : 0);
+  return affixOverflow(prefixes, suffixes, item.q) <= allowedOverflow(item, base);
+}
+
+/**
+ * The socket count a Socketed affix (prop `sock`, Mechanic's / Jeweler's) gives the item, capped at the base's limit
+ * at the item level; null when no resolved affix has one.
+ */
+export function affixSocketCount(item: PlannedItem, base: BaseItem, affixes: readonly Affix[], thresholds: Thresholds): number | null {
+  let count: number | null = null;
+  for (const planned of item.affixes) {
+    const mods = resolvePlannedAffix(planned, affixes)?.mods ?? [];
+    for (const [i, mod] of mods.entries()) {
+      // `sock` is a fixed mod (no roll): clampRoll gives its value
+      if (mod.prop === 'sock') count = Math.max(count ?? 0, clampRoll(mod, planned.rolls[i] ?? mod.max));
+    }
+  }
+  return count === null ? null : Math.min(count, socketCapAt(base, item.ilvl, thresholds));
+}
+
+interface BaseContext {
+  alvl: number;
+  ancestors: ReadonlySet<string>;
+  base: BaseItem;
+  quality: PlannedQuality;
+}
+
+/** Reasons from the affix alone (type, affix level, class, rare flag, automod pool), before the item's other picks. */
+function ownReasons(affix: Affix, ctx: BaseContext): AffixBlock[] {
+  const reasons: AffixBlock[] = [];
+  for (const reason of affixFitReasons(affix, ctx.alvl, ctx.ancestors, ctx.base.cls)) {
+    if (reason !== 'freq') reasons.push(reason);
+  }
+  if (affix.kind === 'a') {
+    if (ctx.base.autoGroup === null || affix.group !== ctx.base.autoGroup) reasons.push('automod-pool');
+  } else if (ctx.quality === 'rare' && !affix.rare) {
+    reasons.push('not-rare');
+  }
+  return reasons;
+}
+
+const ORDER: readonly AffixBlock[] = [
+  'outdated',
+  'type',
+  'automod-pool',
+  'class',
+  'not-rare',
+  'alvl-low',
+  'alvl-high',
+  'group',
+  'slots-full',
+];
+const sorted = (reasons: AffixBlock[]) => ORDER.filter((reason) => reasons.includes(reason));
+
+/** The candidate check of {@link affixStatuses} for one item: the item's affix level, its resolved picks and `candidate`. */
+function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly Affix[]) {
+  const alvl = affixLevel(item.ilvl, base.qlvl, base.magicLvl);
+  const ctx: BaseContext = { alvl, ancestors: new Set(base.ancestors), base, quality: item.q };
+  const resolved = item.affixes.map((planned) => resolvePlannedAffix(planned, affixes) ?? null);
+
+  // Groups of the picked prefixes and suffixes (automods have their own pool), by index
+  const pickedGroups = resolved.map((affix) => (affix !== null && affix.kind !== 'a' ? affix.group : null));
+  const isPicked = (affix: Affix) => resolved.some((picked) => picked?.kind === affix.kind && picked.id === affix.id);
+
+  const candidate = (affix: Affix): AffixStatus => {
+    const reasons = ownReasons(affix, ctx);
+    if (affix.kind !== 'a') {
+      const clash = resolved.some(
+        (picked, i) => picked !== null && !(picked.kind === affix.kind && picked.id === affix.id) && pickedGroups[i] === affix.group
+      );
+      if (clash) reasons.push('group');
+    }
+    if (!isPicked(affix) && !hasFreeSlot(item, base, affix.kind)) reasons.push('slots-full');
+    return { affix, ok: reasons.length === 0, reasons: sorted(reasons) };
+  };
+  return { alvl, ctx, resolved, pickedGroups, isPicked, candidate };
+}
+
+/**
+ * Whether the picker would offer `affix` for the item: legal where it is (type, level, class, rare flag, automod pool,
+ * group, free slot) and not already on the item. Used to keep the affixes that still fit when the base changes.
+ */
+export function canAddAffix(item: PlannedItem, base: BaseItem, affixes: readonly Affix[], affix: Affix): boolean {
+  const { candidate, isPicked } = candidateContext(item, base, affixes);
+  return !isPicked(affix) && candidate(affix).ok;
+}
+
+export function affixStatuses(item: PlannedItem, base: BaseItem, affixes: readonly Affix[]): AffixStatuses {
+  const { alvl, ctx, resolved, pickedGroups, candidate } = candidateContext(item, base, affixes);
+
+  const statusesOf = (kind: AffixKind) => affixes.filter((affix) => affix.kind === kind && isPlannableAffix(affix)).map(candidate);
+
+  // Slot use in pick order: the first `limit` of each kind fit, then the perk's one extra affix, then the rest overflow
+  const limit = SLOT_LIMITS[item.q];
+  let extraLeft = allowedOverflow(item, base);
+  const seen = { p: 0, s: 0, a: 0 };
+  const picked = item.affixes.map((planned, index): PickedAffixStatus => {
+    const affix = resolved[index] ?? null;
+    seen[planned.k] += 1;
+    let overflows = false;
+    if (planned.k !== 'a' && seen[planned.k] > limit) {
+      if (extraLeft > 0) extraLeft -= 1;
+      else overflows = true;
+    }
+    const reasons: AffixBlock[] = affix === null ? ['outdated'] : ownReasons(affix, ctx);
+    if (affix !== null && affix.kind !== 'a' && pickedGroups.some((group, i) => i !== index && group === affix.group))
+      reasons.push('group');
+    if (overflows) reasons.push('slots-full');
+    return { index, planned, affix, ok: reasons.length === 0, reasons: sorted(reasons) };
+  });
+
+  return { alvl, prefixes: statusesOf('p'), suffixes: statusesOf('s'), automods: statusesOf('a'), picked };
+}
+
+const KIND_WORD: Readonly<Record<AffixKind, string>> = { p: 'Prefix', s: 'Suffix', a: 'Automatic affix' };
+
+export interface AffixBlockTextContext {
+  /** The affix's kind (for `slots-full`) */
+  kind: AffixKind;
+  /** The affix (for the levels and the class); absent for an outdated one */
+  affix?: Pick<Affix, 'lvl' | 'maxLvl' | 'cls'> | null;
+  /** The item's affix level */
+  alvl: number;
+}
+
+/** Short plain text for one reason an affix cannot roll, as the UI shows it. */
+export function affixBlockText(block: AffixBlock, ctx: AffixBlockTextContext): string {
+  const { affix, alvl } = ctx;
+  switch (block) {
+    case 'type':
+      return 'Cannot roll on this item type';
+    case 'alvl-low':
+      return affix ? `Item level too low (needs affix level ${String(affix.lvl)}, this item has ${String(alvl)})` : 'Item level too low';
+    case 'alvl-high':
+      return affix
+        ? `Item level too high (affix level at most ${String(affix.maxLvl)}, this item has ${String(alvl)})`
+        : 'Item level too high';
+    case 'group':
+      return 'An affix of the same group is already on the item';
+    case 'not-rare':
+      return 'Cannot roll on rare items';
+    case 'class':
+      return affix?.cls ? `${CLASS_NAMES[affix.cls]} items only` : "Another class's items only";
+    case 'slots-full':
+      return ctx.kind === 'p' ? 'No free prefix slot' : ctx.kind === 's' ? 'No free suffix slot' : 'Only one automatic affix';
+    case 'automod-pool':
+      return "Not in this base's automatic affix pool";
+    case 'outdated':
+      return 'Outdated affix: no longer in the game data';
+  }
+}
+
+/**
+ * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when
+ * the item's base code is not in the data.
+ */
+export function itemProblems(
+  item: PlannedItem,
+  base: BaseItem | undefined,
+  affixes: readonly Affix[],
+  types: readonly PlannerType[]
+): string[] {
+  if (base === undefined) return [`Unknown base item "${item.base}"`];
+  const problems: string[] = [];
+  const thresholds = baseThresholds(base, types);
+  const qualities = baseQualities(base, types);
+
+  if (!isGear(base)) problems.push(`${base.name} cannot be planned: only weapons, armour, rings, amulets and quivers`);
+  else if (!qualities.includes('magic')) problems.push(`${base.name} cannot be magic or rare`);
+  else if (item.q === 'rare' && !qualities.includes('rare')) problems.push(`${base.name} cannot be rare`);
+  if (item.eth === true && !canBeEthereal(base)) problems.push('Only weapons and armour can be ethereal (not quivers, rings or amulets)');
+
+  if (item.def !== undefined) {
+    if (base.def === null) problems.push(`${base.name} has no defence`);
+    else if (item.def < base.def[0] || item.def > base.def[1])
+      problems.push(`Base defence ${String(item.def)} is outside the base's range (${String(base.def[0])}-${String(base.def[1])})`);
+  }
+
+  const perk = extraAffixPerk(base);
+  if (item.extra === true && perk === null) problems.push(`The extra-affix perk does not apply to ${base.name}`);
+
+  // Slot limits
+  const limit = SLOT_LIMITS[item.q];
+  const allowed = allowedOverflow(item, base);
+  const prefixes = kindCount(item, 'p');
+  const suffixes = kindCount(item, 's');
+  if (affixOverflow(prefixes, suffixes, item.q) > allowed) {
+    const quality = item.q === 'magic' ? 'a magic item has 1' : 'a rare item has 3';
+    const plus = allowed > 0 ? ', plus one extra affix from the perk' : '';
+    if (prefixes > limit) problems.push(`Too many prefixes: ${String(prefixes)} (${quality}${plus})`);
+    if (suffixes > limit) problems.push(`Too many suffixes: ${String(suffixes)} (${quality}${plus})`);
+  }
+
+  const statuses = affixStatuses(item, base, affixes);
+  const label = (status: PickedAffixStatus) => `${KIND_WORD[status.planned.k]} "${status.planned.name}"`;
+
+  // One problem per pair of affixes of the same group
+  for (const status of statuses.picked) {
+    const affix = status.affix;
+    if (affix === null || affix.kind === 'a') continue;
+    for (const other of statuses.picked.slice(status.index + 1)) {
+      if (other.affix !== null && other.affix.kind !== 'a' && other.affix.group === affix.group)
+        problems.push(`${label(status)} and ${label(other)} are of the same group: only one can be on an item`);
+    }
+  }
+
+  for (const status of statuses.picked) {
+    const blocks = status.reasons.filter((reason) => reason !== 'group' && reason !== 'slots-full');
+    for (const block of blocks) {
+      problems.push(`${label(status)}: ${affixBlockText(block, { kind: status.planned.k, affix: status.affix, alvl: statuses.alvl })}`);
+    }
+    const affix = status.affix;
+    if (affix === null) continue;
+    if (status.planned.rolls.length !== affix.mods.length) {
+      problems.push(`${label(status)}: ${String(status.planned.rolls.length)} rolls stored, the affix has ${String(affix.mods.length)}`);
+      continue;
+    }
+    affix.mods.forEach((mod, i) => {
+      // only a rollable mod has a range; other mods' rolls are ignored by the numbers
+      const range = modRange(mod);
+      if (range === null) return;
+      const roll = status.planned.rolls[i] ?? mod.max;
+      const [low, high] = range;
+      if (roll < low || roll > high)
+        problems.push(`${label(status)}: roll ${String(roll)} is outside its range (${String(low)} to ${String(high)})`);
+    });
+  }
+
+  // Sockets
+  const cap = socketCapAt(base, item.ilvl, thresholds);
+  const sockets = item.sockets ?? 0;
+  if (sockets > cap)
+    problems.push(`${String(sockets)} sockets: ${base.name} allows up to ${String(cap)} at item level ${String(item.ilvl)}`);
+  const fromAffix = affixSocketCount(item, base, affixes, thresholds);
+  if (fromAffix !== null && fromAffix !== sockets)
+    problems.push(`The socket count (${String(sockets)}) does not match the Socketed affix (${String(fromAffix)})`);
+  const fillers = item.socketed?.length ?? 0;
+  if (fillers > sockets) problems.push(`${String(fillers)} socket fillers in ${String(sockets)} sockets`);
+
+  return problems;
+}

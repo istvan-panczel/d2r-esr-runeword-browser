@@ -1,20 +1,24 @@
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
+import type { BaseItem } from '@/features/game-data/engine/schema';
 import { cn } from '@/lib/utils';
-import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
+import type { CraftAnnotation, EquipmentSlot, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { craftIdentity, renderCraft } from '../utils/crafts';
 import { slotGroup } from '../utils/slotFit';
 
 interface CraftsDisplayProps {
   readonly slot: EquipmentSlot | WeaponSwapSlot;
-  /** The slot's item: an anointment it cannot roll reads as outdated */
-  readonly item: ItemRef;
+  /**
+   * The item's base (a build item: `itemBase(item, craftData.lookups)`; undefined when unknown): an anointment the
+   * item cannot roll reads as outdated
+   */
+  readonly base: BaseItem | undefined;
   readonly crafts: readonly CraftAnnotation[];
   readonly craftData: CraftDataState;
 }
 
 /** Read-only crafting annotations under an item card: each title with its bonus lines from the current bundles. */
-export function CraftsDisplay({ slot, item, crafts, craftData }: CraftsDisplayProps) {
+export function CraftsDisplay({ slot, base, crafts, craftData }: CraftsDisplayProps) {
   if (crafts.length === 0) return null;
   const family = slotGroup(slot);
   return (
@@ -25,7 +29,7 @@ export function CraftsDisplay({ slot, item, crafts, craftData }: CraftsDisplayPr
       </p>
       <ul className="space-y-0.5">
         {crafts.map((craft, index) => {
-          const rendered = renderCraft(craft, family, craftData.lookups, item);
+          const rendered = renderCraft(craft, family, craftData.lookups, { base });
           return (
             <li key={`${String(index)}:${craftIdentity(craft)}`}>
               <span className={cn(rendered.stale && craftData.status === 'ready' && 'text-muted-foreground')}>{rendered.title}</span>

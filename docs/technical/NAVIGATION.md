@@ -40,6 +40,7 @@ share a pathless layout route (see [Nested sections](#nested-sections)).
 | `/weapon-masteries`                     | WeaponMasteriesScreen   | What each weapon mastery does, by class weapon, with recipe and removal, `?cls=&mastery=` deep links ([WEAPON-MASTERIES](../features/WEAPON-MASTERIES.md))                                        | `cls`, `mastery`                                                                                       |
 | `/mercenaries`                          | MercenariesScreen       | Every hireling: act, gold, skill levels and stats at each level band, cards or a comparison table ([MERCENARIES](../features/MERCENARIES.md))                                                     | `hireling`, `type`, `difficulty`, `view`                                                               |
 | `/kill-ledger`                          | KillLedgerScreen        | Every Kill Ledger bonus and how each unlocks: kill and boss tables, reference only ([KILL-LEDGER](../features/KILL-LEDGER.md))                                                                    |
+| `/item-planner`                         | ItemPlannerScreen       | Item Planner: plan a magic or rare item (base, affixes, rolls, sockets, enhancements), local library, share codes ([ITEM-PLANNER](../features/ITEM-PLANNER.md))                                   | `item` (a share code: loaded on arrival, asking first over unsaved work; always removed)               |
 | `/terror-zones`                         | TerrorZonesScreen       | Offline terror zone schedule: now / next, upcoming slots, zone groups with stars, boosts ([TERROR-ZONES](../features/TERROR-ZONES.md))                                                            |                                                                                                        |
 | `/modifiers`                            | ModifiersScreen         | What item modifiers do in ESR, one card per kind ([MODIFIERS](../features/MODIFIERS.md))                                                                                                          | focused modifier, category, search and Key / All (kept in the URL)                                     |
 | `/elixirs`                              | ElixirsScreen           | The 35 utility elixirs: effects at a character level with Utility Potion Effectiveness / Duration and Alchemist perks, drop chances, perk-gated odds, recipes ([ELIXIRS](../features/ELIXIRS.md)) | `name`, `search`, `avail`, `variant`, `lvl`, `eff`, `dur`, `perks`                                     |
@@ -167,7 +168,7 @@ files descriptively (`patch-notes/patch-notes.json`). `src/core/router/publicFol
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────┐
 │ D2R ESR Recipes▾ Items▾ Character▾ Areas▾ My Data▾ Guide Builds Loot Filters ⌕ ? … │
-│ Uniques  Mythicals  Sets  [Bases]  Item Types  Affixes  Modifiers  Elixirs       │  <- page row of the current menu group
+│ Uniques  Mythicals  Sets  [Bases]  Item Types  Affixes  Item Planner  Modifiers… │  <- page row of the current menu group
 ├──────────────────────────────────────────────────────────────────────────────────┤     (none on Home, Guide, Builds, Loot Filters, Help)
 │                                                                                  │
 │                              Main Content Area                                   │
@@ -212,6 +213,8 @@ match every path), the others are prefixes (a path matches its prefix exactly or
 - `/mercenaries`: `mercenaries.json`, see [MERCENARIES.md](../features/MERCENARIES.md).
 - `/terror-zones`: `terrorzones.json` and localStorage, see [TERROR-ZONES.md](../features/TERROR-ZONES.md).
 - `/elixirs`: `elixirs.json` and `icons.json`, see [ELIXIRS.md](../features/ELIXIRS.md).
+- `/item-planner`: `affixes.json`, `bases.json`, `types.json`, `itemtext.json`, `materials.json`, the enhancement data
+  (`crafting.json`, `enhance.json` and `bases.json` again, loaded separately by `useCraftData`) and localStorage, see [ITEM-PLANNER.md](../features/ITEM-PLANNER.md).
 - `/help`: `content/help/*.md` in its chunk, `skillnotes.json`, `skillquestions.json` and `skilldetails.json`, see
   [HELP-WITH-THE-APP.md](../features/HELP-WITH-THE-APP.md).
 
@@ -231,17 +234,17 @@ should be added there.
 (groups of `NavItem`s with a label, a one-line description and a path, plus plain links). The home page's section
 cards render from the same config (group `description`, link `homeLinks`):
 
-| Entry        | Kind  | Pages                                                                                                                                                                                                            |
-| ------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Recipes ▾    | group | Runewords (`/runewords`), Gemwords (`/gemwords`), Socketables (`/socketables`), Best Base (`/best-base`), Cube Recipes (`/cube-recipes`), Enhance (`/enhance`), Materials (`/materials`)                         |
-| Items ▾      | group | Uniques (`/uniques`), Mythicals (`/mythicals`), Sets (`/sets`), Bases (`/bases`), Item Types (`/item-types`), Affixes (`/affixes`), Modifiers (`/modifiers`), Elixirs (`/elixirs`), Patch Notes (`/patch-notes`) |
-| Character ▾  | group | Skills (`/skills`), Ascendancies (`/ascendancies`), Specializations (`/specializations`), Weapon Masteries (`/weapon-masteries`), Mercenaries (`/mercenaries`), Kill Ledger (`/kill-ledger`)                     |
-| Areas ▾      | group | Campaign Map (`/campaign-map`), Area Levels (`/area-levels`), Terror Zones (`/terror-zones`)                                                                                                                     |
-| My Data ▾    | group | My Character (`/character`, its tabs are `?tab=`), Stash Overview (`/stash`, `exact`: not active on its sub-pages), Ancient Coupons (`/stash/coupons`), All Items (`/stash/items`)                               |
-| Guide        | link  | `/guide`                                                                                                                                                                                                         |
-| Builds       | link  | `/builds`, only when Supabase is configured (`requiresSupabase`, filtered by `getNavEntries`)                                                                                                                    |
-| Loot Filters | link  | `/loot-filters` (prefix-matched, so it stays active on the editor pages)                                                                                                                                         |
-| Help         | link  | `/help` ("Help with the app"; an icon on the desktop row, a text link in the sheet)                                                                                                                              |
+| Entry        | Kind  | Pages                                                                                                                                                                                                                                            |
+| ------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Recipes ▾    | group | Runewords (`/runewords`), Gemwords (`/gemwords`), Socketables (`/socketables`), Best Base (`/best-base`), Cube Recipes (`/cube-recipes`), Enhance (`/enhance`), Materials (`/materials`)                                                         |
+| Items ▾      | group | Uniques (`/uniques`), Mythicals (`/mythicals`), Sets (`/sets`), Bases (`/bases`), Item Types (`/item-types`), Affixes (`/affixes`), Item Planner (`/item-planner`), Modifiers (`/modifiers`), Elixirs (`/elixirs`), Patch Notes (`/patch-notes`) |
+| Character ▾  | group | Skills (`/skills`), Ascendancies (`/ascendancies`), Specializations (`/specializations`), Weapon Masteries (`/weapon-masteries`), Mercenaries (`/mercenaries`), Kill Ledger (`/kill-ledger`)                                                     |
+| Areas ▾      | group | Campaign Map (`/campaign-map`), Area Levels (`/area-levels`), Terror Zones (`/terror-zones`)                                                                                                                                                     |
+| My Data ▾    | group | My Character (`/character`, its tabs are `?tab=`), Stash Overview (`/stash`, `exact`: not active on its sub-pages), Ancient Coupons (`/stash/coupons`), All Items (`/stash/items`)                                                               |
+| Guide        | link  | `/guide`                                                                                                                                                                                                                                         |
+| Builds       | link  | `/builds`, only when Supabase is configured (`requiresSupabase`, filtered by `getNavEntries`)                                                                                                                                                    |
+| Loot Filters | link  | `/loot-filters` (prefix-matched, so it stays active on the editor pages)                                                                                                                                                                         |
+| Help         | link  | `/help` ("Help with the app"; an icon on the desktop row, a text link in the sheet)                                                                                                                                                              |
 
 - **Help with the app** (`/help`): the last `NAV_ENTRIES` link, with `desktop: 'icon'`: on the desktop nav row it is not a
   text link but an icon button (`MessageCircleQuestionMark`, `aria-label` / `title` "Help with the app", the `TAB_ACTIVE`

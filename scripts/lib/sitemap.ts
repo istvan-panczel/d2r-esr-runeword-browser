@@ -42,6 +42,7 @@ const ROUTES_AFTER_NOTES: readonly SitemapEntry[] = [
   { path: 'sets', changefreq: 'monthly', priority: '0.7' },
   { path: 'best-base', changefreq: 'monthly', priority: '0.6' },
   { path: 'affixes', changefreq: 'monthly', priority: '0.6' },
+  { path: 'item-planner', changefreq: 'monthly', priority: '0.6' },
   { path: 'item-types', changefreq: 'monthly', priority: '0.6' },
   { path: 'enhance', changefreq: 'monthly', priority: '0.6' },
   { path: 'cube-recipes', changefreq: 'monthly', priority: '0.6' },

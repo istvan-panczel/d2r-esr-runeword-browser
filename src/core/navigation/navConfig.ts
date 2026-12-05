@@ -256,7 +256,8 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     kind: 'group',
     key: 'items',
     label: 'Items',
-    description: 'Uniques, mythicals, sets and bases, the affixes and modifiers on them, elixirs and what each release changed',
+    description:
+      'Uniques, mythicals, sets and bases, the affixes and modifiers on them, the item planner, elixirs and what each release changed',
     items: [
       { key: 'uniques', to: '/uniques', label: 'Uniques', description: 'Unique items by category and coupon' },
       { key: 'mythicals', to: '/mythicals', label: 'Mythicals', description: 'Mythical unique items' },
@@ -264,6 +265,13 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
       { key: 'bases', to: '/bases', label: 'Bases', description: 'Base items from the game files' },
       { key: 'item-types', to: '/item-types', label: 'Item Types', description: 'Item type tree and socket caps' },
       { key: 'affixes', to: '/affixes', label: 'Affixes', description: 'Affixes and what can roll on a base' },
+      {
+        key: 'item-planner',
+        to: '/item-planner',
+        label: 'Item Planner',
+        description: 'Plan a magic or rare item: base, affixes, rolls and the numbers; save and share it',
+        keywords: ['craft', 'rare item', 'magic item', 'affix calculator', 'item builder', 'rolls'],
+      },
       {
         key: 'modifiers',
         to: '/modifiers',

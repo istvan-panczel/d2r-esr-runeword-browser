@@ -478,6 +478,38 @@ describe('committed game-data bundles', () => {
     expect(runewords.flatMap((rw) => rw.rows).filter((row) => row.text.length > 0).length).toBeGreaterThan(400);
   });
 
+  it('give every affix text, every mod saved-stat ranges or text, and the names itemtext.json stores at id + 1', () => {
+    // rows without text (ESR's nameless `randomize` suffix s1466, the empty dummy prefix p9) are left out
+    expect(affixes.filter((affix) => affix.text.length === 0)).toEqual([]);
+    // Pinned at 2 (ESR 3.3.04: s1466, p9). When it changes, check the generator log for the new rows
+    // (bundleAffixes.ts `droppedNoText`): a row that renders no text because a property is new or unmapped is a
+    // renderer gap (fix the mod rendering, the affix would be missing from the planner and the Affixes page); only a
+    // genuinely empty ESR row (no mods, or only `randomize`) is fine to drop, then update the count.
+    expect(
+      manifest.counts.affixesNoTextDropped,
+      'affix rows dropped for rendering no text changed: check that each is an empty ESR row, not an unmapped property'
+    ).toBe(2);
+    const mods = affixes.flatMap((affix) => affix.mods.map((mod) => ({ at: `${affix.kind}${String(affix.id)} ${mod.prop}`, mod })));
+    expect(mods.filter(({ mod }) => (mod.stats === undefined) === (mod.text === undefined)).map(({ at }) => at)).toEqual([]);
+    // a ranged entry rolls the mod's own range; every saved stat is one a save can hold (itemtext.json has its display)
+    expect(
+      mods
+        .filter(({ mod }) => (mod.stats ?? []).some(([, , min, max]) => min < max && (min !== mod.min || max !== mod.max)))
+        .map(({ at }) => at)
+    ).toEqual([]);
+    expect(mods.filter(({ mod }) => (mod.stats ?? []).some(([id]) => itemText.stats[id] == null)).map(({ at }) => at)).toEqual([]);
+    expect(mods.filter(({ mod }) => mod.text !== undefined).map(({ mod }) => mod.prop)).toEqual(
+      expect.arrayContaining(['sock', 'skill-rand', 'ethereal'])
+    );
+    // the save ids: affix id + 1 names the same affix in the stash name tables (nameless automods are null there)
+    const tables = { p: itemText.magicPrefixes, s: itemText.magicSuffixes, a: itemText.autoAffixes };
+    expect(
+      affixes
+        .filter((affix) => tables[affix.kind][affix.id + 1] !== (affix.name === '' ? null : affix.name))
+        .map((affix) => affix.kind + String(affix.id))
+    ).toEqual([]);
+  });
+
   it('contain a source label for every unique, set and misc entry', () => {
     expect(manifest.counts.sourcesUnique).toBe(sourceItems.filter((item) => item.item === 'unique').length);
     expect(manifest.counts.sourcesSet).toBe(sourceItems.filter((item) => item.item === 'set').length);

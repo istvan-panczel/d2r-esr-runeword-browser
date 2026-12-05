@@ -513,6 +513,9 @@ and gitleaks, and the exiftool check takes a few seconds.
 - **New generator warnings** (string conflicts, duplicate bases, unresolved stats, `affix stats: property … is not
 mapped`, `lootfilter skills:`, `stash:`, `itemtext:`, `skillcalc:` missing strings, `skilldetails: skill_information.htm`): find the rows in the table diff and explain
   them; a parser gap is a follow-up, not a silent code fix.
+- **Affix mod stat ranges** (`affixes.json` mod `stats`, the Item Planner's rolls): an `affixes: … saves a X-Y range,
+the mod rolls …` warning or an `affixes: … unknown stat / skill` warning means a mod's saved stats no longer follow its
+  roll; the integrity test also fails when a mod has neither `stats` nor `text`. Explain with the properties.txt diff.
 - **Integrity test fails**: if the release diff explains the new count, update the pin (step 5); otherwise
   investigate. It also pins `r48` Fu Rune as the only spawnable item that never drops, disabled uniques 0 and 690–695,
   the five map tiers at 4 zones on the 100–108 ladder, The Hidden Vault, the five towns, and every cube family keeping
