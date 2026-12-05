@@ -7,9 +7,10 @@ import {
   affixBlockText,
   affixStatuses,
   extraAffixPerk,
+  baseQualities,
+  defaultQuality,
+  isPlannerBase,
   itemProblems,
-  modRange,
-  resolvePlannedAffix,
   type AffixStatus,
 } from './plannerLegality';
 import {
@@ -40,8 +41,10 @@ import {
   S_RING,
   S_SHARED,
   S_TWO,
+  MAGIC_ONLY,
+  POTION,
   SWORD,
-  THRESHOLDS,
+  TYPES,
 } from './plannerRules.mock';
 
 const statusOf = (list: AffixStatus[], affix: Affix) => list.find((status) => status.affix === affix);
@@ -169,21 +172,20 @@ describe('affixStatuses', () => {
   });
 });
 
-describe('resolvePlannedAffix', () => {
-  it('resolves by kind + id + name, then by a unique name with as many mods', () => {
-    expect(resolvePlannedAffix(pick(P_SHARP), AFFIXES)).toBe(P_SHARP);
-    expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40 }, AFFIXES)).toBe(P_SHARP);
-    expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40, rolls: [1] }, AFFIXES)).toBeUndefined();
-    expect(resolvePlannedAffix({ ...pick(P_SHARP), name: 'Blunt' }, AFFIXES)).toBeUndefined();
-    const twin = { ...P_SHARP, id: 41 };
-    expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40 }, [...AFFIXES, twin])).toBeUndefined();
-  });
-});
-
-describe('modRange', () => {
-  it('orders a reversed range', () => {
-    expect(modRange({ min: -25, max: -50 })).toEqual([-50, -25]);
-    expect(modRange({ min: 1, max: 3 })).toEqual([1, 3]);
+describe('base qualities', () => {
+  it('reads the type flags: normal-only types are no planner bases, rare only where the type allows it', () => {
+    expect(baseQualities(SWORD, TYPES)).toEqual(['magic', 'rare']);
+    expect(baseQualities(RING, TYPES)).toEqual(['magic', 'rare']);
+    expect(baseQualities(MAGIC_ONLY, TYPES)).toEqual(['magic']);
+    expect(baseQualities(POTION, TYPES)).toEqual([]);
+    expect(baseQualities({ type: 'none' }, TYPES)).toEqual(['magic', 'rare']);
+    expect(defaultQuality(SWORD, TYPES)).toBe('rare');
+    expect(defaultQuality(MAGIC_ONLY, TYPES)).toBe('magic');
+    expect(isPlannerBase(SWORD, TYPES)).toBe(true);
+    expect(isPlannerBase(QUIVER, TYPES)).toBe(true);
+    expect(isPlannerBase(MAGIC_ONLY, TYPES)).toBe(true);
+    expect(isPlannerBase(POTION, TYPES)).toBe(false);
+    expect(isPlannerBase(CHARM, TYPES)).toBe(false);
   });
 });
 
@@ -202,7 +204,7 @@ describe('affixBlockText', () => {
 
 describe('itemProblems', () => {
   const problems = (item = planned(), ...rest: [BaseItem | undefined] | []) =>
-    itemProblems(item, rest.length === 0 ? SWORD : rest[0], AFFIXES, THRESHOLDS);
+    itemProblems(item, rest.length === 0 ? SWORD : rest[0], AFFIXES, TYPES);
 
   it('is empty for a legal item', () => {
     const item = planned({
@@ -230,6 +232,12 @@ describe('itemProblems', () => {
     );
     expect(problems(planned({ def: 5 }))).toContain('SWD has no defence');
     expect(problems(planned({ base: 'arm', def: 121 }), ARMOR)).toContain("Base defence 121 is outside the base's range (100-120)");
+  });
+
+  it('refuses a normal-only base, and rare where the type cannot be rare', () => {
+    expect(problems(planned({ base: 'gps', q: 'magic' }), POTION)).toEqual(['GPS cannot be magic or rare']);
+    expect(problems(planned({ base: 'mgo' }), MAGIC_ONLY)).toEqual(['MGO cannot be rare']);
+    expect(problems(planned({ base: 'mgo', q: 'magic' }), MAGIC_ONLY)).toEqual([]);
   });
 
   it('reports too many prefixes and suffixes, with and without the perk', () => {
@@ -267,6 +275,8 @@ describe('itemProblems', () => {
       'Prefix "Sharp": roll 21 is outside its range (10 to 20)',
       'Suffix "of Might": 2 rolls stored, the affix has 1',
     ]);
+    // Mechanic's is a fixed (text-only) mod: its stored roll is ignored, its socket count is the mod's value
+    expect(problems(planned({ sockets: 3, affixes: [pick(P_MECHANIC, [7])] }))).toEqual([]);
   });
 
   it('checks sockets against the base limit at the item level and the fillers', () => {
@@ -300,7 +310,6 @@ describe('with the real game data', () => {
     if (found === undefined) throw new Error(`no base ${code}`);
     return found;
   };
-  const thresholdsOf = (b: BaseItem) => types.find((type) => type.code === b.type)?.thresholds ?? [25, 40];
 
   it('agrees with eligibleAffixes on an empty item for every gear base and both qualities', () => {
     for (const b of bases.filter((entry) => entry.kind !== 'misc' || entry.ancestors.some((code) => code === 'ring' || code === 'amul'))) {
@@ -351,6 +360,6 @@ describe('with the real game data', () => {
       item = { ...item, affixes: [...item.affixes, pick(next.affix)] };
     }
     expect(item.affixes).toHaveLength(6);
-    expect(itemProblems(item, b, affixes, thresholdsOf(b))).toEqual([]);
+    expect(itemProblems(item, b, affixes, types)).toEqual([]);
   });
 });

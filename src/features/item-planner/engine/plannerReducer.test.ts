@@ -61,6 +61,16 @@ describe('plannerReducer', () => {
     expect(run(start, act.setBase('aq2'))).toEqual({ v: 1, base: 'aq2', q: 'rare', ilvl: 50, affixes: [], name: 'Bane' });
   });
 
+  it('follows the type flags: magic on a type that cannot be rare, no item on a normal-only type', () => {
+    expect(run(null, act.setBase('mgo'))).toEqual({ v: 1, base: 'mgo', q: 'magic', ilvl: 99, affixes: [] });
+    expect(run(null, act.setBase('mgo'), act.setQuality('rare'))?.q).toBe('magic');
+    expect(run(planned({ name: 'Bane' }), act.setBase('mgo'))).toEqual({ v: 1, base: 'mgo', q: 'magic', ilvl: 99, affixes: [] });
+    // throwing potions are never magic or rare; charms are no gear
+    expect(run(null, act.setBase('gps'))).toBeNull();
+    expect(run(planned(), act.setBase('gps'))).toEqual(planned());
+    expect(run(null, act.setBase('cm1'))).toBeNull();
+  });
+
   it('dropping to magic keeps the first prefix, the first suffix and the automod, and clears the name', () => {
     const rare = planned({ name: 'X', affixes: [pick(S_MIGHT), pick(P_SHARP), pick(A_SWORD), pick(P_THIRD), pick(S_TWO)] });
     expect(run(rare, act.setQuality('magic'))).toEqual(planned({ q: 'magic', affixes: [pick(S_MIGHT), pick(P_SHARP), pick(A_SWORD)] }));
@@ -123,6 +133,11 @@ describe('plannerReducer', () => {
     expect(run(item, act.setRoll(1, 0, 0))?.affixes[1]?.rolls).toEqual([-25]);
     expect(run(item, act.setRoll(0, 5, 1))).toEqual(item);
     expect(run(planned({ affixes: [{ k: 'p', id: 50, name: 'Gone', rolls: [] }] }), act.setRoll(0, 0, 1))?.affixes[0]?.rolls).toEqual([]);
+  });
+
+  it('sets no roll on a mod that is not rollable (Socketed)', () => {
+    const item = planned({ q: 'magic', sockets: 3, affixes: [pick(P_MECHANIC)] });
+    expect(run(item, act.setRoll(0, 0, 2))).toBe(item);
   });
 
   it('toggles the extra-affix perk; turning it off removes the overflow affix', () => {

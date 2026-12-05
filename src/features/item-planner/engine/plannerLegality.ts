@@ -4,10 +4,11 @@
  * the extra-affix perk (Scribe's Blessing / Hidden Potential: one more affix that follows every other rule).
  */
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
-import type { Affix, AffixMod, BaseItem } from '@/features/game-data/engine/schema';
+import type { Affix, BaseItem, ItemTypeInfo } from '@/features/game-data/engine/schema';
 import { socketCapAt } from '@/features/game-data/engine/sockets';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
+import { clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
 
 export type AffixBlock = 'type' | 'alvl-low' | 'alvl-high' | 'group' | 'not-rare' | 'class' | 'slots-full' | 'automod-pool' | 'outdated';
 
@@ -45,6 +46,34 @@ export const SLOT_LIMITS: Readonly<Record<PlannedQuality, number>> = { magic: 1,
 type Thresholds = [number, number];
 type AffixKind = Affix['kind'];
 
+/** What the planner reads of a types.json row: the socket thresholds and the quality flags */
+export type PlannerType = Pick<ItemTypeInfo, 'code' | 'thresholds' | 'magic' | 'rare' | 'normal'>;
+
+const DEFAULT_THRESHOLDS: Thresholds = [25, 40];
+
+/** Socket thresholds of the base's own type ([25, 40] when the type is missing). */
+export function baseThresholds(base: Pick<BaseItem, 'type'>, types: readonly Pick<ItemTypeInfo, 'code' | 'thresholds'>[]): Thresholds {
+  return types.find((type) => type.code === base.type)?.thresholds ?? DEFAULT_THRESHOLDS;
+}
+
+/**
+ * The qualities a base can have, from the itemtypes.txt flags of its own `type` row (the game reads the item's own
+ * type; every planner base's `type2` row has the same flags in ESR 3.3.04): `Normal` = only ever normal quality
+ * (throwing potions: neither magic nor rare), `Rare` = can be rare. `Magic` (always at least magic: rings, amulets)
+ * does not limit the planner. A type missing from the data allows both.
+ */
+export function baseQualities(base: Pick<BaseItem, 'type'>, types: readonly PlannerType[]): PlannedQuality[] {
+  const type = types.find((entry) => entry.code === base.type);
+  if (type === undefined) return ['magic', 'rare'];
+  if (type.normal) return [];
+  return type.rare ? ['magic', 'rare'] : ['magic'];
+}
+
+/** The quality a new item on the base starts with: rare where the base can be rare, else magic. */
+export function defaultQuality(base: Pick<BaseItem, 'type'>, types: readonly PlannerType[]): PlannedQuality {
+  return baseQualities(base, types).includes('rare') ? 'rare' : 'magic';
+}
+
 /** Scribe's Blessing applies to weapons and armour (`weap` / `armo`), Hidden Potential to rings and amulets. */
 export function extraAffixPerk(base: Pick<BaseItem, 'ancestors'>): ExtraAffixPerk | null {
   if (base.ancestors.includes('weap') || base.ancestors.includes('armo')) return 'scribes-blessing';
@@ -52,9 +81,17 @@ export function extraAffixPerk(base: Pick<BaseItem, 'ancestors'>): ExtraAffixPer
   return null;
 }
 
-/** Gear the planner covers: weapons (quivers included), armour, rings and amulets. */
-export function isPlannerBase(base: Pick<BaseItem, 'kind' | 'ancestors'>): boolean {
+/** Weapons (quivers included), armour, rings and amulets, whatever their type's quality flags. */
+function isGear(base: Pick<BaseItem, 'kind' | 'ancestors'>): boolean {
   return base.kind === 'weapon' || base.kind === 'armor' || base.ancestors.includes('ring') || base.ancestors.includes('amul');
+}
+
+/**
+ * Gear the planner covers: weapons (quivers included), armour, rings and amulets that can be magic (leaves out the
+ * throwing potions, whose type is normal-only).
+ */
+export function isPlannerBase(base: Pick<BaseItem, 'kind' | 'ancestors' | 'type'>, types: readonly PlannerType[]): boolean {
+  return isGear(base) && baseQualities(base, types).includes('magic');
 }
 
 /** Only weapons and armour get the Ethereal switch (`weap` / `armo` ancestors: not quivers, rings or amulets). */
@@ -67,41 +104,8 @@ export function isPlannableAffix(affix: Affix): boolean {
   return affix.freq > 0 && affix.text.length > 0;
 }
 
-/**
- * The input range of a mod's roll, low to high. Some mods store the range reversed (`dmg-ac` −25 to −50); for skill
- * mods (chance / level) the pair is not a range at all and the roll is ignored by the numbers.
- */
-export function modRange(mod: Pick<AffixMod, 'min' | 'max'>): [number, number] {
-  return mod.min <= mod.max ? [mod.min, mod.max] : [mod.max, mod.min];
-}
-
-/** A roll clamped to the mod's range and rounded to an integer. */
-export function clampRoll(mod: Pick<AffixMod, 'min' | 'max'>, value: number): number {
-  const [low, high] = modRange(mod);
-  const rounded = Number.isFinite(value) ? Math.round(value) : mod.max;
-  return Math.min(high, Math.max(low, rounded));
-}
-
-/** Default rolls of an affix: `mod.max` for every mod. */
-export function defaultRolls(affix: Affix): number[] {
-  return affix.mods.map((mod) => mod.max);
-}
-
 export function toPlannedAffix(affix: Affix): PlannedAffix {
   return { k: affix.kind, id: affix.id, name: affix.name, rolls: defaultRolls(affix) };
-}
-
-/**
- * The game-data affix a stored one refers to: the same kind and id with the same name; otherwise the only affix of
- * that kind and name with as many mods as stored rolls (an ESR update moved the row); otherwise undefined (outdated).
- */
-export function resolvePlannedAffix(planned: PlannedAffix, affixes: readonly Affix[]): Affix | undefined {
-  const same = affixes.find((affix) => affix.kind === planned.k && affix.id === planned.id);
-  if (same?.name === planned.name) return same;
-  const byName = affixes.filter(
-    (affix) => affix.kind === planned.k && affix.name === planned.name && affix.mods.length === planned.rolls.length
-  );
-  return byName.length === 1 ? byName[0] : undefined;
 }
 
 /** How many affixes go past the quality's prefix and suffix limits. */
@@ -136,7 +140,8 @@ export function affixSocketCount(item: PlannedItem, base: BaseItem, affixes: rea
   for (const planned of item.affixes) {
     const mods = resolvePlannedAffix(planned, affixes)?.mods ?? [];
     for (const [i, mod] of mods.entries()) {
-      if (mod.prop === 'sock') count = Math.max(count ?? 0, planned.rolls[i] ?? mod.max);
+      // `sock` is a fixed mod (no roll): clampRoll gives its value
+      if (mod.prop === 'sock') count = Math.max(count ?? 0, clampRoll(mod, planned.rolls[i] ?? mod.max));
     }
   }
   return count === null ? null : Math.min(count, socketCapAt(base, item.ilvl, thresholds));
@@ -263,11 +268,20 @@ export function affixBlockText(block: AffixBlock, ctx: AffixBlockTextContext): s
  * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when
  * the item's base code is not in the data.
  */
-export function itemProblems(item: PlannedItem, base: BaseItem | undefined, affixes: readonly Affix[], thresholds: Thresholds): string[] {
+export function itemProblems(
+  item: PlannedItem,
+  base: BaseItem | undefined,
+  affixes: readonly Affix[],
+  types: readonly PlannerType[]
+): string[] {
   if (base === undefined) return [`Unknown base item "${item.base}"`];
   const problems: string[] = [];
+  const thresholds = baseThresholds(base, types);
+  const qualities = baseQualities(base, types);
 
-  if (!isPlannerBase(base)) problems.push(`${base.name} cannot be planned: only weapons, armour, rings, amulets and quivers`);
+  if (!isGear(base)) problems.push(`${base.name} cannot be planned: only weapons, armour, rings, amulets and quivers`);
+  else if (!qualities.includes('magic')) problems.push(`${base.name} cannot be magic or rare`);
+  else if (item.q === 'rare' && !qualities.includes('rare')) problems.push(`${base.name} cannot be rare`);
   if (item.eth === true && !canBeEthereal(base)) problems.push('Only weapons and armour can be ethereal (not quivers, rings or amulets)');
 
   if (item.def !== undefined) {
@@ -316,8 +330,11 @@ export function itemProblems(item: PlannedItem, base: BaseItem | undefined, affi
       continue;
     }
     affix.mods.forEach((mod, i) => {
+      // only a rollable mod has a range; other mods' rolls are ignored by the numbers
+      const range = modRange(mod);
+      if (range === null) return;
       const roll = status.planned.rolls[i] ?? mod.max;
-      const [low, high] = modRange(mod);
+      const [low, high] = range;
       if (roll < low || roll > high)
         problems.push(`${label(status)}: roll ${String(roll)} is outside its range (${String(low)} to ${String(high)})`);
     });

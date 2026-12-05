@@ -1,6 +1,7 @@
 /** Small hand-made bases and affixes for the item planner tests. */
 import type { Affix, AffixMod, BaseItem } from '@/features/game-data/engine/schema';
 import type { PlannedItem } from '../model/plannedItem';
+import type { PlannerType } from './plannerLegality';
 import type { PlannerRules } from './plannerReducer';
 
 export function base(code: string, extra: Partial<BaseItem> = {}): BaseItem {
@@ -37,7 +38,11 @@ export function base(code: string, extra: Partial<BaseItem> = {}): BaseItem {
   };
 }
 
-const mod = (prop: string, min: number, max: number): AffixMod => ({ prop, param: null, min, max });
+/** A mod with one saved-stat entry over its range (stat 0: the legality rules never read the stat); `sock` is text-only */
+const mod = (prop: string, min: number, max: number): AffixMod =>
+  prop === 'sock'
+    ? { prop, param: null, min, max, text: `Socketed (${String(max)})` }
+    : { prop, param: null, min, max, stats: [[0, 0, min, max]] };
 
 export function affix(kind: Affix['kind'], id: number, name: string, extra: Partial<Affix> = {}): Affix {
   return {
@@ -75,6 +80,10 @@ export const RING = base('rin', { kind: 'misc', type: 'ring', ancestors: ['ring'
 export const QUIVER = base('aq2', { type: 'bowq', ancestors: ['arrm', 'bowq', 'misl', 'misc'], socketCaps: [0, 0, 0], dmg1: null });
 export const NECRO_HEAD = base('nec', { kind: 'armor', type: 'head', ancestors: ['head', 'armo'], cls: 'nec', def: [10, 20], dmg1: null });
 export const CHARM = base('cm1', { kind: 'misc', type: 'scha', ancestors: ['scha', 'misc'], socketCaps: [0, 0, 0], dmg1: null });
+/** A throwing potion: its type is normal-only (never magic or rare) */
+export const POTION = base('gps', { type: 'tpot', ancestors: ['tpot', 'thro', 'misl', 'misc'], socketCaps: [0, 0, 0], dmg1: null });
+/** A made-up weapon type that can be magic but not rare */
+export const MAGIC_ONLY = base('mgo', { type: 'mgon', ancestors: ['mgon', 'mele', 'weap'] });
 
 export const P_SHARP = affix('p', 0, 'Sharp', { group: 1, mods: [mod('dmg%', 10, 20), mod('att', 5, 9)] });
 export const P_FINE = affix('p', 1, 'Fine', { group: 2, lvl: 40 });
@@ -126,16 +135,32 @@ export const AFFIXES: Affix[] = [
   A_OTHER,
 ];
 
-export const BASES: BaseItem[] = [SWORD, ARMOR, RING, QUIVER, NECRO_HEAD, CHARM];
+export const BASES: BaseItem[] = [SWORD, ARMOR, RING, QUIVER, NECRO_HEAD, CHARM, POTION, MAGIC_ONLY];
+
+const type = (code: string, flags: Partial<PlannerType> = {}): PlannerType => ({
+  code,
+  thresholds: [25, 40],
+  magic: false,
+  rare: true,
+  normal: false,
+  ...flags,
+});
+
+export const TYPES: PlannerType[] = [
+  type('swor'),
+  type('tors'),
+  type('ring', { magic: true }),
+  type('bowq'),
+  type('head'),
+  type('scha', { magic: true, rare: false }),
+  type('tpot', { rare: false, normal: true }),
+  type('mgon', { rare: false }),
+];
 
 export const RULES: PlannerRules = {
   bases: BASES,
   affixes: AFFIXES,
-  types: [
-    { code: 'swor', thresholds: [25, 40] },
-    { code: 'tors', thresholds: [25, 40] },
-    { code: 'ring', thresholds: [25, 40] },
-  ],
+  types: TYPES,
 };
 
 export const THRESHOLDS: [number, number] = [25, 40];
