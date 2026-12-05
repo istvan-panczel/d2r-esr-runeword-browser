@@ -4,6 +4,7 @@
 // has a "Show all items" escape hatch. The mapping is documented in
 // builds-feature-docs/FEATURE-BUILD-SHARING.md ("Slot filtering").
 
+import type { BaseItem, ItemTypeInfo } from '@/features/game-data/engine/schema';
 import type { EquipmentSlot, WeaponSwapSlot } from '../buildData';
 
 /** Slot families: ring1/ring2 share "ring", weapon swap shares weapon/shield, merc uses the player slots. */
@@ -191,6 +192,27 @@ export function mythicalSlots(category: string, baseItem: string): readonly Slot
 export function isKnownMythicalCategory(category: string): boolean {
   const key = category.trim().toLowerCase();
   return key in MYTHICAL_CATEGORY_SLOTS || MYTHICAL_UNTYPED_CATEGORIES.has(key);
+}
+
+/** The types.json fields baseSlot reads, by type code */
+export type SlotTypeInfo = Pick<ItemTypeInfo, 'name' | 'ancestors' | 'cls'>;
+
+/**
+ * The gear slot a base item goes in, through typeSlots: the first of its type's ancestors (types.json order, the type
+ * itself first) whose name has slots, its first slot group (a one-handed weapon: the main hand; a ring: ring1). Class
+ * types are tried last, as their names can mislead ("Paladin Item" is the Paladic Halo ring's parent, "Primal Charm" a
+ * barbarian amulet). Undefined for a base no gear slot takes (charms, jewels) or whose type maps to nothing.
+ */
+export function baseSlot(base: Pick<BaseItem, 'type'>, typeByCode: ReadonlyMap<string, SlotTypeInfo>): PickerSlot | undefined {
+  const ancestors = (typeByCode.get(base.type)?.ancestors ?? []).flatMap((code) => typeByCode.get(code) ?? []);
+  const ordered = [...ancestors.filter((type) => type.cls === null), ...ancestors.filter((type) => type.cls !== null)];
+  for (const type of ordered) {
+    const groups = typeSlots(type.name);
+    if (groups === undefined) continue;
+    const group = groups.at(0);
+    return group === 'ring' ? 'ring1' : group;
+  }
+  return undefined;
 }
 
 const fits = (groups: readonly SlotGroup[] | undefined, group: SlotGroup) => groups === undefined || groups.includes(group);

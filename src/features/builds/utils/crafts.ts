@@ -130,9 +130,12 @@ export function craftLookups(
   };
 }
 
-/** The base of a build item: a runeword's chosen base, a unique / mythical / set item's base by name; else undefined */
-export function itemBase(item: ItemRef | null | undefined, lookups: CraftLookups): BaseItem | undefined {
-  if (item === null || item === undefined) return undefined;
+/**
+ * The base of a build item: a runeword's chosen base, a unique / mythical / set item's base by name; else undefined
+ * (also while the bundles load: no lookups yet).
+ */
+export function itemBase(item: ItemRef | null | undefined, lookups: CraftLookups | undefined): BaseItem | undefined {
+  if (item === null || item === undefined || lookups === undefined) return undefined;
   switch (item.type) {
     case 'runeword':
       return item.base === undefined ? undefined : lookups.baseByCode.get(item.base.code);
@@ -146,33 +149,29 @@ export function itemBase(item: ItemRef | null | undefined, lookups: CraftLookups
 }
 
 /**
- * The anointment pools a slot's item may roll (ESR 3.3: one pool per item type). A known base: the first pool (bundle
- * order, class types first) its type or type2 is or descends from. Unknown (freetext, gemword, a runeword without a
- * base, or a base no pool matches): every pool of the slot's equipment group (Axe … Hand to Hand 2 for weapons, Helm /
- * Circlet / Pelt / Primal Helm for helmets …), for the player to choose, so there is always something to pick.
+ * The anointment pools an item with this base may roll (ESR 3.3: one pool per item type). A known base: the first pool
+ * (bundle order, class types first) its type or type2 is or descends from. Unknown (freetext, gemword, a runeword
+ * without a base: itemBase gives undefined; or a base no pool matches): every pool of the slot's equipment group (Axe …
+ * Hand to Hand 2 for weapons, Helm / Circlet / Pelt / Primal Helm for helmets …), for the player to choose, so there is
+ * always something to pick.
  */
-export function anointmentPoolsFor(
-  item: ItemRef | null | undefined,
-  family: CraftingSlot,
-  lookups: CraftLookups
-): readonly AnointmentSlot[] {
-  const base = itemBase(item, lookups);
+export function anointmentPoolsFor(base: BaseItem | undefined, family: CraftingSlot, lookups: CraftLookups): readonly AnointmentSlot[] {
   const pool = base === undefined ? undefined : lookups.anointmentSlots.find((slot) => base.ancestors.includes(slot.typeCode));
   if (pool !== undefined) return [pool];
   return lookups.anointmentSlots.filter((slot) => slot.group === ANOINTMENT_GROUP_BY_FAMILY[family]);
 }
 
 /**
- * Whether an anointment fits the slot's item: an ESR 3.3 one whose pool is among the item's (anointmentPoolsFor). Not
- * an ESR 3.2 one (per-slot pool), nor one left from another item (an axe anointment on a sword).
+ * Whether an anointment fits an item with this base: an ESR 3.3 one whose pool is among the base's (anointmentPoolsFor).
+ * Not an ESR 3.2 one (per-slot pool), nor one left from another item (an axe anointment on a sword).
  */
 export function anointmentFits(
   craft: Extract<CraftAnnotation, { kind: 'anointment' }>,
-  item: ItemRef | null | undefined,
+  base: BaseItem | undefined,
   family: CraftingSlot,
   lookups: CraftLookups
 ): boolean {
-  return 'itemType' in craft && anointmentPoolsFor(item, family, lookups).some((pool) => pool.slot === craft.itemType);
+  return 'itemType' in craft && anointmentPoolsFor(base, family, lookups).some((pool) => pool.slot === craft.itemType);
 }
 
 /**
@@ -201,15 +200,20 @@ function hintsOf(outcome: Pick<CorruptionOutcome, 'mods'>, lookups: CraftLookups
 }
 const levelLine = (levelReq: number, uses: number) => `+${String(levelReq * uses)} Level Required`;
 
+/** The item an annotation is rendered on: its base (undefined when unknown, see itemBase) */
+export interface CraftItem {
+  readonly base: BaseItem | undefined;
+}
+
 /**
- * Title and lines of an annotation on a slot family, from the bundles; never throws. With the slot's `item`, an
- * anointment the item cannot roll (anointmentFits) is outdated.
+ * Title and lines of an annotation on a slot family, from the bundles; never throws. With the `item` (even one whose
+ * base is unknown), an anointment the item cannot roll (anointmentFits) is outdated; without it that is not checked.
  */
 export function renderCraft(
   craft: CraftAnnotation,
   family: CraftingSlot,
   lookups: CraftLookups | undefined,
-  item?: ItemRef | null
+  item?: CraftItem
 ): RenderedCraft {
   switch (craft.kind) {
     case 'corruption': {
@@ -226,7 +230,8 @@ export function renderCraft(
     }
     case 'anointment': {
       if (!('itemType' in craft)) return stale(OUTDATED_ANOINTMENT);
-      if (item !== undefined && lookups !== undefined && !anointmentFits(craft, item, family, lookups)) return stale(OUTDATED_ANOINTMENT);
+      if (item !== undefined && lookups !== undefined && !anointmentFits(craft, item.base, family, lookups))
+        return stale(OUTDATED_ANOINTMENT);
       const outcome = lookups?.anointment.get(rollId(craft.itemType, craft.roll));
       if (outcome === undefined) return stale(`Anointment (roll ${String(craft.roll)})`);
       return {
@@ -370,14 +375,14 @@ export function craftPickerGroups(
   slot: PickerSlot,
   lookups: CraftLookups,
   existing: readonly CraftAnnotation[],
-  item?: ItemRef | null,
+  base?: BaseItem,
   chosenPool?: string
 ): readonly CraftPickerGroup[] {
   const family = slotGroup(slot);
   const enhanceSlot = ENHANCE_SLOT_BY_FAMILY[family];
   const has = (kind: CraftAnnotation['kind']) =>
-    existing.some((craft) => craft.kind === kind && (craft.kind !== 'anointment' || anointmentFits(craft, item, family, lookups)));
-  const pools = anointmentPoolsFor(item, family, lookups);
+    existing.some((craft) => craft.kind === kind && (craft.kind !== 'anointment' || anointmentFits(craft, base, family, lookups)));
+  const pools = anointmentPoolsFor(base, family, lookups);
   const pool = pools.length === 1 ? pools[0] : pools.find((entry) => entry.slot === chosenPool);
 
   const corruption = has('corruption')

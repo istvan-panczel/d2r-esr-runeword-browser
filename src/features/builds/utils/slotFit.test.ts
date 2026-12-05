@@ -5,8 +5,17 @@ import { parseHtmUniqueItems } from '@/features/data-sync/parsers/htmUniqueItems
 import { parseMythicalUniques } from '@/features/data-sync/parsers/mythicalUniquesParser';
 import { parseRunewordsHtml } from '@/features/data-sync/parsers/runewordsParser';
 import { parseGemwordsHtml } from '@/features/data-sync/parsers/gemwordsParser';
-import type { SetsBundle, TypesBundle } from '@/features/game-data/engine/schema';
-import { isKnownMythicalCategory, itemFitsSlot, mythicalSlots, typeSlots, type PickerSlot, type SlotGroup } from './slotFit';
+import type { BasesBundle, SetsBundle, TypesBundle } from '@/features/game-data/engine/schema';
+import {
+  baseSlot,
+  isKnownMythicalCategory,
+  itemFitsSlot,
+  mythicalSlots,
+  slotGroup,
+  typeSlots,
+  type PickerSlot,
+  type SlotGroup,
+} from './slotFit';
 
 const ALL_SLOTS: readonly PickerSlot[] = [
   'helmet',
@@ -203,5 +212,69 @@ describe('slot mapping covers the committed sets bundle', () => {
       return !(typeSlots(category) ?? []).every((group) => allowed.includes(group));
     });
     expect(wrong, `Set item categories mapped against their bodyLoc: ${wrong.join(', ')}`).toEqual([]);
+  });
+});
+
+// ─── baseSlot over the committed bases.json / types.json ────────────────────
+
+describe('baseSlot', () => {
+  const bases = gameData<BasesBundle>('bases.json').bases;
+  const typeByCode = new Map(gameData<TypesBundle>('types.json').types.map((type) => [type.code, type]));
+  const slotOf = (name: string) => {
+    const base = bases.find((entry) => entry.name === name);
+    expect(base, name).toBeDefined();
+    return base === undefined ? 'missing' : baseSlot(base, typeByCode);
+  };
+
+  it('puts each armour kind and jewellery in its slot (a ring in ring 1)', () => {
+    expect(slotOf('Cap')).toBe('helmet');
+    expect(slotOf('Circlet')).toBe('helmet');
+    expect(slotOf('Quilted Armor')).toBe('armor');
+    expect(slotOf('Buckler')).toBe('shield');
+    expect(slotOf('Leather Gloves')).toBe('gloves');
+    expect(slotOf('Boots')).toBe('boots');
+    expect(slotOf('Sash')).toBe('belt');
+    expect(slotOf('Amulet')).toBe('amulet');
+    expect(slotOf('Ring')).toBe('ring1');
+  });
+
+  it('puts one- and two-handed weapons in the main hand, quivers in the off hand', () => {
+    expect(slotOf('Short Sword')).toBe('weapon');
+    expect(slotOf('Bardiche')).toBe('weapon');
+    expect(slotOf('Long Staff')).toBe('weapon');
+    expect(slotOf('Short Bow')).toBe('weapon');
+    expect(slotOf('Arrows')).toBe('shield');
+    expect(slotOf('Bolts')).toBe('shield');
+  });
+
+  it('maps class items by their gear type, not the class type name', () => {
+    expect(slotOf('Wolf Head')).toBe('helmet');
+    expect(slotOf('Jawbone Cap')).toBe('helmet');
+    expect(slotOf('Preserved Head')).toBe('shield');
+    expect(slotOf('Targe')).toBe('shield');
+    expect(slotOf('Katar')).toBe('weapon');
+    expect(slotOf('Eagle Orb')).toBe('weapon');
+    expect(slotOf('Maiden Javelin')).toBe('weapon');
+    // Class jewellery: "Paladin Item" (shield / weapon) and "Primal Charm" (a charm name) are class types
+    expect(slotOf('Paladic Halo')).toBe('ring1');
+    expect(slotOf('Totemic Pebble')).toBe('amulet');
+  });
+
+  it('gives no slot for charms, jewels and unknown types', () => {
+    expect(slotOf('Small Charm')).toBeUndefined();
+    expect(slotOf('Grand Charm')).toBeUndefined();
+    expect(slotOf('Jewel')).toBeUndefined();
+    expect(baseSlot({ type: 'nope' }, typeByCode)).toBeUndefined();
+  });
+
+  it('agrees with the body location of every base type in types.json', () => {
+    const wrong = bases.flatMap((base) => {
+      const bodyLoc = typeByCode.get(base.type)?.bodyLoc;
+      const slot = baseSlot(base, typeByCode);
+      if (bodyLoc === undefined || bodyLoc === null) return slot === undefined ? [] : [`${base.name}: ${slot} without a body location`];
+      const group = slot === undefined ? undefined : slotGroup(slot);
+      return group !== undefined && BODY_LOC_SLOTS[bodyLoc]?.includes(group) ? [] : [`${base.name}: ${String(slot)} (${bodyLoc})`];
+    });
+    expect(wrong).toEqual([]);
   });
 });
