@@ -19,7 +19,7 @@ import { REMOTE_URLS } from '../src/core/api/remoteConfig.ts';
 import { STAT_OPS } from '../src/features/game-data/build/bundleCube.ts';
 import { ESR_DESECRATED_ZONES_FILE } from '../src/features/game-data/build/esrSources.ts';
 import { parseTsv } from '../src/features/game-data/build/tsv.ts';
-import type { LootFilterDataBundle, TypesBundle } from '../src/features/game-data/engine/schema.ts';
+import type { Affix, LootFilterDataBundle, TxtRuneword, TypesBundle } from '../src/features/game-data/engine/schema.ts';
 import { versionFromPatchNoteFile, type PatchNote } from '../src/features/guide/build/staleness.ts';
 import type { GuideBundle } from '../src/features/guide/engine/schema.ts';
 import { parseLootFilter } from '../src/features/loot-filter/engine/parse.ts';
@@ -60,6 +60,15 @@ import {
 } from './lib/esrReview/externalChecks.ts';
 import { dataBlocksCheck, patchNoteMentionsCheck, recipesCheck } from './lib/esrReview/guideChecks.ts';
 import { idShiftChecks, idSpaces } from './lib/esrReview/idShifts.ts';
+import {
+  plannerAffixCheck,
+  plannerBaseCheck,
+  plannerEnhancementCheck,
+  plannerPerksCheck,
+  plannerRunewordCheck,
+  plannerStorageCheck,
+  type PlannerBaseRules,
+} from './lib/esrReview/itemPlanner.ts';
 import { get, mapLimited, MAX_PARALLEL } from './lib/esrReview/net.ts';
 import { countByStatus, formatMarkdown, formatText, skipped, type Check, type ReviewReport } from './lib/esrReview/report.ts';
 import { commitsCheck, coverageCheck, featureCommits, warningClassesInSource } from './lib/esrReview/selfCheck.ts';
@@ -468,6 +477,31 @@ async function main(): Promise<void> {
   } catch (error) {
     const reason = `campaign-map mapBosses.ts / mapBossFacts.ts could not be loaded: ${error instanceof Error ? error.message : String(error)}`;
     checks.push(skipped('mapbosses.page', 'Map bosses vs the Endgame Maps page', reason));
+  }
+
+  // 8c. Item Planner: stored affixes, magic runewords, enhancement numbers, storage limits, bases, perks
+  const list = <T>(doc: Doc | null, name: string): T[] => (Array.isArray(doc?.[name]) ? (doc[name] as T[]) : []);
+  checks.push(
+    plannerAffixCheck(list<Affix>(h('affixes.json'), 'affixes'), list<Affix>(w('affixes.json'), 'affixes')),
+    plannerRunewordCheck(list<TxtRuneword>(h('runewords.json'), 'runewords'), list<TxtRuneword>(w('runewords.json'), 'runewords')),
+    plannerEnhancementCheck(
+      { enhance: h('enhance.json'), crafting: h('crafting.json') },
+      { enhance: w('enhance.json'), crafting: w('crafting.json') }
+    ),
+    plannerStorageCheck({ stash: h('stash.json'), itemtext: h('itemtext.json') }, { stash: w('stash.json'), itemtext: w('itemtext.json') }),
+    plannerPerksCheck(h('specializations.json'), w('specializations.json'))
+  );
+  try {
+    const legality = await importSrc<PlannerBaseRules>('features/item-planner/engine/plannerLegality.ts');
+    const side = (get: (file: string) => Doc | null) => ({
+      bases: get('bases.json'),
+      types: get('types.json'),
+      itemtext: get('itemtext.json'),
+    });
+    checks.push(plannerBaseCheck(side(h), side(w), legality));
+  } catch (error) {
+    const reason = `item-planner plannerLegality.ts could not be loaded: ${error instanceof Error ? error.message : String(error)}`;
+    checks.push(skipped('planner.bases', 'Item Planner: bases and socket fillers', reason));
   }
 
   // 9. Guide

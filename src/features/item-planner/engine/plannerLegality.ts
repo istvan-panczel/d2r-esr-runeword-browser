@@ -4,13 +4,16 @@
  * the extra-affix perk (Scribe's Blessing / Hidden Potential: one more affix that follows every other rule).
  */
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
-import type { Affix, BaseItem, ItemTypeInfo } from '@/features/game-data/engine/schema';
+import type { Affix, BaseItem, ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
 import { socketCapAt } from '@/features/game-data/engine/sockets';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
+import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
+import { plural, runewordRollProblems, runewordState } from './plannerRuneword';
 import { affixSignature, clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
 
-export type AffixBlock = 'type' | 'alvl-low' | 'alvl-high' | 'group' | 'not-rare' | 'class' | 'slots-full' | 'automod-pool' | 'outdated';
+export type AffixBlock =
+  'type' | 'alvl-low' | 'alvl-high' | 'group' | 'not-rare' | 'class' | 'slots-full' | 'automod-pool' | 'runeword-sockets' | 'outdated';
 
 export interface AffixStatus {
   affix: Affix;
@@ -74,6 +77,16 @@ export function defaultQuality(base: Pick<BaseItem, 'type'>, types: readonly Pla
   return baseQualities(base, types).includes('rare') ? 'rare' : 'magic';
 }
 
+/**
+ * The two extra-affix perks (specializations.json; pinned by plannerLegality.perks.test.ts): the tree, the perk's stat
+ * name and its title. Both read "Magic, rare and crafted … have a 25% chance to get an additional modifier"; the planner
+ * offers the extra affix as a choice.
+ */
+export const EXTRA_AFFIX_PERKS: Readonly<Record<ExtraAffixPerk, { tree: string; treeName: string; statName: string; title: string }>> = {
+  'scribes-blessing': { tree: 'blacksmith', treeName: 'Blacksmith', statName: 'blacksmithing_7', title: "Scribe's Blessing" },
+  'hidden-potential': { tree: 'jeweler', treeName: 'Jeweler', statName: 'jeweler_7', title: 'Hidden Potential' },
+};
+
 /** Scribe's Blessing applies to weapons and armour (`weap` / `armo`), Hidden Potential to rings and amulets. */
 export function extraAffixPerk(base: Pick<BaseItem, 'ancestors'>): ExtraAffixPerk | null {
   if (base.ancestors.includes('weap') || base.ancestors.includes('armo')) return 'scribes-blessing';
@@ -104,8 +117,9 @@ export function isPlannableAffix(affix: Affix): boolean {
   return affix.freq > 0 && affix.text.length > 0;
 }
 
-export function toPlannedAffix(affix: Affix): PlannedAffix {
-  return { k: affix.kind, id: affix.id, name: affix.name, sig: affixSignature(affix), rolls: defaultRolls(affix) };
+/** A picked affix at its best rolls; `affixes`: the list it is from (its signature tells same-name siblings apart) */
+export function toPlannedAffix(affix: Affix, affixes: readonly Affix[]): PlannedAffix {
+  return { k: affix.kind, id: affix.id, name: affix.name, sig: affixSignature(affix, affixes), rolls: defaultRolls(affix) };
 }
 
 /** How many affixes go past the quality's prefix and suffix limits. */
@@ -178,11 +192,22 @@ const ORDER: readonly AffixBlock[] = [
   'alvl-high',
   'group',
   'slots-full',
+  'runeword-sockets',
 ];
 const sorted = (reasons: AffixBlock[]) => ORDER.filter((reason) => reasons.includes(reason));
 
+/**
+ * Whether a Socketed affix would set another socket count than the item's runeword has (a runeword fixes the count):
+ * the affix's count, capped at the base's limit at the item level, differs from the item's. False without a runeword.
+ */
+function conflictsWithRuneword(affix: Affix, item: PlannedItem, cap: number): boolean {
+  if (item.rw === undefined) return false;
+  const sock = affix.mods.find((mod) => mod.prop === 'sock');
+  return sock !== undefined && Math.min(clampRoll(sock, sock.max), cap) !== (item.sockets ?? 0);
+}
+
 /** The candidate check of {@link affixStatuses} for one item: the item's affix level, its resolved picks and `candidate`. */
-function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly Affix[]) {
+function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly Affix[], types: readonly PlannerType[] = []) {
   const alvl = affixLevel(item.ilvl, base.qlvl, base.magicLvl);
   const ctx: BaseContext = { alvl, ancestors: new Set(base.ancestors), base, quality: item.q };
   const resolved = item.affixes.map((planned) => resolvePlannedAffix(planned, affixes) ?? null);
@@ -200,6 +225,8 @@ function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly A
       if (clash) reasons.push('group');
     }
     if (!isPicked(affix) && !hasFreeSlot(item, base, affix.kind)) reasons.push('slots-full');
+    if (!isPicked(affix) && conflictsWithRuneword(affix, item, socketCapAt(base, item.ilvl, baseThresholds(base, types))))
+      reasons.push('runeword-sockets');
     return { affix, ok: reasons.length === 0, reasons: sorted(reasons) };
   };
   return { alvl, ctx, resolved, pickedGroups, isPicked, candidate };
@@ -209,13 +236,25 @@ function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly A
  * Whether the picker would offer `affix` for the item: legal where it is (type, level, class, rare flag, automod pool,
  * group, free slot) and not already on the item. Used to keep the affixes that still fit when the base changes.
  */
-export function canAddAffix(item: PlannedItem, base: BaseItem, affixes: readonly Affix[], affix: Affix): boolean {
-  const { candidate, isPicked } = candidateContext(item, base, affixes);
+export function canAddAffix(
+  item: PlannedItem,
+  base: BaseItem,
+  affixes: readonly Affix[],
+  affix: Affix,
+  types: readonly PlannerType[] = []
+): boolean {
+  const { candidate, isPicked } = candidateContext(item, base, affixes, types);
   return !isPicked(affix) && candidate(affix).ok;
 }
 
-export function affixStatuses(item: PlannedItem, base: BaseItem, affixes: readonly Affix[]): AffixStatuses {
-  const { alvl, ctx, resolved, pickedGroups, candidate } = candidateContext(item, base, affixes);
+/** `types` (socket thresholds) only matter for an item with a runeword: a Socketed affix must keep its socket count. */
+export function affixStatuses(
+  item: PlannedItem,
+  base: BaseItem,
+  affixes: readonly Affix[],
+  types: readonly PlannerType[] = []
+): AffixStatuses {
+  const { alvl, ctx, resolved, pickedGroups, candidate } = candidateContext(item, base, affixes, types);
 
   const statusesOf = (kind: AffixKind) => affixes.filter((affix) => affix.kind === kind && isPlannableAffix(affix)).map(candidate);
 
@@ -274,20 +313,47 @@ export function affixBlockText(block: AffixBlock, ctx: AffixBlockTextContext): s
       return ctx.kind === 'p' ? 'No free prefix slot' : ctx.kind === 's' ? 'No free suffix slot' : 'Only one automatic affix';
     case 'automod-pool':
       return "Not in this base's automatic affix pool";
+    case 'runeword-sockets':
+      return "Sets another socket count than the runeword's";
     case 'outdated':
       return 'Outdated affix: no longer in the game data';
   }
 }
 
 /**
+ * What is wrong with the item's runeword (a magic runeword, Power Overwhelming), in plain sentences: not in the game
+ * data ("Outdated runeword: <name>"), no row of it fits the base or the item's sockets and runes, a roll out of range.
+ * The socket cap and a Socketed affix that sets another count are the socket checks' problems.
+ */
+export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: readonly TxtRuneword[]): string[] {
+  const state = runewordState(item, base, runewords);
+  switch (state.status) {
+    case 'none':
+      return [];
+    case 'outdated':
+      return [`Outdated runeword: ${state.rw.name === '' ? '(unnamed)' : state.rw.name}`];
+    case 'unfit': {
+      const label = `Runeword "${state.rw.name}"`;
+      const fitting = state.rows.filter((row) => fitsItemTypes(base, row));
+      if (fitting.length === 0) return [`${label} cannot be made in ${base.name}`];
+      const recipes = [...new Set(fitting.map((row) => plural(row.sockets, 'socket')))].join(' or ');
+      return [`${label}: the item's sockets and runes do not match its recipe (${recipes})`];
+    }
+    case 'ok':
+      return runewordRollProblems(state.rw, state.row.mods ?? []).map((text) => `Runeword "${state.rw.name}": ${text}`);
+  }
+}
+
+/**
  * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when
- * the item's base code is not in the data.
+ * the item's base code is not in the data. Without `runewords` (not loaded) a runeword is not checked.
  */
 export function itemProblems(
   item: PlannedItem,
   base: BaseItem | undefined,
   affixes: readonly Affix[],
-  types: readonly PlannerType[]
+  types: readonly PlannerType[],
+  runewords?: readonly TxtRuneword[]
 ): string[] {
   if (base === undefined) return [`Unknown base item "${item.base}"`];
   const problems: string[] = [];
@@ -366,5 +432,6 @@ export function itemProblems(
   const fillers = item.socketed?.length ?? 0;
   if (fillers > sockets) problems.push(`${String(fillers)} socket fillers in ${String(sockets)} sockets`);
 
+  if (runewords !== undefined) problems.push(...runewordProblems(item, base, runewords));
   return problems;
 }

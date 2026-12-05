@@ -17,7 +17,9 @@ export type SlotCandidate =
   | { readonly type: 'mythical'; readonly category: string; readonly baseItem: string }
   | { readonly type: 'runeword' | 'gemword'; readonly allowedItems: readonly string[] }
   | { readonly type: 'set'; readonly category: string }
-  | { readonly type: 'freetext' };
+  | { readonly type: 'freetext' }
+  /** A planned item: the slot groups of its base (baseSlotGroups), undefined when unknown (fits everywhere) */
+  | { readonly type: 'planned'; readonly slotGroups: readonly SlotGroup[] | undefined };
 
 const SLOT_GROUP: Record<PickerSlot, SlotGroup> = {
   helmet: 'helmet',
@@ -198,21 +200,31 @@ export function isKnownMythicalCategory(category: string): boolean {
 export type SlotTypeInfo = Pick<ItemTypeInfo, 'name' | 'ancestors' | 'cls'>;
 
 /**
- * The gear slot a base item goes in, through typeSlots: the first of its type's ancestors (types.json order, the type
- * itself first) whose name has slots, its first slot group (a one-handed weapon: the main hand; a ring: ring1). Class
- * types are tried last, as their names can mislead ("Paladin Item" is the Paladic Halo ring's parent, "Primal Charm" a
- * barbarian amulet). Undefined for a base no gear slot takes (charms, jewels) or whose type maps to nothing.
+ * The slot groups of a base item, through typeSlots: those of the first of its type's ancestors (types.json order, the
+ * type itself first) whose name has slots. Class types are tried last, as their names can mislead ("Paladin Item" is
+ * the Paladic Halo ring's parent, "Primal Charm" a barbarian amulet). Undefined when no ancestor's name maps (unknown);
+ * [] for a base no gear slot takes (charms, jewels).
  */
-export function baseSlot(base: Pick<BaseItem, 'type'>, typeByCode: ReadonlyMap<string, SlotTypeInfo>): PickerSlot | undefined {
+export function baseSlotGroups(
+  base: Pick<BaseItem, 'type'>,
+  typeByCode: ReadonlyMap<string, SlotTypeInfo>
+): readonly SlotGroup[] | undefined {
   const ancestors = (typeByCode.get(base.type)?.ancestors ?? []).flatMap((code) => typeByCode.get(code) ?? []);
   const ordered = [...ancestors.filter((type) => type.cls === null), ...ancestors.filter((type) => type.cls !== null)];
   for (const type of ordered) {
     const groups = typeSlots(type.name);
-    if (groups === undefined) continue;
-    const group = groups.at(0);
-    return group === 'ring' ? 'ring1' : group;
+    if (groups !== undefined) return groups;
   }
   return undefined;
+}
+
+/**
+ * The gear slot a base item goes in: the first of its slot groups (baseSlotGroups; a one-handed weapon: the main hand;
+ * a ring: ring1). Undefined for a base no gear slot takes (charms, jewels) or whose type maps to nothing.
+ */
+export function baseSlot(base: Pick<BaseItem, 'type'>, typeByCode: ReadonlyMap<string, SlotTypeInfo>): PickerSlot | undefined {
+  const group = baseSlotGroups(base, typeByCode)?.at(0);
+  return group === 'ring' ? 'ring1' : group;
 }
 
 const fits = (groups: readonly SlotGroup[] | undefined, group: SlotGroup) => groups === undefined || groups.includes(group);
@@ -220,7 +232,7 @@ const fits = (groups: readonly SlotGroup[] | undefined, group: SlotGroup) => gro
 /**
  * Whether a picker candidate belongs in an equipment slot. Generous by design:
  * freetext and unknown categories/types always fit; a runeword/gemword fits when
- * any of its allowed item types fits (excluded item types are ignored).
+ * any of its allowed item types fits (excluded item types are ignored); a planned item when its base's type does.
  */
 export function itemFitsSlot(slot: PickerSlot, candidate: SlotCandidate): boolean {
   const group = SLOT_GROUP[slot];
@@ -232,6 +244,8 @@ export function itemFitsSlot(slot: PickerSlot, candidate: SlotCandidate): boolea
       return fits(typeSlots(candidate.category), group);
     case 'mythical':
       return fits(mythicalSlots(candidate.category, candidate.baseItem), group);
+    case 'planned':
+      return fits(candidate.slotGroups, group);
     case 'runeword':
     case 'gemword':
       // No allowed types listed: nothing to go on, so allow.

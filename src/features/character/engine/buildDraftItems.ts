@@ -7,7 +7,16 @@
  */
 import type { Gemword, HtmUniqueItem, MythicalUnique, Runeword } from '@/core/db';
 import { asRunewordBaseChoice, asSocketed, type EquipmentSlot, type ItemRef, type WeaponSwapSlot } from '@/features/builds/buildData';
-import { freetextRef, gemwordToRef, mythicalToRef, runewordToRef, setItemToRef, uniqueToRef } from '@/features/builds/utils/buildSnapshot';
+import {
+  freetextRef,
+  gemwordToRef,
+  mythicalToRef,
+  plannedRef,
+  runewordToRef,
+  setItemToRef,
+  uniqueToRef,
+} from '@/features/builds/utils/buildSnapshot';
+import { plannedItemName } from '@/features/builds/utils/plannedItems';
 import { pickBestMatch } from '@/features/builds/utils/itemLookup';
 import { findSetItem } from '@/features/builds/utils/setItems';
 import { itemFitsSlot } from '@/features/builds/utils/slotFit';
@@ -23,7 +32,9 @@ import type { StashCatalog } from '@/features/stash/engine/catalog';
 import { describeStashItem, type StashItemDescription, type StashItemKind } from '@/features/stash/engine/describeItem';
 import { itemDisplayName } from '@/features/stash/engine/items/itemNames';
 import { renderItemText, type ItemTextContext } from '@/features/stash/engine/items/itemText';
+import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
 import type { CharacterItem } from '../parser/types';
+import { plannedFromSave, type PlannedFromSave } from './plannedFromSave';
 
 /** What the draft needs besides the save: the stash lookups and the local item tables. Nothing here is written anywhere. */
 export interface BuildDraftData {
@@ -45,6 +56,11 @@ export interface BuildDraftData {
   readonly skillNames: ReadonlyMap<number, string>;
   /** specializations.json trees; absent when the file did not load (the draft then comes without a specialization) */
   readonly specializationTrees?: readonly SpecializationTree[];
+  /**
+   * The Item Planner bundles (affixes, bases, types, itemtext, materials): magic and rare items then become planned
+   * items. Absent when they did not load: those items stay custom items, as before.
+   */
+  readonly planner?: PlannerTextData;
 }
 
 export type DraftItemKind = StashItemKind | 'mythical' | 'gemword' | 'quest';
@@ -60,6 +76,8 @@ export interface DraftItemMatch {
   readonly note: string | null;
   /** Why the row needs a look; null for a plain custom item */
   readonly message: string | null;
+  /** A planned item (Item Planner), on its own or as a magic runeword's base; `estimated`: some roll is a guess */
+  readonly planned?: { readonly estimated: boolean };
 }
 
 type Recipe = { readonly type: 'runeword'; readonly record: Runeword } | { readonly type: 'gemword'; readonly record: Gemword };
@@ -226,12 +244,50 @@ function matchRuneword(
   const jewels = item.socketed.filter((child) => describeStashItem(child, data.catalog).category === 'jewel');
   const base = asRunewordBaseChoice({ code: item.code, name: described.baseName });
   const socketed = fillerNames(jewels, data);
+  // A runeword in a magic item (the Archaeologist perk): the magic item is its base; the runes are the runeword's
+  const magic =
+    item.quality === 'magic' && base !== undefined && data.planner !== undefined
+      ? plannedFromSave({ ...item, socketed: [] }, data.planner)
+      : null;
+  const magicBase = magic !== null && magic.item.q === 'magic' && magic.item.base === base?.code ? magic : null;
+  const messages = [pool.length > 1 ? CHECK_MESSAGE : null, magicBase === null ? null : plannedMessage(magicBase)].filter(
+    (message) => message !== null
+  );
   return {
-    ref: { ...runewordToRef(chosen), ...(base === undefined ? {} : { base }), ...(socketed === undefined ? {} : { socketed }) },
+    ref: {
+      ...runewordToRef(chosen),
+      ...(base === undefined ? {} : { base }),
+      ...(socketed === undefined ? {} : { socketed }),
+      ...(magicBase === null ? {} : { magicBase: magicBase.item }),
+    },
     kind: 'runeword',
-    outcome: pool.length > 1 ? 'check' : 'matched',
+    outcome: messages.length > 0 ? 'check' : 'matched',
     note: null,
-    message: pool.length > 1 ? CHECK_MESSAGE : null,
+    message: messages.length > 0 ? messages.join('. ') : null,
+    ...(magicBase === null ? {} : { planned: { estimated: magicBase.estimated } }),
+  };
+}
+
+const ESTIMATED_MESSAGE = 'Some rolls are estimated: several affixes add to the same bonus, and the save does not say how it splits';
+
+/** The review message of a planned item: its estimated rolls and notes; null when it came over exactly */
+function plannedMessage(converted: PlannedFromSave): string | null {
+  const parts = [converted.estimated ? ESTIMATED_MESSAGE : null, ...converted.notes].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join('. ') : null;
+}
+
+/** A magic or rare item as a planned item; null when it does not convert (it then stays a custom item) */
+function matchPlanned(item: CharacterItem, kind: DraftItemKind, planner: PlannerTextData): DraftItemMatch | null {
+  const converted = plannedFromSave(item, planner);
+  if (converted === null) return null;
+  const message = plannedMessage(converted);
+  return {
+    ref: plannedRef(converted.item, plannedItemName(converted.item, planner)),
+    kind,
+    outcome: message === null ? 'matched' : 'check',
+    note: null,
+    message,
+    planned: { estimated: converted.estimated },
   };
 }
 
@@ -299,6 +355,10 @@ export function matchDraftItem(
           data
         );
     return match ?? customMatch(item, described, isGemword ? 'gemword' : 'runeword', data);
+  }
+  if ((item.quality === 'magic' || item.quality === 'rare') && data.planner !== undefined) {
+    const match = matchPlanned(item, described.kind, data.planner);
+    if (match !== null) return match;
   }
   return customMatch(item, described, described.kind, data);
 }

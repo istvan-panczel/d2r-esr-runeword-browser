@@ -108,11 +108,27 @@ describe('plannedStats', () => {
 });
 
 describe('affixSignature', () => {
-  it('writes the affix level and the mods with their params', () => {
-    expect(affixSignature(P_SHARP)).toBe('1:dmg%,att');
-    expect(affixSignature(affix('p', 1, 'Skilled', { lvl: 48, mods: [{ prop: 'skilltab', param: '3', min: 1, max: 1 }] }))).toBe(
-      '48:skilltab=3'
-    );
+  it('writes the level, the mods with their params, the item types, the group, rare and the class', () => {
+    expect(affixSignature(P_SHARP, RULE_AFFIXES)).toBe('1:dmg%,att|weap|g1|r');
+    const skilled = affix('p', 1, 'Skilled', {
+      lvl: 48,
+      mods: [{ prop: 'skilltab', param: '3', min: 1, max: 1 }],
+      itypes: ['amul', 'orb'],
+      group: 7,
+      rare: false,
+      cls: 'sor',
+    });
+    expect(affixSignature(skilled, [skilled])).toBe('48:skilltab=3|amul,orb|g7|sor');
+  });
+
+  it('leaves out the ranges and the frequency (a rebalance keeps the affix), numbering rows alike in the rest', () => {
+    const rebalanced = { ...P_SHARP, freq: 99, mods: P_SHARP.mods.map((entry) => ({ ...entry, min: 1, max: 999 })) };
+    expect(affixSignature(rebalanced, [rebalanced])).toBe(affixSignature(P_SHARP, RULE_AFFIXES));
+    // two rows alike but for their ranges (ESR's Valkyrie's +2 / +3): the second is #2 in file order
+    const plus2 = affix('p', 387, "Valkyrie's", { group: 30, mods: [mod('ama', 2, 2)] });
+    const plus3 = affix('p', 391, "Valkyrie's", { group: 30, mods: [mod('ama', 3, 3)], freq: 4 });
+    const list = [plus2, P_SHARP, plus3];
+    expect([affixSignature(plus2, list), affixSignature(plus3, list)]).toEqual(['1:ama|weap|g30|r', '1:ama|weap|g30|r#2']);
   });
 });
 
@@ -124,8 +140,14 @@ describe('resolvePlannedAffix', () => {
     expect(resolvePlannedAffix({ ...pick(P_SHARP), name: 'Blunt' }, RULE_AFFIXES)).toBeUndefined();
     // the same row with another signature (ESR changed the affix) is outdated
     expect(resolvePlannedAffix({ ...pick(P_SHARP), sig: '5:dmg%,att' }, RULE_AFFIXES)).toBeUndefined();
-    const twin = affix('p', 41, 'Sharp', { mods: P_SHARP.mods });
-    expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40 }, [...RULE_AFFIXES, twin])).toBeUndefined();
+    // a twin of another group, item type or class is another affix
+    const otherGroup = affix('p', 41, 'Sharp', { mods: P_SHARP.mods });
+    expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40 }, [...RULE_AFFIXES, otherGroup])).toBe(P_SHARP);
+    // a twin alike in everything but its ranges is told apart by its place among them (#2)
+    const twin = affix('p', 41, 'Sharp', { mods: P_SHARP.mods, group: P_SHARP.group });
+    const withTwin = [...RULE_AFFIXES, twin];
+    expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40 }, withTwin)).toBe(P_SHARP);
+    expect(resolvePlannedAffix({ k: 'p', id: 99, name: 'Sharp', sig: affixSignature(twin, withTwin) }, withTwin)).toBe(twin);
   });
 
   it('follows a shifted id among same-name rows of different stats or tiers (of Sentence, Puncturing)', () => {

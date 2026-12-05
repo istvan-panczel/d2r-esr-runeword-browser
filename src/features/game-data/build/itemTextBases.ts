@@ -10,7 +10,7 @@
  * - `levels`: the required levels of uniques / set items (`lvl req`) and of the magic affixes (`levelreq`) by the ids a
  *   save stores
  */
-import type { ItemTextBase, ItemTextBundle, ItemTextSavedStat } from '../engine/schema.ts';
+import type { ItemTextBase, ItemTextBundle, ItemTextSavedStat, SavedStatRangeTuple } from '../engine/schema.ts';
 import { skillTabLayer, statLayerKind } from '../engine/statLayers.ts';
 import { expandProperty, type ExpandContext, type ModInput } from './stats/expandProperty.ts';
 import { resolveGroups } from './stats/propertyGroups.ts';
@@ -88,7 +88,7 @@ function baseOf(row: TsvRow, kind: 'weapon' | 'armor' | 'misc', throwable: Reado
 }
 
 /** A saved stat with its roll range: [itemstatcost id, param (as `ItemTextSavedStat`), min, max] */
-export type SavedStatRange = [statId: number, param: number, min: number, max: number];
+export type SavedStatRange = SavedStatRangeTuple;
 
 /** What `savedStatRanges` reads from one property */
 export interface SavedStatRanges {

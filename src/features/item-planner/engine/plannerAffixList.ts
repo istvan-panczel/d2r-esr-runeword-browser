@@ -6,7 +6,7 @@
 import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import { affixSearchText } from '@/features/game-data/utils/filterAffixes';
 import type { PlannedItem } from '../model/plannedItem';
-import { affixStatuses, hasFreeSlot, SLOT_LIMITS, type AffixStatus, type PickedAffixStatus } from './plannerLegality';
+import { affixStatuses, hasFreeSlot, SLOT_LIMITS, type AffixStatus, type PickedAffixStatus, type PlannerType } from './plannerLegality';
 import { resolvePlannedAffix } from './plannerStats';
 
 /** How many picker rows are rendered at first, and added by each "Show more" */
@@ -30,18 +30,20 @@ export interface AffixPickerSource {
 
 /**
  * The picker's entries for adding an affix of `kind`, or for replacing `item.affixes[replaceIndex]` (then the statuses
- * are those of the item without that affix: its own group and slot do not block the alternatives).
+ * are those of the item without that affix: its own group and slot do not block the alternatives). `types` (socket
+ * thresholds) matter for an item with a runeword: a Socketed affix must keep its socket count.
  */
 export function affixPickerSource(
   item: PlannedItem,
   base: BaseItem,
   affixes: readonly Affix[],
   kind: Affix['kind'],
-  replaceIndex?: number
+  replaceIndex?: number,
+  types: readonly PlannerType[] = []
 ): AffixPickerSource {
   const replaced = replaceIndex === undefined ? undefined : item.affixes[replaceIndex];
   const rest = replaced === undefined ? item : { ...item, affixes: item.affixes.filter((_, i) => i !== replaceIndex) };
-  const statuses = affixStatuses(rest, base, affixes);
+  const statuses = affixStatuses(rest, base, affixes, types);
   const list = kind === 'p' ? statuses.prefixes : kind === 's' ? statuses.suffixes : statuses.automods;
   // compared by the affix a pick resolves to (a stored id an ESR update moved still counts)
   const onItem = new Set(statuses.picked.flatMap((status) => (status.affix === null ? [] : [status.affix])));

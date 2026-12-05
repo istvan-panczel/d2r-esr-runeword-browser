@@ -3,12 +3,6 @@ import type { Affix } from '@/features/game-data/engine/schema';
 import type { PlannedItem } from '../model/plannedItem';
 import { resolvePlannedAffix } from './plannerStats';
 
-/** The base lines with "(before enhancements)" after the required level when the item has enhancements. */
-export function baseLinesWithEnhancements(lines: readonly string[], hasEnhancements: boolean): string[] {
-  if (!hasEnhancements) return [...lines];
-  return lines.map((line) => (line.startsWith('Required Level:') ? `${line} (before enhancements)` : line));
-}
-
 /** The picked affixes that no longer resolve, with their index in `item.affixes` (for a remove button). */
 export function outdatedAffixes(item: Pick<PlannedItem, 'affixes'>, affixes: readonly Affix[]): { index: number; name: string }[] {
   return item.affixes.flatMap((planned, index) =>
@@ -46,7 +40,22 @@ export function baseChangeMessage(before: PlannedItem, after: PlannedItem, baseN
     parts.push(`${count(sockets - newSockets, 'socket', 'sockets')} past its limit${lost}`);
   }
   if ((before.crafts?.length ?? 0) > 0 && (after.crafts?.length ?? 0) === 0) parts.push('the enhancements (they depend on the item type)');
+  if (before.rw !== undefined && after.rw === undefined)
+    parts.push(`the runeword ${before.rw.name} (it cannot be made in it; the sockets are empty now)`);
   if (parts.length === 0) return null;
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1] ?? ''}`;
   return `Changed the base to ${baseName}: removed ${list}.`;
+}
+
+/**
+ * What a quality or item level change did to the item's runeword (the reducer removes a runeword no row of which fits
+ * any more and empties the sockets); null when the runeword is still there or there was none.
+ */
+export function runewordRemovedMessage(before: PlannedItem, after: PlannedItem): string | null {
+  if (before.rw === undefined || after.rw !== undefined) return null;
+  const name = before.rw.name;
+  if (after.q !== 'magic') return `Removed the runeword ${name}: a runeword can be made in a magic item only. The sockets are empty now.`;
+  if (after.ilvl !== before.ilvl)
+    return `Removed the runeword ${name}: the base cannot have its ${count(before.sockets ?? 0, 'socket', 'sockets')} at item level ${String(after.ilvl)}. The sockets are empty now.`;
+  return `Removed the runeword ${name}. The sockets are empty now.`;
 }

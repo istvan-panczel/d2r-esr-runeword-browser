@@ -1,13 +1,14 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { createSelector } from 'reselect';
 import type { RootState } from '@/core/store/store';
-import type { Theme, TextSize, PageWidthMode, RuleViewMode, GearViewMode } from '../constants/types';
+import type { Theme, TextSize, PageWidthMode, RuleViewMode, GearViewMode, ItemStatsViewMode } from '../constants/types';
 import { TEXT_SIZE_MAP } from '../constants/textSize';
 import { DEFAULT_PAGE_WIDTH, PAGE_WIDTH_STORAGE_KEY, isPageWidthMode } from '../constants/pageWidth';
 import { DEFAULT_RULE_VIEW, RULE_VIEW_STORAGE_KEY, isRuleViewMode } from '../constants/ruleView';
 import { DEFAULT_GEAR_VIEW, GEAR_VIEW_STORAGE_KEY, isGearViewMode } from '../constants/gearView';
+import { DEFAULT_ITEM_STATS_VIEW, ITEM_STATS_VIEW_STORAGE_KEY, isItemStatsViewMode } from '../constants/itemStatsView';
 
-export type { Theme, TextSize, PageWidthMode, RuleViewMode, GearViewMode };
+export type { Theme, TextSize, PageWidthMode, RuleViewMode, GearViewMode, ItemStatsViewMode };
 export { TEXT_SIZE_MAP };
 
 interface SettingsState {
@@ -17,6 +18,7 @@ interface SettingsState {
   readonly pageWidth: PageWidthMode;
   readonly ruleView: RuleViewMode;
   readonly gearView: GearViewMode;
+  readonly itemStatsView: ItemStatsViewMode;
   readonly isDrawerOpen: boolean;
 }
 
@@ -70,6 +72,17 @@ const getInitialGearView = (): GearViewMode => {
   }
 };
 
+// The planned item preview's By source / Added up view. Storage can throw (blocked site data): the default then applies.
+const getInitialItemStatsView = (): ItemStatsViewMode => {
+  if (typeof window === 'undefined') return DEFAULT_ITEM_STATS_VIEW;
+  try {
+    const stored = localStorage.getItem(ITEM_STATS_VIEW_STORAGE_KEY);
+    return isItemStatsViewMode(stored) ? stored : DEFAULT_ITEM_STATS_VIEW;
+  } catch {
+    return DEFAULT_ITEM_STATS_VIEW;
+  }
+};
+
 const initialState: SettingsState = {
   theme: getInitialTheme(),
   textSize: getInitialTextSize(),
@@ -77,6 +90,7 @@ const initialState: SettingsState = {
   pageWidth: getInitialPageWidth(),
   ruleView: getInitialRuleView(),
   gearView: getInitialGearView(),
+  itemStatsView: getInitialItemStatsView(),
   isDrawerOpen: false,
 };
 
@@ -119,6 +133,14 @@ const settingsSlice = createSlice({
         // Not remembered; the view still applies until the page is reloaded.
       }
     },
+    setItemStatsView(state, action: PayloadAction<ItemStatsViewMode>) {
+      state.itemStatsView = action.payload;
+      try {
+        localStorage.setItem(ITEM_STATS_VIEW_STORAGE_KEY, action.payload);
+      } catch {
+        // Not remembered; the view still applies until the page is reloaded.
+      }
+    },
     openDrawer(state) {
       state.isDrawerOpen = true;
     },
@@ -128,8 +150,17 @@ const settingsSlice = createSlice({
   },
 });
 
-export const { setTheme, setTextSize, setUseDiabloFont, setPageWidth, setRuleView, setGearView, openDrawer, closeDrawer } =
-  settingsSlice.actions;
+export const {
+  setTheme,
+  setTextSize,
+  setUseDiabloFont,
+  setPageWidth,
+  setRuleView,
+  setGearView,
+  setItemStatsView,
+  openDrawer,
+  closeDrawer,
+} = settingsSlice.actions;
 export default settingsSlice.reducer;
 
 // Selectors
@@ -146,5 +177,7 @@ export const selectPageWidth = createSelector([selectSettingsState], (settings) 
 export const selectRuleView = createSelector([selectSettingsState], (settings) => settings.ruleView);
 
 export const selectGearView = createSelector([selectSettingsState], (settings) => settings.gearView);
+
+export const selectItemStatsView = createSelector([selectSettingsState], (settings) => settings.itemStatsView);
 
 export const selectIsDrawerOpen = createSelector([selectSettingsState], (settings) => settings.isDrawerOpen);

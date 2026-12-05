@@ -154,8 +154,16 @@ export function SlotAlternativesEditor({
                   slot={slot}
                   value={ref}
                   disabled={disabled}
-                  onChange={(next) => {
-                    patch(position, { ref: next });
+                  onChange={(next, placedCrafts) => {
+                    // A planned item that carries its own enhancements: they become the alternative's crafts. By key: a
+                    // saved or pasted item is placed once its bundles are in, and the rows may have moved meanwhile
+                    dispatch({
+                      ...target,
+                      type: 'setAlternative',
+                      position,
+                      key: alternative.key,
+                      patch: next !== null && placedCrafts !== undefined ? { ref: next, crafts: placedCrafts } : { ref: next },
+                    });
                   }}
                 />
                 {ref !== null && (
@@ -168,7 +176,7 @@ export function SlotAlternativesEditor({
                         patch(position, { ref: next });
                       }}
                     />
-                    <BuildItemCard item={ref} slot={slot} setPieces={setPieces} showChoices={false} />
+                    <BuildItemCard item={ref} slot={slot} setPieces={setPieces} showChoices={false} crafts={alternative.crafts} />
                     <CraftsEditor
                       slot={slot}
                       base={itemBase(ref, craftData.lookups)}

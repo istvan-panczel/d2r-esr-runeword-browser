@@ -6,3 +6,5 @@ export type PageWidthMode = 'standard' | 'wide' | 'full';
 export type RuleViewMode = 'basic' | 'advanced';
 /** The builds gear view (build page and editor): `compact` (a paperdoll and the selected item, the default) or `full` (every item card). */
 export type GearViewMode = 'compact' | 'full';
+/** The planned item preview's stats: `source` (own lines, runeword, socket fillers, enhancements apart; the default) or `total` (one added-up list). */
+export type ItemStatsViewMode = 'source' | 'total';

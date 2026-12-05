@@ -17,11 +17,26 @@ export interface PlannedAffix {
   /** The affix name when it was picked: tells an outdated id apart after an ESR update */
   readonly name: string;
   /**
-   * The affix's signature when it was picked (plannerStats.ts `affixSignature`: its level and its mods' property codes
-   * and params, e.g. `"48:ac%"`): with the name it tells apart same-name rows of different stats or tiers
+   * The affix's signature when it was picked (affixResolve.ts `affixSignature`: its level, its mods' property codes
+   * and params, item types, group, rare flag and class, e.g. `"48:ac%|tors,shld|g104|r"`, `#2` for the second of rows
+   * alike in all that): with the name it tells apart same-name rows of different stats, tiers or item types
    */
   readonly sig: string;
   /** One roll per `Affix.mods` entry, aligned by index */
+  readonly rolls: readonly number[];
+}
+
+/**
+ * A runeword made in a magic item (the Archaeologist perk Power Overwhelming). `key` is the runes.txt key
+ * (runewords.json `TxtRuneword.key`, "Runeword789"): names repeat (five runewords are called "Rain"). The row of the
+ * runeword is not stored: it is the first row (file order) that fits the base's item types with the item's socket
+ * count and its runes (`PlannedItem.socketed`, the rune codes in recipe order); engine/plannerRuneword.ts.
+ */
+export interface PlannedRuneword {
+  readonly key: string;
+  /** The runeword's name when it was picked: tells a moved key apart after an ESR update */
+  readonly name: string;
+  /** One roll per mod of the runeword's row (`TxtRunewordRow.mods`), aligned by index; the affix roll rules */
   readonly rolls: readonly number[];
 }
 
@@ -47,6 +62,8 @@ export interface PlannedItem {
   readonly crafts?: readonly CraftAnnotation[];
   /** Rare items only, 1..60 characters */
   readonly name?: string;
+  /** Magic items only: a runeword made in the item; `socketed` holds its runes, `sockets` its socket count */
+  readonly rw?: PlannedRuneword;
 }
 
 export const PLANNED_ILVL_MIN = 1;
@@ -58,7 +75,7 @@ export const PLANNED_SOCKETS_MAX = 6;
 export const PLANNED_AFFIXES_PER_KIND_MAX = 4;
 /** 4 prefixes or suffixes in total with the perk (3 + 3 + 1 fits) + one automod */
 export const PLANNED_AFFIXES_MAX = 8;
-/** Most mods of one affix in the data is 3 */
+/** Most mods of one affix in the data is 3, of a runeword row 7 (T1Code1-7) */
 export const PLANNED_ROLLS_MAX = 8;
 export const PLANNED_DEF_MAX = 9999;
 const ROLL_LIMIT = 1_000_000;
@@ -104,6 +121,17 @@ function asAffixList(value: unknown): readonly PlannedAffix[] | undefined {
   return affixes;
 }
 
+function asPlannedRuneword(value: unknown): PlannedRuneword | undefined {
+  if (!isRecord(value)) return undefined;
+  const { key, name, rolls } = value;
+  if (!isCode(key)) return undefined;
+  if (typeof name !== 'string' || name.length > AFFIX_NAME_MAX_LENGTH) return undefined;
+  if (!Array.isArray(rolls) || rolls.length > PLANNED_ROLLS_MAX) return undefined;
+  const list: readonly unknown[] = rolls;
+  if (!list.every((roll) => isIntIn(roll, -ROLL_LIMIT, ROLL_LIMIT))) return undefined;
+  return { key, name, rolls: [...list] };
+}
+
 /** Optional `true` flag: absent is fine, anything but `true` is malformed. */
 const flagOk = (value: unknown) => value === undefined || value === true;
 
@@ -147,6 +175,10 @@ export function asPlannedItem(value: unknown): PlannedItem | undefined {
     if (typeof name !== 'string' || name.length === 0 || name.length > PLANNED_NAME_MAX_LENGTH || q !== 'rare') return undefined;
   }
 
+  // a runeword only in a magic item
+  const rw = value.rw === undefined ? undefined : asPlannedRuneword(value.rw);
+  if (value.rw !== undefined && (rw === undefined || q !== 'magic')) return undefined;
+
   return {
     v: PLANNED_ITEM_VERSION,
     base,
@@ -160,6 +192,7 @@ export function asPlannedItem(value: unknown): PlannedItem | undefined {
     ...(socketed.length > 0 ? { socketed } : {}),
     ...(crafts.length > 0 ? { crafts } : {}),
     ...(name !== undefined ? { name } : {}),
+    ...(rw !== undefined ? { rw } : {}),
   };
 }
 

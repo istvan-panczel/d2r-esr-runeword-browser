@@ -8,7 +8,13 @@
  * - builds `build_data` (src/features/builds/buildData.ts): unique / mythical by snapshot name, runeword / gemword by
  *   [name, variant], set items by name, the runeword base by bases.json code, skillPoints by skills.json id, crafts by
  *   `slot:roll` / `kind:key` / `kind:material:switchItem` (src/features/builds/utils/crafts.ts), class, ascendancy,
- *   the specialization by specializations.json tree slug and perk stat names;
+ *   the specialization by specializations.json tree slug and perk stat names, a planned item (`planned` ref, a runeword's
+ *   `magicBase`) by its bases.json code and its affixes through the Item Planner's resolvePlannedAffix (affixes.json),
+ *   a planned item's own runeword (`item.rw`, a runeword made in a magic item) through resolvePlannedRuneword
+ *   (runewords.json), and the planner's own rules a data change can break: socket filler codes (itemtext.json
+ *   `socketables`), affix and runeword rolls outside the current ranges, a runeword no recipe row of fits any more, a
+ *   quality the base can no longer have and a socket count above the base's cap (types.json); a corruption or
+ *   anointment's optional `rolls` whose count no longer matches its outcome's mods (enhance.json);
  *   in every build variant (the top level is variant 1, `variants[i]` the others, one level deep) and for the
  *   alternative items of each slot (`itemAlternatives` / `weaponSwapAlternatives` / `mercenaryAlternatives`: ref + crafts);
  * - loot filters: the filter file, through the loot filter validator (item codes and types, stat names and ids, area
@@ -18,6 +24,11 @@ import { decodeSkillLevelLayer, statLayerKind } from '../../../src/features/game
 import { parseLootFilter } from '../../../src/features/loot-filter/engine/parse.ts';
 import type { LootFilter, StatCheck } from '../../../src/features/loot-filter/engine/types.ts';
 import { validateLootFilter } from '../../../src/features/loot-filter/engine/validate.ts';
+import type { Affix, AffixMod, TxtRunewordRow } from '../../../src/features/game-data/engine/schema.ts';
+import { fitsItemTypes } from '../../../src/features/game-data/engine/bestBase.ts';
+import { socketCapAt } from '../../../src/features/game-data/engine/sockets.ts';
+import { resolvePlannedAffix, type StoredAffixKey } from '../../../src/features/item-planner/engine/affixResolve.ts';
+import { isJewelCode, resolvePlannedRuneword, rowRunes, sameRunes } from '../../../src/features/item-planner/engine/runewordResolve.ts';
 import { forgeKey, recipeKey, rollKey, stackingKey, type CurrentData, type HtmLookups, type HtmRecipe } from './currentData.ts';
 
 /** One reference that no longer resolves */
@@ -175,6 +186,150 @@ function alternatives(variant: UnknownRecord): { path: string; alt: UnknownRecor
   return entries;
 }
 
+/** A stored planned affix with the fields resolvePlannedAffix reads, or undefined when they are malformed. */
+function plannedAffix(value: unknown): StoredAffixKey | undefined {
+  if (!isRecord(value)) return undefined;
+  const { k, id, name, sig } = value;
+  if ((k !== 'p' && k !== 's' && k !== 'a') || typeof id !== 'number' || typeof name !== 'string' || typeof sig !== 'string')
+    return undefined;
+  return { k, id, name, sig };
+}
+
+/** The rolls of a stored list (numbers only; anything else is not a roll) */
+const asRolls = (value: unknown): readonly (number | undefined)[] => (Array.isArray(value) ? value.map(asNumber) : []);
+
+/**
+ * The rolls outside their mods' current ranges, as text ("roll 600 outside 101 to 125 (dmg%)"): the planner's rule
+ * (plannerStats.ts `modRange`: a mod with a ranged saved-stat entry rolls between its min and max, either order). A
+ * missing roll is not a problem (the planner takes the max).
+ */
+function rollsOutside(mods: readonly Pick<AffixMod, 'prop' | 'min' | 'max' | 'stats'>[], rolls: readonly (number | undefined)[]): string[] {
+  return mods.flatMap((mod, i) => {
+    const roll = rolls[i];
+    if (roll === undefined || !(mod.stats ?? []).some(([, , min, max]) => min !== max)) return [];
+    const [low, high] = mod.min <= mod.max ? [mod.min, mod.max] : [mod.max, mod.min];
+    return roll >= low && roll <= high ? [] : [`roll ${String(roll)} outside ${String(low)} to ${String(high)} (${mod.prop})`];
+  });
+}
+
+/**
+ * A planned item (a `planned` ref's `item`, a runeword's `magicBase`): its base by bases.json code, each affix through
+ * resolvePlannedAffix (same kind and id with the same name and signature, else the only row with them) and its rolls
+ * against the row's ranges, its own runeword (`rw`) through resolvePlannedRuneword (the same key with the same name,
+ * else the only runeword with that name and the item's runes), the row that applies and its rolls, its socket fillers,
+ * its quality and its socket count against the base. Affixes are unchecked without affixes.json, the runeword
+ * without runewords.json, the fillers without itemtext.json; a base without its type or socket caps (test bundles) or
+ * of a type types.json does not have skips the quality and socket checks.
+ */
+function checkPlannedItem(collector: Collector, label: string, value: unknown, data: CurrentData): void {
+  if (!isRecord(value)) return;
+  const code = asString(value.base);
+  if (code !== undefined) collector.add('planned base', `${label} base ${code}`, data.baseCodes.has(code) ? null : 'not in bases.json');
+  const base = code === undefined ? undefined : data.baseByCode.get(code);
+  checkPlannedBaseRules(collector, label, value, base, data);
+  for (const filler of asStrings(value.socketed)) {
+    collector.add(
+      'planned socket filler',
+      `${label} socket filler ${filler}`,
+      data.socketables === null ? undefined : data.socketables.has(filler) ? null : 'not a socket filler of itemtext.json'
+    );
+  }
+  if (Array.isArray(value.affixes)) {
+    for (const entry of value.affixes as readonly unknown[]) {
+      const affix = plannedAffix(entry);
+      if (affix === undefined) continue;
+      const affixLabel = `${label} affix ${affix.k}${String(affix.id)} "${affix.name}"`;
+      const found: Affix | undefined = data.affixes === null ? undefined : resolvePlannedAffix(affix, data.affixes);
+      collector.add(
+        'planned affix',
+        affixLabel,
+        data.affixes === null ? undefined : found === undefined ? 'no affixes.json row with this name and signature' : null
+      );
+      if (found === undefined || !isRecord(entry)) continue;
+      const outside = rollsOutside(found.mods, asRolls(entry.rolls));
+      collector.add('planned affix roll', affixLabel, outside.length === 0 ? null : outside.join('; '));
+    }
+  }
+  checkPlannedRuneword(collector, label, value, base, data);
+}
+
+/** The base's rules: a quality its type no longer allows, more sockets than its cap at the item level */
+function checkPlannedBaseRules(
+  collector: Collector,
+  label: string,
+  item: UnknownRecord,
+  base: CurrentData['baseByCode'] extends ReadonlyMap<string, infer B> ? B | undefined : never,
+  data: CurrentData
+): void {
+  const type = base?.type === undefined ? undefined : data.typeByCode.get(base.type);
+  if (base === undefined || type === undefined) return;
+  const quality = asString(item.q);
+  if (quality === 'magic' || quality === 'rare') {
+    const allowed = type.normal === true ? [] : type.rare === false ? ['magic'] : ['magic', 'rare'];
+    collector.add(
+      'planned quality',
+      `${label} ${quality}`,
+      allowed.includes(quality) ? null : allowed.length === 0 ? 'the base can no longer be magic or rare' : 'the base can no longer be rare'
+    );
+  }
+  const sockets = asNumber(item.sockets) ?? 0;
+  const ilvl = asNumber(item.ilvl);
+  if (base.socketCaps === undefined || ilvl === undefined || sockets === 0) return;
+  const cap = socketCapAt({ socketCaps: base.socketCaps }, ilvl, type.thresholds ?? [25, 40]);
+  collector.add(
+    'planned sockets',
+    `${label} ${String(sockets)} sockets`,
+    sockets <= cap ? null : `the base has at most ${String(cap)} at item level ${String(ilvl)}`
+  );
+}
+
+/**
+ * A planned item's runeword (`rw`: key + name), resolved with the item's socket fillers as its runes; once resolved,
+ * the row that applies (plannerRuneword.ts `runewordRowFor`: the first without gems that fits the base with the
+ * item's sockets and runes) and the rolls against its ranges.
+ */
+function checkPlannedRuneword(
+  collector: Collector,
+  label: string,
+  item: UnknownRecord,
+  base: { readonly ancestors?: readonly string[] } | undefined,
+  data: CurrentData
+): void {
+  if (!isRecord(item.rw)) return;
+  const key = asString(item.rw.key);
+  const name = asString(item.rw.name);
+  if (key === undefined || name === undefined) return;
+  const runes = rowRunes({ codes: asStrings(item.socketed) });
+  const found = data.runewords === null ? undefined : resolvePlannedRuneword({ key, name }, runes, data.runewords);
+  const rwLabel = `${label} runeword ${key} "${name}"`;
+  collector.add(
+    'planned runeword',
+    rwLabel,
+    data.runewords === null
+      ? undefined
+      : found === undefined
+        ? 'no runewords.json runeword with this key and name, or with this name and runes'
+        : null
+  );
+  if (found === undefined || base?.ancestors === undefined) return;
+  const ancestors = base.ancestors;
+  const sockets = asNumber(item.sockets) ?? 0;
+  const isGemRow = (row: TxtRunewordRow) => row.codes.some((code) => !isJewelCode(code) && !/^r\d\d$/.test(code));
+  const row = found.rows.find(
+    (entry) =>
+      !isGemRow(entry) &&
+      entry.sockets === sockets &&
+      fitsItemTypes({ ancestors: [...ancestors] }, entry) &&
+      sameRunes(rowRunes(entry), runes)
+  );
+  if (row === undefined) {
+    collector.add('planned runeword fit', rwLabel, "no recipe row of it fits the item's base, sockets and runes any more");
+    return;
+  }
+  const outside = rollsOutside(row.mods ?? [], asRolls(item.rw.rolls));
+  collector.add('planned runeword roll', rwLabel, outside.length === 0 ? null : outside.join('; '));
+}
+
 function checkItemRef(collector: Collector, ref: string, value: unknown, data: CurrentData): void {
   if (!isRecord(value)) return;
   const snapshot = isRecord(value.snapshot) ? value.snapshot : {};
@@ -202,6 +357,12 @@ function checkItemRef(collector: Collector, ref: string, value: unknown, data: C
         const code = asString(value.base.code);
         if (code !== undefined) collector.add('base', `${ref} base ${code}`, data.baseCodes.has(code) ? null : 'not in bases.json');
       }
+      if (type === 'runeword' && value.magicBase !== undefined) checkPlannedItem(collector, `${ref} magicBase`, value.magicBase, data);
+      return;
+    }
+    case 'planned': {
+      const name = asString(value.name) ?? '';
+      checkPlannedItem(collector, `${ref} planned "${name}"`, value.item, data);
       return;
     }
     case 'set': {
@@ -259,7 +420,19 @@ function checkCrafts(collector: Collector, path: string, list: unknown, data: Cu
   if (!Array.isArray(list)) return;
   for (const craft of list) {
     const result = isRecord(craft) ? craftReason(craft, data) : undefined;
-    if (result !== undefined) collector.add('craft', `${path} ${result.label}`, result.reason);
+    if (result === undefined) continue;
+    collector.add('craft', `${path} ${result.label}`, result.reason);
+    // A corruption / anointment's optional rolls: one per outcome mod (buildData.ts `CraftAnnotation`)
+    if (result.reason === null && isRecord(craft) && Array.isArray(craft.rolls)) {
+      const counts = data.outcomeModCounts.get(result.label.replace(' ', ':'));
+      const count = craft.rolls.length;
+      if (counts !== undefined)
+        collector.add(
+          'craft rolls',
+          `${path} ${result.label}`,
+          counts.has(count) ? null : `${String(count)} rolls for an outcome with ${[...counts].join(' or ')} mods`
+        );
+    }
   }
 }
 

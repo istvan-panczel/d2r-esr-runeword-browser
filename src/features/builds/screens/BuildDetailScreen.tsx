@@ -25,6 +25,7 @@ import { selectPageWidth } from '@/features/settings';
 import { PATCH_NOTES_PATH } from '@/features/patch-notes/utils/patchNotesView';
 import { asBuildData } from '../buildData';
 import { useCraftData } from '../hooks/useCraftData';
+import { usePlannedItemData } from '../hooks/usePlannedItemData';
 import { useSkillTree } from '../hooks/useSkillTree';
 import { useSpecializations } from '../hooks/useSpecializations';
 import { hasSkillPoints } from '../utils/skillTree';
@@ -32,6 +33,7 @@ import {
   unpackVariants,
   variantAt,
   variantHasCrafts,
+  variantHasPlannedItems,
   variantHasSpecialization,
   variantHasStats,
   variantLabel,
@@ -103,6 +105,8 @@ export function BuildDetailScreen() {
 
   // The crafting and skill bundles load when any variant needs them, so a variant switch never shows them loading.
   const craftData = useCraftData(variantList.some(variantHasCrafts));
+  // The planner bundles (about 1.5 MB) only when a variant holds a planned item or a magic runeword base.
+  const plannedData = usePlannedItemData(variantList.some(variantHasPlannedItems));
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   // UI-only tab choice; falls back to Player when the chosen tab isn't available for the shown variant.
@@ -314,6 +318,7 @@ export function BuildDetailScreen() {
           characterClass={build.class}
           diffs={diffsReady}
           craftData={craftData}
+          plannedData={plannedData}
           skillData={skillData}
           specializationData={specializationData}
           description={build.description}

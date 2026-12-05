@@ -68,6 +68,8 @@ export interface DraftItemResult {
   readonly slot: DraftSlot;
   readonly kind: DraftItemKind;
   readonly outcome: DraftItemOutcome;
+  /** Set when the item became a planned item (on its own or as a magic runeword's base); `estimated`: some roll is a guess */
+  readonly planned?: { readonly estimated: boolean };
 }
 
 /** A row of the import panel: `fix` is a custom item, `check` a named item worth a look. Session only, never stored. */
@@ -88,8 +90,10 @@ export interface DraftReviewRow {
 
 export interface SaveImportReport {
   readonly fileName: string;
-  /** Equipped items that became named refs */
+  /** Equipped items that became named refs (planned items included) */
   readonly matched: number;
+  /** Equipped magic and rare items that became planned items (Item Planner), magic runeword bases included */
+  readonly planned: number;
   readonly total: number;
   readonly items: readonly DraftItemResult[];
   readonly rows: readonly DraftReviewRow[];
@@ -156,7 +160,13 @@ function mapSection<K extends DraftSlot>(
     const match = matchDraftItem(item, slot, index, data);
     items[slot] = match.ref;
     if (match.note !== null) notes[slot] = match.note;
-    results.push({ section, slot, kind: match.kind, outcome: match.outcome });
+    results.push({
+      section,
+      slot,
+      kind: match.kind,
+      outcome: match.outcome,
+      ...(match.planned === undefined ? {} : { planned: match.planned }),
+    });
     if (match.outcome === 'matched') continue;
     const described = describeStashItem(item, data.catalog);
     const text = renderItemText(item, data.text);
@@ -364,6 +374,7 @@ export function createBuildDraft(
     report: {
       fileName,
       matched: items.filter((item) => item.outcome !== 'custom').length,
+      planned: items.filter((item) => item.planned !== undefined).length,
       total: items.length,
       items,
       rows: [...player.rows, ...swap.rows, ...merc.rows],

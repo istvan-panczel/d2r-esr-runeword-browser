@@ -116,6 +116,7 @@ function readBundle(name: string): unknown {
 }
 
 function readBundles(): GameDataBundles {
+  const itemText = readBundle('itemtext') as { skills: { id: number }[]; socketables: Record<string, unknown> };
   return {
     bases: readBundle('bases'),
     sets: readBundle('sets'),
@@ -125,7 +126,10 @@ function readBundles(): GameDataBundles {
     lootfilter: readBundle('lootfilter'),
     types: readBundle('types'),
     specializations: readBundle('specializations'),
-    itemTextSkills: (readBundle('itemtext') as { skills: { id: number }[] }).skills,
+    itemTextSkills: itemText.skills,
+    affixes: readBundle('affixes'),
+    runewords: readBundle('runewords'),
+    socketables: Object.keys(itemText.socketables),
   } as GameDataBundles;
 }
 

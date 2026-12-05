@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-12-05T15:33:37.883Z",
+  "generatedAt": "2026-12-05T16:39:12.649Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -15,8 +15,8 @@
       "bytes": 363587
     },
     "runewords": {
-      "hash": "fa52ecac23a982cbfc010c847ffcadd3ddaff300c4a0bfd878eac53e1cf032cf",
-      "bytes": 234575
+      "hash": "4a37a5444e177c0b591db64b4fd51ac767d344bd9a5470675230c1ede44e4a0a",
+      "bytes": 537317
     },
     "affixes": {
       "hash": "fcad0365421f44aaa06a76991758c8a885645ea0f23737274db041840a9bd7da",
@@ -31,8 +31,8 @@
       "bytes": 913402
     },
     "enhance": {
-      "hash": "6474b7324dcf436c164e898a237f40a751f91ea1573bf2ecc1a681ca50a2401b",
-      "bytes": 1193869
+      "hash": "c06d678cfccbe6d16b3c684b7646d8d5945fd374e40e4692025ab3d222c165f1",
+      "bytes": 1396636
     },
     "cube": {
       "hash": "0bcf7b5db9336d1ccbf917d70cf6966ffaca34f3012f4657c451c6bffbdfb1e7",
@@ -67,8 +67,8 @@
       "bytes": 67538
     },
     "crafting": {
-      "hash": "1529acb4ff871f73df52abbd842d3f1e9dc840aff5c399c789f3b622321a1f7f",
-      "bytes": 65417
+      "hash": "ab0f2dbd8da74a84678fdbbbe99a5eeda119647152c6d5ae27df4915cb4ea256",
+      "bytes": 121072
     },
     "tiers": {
       "hash": "bbff23c87b9b225f261e06d02970b951299e06ae85e5a8761f4848ec7f979b31",

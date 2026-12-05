@@ -1,5 +1,5 @@
 /** Small hand-made bases and affixes for the item planner tests. */
-import type { Affix, AffixMod, BaseItem } from '@/features/game-data/engine/schema';
+import type { Affix, AffixMod, BaseItem, TxtRuneword, TxtRunewordRow } from '@/features/game-data/engine/schema';
 import type { PlannedAffix, PlannedItem } from '../model/plannedItem';
 import { affixSignature } from './plannerStats';
 import type { PlannerType } from './plannerLegality';
@@ -158,10 +158,52 @@ export const TYPES: PlannerType[] = [
   type('mgon', { rare: false }),
 ];
 
+const row = (codes: string[], itypes: string[], mods: AffixMod[] = [], etypes: string[] = []): TxtRunewordRow => ({
+  ingredients: codes,
+  codes,
+  jewels: codes.filter((code) => code === 'jew' || code === 'mjw').length,
+  sockets: codes.length,
+  itypes,
+  etypes,
+  reqLvl: 1,
+  mods,
+  text: [],
+});
+
+/** Two runes, swords and armour; one rolled mod and one fixed */
+export const RW_STEEL: TxtRuneword = {
+  key: 'Runeword1',
+  name: 'Steel',
+  rows: [
+    row(['r01', 'r02'], ['weap', 'tors'], [mod('dmg%', 20, 30), { prop: 'ias', param: null, min: 25, max: 25, stats: [[93, 0, 25, 25]] }]),
+  ],
+};
+/** Four runes, weapons only: needs a 4-socket item */
+export const RW_FOUR: TxtRuneword = { key: 'Runeword2', name: 'Four', rows: [row(['r03', 'r04', 'r05', 'r06'], ['weap'])] };
+/** Three sockets: a jewel socket first, then two runes */
+export const RW_JEWEL: TxtRuneword = {
+  key: 'Runeword3',
+  name: 'Jeweled',
+  rows: [row(['jew', 'r07', 'r08'], ['weap']), row(['mjw', 'r07', 'r08'], ['weap'])],
+};
+/** A gemword (a gem ingredient): not for magic items */
+export const RW_GEM: TxtRuneword = { key: 'Runeword4', name: 'Gemmy', rows: [row(['gsw', 'r01'], ['weap'])] };
+/** Same name as Steel, another key and recipe */
+export const RW_STEEL_2: TxtRuneword = { key: 'Runeword5', name: 'Steel', rows: [row(['r09', 'r10'], ['armo'])] };
+/** Three rows: the first for melee weapons, then any weapon with other mods */
+export const RW_ROWS: TxtRuneword = {
+  key: 'Runeword6',
+  name: 'Rows',
+  rows: [row(['r11', 'r12'], ['mele'], [mod('str', 1, 5)]), row(['r11', 'r12'], ['weap'], [mod('dex', 1, 9)])],
+};
+
+export const RUNEWORDS: TxtRuneword[] = [RW_STEEL, RW_FOUR, RW_JEWEL, RW_GEM, RW_STEEL_2, RW_ROWS];
+
 export const RULES: PlannerRules = {
   bases: BASES,
   affixes: AFFIXES,
   types: TYPES,
+  runewords: RUNEWORDS,
 };
 
 export const THRESHOLDS: [number, number] = [25, 40];
@@ -174,6 +216,6 @@ export const pick = (a: Affix, rolls: number[] = a.mods.map((m) => m.max)): Plan
   k: a.kind,
   id: a.id,
   name: a.name,
-  sig: affixSignature(a),
+  sig: affixSignature(a, AFFIXES),
   rolls,
 });

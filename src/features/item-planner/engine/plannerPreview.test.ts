@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { baseChangeMessage, baseLinesWithEnhancements, codeErrorText, outdatedAffixes } from './plannerPreview';
+import { baseChangeMessage, codeErrorText, outdatedAffixes } from './plannerPreview';
 import { AFFIXES, P_JEWEL, P_SHARP, pick, planned, RULES, S_MIGHT } from './plannerRules.mock';
 import { plannerActions, reducePlanner } from './plannerReducer';
-
-describe('baseLinesWithEnhancements', () => {
-  const lines = ['Defense: 120', 'Required Level: 45', 'Required Strength: 100'];
-
-  it('marks the required level only when the item has enhancements', () => {
-    expect(baseLinesWithEnhancements(lines, false)).toEqual(lines);
-    expect(baseLinesWithEnhancements(lines, true)).toEqual([
-      'Defense: 120',
-      'Required Level: 45 (before enhancements)',
-      'Required Strength: 100',
-    ]);
-  });
-});
 
 describe('outdatedAffixes', () => {
   it('lists the affixes that no longer resolve with their index', () => {

@@ -54,12 +54,13 @@ const PLACEHOLDER_ICON = {
   runeword: Gem,
   gemword: Gem,
   freetext: PenLine,
+  planned: Package,
 } as const;
 
 /**
  * The icon-box placeholder of a build item without art (GearTileItem `placeholder`), by `ItemRefTile.placeholderKind`:
- * a gem for runewords / gemwords without a chosen base, a pen for custom text, a box for a unique / set item whose art
- * icons.json lacks. Size it like the tile's icon.
+ * a gem for runewords / gemwords without a chosen base, a pen for custom text, a box for a unique / set / planned item
+ * whose art icons.json lacks. Size it like the tile's icon.
  */
 export function GearTilePlaceholder({ kind, size = 28 }: { readonly kind: ItemRef['type']; readonly size?: number }) {
   const Icon = PLACEHOLDER_ICON[kind];

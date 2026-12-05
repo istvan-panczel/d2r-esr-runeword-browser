@@ -1,0 +1,44 @@
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PlannedItemTooltip } from '@/features/item-planner/components/PlannedItemTooltip';
+import type { CraftAnnotation, PlannedItemRef } from '../buildData';
+import { usePlannedItemContext } from '../hooks/usePlannedItemData';
+import { plannedCardView } from '../utils/plannedItems';
+import { PlannedRefSummary } from './ItemRefDisplay';
+
+const NO_CRAFTS: readonly CraftAnnotation[] = [];
+
+/**
+ * A planned magic / rare item in a build slot: the Item Planner's tooltip (no editing) with the slot's crafts as its
+ * enhancements, so damage, defence, required level and both views (By source | Added up) are the planner's numbers
+ * for the same item (the card lists the enhancements: the slot does not repeat them). While the planner bundles load:
+ * the stored name and a skeleton; when they failed or are not provided: the stored name and "Item details unavailable".
+ */
+export function PlannedItemBuildCard({
+  item,
+  crafts = NO_CRAFTS,
+}: {
+  readonly item: PlannedItemRef;
+  /** The slot's (or the alternative's) crafts: the item's enhancements in a build */
+  readonly crafts?: readonly CraftAnnotation[];
+}) {
+  const { data, craftLookups } = usePlannedItemContext();
+  if (data.status === 'ready') {
+    const view = plannedCardView(item.item, crafts, data.data, craftLookups);
+    return <PlannedItemTooltip item={view.item} data={view.data} />;
+  }
+  return (
+    <Card className="h-full gap-2 p-3">
+      <PlannedRefSummary item={item} />
+      {data.status === 'loading' ? (
+        <div className="space-y-1.5" aria-label="Loading the item details">
+          <Skeleton className="h-3.5 w-3/4" />
+          <Skeleton className="h-3.5 w-1/2" />
+          <Skeleton className="h-3.5 w-2/3" />
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">Item details unavailable</p>
+      )}
+    </Card>
+  );
+}

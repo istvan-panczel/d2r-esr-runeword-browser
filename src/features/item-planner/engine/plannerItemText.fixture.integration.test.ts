@@ -7,10 +7,16 @@
  *    `AffixMod.stats`) is on the real item, within the summed range of the affixes writing it. The real item may
  *    carry more (sockets, corruption, anointment, Dragon Stones, staffmods, a nameless technical automod).
  * 2. The simple ones (every rolled stat from exactly one mod; no stat beyond the predicted ones; only runes / gems in
- *    the sockets; no runeword; jewels and charms included, they render the same way): rebuilt as a `PlannedItem` with the rolls read off the real values, rendered
+ *    the sockets; no runeword; jewels and charms included, they render the same way): rebuilt as a `PlannedItem` by the save import (character/engine/plannedFromSave.ts: rolls read off the real values), rendered
  *    by `renderPlannedItem`, and compared with the stash engine's text of the real item (stat lines, base lines without
  *    durability, the magic name). The planner's base defence comes from the item: the saved one, or the Enhanced Defense
  *    rule (max + 1), which is checked on every armour piece with Enhanced Defense.
+ *
+ * 3. The magic runewords (Archaeologist: Power Overwhelming; "Grand Leon" on SpinToWin.d2s): rebuilt with `rw` (the
+ *    runeword's rolls read off its saved runeword stats, its runes as the socket fillers) and compared with the stash
+ *    engine's text of the real item: the runeword's lines, the item's own stat lines, the base lines. An item whose own
+ *    stats show enhancements ("hand of Justice": Dragon Stone ×6) is rebuilt with them (`ENHANCED`) and compared the
+ *    same way plus its added-up lines, without the stats no known enhancement explains.
  *
  * Known differences are pinned by name below; a new kind of difference fails the test.
  */
@@ -22,26 +28,34 @@ import type {
   AffixesBundle,
   BaseItem,
   BasesBundle,
+  CraftingBundle,
+  EnhanceBundle,
   ItemTextBundle,
   MaterialsBundle,
   StashBundle,
   StashNamesBundle,
+  TxtRunewordsBundle,
   TypesBundle,
 } from '@/features/game-data/engine/schema';
 import { createCharacterData } from '@/features/character/parser/characterData';
 import { parseCharacter } from '@/features/character/parser/parseCharacter';
 import { stashCatalog, withNames } from '@/features/stash/engine/catalog';
 import { buildItemTypeIndex } from '@/features/stash/engine/itemTypes';
-import { createItemTextContext, renderItemText } from '@/features/stash/engine/items/itemText';
+import type { CraftAnnotation } from '@/features/builds/buildData';
+import { craftLookups } from '@/features/builds/utils/crafts';
+import { totalStats } from '@/features/stash/engine/items/baseLines';
+import { createItemTextContext, renderItemText, statLines } from '@/features/stash/engine/items/itemText';
+import { createTextData } from '@/features/stash/engine/items/textData';
 import { itemDisplayName } from '@/features/stash/engine/items/itemNames';
 import { foldSecondary } from '@/features/stash/engine/items/textData';
 import { readStash } from '@/features/stash/engine/readStash';
 import { walkStashItems } from '@/features/stash/engine/walk';
 import type { StashItem } from '@/features/stash/parser/types';
-import type { PlannedAffix, PlannedItem } from '../model/plannedItem';
-import { isPlannerBase } from './plannerLegality';
-import { renderPlannedItem, type PlannerTextData } from './plannerItemText';
-import { affixSignature, isRollableMod } from './plannerStats';
+import { plannedFromSave } from '@/features/character/engine/plannedFromSave';
+import type { PlannedItem } from '../model/plannedItem';
+import { isPlannerBase, itemProblems } from './plannerLegality';
+import { runewordRowFor } from './plannerRuneword';
+import { plannedToStashItem, renderPlannedItem, type PlannerTextData } from './plannerItemText';
 
 const ROOT = resolve(__dirname, '../../../..');
 const STASH = resolve(ROOT, 'test-fixtures/stash');
@@ -76,6 +90,19 @@ const KNOWN_STAT_CLASSES: readonly string[] = ['charges-used'];
  */
 const KNOWN_LINE_CLASSES: readonly string[] = ['quantity'];
 
+/**
+ * Real magic runewords whose own stats show enhancements, by `<code> <runeword name>`: the enhancements that give
+ * exactly those saved stats, and the stat ids no known enhancement gives (left out of the comparison).
+ * - "hand of Justice" (Hellfire Sword, SpinToWin.d2s): `item_levelreq` 12, `item_fasterattackrate` 30 and its cap stat
+ *   `item_fasterattackrate_cap` (584) 30 are Dragon Stone ×6 on a weapon (crafting.json rows: +5 attack speed, +2
+ *   required level and +5 cap per use). `item_maxdamage_percent_perlevel` (219) 20 (+2.5% per level) is in no corruption,
+ *   anointment, forging, D-stoning or meld of the data (the Vessel of Souls tier 3 recipe gives +1.25% per use, max 2,
+ *   but on the Vessel only): unexplained.
+ */
+const ENHANCED: Readonly<Record<string, { crafts: CraftAnnotation[]; unexplained: number[] }>> = {
+  '0fb hand of Justice': { crafts: [{ kind: 'dstone', material: 'ppp', uses: 6 }], unexplained: [219] },
+};
+
 describe.skipIf(saves.length === 0)('planned items against the real saves', () => {
   const stashBundle = json<StashBundle>('stash.json');
   const types = json<TypesBundle>('types.json').types;
@@ -88,10 +115,21 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
     types,
     itemText,
     materials: json<MaterialsBundle>('materials.json').items,
+    statSave: stashBundle.stats,
   };
   const affixByKey = new Map(data.affixes.map((affix) => [`${affix.kind}${String(affix.id)}`, affix]));
   const baseByCode = new Map(data.bases.map((base) => [base.code, base]));
   const characterData = createCharacterData(stashBundle);
+  const stashNames = json<StashNamesBundle>('stashnames.json');
+  const runewords = json<TxtRunewordsBundle>('runewords.json').runewords;
+  /** With the enhancement data and the storage limits (part 3's enhanced items) */
+  const fullData: PlannerTextData = {
+    ...data,
+    runewords,
+    craftLookups: craftLookups(json<CraftingBundle>('crafting.json'), json<EnhanceBundle>('enhance.json'), data.bases),
+    typeByCode: new Map(types.map((type) => [type.code, type])),
+  };
+  const textData = createTextData(itemText);
 
   /** Every listed item of every save, with the save's name (socketed items are their parent's children) */
   const items: { file: string; item: StashItem }[] = saves.flatMap((file) => {
@@ -284,7 +322,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
       lines.candidates++;
       if (isPlannerBase(base, types)) lines.plannerBases++;
 
-      const planned = toPlanned(item, base, resolved.affixes, real);
+      const planned = toPlanned(item, base);
       const view = renderPlannedItem(planned.item, data);
       const text = renderItemText(item, ctx);
       const affixNames = resolved.affixes.map((affix) => `${affix.kind}${String(affix.id)} ${affix.name}`).join(', ');
@@ -330,89 +368,136 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
     expect([...lineMismatches.keys()].filter((kind) => !KNOWN_LINE_CLASSES.includes(kind))).toEqual([]);
   });
 
-  /**
-   * The planned item of a real one: rolls read off the real values. A mod's roll is solved from a ranged stat whose
-   * other writers are fixed or solved already (res-all is read off the fire resist when a res-cold mod shares the cold
-   * one); what stays open is split greedily (any split gives the same summed lines).
-   */
-  function toPlanned(item: StashItem, base: BaseItem, affixes: readonly Affix[], real: ReadonlyMap<string, number>) {
-    interface Writer {
-      at: string;
-      lo: number;
-      hi: number;
+  it('rebuilds the real magic runewords like the stash engine', () => {
+    const rebuilt: string[] = [];
+    const mismatches: string[] = [];
+    const known: string[] = [];
+    for (const { file, item, real, predicted } of checked) {
+      if (item.quality !== 'magic' || item.runewordId === null) continue;
+      const base = baseByCode.get(item.code);
+      const key = stashNames.runewords.find((entry) => entry.id === item.runewordId)?.key;
+      const runeword = runewords.find((entry) => entry.key === key);
+      if (base === undefined || runeword === undefined) {
+        mismatches.push(`${file} ${item.code}: runeword ${String(item.runewordId)} (${String(key)}) or its base not in the data`);
+        continue;
+      }
+      const runes = item.socketed.map((child) => child.code);
+      const row = runewordRowFor(runeword, base, item.sockets ?? 0, runes);
+      if (row === undefined) {
+        mismatches.push(`${file} ${item.code} ${runeword.name}: no row for ${runes.join(',')} in ${String(item.sockets)} sockets`);
+        continue;
+      }
+      // a rollable mod's roll: the saved value of its first ranged stat
+      const rwRolls = (row.mods ?? []).map((mod) => {
+        const ranged = (mod.stats ?? []).find(([, , min, max]) => min !== max);
+        if (ranged === undefined) return mod.max;
+        return item.runewordStats.find((stat) => stat.id === ranged[0] && stat.param === ranged[1])?.value ?? mod.max;
+      });
+      const own = toPlanned(item, base).item;
+      const planned: PlannedItem = { ...own, rw: { key: runeword.key, name: runeword.name, rolls: rwRolls } };
+      const view = renderPlannedItem(planned, { ...data, runewords });
+      const text = renderItemText(item, ctx);
+      const label = `${file} ${item.code} magic runeword ${runeword.name}`;
+      rebuilt.push(label);
+      const realBase = text.base.filter((line) => !line.startsWith('Durability:') && line !== 'Indestructible');
+      const compare = (what: string, planned: readonly string[], actual: readonly string[]) => {
+        if (JSON.stringify(planned) !== JSON.stringify(actual))
+          mismatches.push(`${label} ${what}:\n      planned ${JSON.stringify(planned)}\n      real    ${JSON.stringify(actual)}`);
+      };
+      compare('runeword lines', view.runeword?.lines ?? [], text.runeword);
+      compare('problems', itemProblems(planned, base, data.affixes, types, runewords), []);
+      const extra = [...real.keys()].filter((statKey) => !predicted.has(statKey));
+      const enhanced = ENHANCED[`${item.code} ${runeword.name}`];
+      if (enhanced !== undefined) {
+        // rebuilt with its enhancements; the stats no known enhancement gives are left out of the real item's lines
+        const withCrafts: PlannedItem = { ...planned, crafts: enhanced.crafts };
+        const enhancedView = renderPlannedItem(withCrafts, fullData);
+        const unexplained = new Set(
+          statLines(
+            item.stats.filter((stat) => enhanced.unexplained.includes(stat.id)),
+            textData
+          )
+        );
+        const explainedOnly = (lines: readonly string[]) => lines.filter((line) => !unexplained.has(line));
+        compare(
+          'stat lines with its enhancements',
+          renderItemText(plannedToStashItem(withCrafts, fullData), ctx).stats,
+          explainedOnly(text.stats)
+        );
+        compare('added-up lines', enhancedView.addedUp.lines, explainedOnly(statLines(totalStats(item, textData), textData)));
+        compare('base lines with its enhancements', enhancedView.base, realBase);
+        compare('enhancement notes', [...enhancedView.addedUp.notAdded, ...enhancedView.storage, ...enhancedView.notes], []);
+        known.push(
+          `${label}: rebuilt with ${enhancedView.addedUp.sources.join(' · ')}; ${String(unexplained.size)} line(s) of unexplained stats ` +
+            `(${enhanced.unexplained.join(' ')}) not compared: ${[...unexplained].join(' / ')}`
+        );
+        continue;
+      }
+      // KNOWN: own stats no affix gives and no ENHANCED entry explains change the stat lines and the required level;
+      // such items are compared by their runeword lines only
+      if (extra.length > 0) {
+        known.push(`${label}: own stats beyond its affixes (${extra.join(' ')}), stat and base lines not compared`);
+        continue;
+      }
+      compare('stat lines', view.stats, text.stats);
+      compare('base lines', view.base, realBase);
     }
-    const writers = new Map<string, Writer[]>();
-    const rolls = new Map<string, number>();
-    const rollable: { at: string; keys: string[]; mod: Affix['mods'][number] }[] = [];
-    affixes.forEach((affix, a) =>
-      affix.mods.forEach((mod, m) => {
-        const at = `${String(a)}.${String(m)}`;
-        const keys: string[] = [];
-        for (const [id, param, min, max] of mod.stats ?? []) {
-          const key = statKey(id, param);
-          writers.set(key, [...(writers.get(key) ?? []), { at, lo: Math.min(min, max), hi: Math.max(min, max) }]);
-          if (min !== max) keys.push(key);
-        }
-        if (isRollableMod(mod)) rollable.push({ at, keys, mod });
-      })
+    console.log(
+      `Planner ground truth (magic runewords): ${String(rebuilt.length)} rebuilt\n  ${[...rebuilt, ...known, ...mismatches].join('\n  ')}`
     );
-    // the value of a writer when known: a fixed entry, or a solved roll
-    const known = (writer: Writer) => (writer.lo === writer.hi ? writer.lo : rolls.get(writer.at));
-    for (let progress = true; progress;) {
-      progress = false;
-      for (const { at, keys } of rollable) {
-        if (rolls.has(at)) continue;
-        for (const key of keys) {
-          const others = (writers.get(key) ?? []).filter((writer) => writer.at !== at).map(known);
-          const value = real.get(key);
-          if (value === undefined || others.some((other) => other === undefined)) continue;
-          rolls.set(at, value - others.reduce<number>((sum, other) => sum + (other ?? 0), 0));
-          progress = true;
-          break;
-        }
+    expect(rebuilt.length).toBeGreaterThan(0);
+    expect(mismatches).toEqual([]);
+    // the enhanced item was found and compared (not silently skipped)
+    expect(known.filter((line) => line.includes('rebuilt with')).length).toBe(Object.keys(ENHANCED).length);
+  });
+
+  /**
+   * The save import over every real magic / rare item: what converts, why the rest does not, and the notes. Known
+   * note kinds: `other-bonuses` (a class base's random skills, corruption, forging … stay out of the planned item) and
+   * `enhanced-rolls` (an enhancement's marker stat on an item with rolled stats: the rolls are estimates).
+   * Any other note (a value the affixes cannot roll, a planner rule a real item breaks) fails the test.
+   */
+  it('turns the real magic and rare items on planner bases into planned items without breaking a planner rule', () => {
+    const outcome = { converted: 0, estimated: 0, withNotes: 0 };
+    const skipped = new Map<string, number>();
+    const unknownNotes: string[] = [];
+    for (const { file, item } of items) {
+      if (item.quality !== 'magic' && item.quality !== 'rare') continue;
+      const result = plannedFromSave(item, data);
+      if (result === null) {
+        const base = baseByCode.get(item.code);
+        const why =
+          base === undefined ? 'no base' : isPlannerBase(base, types) ? 'affix not in affixes.json' : `not a planner base (${base.type})`;
+        skipped.set(why, (skipped.get(why) ?? 0) + 1);
+        continue;
+      }
+      outcome.converted++;
+      if (result.estimated) outcome.estimated++;
+      if (result.notes.length > 0) outcome.withNotes++;
+      for (const note of result.notes) {
+        if (!note.startsWith('This item has other bonuses that were not imported') && !/^This item is [^:]+: a rolled value may/.test(note))
+          unknownNotes.push(`${file} ${item.code} ${item.quality}: ${note}`);
       }
     }
-    for (const { at, keys, mod } of rollable) {
-      if (rolls.has(at)) continue;
-      const key = keys[0] ?? '';
-      const list = writers.get(key) ?? [];
-      let left = real.get(key) ?? mod.max;
-      for (const [i, writer] of list.entries()) {
-        const later = list.slice(i + 1).reduce((sum, next) => sum + (known(next) ?? next.lo), 0);
-        const value = known(writer) ?? Math.min(writer.hi, Math.max(writer.lo, left - later));
-        if (writer.at === at) rolls.set(at, value);
-        left -= value;
-      }
-    }
-    const planned: PlannedAffix[] = affixes.map((affix, a) => ({
-      k: affix.kind,
-      id: affix.id,
-      name: affix.name,
-      sig: affixSignature(affix),
-      rolls: affix.mods.map((mod, m) => rolls.get(`${String(a)}.${String(m)}`) ?? mod.max),
-    }));
-    // The saved defense is the base defence, × 1.5 when ethereal: find the base defence that gives it (with Enhanced
-    // Defense the planner uses max + 1 itself)
-    let def: number | undefined;
-    let defenseClass: string | null = null;
-    if (base.def !== null && item.defense !== null && !hasEnhancedDefense(item)) {
-      const [low, high] = base.def;
-      for (let value = low; value <= high && def === undefined; value++) {
-        if (Math.floor(item.ethereal ? value * 1.5 : value) === item.defense) def = value;
-      }
-      if (def === undefined) defenseClass = 'defense-not-in-base-range';
-    }
-    const result: PlannedItem = {
-      v: 1,
-      base: item.code,
-      q: item.quality === 'magic' ? 'magic' : 'rare',
-      ilvl: item.level ?? 99,
-      ...(item.ethereal ? { eth: true as const } : {}),
-      ...(def !== undefined ? { def } : {}),
-      affixes: planned,
-      ...((item.sockets ?? 0) > 0 ? { sockets: item.sockets ?? 0 } : {}),
-      ...(item.socketed.length > 0 ? { socketed: item.socketed.map((child) => child.code) } : {}),
-    };
-    return { item: result, defenseClass };
+    console.log(
+      `Save import: ${String(outcome.converted)} planned items (${String(outcome.estimated)} with estimated rolls, ` +
+        `${String(outcome.withNotes)} with other bonuses left out); not converted: ` +
+        [...skipped].map(([why, count]) => `${why} ${String(count)}`).join(', ')
+    );
+    // A floor, not a pin (the fixture saves are fixed; ESR 3.3.04 converts about 450): far fewer means affixes.json lost
+    // rows the saves use (an ESR update renumbered or removed affixes: the 'affix not in affixes.json' count grows)
+    expect(outcome.converted, 'far fewer real items convert: see the skipped reasons in the log').toBeGreaterThan(400);
+    expect(unknownNotes, 'a note kind the import should not give a real item (a range or a planner rule the data broke)').toEqual([]);
+  });
+
+  /**
+   * The planned item of a real one, through the save import's `plannedFromSave` (rolls read off the real values; any
+   * base, so jewels and charms too). `defenseClass`: the saved defence is not one the planner can reproduce.
+   */
+  function toPlanned(item: StashItem, base: BaseItem) {
+    const converted = plannedFromSave(item, data, { anyBase: true });
+    if (converted === null) throw new Error(`${item.code}: not converted`);
+    const missingDef = base.def !== null && item.defense !== null && !hasEnhancedDefense(item) && converted.item.def === undefined;
+    return { item: converted.item, defenseClass: missingDef ? 'defense-not-in-base-range' : null };
   }
 });

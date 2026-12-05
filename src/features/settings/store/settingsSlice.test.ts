@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_WIDTH_STORAGE_KEY, isPageWidthMode } from '../constants/pageWidth';
 import { RULE_VIEW_STORAGE_KEY, isRuleViewMode } from '../constants/ruleView';
 import { GEAR_VIEW_STORAGE_KEY, isGearViewMode } from '../constants/gearView';
+import { ITEM_STATS_VIEW_STORAGE_KEY, isItemStatsViewMode } from '../constants/itemStatsView';
 
 afterEach(() => {
   localStorage.clear();
@@ -184,5 +185,48 @@ describe('isGearViewMode', () => {
     expect(isGearViewMode('full')).toBe(true);
     expect(isGearViewMode('grid')).toBe(false);
     expect(isGearViewMode(undefined)).toBe(false);
+  });
+});
+
+describe('settingsSlice item stats view', () => {
+  it('defaults to By source when nothing (or an unknown value) is stored, and restores a stored view', async () => {
+    const empty = await loadSlice();
+    expect(empty.default(undefined, { type: '@@INIT' }).itemStatsView).toBe('source');
+    localStorage.setItem(ITEM_STATS_VIEW_STORAGE_KEY, 'sum');
+    expect((await loadSlice()).default(undefined, { type: '@@INIT' }).itemStatsView).toBe('source');
+    localStorage.setItem(ITEM_STATS_VIEW_STORAGE_KEY, 'total');
+    expect((await loadSlice()).default(undefined, { type: '@@INIT' }).itemStatsView).toBe('total');
+  });
+
+  it('sets and persists the view, and the selector reads it', async () => {
+    const slice = await loadSlice();
+    const state = slice.default(slice.default(undefined, { type: '@@INIT' }), slice.setItemStatsView('total'));
+    expect(state.itemStatsView).toBe('total');
+    expect(localStorage.getItem(ITEM_STATS_VIEW_STORAGE_KEY)).toBe('total');
+    expect(slice.selectItemStatsView({ settings: state } as Parameters<typeof slice.selectItemStatsView>[0])).toBe('total');
+  });
+
+  it('falls back to By source and still switches when its storage throws', async () => {
+    const realGetItem = Storage.prototype.getItem;
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key: string) {
+      if (key === ITEM_STATS_VIEW_STORAGE_KEY) throw new Error('blocked');
+      return realGetItem.call(this, key);
+    });
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      const slice = await loadSlice();
+      const state = slice.default(undefined, { type: '@@INIT' });
+      expect(state.itemStatsView).toBe('source');
+      expect(slice.default(state, slice.setItemStatsView('total')).itemStatsView).toBe('total');
+    } finally {
+      getItem.mockRestore();
+      setItem.mockRestore();
+    }
+  });
+
+  it('accepts the two views only', () => {
+    expect([isItemStatsViewMode('source'), isItemStatsViewMode('total'), isItemStatsViewMode('all')]).toEqual([true, true, false]);
   });
 });

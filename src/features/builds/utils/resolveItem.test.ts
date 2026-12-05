@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { db } from '@/core/db';
 import type { Affix, Runeword, SocketableBonuses } from '@/core/db';
 import type { ItemRef } from '../buildData';
+import { magicRef, rareRef } from './plannedItems.mock';
 import { itemRefKey, resolveFullItem } from './resolveItem';
 
 afterEach(async () => {
@@ -135,5 +136,14 @@ describe('resolveFullItem', () => {
 
   it('returns null for freetext refs', async () => {
     expect(await resolveFullItem({ type: 'freetext', name: 'GG rare gloves' })).toBeNull();
+  });
+});
+
+describe('planned refs', () => {
+  it('key by the planned item (not the display name) and have no local record', async () => {
+    expect(itemRefKey(magicRef)).toBe(`planned:${JSON.stringify(magicRef.item)}`);
+    expect(itemRefKey({ ...magicRef, name: 'Renamed' })).toBe(itemRefKey(magicRef));
+    expect(itemRefKey(rareRef)).not.toBe(itemRefKey(magicRef));
+    expect(await resolveFullItem(magicRef)).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ const FULL: PlannedItem = {
   sockets: 3,
   socketed: ['r01', 'gpw'],
   crafts: [
-    { kind: 'corruption', slot: 'body', roll: 2 },
+    { kind: 'corruption', slot: 'body', roll: 2, rolls: [18] },
     { kind: 'dstone', material: 'x', uses: 3 },
   ],
   name: 'Grim Shell',
@@ -123,5 +123,40 @@ describe('asPlannedItem', () => {
   it('keeps a 60-character name and non-ASCII text', () => {
     const name = 'Ünïcødé ✦ '.padEnd(60, 'x');
     expect(asPlannedItem({ ...FULL, name })?.name).toBe(name);
+  });
+});
+
+describe('asPlannedItem: a runeword in a magic item (rw)', () => {
+  const magic: PlannedItem = {
+    v: 1,
+    base: 'swd',
+    q: 'magic',
+    ilvl: 99,
+    affixes: [],
+    sockets: 2,
+    socketed: ['r01', 'r02'],
+    rw: { key: 'Runeword1', name: 'Steel', rolls: [25, 25] },
+  };
+
+  it('accepts it as the last key and round-trips the JSON', () => {
+    const result = asPlannedItem(Object.fromEntries(Object.entries(magic).reverse()));
+    expect(Object.keys(result ?? {}).at(-1)).toBe('rw');
+    expect(JSON.stringify(result)).toBe(JSON.stringify(magic));
+  });
+
+  it('drops unknown keys inside it', () => {
+    expect(asPlannedItem({ ...magic, rw: { ...magic.rw, junk: 1 } })?.rw).toEqual(magic.rw);
+  });
+
+  it.each([
+    ['on a rare item', { ...magic, q: 'rare' }],
+    ['without a key', { ...magic, rw: { name: 'Steel', rolls: [] } }],
+    ['with an empty key', { ...magic, rw: { key: '', name: 'Steel', rolls: [] } }],
+    ['with a numeric name', { ...magic, rw: { key: 'Runeword1', name: 1, rolls: [] } }],
+    ['with fractional rolls', { ...magic, rw: { key: 'Runeword1', name: 'Steel', rolls: [1.5] } }],
+    ['with too many rolls', { ...magic, rw: { key: 'Runeword1', name: 'Steel', rolls: Array<number>(9).fill(1) } }],
+    ['as a string', { ...magic, rw: 'Steel' }],
+  ])('rejects it %s', (_, value) => {
+    expect(asPlannedItem(value)).toBeUndefined();
   });
 });

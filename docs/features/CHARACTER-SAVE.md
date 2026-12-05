@@ -427,6 +427,7 @@ monster type. Checked in headless Chrome (light, dark, 375 px and 1400 px) on a 
 or database change. A parse failure shows the failure point (no item data) and leaves the form usable.
 
 Code: `src/features/character/engine/buildDraft.ts` (`createBuildDraft`, pure), `buildDraftItems.ts` (the item bridge),
+`plannedFromSave.ts` (magic / rare items as planned items),
 `buildDraftRead.ts` (upload check, never throws); `src/features/builds/hooks/useSaveDraftData.ts`,
 `components/SaveFileCard.tsx`, `components/SaveImportPanel.tsx`, `utils/saveImportReview.ts`. The game data is fetched only once
 a file is picked (`lootfilter.json` `skillNames` maps a saved skill row to its `skills.json` id).
@@ -443,8 +444,37 @@ a file is picked (`lootfilter.json` `skillNames` maps a saved skill row to its `
 | Character stats                       | The [computed sheet](#computed-sheet) for the save's own difficulty, unbuffed, as the variant's `stats` block (`engine/buildDraftStats.ts`); see FEATURE-BUILD-SHARING.md "Character stats"                                   |
 
 **The bridge** branches on quality first, then matches name + the txt row's base code (never a save id across tables: all 270 set
-ids are also unique ids, and a ref's `id` is the local table's). Rares, crafted and tempered items become custom items labelled with
+ids are also unique ids, and a ref's `id` is the local table's). Crafted and tempered items become custom items labelled with
 their base ("Havoc Finger (Ring)"); magic names already hold it. An equipped quest item (unique id null) is a custom item.
+
+**Magic and rare items become planned items** (Item Planner, `engine/plannedFromSave.ts` `plannedFromSave(item, data)`):
+base, quality, item level, ethereal, sockets, the rare's in-game name, and the prefixes / suffixes / automod (save id − 1 in
+`affixes.json`) with the rolls read back from the item's real stat values. A stat one mod rolls gives its roll directly
+(fixed entries of other mods subtracted first); a stat several mods roll into is split in affix order, each up to its range,
+and marked **estimated** (the summed lines are right, the single rolls may not be). A value outside what the affixes can
+roll is clamped, with a note. An item that carries an enhancement's marker stat (`item_corrupted`, `item_anointed`, the
+forgings' `item_craftflag` / `item_craftflag2`, `item_meldflag` or a D-stoning / meld `*_cap` stat) and a rolled stat has
+its rolls marked **estimated** too, with a note: an enhancement's bonus inside an affix's range cannot be told apart from
+the roll. The base defence is the one that gives the saved defence (÷ 1.5 for ethereal); with Enhanced Defense from an
+affix none is stored (the planner uses the base maximum + 1, as the game does); Enhanced Defense from an enhancement
+keeps the saved base defence. Four prefixes or suffixes on a rare (two on a
+magic item) set the extra-affix flag. Socket fillers come over when they are gems, runes or other socket fillers
+(`itemtext.socketables`), in socket order without gaps: a jewel (or another non-filler) is not imported and the fillers
+after it move up a socket, as its note says ("Socket 1: … so the jewel is not imported; the other fillers follow in
+order"). Stats the affixes do not write (corruption, anointment,
+forging, Dragon Stones, melds, a class base's random skills) are left out, never guessed as enhancements: one note lists
+them so the user can add them as enhancements on the slot. `itemProblems` runs on the result and its sentences join the notes
+(the real items break none so far). A planned item with notes or estimated rolls gets an amber review row with them.
+
+What stays a custom item: crafted / tempered items, items on bases the planner does not cover (jewels, charms), and items
+with an affix `affixes.json` does not have (an old, no-longer-spawnable row: a planned item silently missing an affix would
+be wrong). A **magic runeword** (the Archaeologist perk) stays a runeword ref and gets `magicBase`, the planned magic item
+with its sockets but no fillers (the runes are the runeword's; a magic base made in the editor is stored the same way).
+The planner bundles (`affixes`, `bases`, `materials`, with `types`, `itemtext`, `runewords` and `stash`) load with the rest of the import's data; if they fail, magic and rare items stay custom items as
+before. The ground truth is `src/features/item-planner/engine/plannerItemText.fixture.integration.test.ts`: the simple real
+items rebuilt by `plannedFromSave` render exactly like the stash text of the real item, and the 423 real magic / rare items
+on planner bases convert with no note but "other bonuses" (46, mostly class bases' random skills) and the enhanced-rolls
+note (Hand of Justice, D-stoned), 14 estimated.
 
 **A unique row and its base can disagree** (SpinToWin's belt is `bmb` on row 554, Death's Grip, `ymg`): the row is identity only. The
 item stays in the slot it is in, gets the note "On Merchant Belt" and an amber review row, because unique refs have no base field.
@@ -468,9 +498,12 @@ without stats: the import goes on and the panel says the stats could not be comp
 (`statsFromSaveBytes`, on every variant without stats) uses the same path for the stats alone. The ground-truth SpinToWin save pre-fills every number of its
 in-game screen (`buildDraft.fixture.integration.test.ts`).
 
-Measured over the 11 real saves (`buildDraft.fixture.integration.test.ts`): 79 of 99 equipped items match a named item; every unique,
-set, runeword and gemword matched, and the 20 others are rares and magics. Not imported: exact rolls, mercenary type and inventory;
-there is no field for them.
+Measured over the 11 real saves (`buildDraft.fixture.integration.test.ts`): without the planner bundles 79 of 99 equipped items
+match a named item (every unique, set, runeword and gemword), and the 20 others are rares and magics; with them all 20 become
+planned items (none with an estimated roll or a note) and SpinToWin's two magic runewords (Grand Leon, Hand of Justice) get a
+`magicBase`. Not imported: the exact rolls of uniques, sets and runewords, mercenary type and inventory; there is no field for
+them. The panel's headline counts the planned items ("Imported from Name.d2s: N matched (M of them magic or rare items with their
+affixes), K to review."; the footer says only planned items keep their exact rolls).
 
 ## Computed sheet
 

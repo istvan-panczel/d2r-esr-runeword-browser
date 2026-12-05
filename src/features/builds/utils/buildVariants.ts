@@ -1,7 +1,15 @@
 // Pure helpers for build variants: the top level of build_data is the first variant and `variants`
 // holds the rest (see BuildData). The editor and detail page work on a flat list of VariantData.
 
-import type { AlternativesMap, BuildData, CraftAnnotation, ItemAlternative, ItemRef, VariantData } from '../buildData';
+import {
+  refHasPlannedItem,
+  type AlternativesMap,
+  type BuildData,
+  type CraftAnnotation,
+  type ItemAlternative,
+  type ItemRef,
+  type VariantData,
+} from '../buildData';
 import { DEFAULT_VARIANT_NAME, VARIANTS_MAX } from '../constants';
 import { compactItems } from './buildSnapshot';
 import { hasCrafts } from './crafts';
@@ -168,6 +176,29 @@ export function variantHasCrafts(variant: VariantData): boolean {
     hasAlternativeCrafts(variant.itemAlternatives) ||
     hasAlternativeCrafts(variant.weaponSwapAlternatives) ||
     hasAlternativeCrafts(variant.mercenaryAlternatives)
+  );
+}
+
+function sectionHasPlanned(section: Partial<Record<string, ItemRef | null>> | undefined): boolean {
+  return section !== undefined && Object.values(section).some(refHasPlannedItem);
+}
+
+function alternativesHavePlanned(map: AlternativesMap<string> | undefined): boolean {
+  return map !== undefined && Object.values(map).some((list) => list?.some((alternative) => refHasPlannedItem(alternative.ref)));
+}
+
+/**
+ * Whether any slot of the variant (main item or alternative) holds a planned item: a `planned` ref or a runeword with a
+ * `magicBase` (gates the planner bundles, usePlannedItemData).
+ */
+export function variantHasPlannedItems(variant: VariantData): boolean {
+  return (
+    sectionHasPlanned(variant.items) ||
+    sectionHasPlanned(variant.weaponSwap) ||
+    sectionHasPlanned(variant.mercenary) ||
+    alternativesHavePlanned(variant.itemAlternatives) ||
+    alternativesHavePlanned(variant.weaponSwapAlternatives) ||
+    alternativesHavePlanned(variant.mercenaryAlternatives)
   );
 }
 

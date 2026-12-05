@@ -1,6 +1,7 @@
 import type { TxtRuneword, TxtRunewordRow, TxtRunewordsBundle, TypesBundle } from '../engine/schema.ts';
 import type { BuildResult } from './bundleTypes.ts';
 import type { ItemRow, PropertyMod, RuneRecipeRow } from './model.ts';
+import type { SavedModReader } from './savedStatMods.ts';
 
 /** Renders a row's properties to display lines (the stat renderer); rows get `text: []` without one. */
 export type ModsRenderer = (mods: readonly PropertyMod[]) => { lines: string[]; warnings: string[] };
@@ -51,7 +52,9 @@ export function buildRunewordsBundle(
   misc: readonly ItemRow[],
   typesBundle: TypesBundle,
   strings: ReadonlyMap<string, string>,
-  renderMods?: ModsRenderer
+  renderMods?: ModsRenderer,
+  /** Fills each mod's saved stats (`stats` / `text`); without it the mods carry only their property */
+  savedMods?: SavedModReader
 ): BuildResult<TxtRunewordsBundle> {
   const warnings: string[] = [];
   const resolveIngredient = ingredientResolver(misc, strings, warnings);
@@ -84,6 +87,13 @@ export function buildRunewordsBundle(
       itypes: recipe.itypes,
       etypes: recipe.etypes,
       reqLvl,
+      mods: recipe.mods.map((mod) => ({
+        prop: mod.code,
+        param: mod.param,
+        min: mod.min,
+        max: mod.max,
+        ...savedMods?.(mod, recipe.key),
+      })),
       text: [],
     };
     if (renderMods !== undefined) {

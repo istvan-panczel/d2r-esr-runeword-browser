@@ -1,5 +1,7 @@
 import type { Gemword, HtmUniqueItem, MythicalUnique, Runeword, SocketableBonuses } from '@/core/db';
 import type { SetInfo, SetItemInfo } from '@/features/game-data/engine/schema';
+import type { PlannedItem } from '@/features/item-planner/model/plannedItem';
+import { plannedItemForBuild } from '../buildData';
 import type {
   ColumnAffixesSnapshot,
   EquipmentSlot,
@@ -7,6 +9,7 @@ import type {
   GemwordItemRef,
   ItemRef,
   MythicalItemRef,
+  PlannedItemRef,
   RunewordItemRef,
   SetItemRef,
   UniqueItemRef,
@@ -121,6 +124,14 @@ export function freetextRef(name: string): FreetextItemRef {
   return { type: 'freetext', name: name.trim() };
 }
 
+/**
+ * A planned item as a build ref. `name` is its display name (`renderPlannedItem(item, data).name`, or
+ * `plannedItemName`); the item's own `crafts` are dropped (in a build the slot's crafts are the enhancements).
+ */
+export function plannedRef(item: PlannedItem, name: string): PlannedItemRef {
+  return { type: 'planned', name: name.trim(), item: plannedItemForBuild(item) };
+}
+
 /** Display name for any item reference. */
 export function itemRefName(ref: ItemRef): string {
   switch (ref.type) {
@@ -131,6 +142,7 @@ export function itemRefName(ref: ItemRef): string {
     case 'gemword':
     case 'set':
     case 'freetext':
+    case 'planned':
       return ref.name;
   }
 }

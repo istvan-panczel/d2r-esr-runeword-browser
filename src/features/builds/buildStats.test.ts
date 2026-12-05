@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAGIC_BLADE, rareRef, SPIRIT_IN_BLADE } from './utils/plannedItems.mock';
 import { asBuildData, asVariantData, type BuildData } from './buildData';
 import { asBuildStats, asStatValues, isStatValue, STAT_KEYS, STAT_RANGES, type BuildStats } from './buildStats';
 
@@ -134,6 +135,15 @@ describe('stats in build_data', () => {
       variants: [{ skills: 'y' }],
     };
     expect(JSON.stringify(asBuildData(structuredClone(old)))).toBe(JSON.stringify(old));
+  });
+
+  it('keeps the key order of a build with stats and a magic runeword base (magicBase last in its ref)', () => {
+    const build = {
+      items: { weapon: { ...SPIRIT_IN_BLADE, socketed: ['r01'], magicBase: MAGIC_BLADE }, ring1: rareRef },
+      skills: 'x',
+      stats: SAVE_STATS,
+    };
+    expect(JSON.stringify(asBuildData(structuredClone(build)))).toBe(JSON.stringify(build));
   });
 
   it('puts stats after every older key, so it never reorders an existing build', () => {

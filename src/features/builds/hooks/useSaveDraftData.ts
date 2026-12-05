@@ -8,6 +8,7 @@ import { useGameData } from '@/features/game-data/hooks/useGameData';
 import { stashCatalog, withNames } from '@/features/stash/engine/catalog';
 import { buildItemTypeIndex } from '@/features/stash/engine/itemTypes';
 import { createItemTextContext } from '@/features/stash/engine/items/itemText';
+import { plannerTextDataOf } from '../utils/plannedItems';
 import { useEquipmentItems } from './useEquipmentItems';
 
 export type SaveDraftDataState =
@@ -27,6 +28,8 @@ const FILES = ['stash', 'stashnames', 'types', 'itemtext', 'sets', 'runewords', 
 const SHEET_FILES = ['charsheet'] as const;
 /** Optional as well: without it the draft comes without the specialization */
 const SPECIALIZATION_FILES = ['specializations'] as const;
+/** Optional as well (with types and itemtext from FILES): without them magic and rare items stay custom items */
+const PLANNER_FILES = ['affixes', 'bases', 'materials'] as const;
 
 const NOT_AVAILABLE = 'The item data is not available yet. Reload the page and try again, or start a build by hand.';
 
@@ -35,6 +38,7 @@ export function useSaveDraftData(): SaveDraftDataState {
   const gameData = useGameData(FILES);
   const sheetData = useGameData(SHEET_FILES);
   const specializationData = useGameData(SPECIALIZATION_FILES);
+  const plannerData = useGameData(PLANNER_FILES);
   const items = useEquipmentItems();
   const ascendancies = useLiveQuery(async () => (await db.ascendancies.toArray()).map((ascendancy) => ascendancy.name));
   const isInitialized = useSelector(selectIsInitialized);
@@ -45,6 +49,7 @@ export function useSaveDraftData(): SaveDraftDataState {
     gameData.status === 'loading' ||
     sheetData.status === 'loading' ||
     specializationData.status === 'loading' ||
+    plannerData.status === 'loading' ||
     items === undefined ||
     ascendancies === undefined
   ) {
@@ -73,6 +78,7 @@ export function useSaveDraftData(): SaveDraftDataState {
       skillIds: lootfilter.skillNames ?? [],
       skillNames: new Map(itemtext.skills.map((skill) => [skill.id, skill.name])),
       ...(specializationData.status === 'ready' ? { specializationTrees: specializationData.data.specializations.trees } : {}),
+      ...(plannerData.status === 'ready' ? { planner: plannerTextDataOf({ ...plannerData.data, types, itemtext, runewords, stash }) } : {}),
     },
   };
 }

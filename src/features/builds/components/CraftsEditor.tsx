@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import type { BaseItem } from '@/features/game-data/engine/schema';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type EquipmentSlot, type WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
-import { addCraft, craftIdentity, craftPickerGroups, removeCraft, renderCraft, setCraftUses, type CraftLookups } from '../utils/crafts';
+import { addCraft, craftIdentity, craftPickerGroups, removeCraft, renderCrafts, setCraftUses, type CraftLookups } from '../utils/crafts';
 import { slotGroup } from '../utils/slotFit';
 
 const MAX_OPTIONS_PER_GROUP = 40;
@@ -29,18 +29,20 @@ interface CraftsEditorProps {
 /** "Crafting": a chip per annotation (− / + uses on D-stoning and melds) and an "Add…" picker. */
 export function CraftsEditor({ slot, base, crafts, craftData, onChange, disabled }: CraftsEditorProps) {
   const family = slotGroup(slot);
+  // In the slot's order: a D-stoning or meld starts from the caps / meld count the earlier ones left
+  const renderedList = renderCrafts(crafts, family, craftData.lookups, { base });
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-xs font-medium text-muted-foreground">Crafting</span>
       {crafts.map((craft, index) => {
-        const rendered = renderCraft(craft, family, craftData.lookups, { base });
+        const rendered = renderedList[index];
         const stacking = craft.kind === 'dstone' || craft.kind === 'meld';
         return (
           <Badge
             key={`${String(index)}:${craftIdentity(craft)}`}
             variant="secondary"
             className={cn('max-w-full gap-1 pr-1', rendered.stale && craftData.status === 'ready' && 'text-muted-foreground')}
-            title={[...rendered.lines, ...(rendered.note !== undefined ? [rendered.note] : [])].join('\n') || undefined}
+            title={[...rendered.lines, ...[rendered.note, rendered.unused].filter((text) => text !== undefined)].join('\n') || undefined}
           >
             <span className="truncate">{rendered.title}</span>
             {stacking && (

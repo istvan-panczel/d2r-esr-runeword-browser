@@ -7,12 +7,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { BUILD_DESCRIPTION_MAX_LENGTH, BUILD_NAME_MAX_LENGTH, CHARACTER_CLASSES, type CharacterClass } from '../constants';
 import { useCraftData } from '../hooks/useCraftData';
+import { usePlannedItemData } from '../hooks/usePlannedItemData';
 import { EquipmentPickerDataContext, useEquipmentPickerDataQuery } from '../hooks/useEquipmentPickerData';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
 import { DEFAULT_GEAR_SELECTION, selectGearSlot } from '../utils/gearEditorSelection';
 import { gearSlotKey } from '../utils/gearTiles';
 import type { DraftReviewRow, SaveImportReport } from '@/features/character/engine/buildDraft';
 import {
+  draftHasPlannedItems,
   draftLabel,
   draftLevelValid,
   draftStatsValid,
@@ -62,6 +64,8 @@ export function BuildForm({
   const [activeIndex, setActiveIndex] = useState(() => Math.min(Math.max(initialVariant, 0), drafts.length - 1));
   // The crafting picker needs the bundles in every slot, so they load once here for the whole form.
   const craftData = useCraftData(true);
+  // The planner bundles only when a variant holds a planned item (a planned ref or a runeword's magic base).
+  const plannedData = usePlannedItemData(drafts.some(draftHasPlannedItems));
   // One item scan for every slot picker of the form (main items and alternatives).
   const pickerData = useEquipmentPickerDataQuery();
   // An imported draft is unsaved work from the start: leaving must warn even before the first edit.
@@ -221,6 +225,7 @@ export function BuildForm({
               index={active}
               characterClass={characterClass}
               craftData={craftData}
+              plannedData={plannedData}
               disabled={saving}
               dispatch={update}
               gearSelection={gearSelection}

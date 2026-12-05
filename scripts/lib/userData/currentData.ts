@@ -4,6 +4,9 @@
  * reads the files and parses the pages.
  */
 import type {
+  Affix,
+  AffixesBundle,
+  BaseItem,
   BasesBundle,
   CraftingBundle,
   EnhanceBundle,
@@ -11,6 +14,8 @@ import type {
   SetsBundle,
   SkillsBundle,
   SpecializationsBundle,
+  TxtRuneword,
+  TxtRunewordsBundle,
   TypesBundle,
 } from '../../../src/features/game-data/engine/schema.ts';
 import { buildLootFilterReference } from '../../../src/features/loot-filter/engine/reference.ts';
@@ -39,12 +44,19 @@ export interface GameDataBundles {
   readonly sets: SetsBundle;
   readonly skills: Pick<SkillsBundle, 'classes'>;
   readonly crafting: Pick<CraftingBundle, 'forgings' | 'stacking'>;
+  /** The outcomes' `mods` (and a corruption's quality `variants`) give the roll counts a craft's `rolls` may have */
   readonly enhance: Pick<EnhanceBundle, 'corruptionOutcomes' | 'anointmentOutcomes'>;
   readonly lootfilter: LootFilterDataBundle;
   readonly types: TypesBundle;
   readonly specializations: { readonly trees: readonly Pick<SpecializationsBundle['trees'][number], 'slug' | 'perks'>[] };
   /** itemtext.json `skills`: the skills items carry (lootfilter.json lists the class trees and the skill pickers' ids) */
   readonly itemTextSkills: readonly { readonly id: number }[];
+  /** affixes.json: the planned items' affixes (absent: they are counted as unchecked) */
+  readonly affixes?: Pick<AffixesBundle, 'affixes'>;
+  /** runewords.json: the runewords of planned magic items (`item.rw`; absent: they are counted as unchecked) */
+  readonly runewords?: Pick<TxtRunewordsBundle, 'runewords'>;
+  /** itemtext.json `socketables` codes: a planned item's socket fillers (absent: they are counted as unchecked) */
+  readonly socketables?: readonly string[];
 }
 
 export interface HtmLookups {
@@ -69,11 +81,29 @@ export interface CurrentData {
   /** skills.json class names (builds `class`) */
   readonly classes: ReadonlySet<string>;
   readonly baseCodes: ReadonlySet<string>;
+  /**
+   * bases.json bases by code, for a planned item's quality and socket checks (bases without `type` / `socketCaps`,
+   * as in hand-written test bundles, skip those checks)
+   */
+  readonly baseByCode: ReadonlyMap<string, Partial<Pick<BaseItem, 'type' | 'ancestors' | 'socketCaps'>>>;
+  /** types.json types by code: a base's quality flags and socket thresholds */
+  readonly typeByCode: ReadonlyMap<string, Partial<Pick<TypesBundle['types'][number], 'thresholds' | 'rare' | 'normal'>>>;
+  /** itemtext.json socket filler codes, null when not read */
+  readonly socketables: ReadonlySet<string> | null;
+  /** affixes.json `affixes` (planned items' affixes), null when not read */
+  readonly affixes: readonly Affix[] | null;
+  /** runewords.json `runewords` (a planned item's runeword, `item.rw`), null when not read */
+  readonly runewords: readonly TxtRuneword[] | null;
   /** Craft annotation keys, built like the builds' craftLookups (src/features/builds/utils/crafts.ts) */
   readonly forgings: ReadonlySet<string>;
   readonly stacking: ReadonlySet<string>;
   readonly corruption: ReadonlySet<string>;
   readonly anointment: ReadonlySet<string>;
+  /**
+   * `corruption:slot:roll` / `anointment:pool:roll` → the mod counts a craft's optional `rolls` may have (the outcome's,
+   * a corruption variant's); absent when the bundle has no mods for it
+   */
+  readonly outcomeModCounts: ReadonlyMap<string, ReadonlySet<number>>;
   /** specializations.json tree slug → its perk stat names (builds `specialization`) */
   readonly specializationPerks: ReadonlyMap<string, ReadonlySet<string>>;
   /** skills.txt row ids the bundles know (lootfilter.json + itemtext.json skills): the skill layers of filter stat checks */
@@ -111,6 +141,15 @@ export function buildHtmLookups(names: HtmNames): HtmLookups {
   };
 }
 
+/** The roll counts an outcome's `rolls` may have: its mods' and its variants' (none when the bundle has no mods) */
+function modCounts(
+  key: string,
+  outcome: { readonly mods?: readonly unknown[]; readonly variants?: readonly { readonly mods: readonly unknown[] }[] }
+): [string, ReadonlySet<number>][] {
+  if (outcome.mods === undefined) return [];
+  return [[key, new Set([outcome.mods.length, ...(outcome.variants ?? []).map((variant) => variant.mods.length)])]];
+}
+
 export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null): CurrentData {
   return {
     htm: htm === null ? null : buildHtmLookups(htm),
@@ -118,10 +157,19 @@ export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null)
     skillIds: new Set(bundles.skills.classes.flatMap((cls) => cls.tabs.flatMap((tab) => tab.skills.map((skill) => skill.id)))),
     classes: new Set(bundles.skills.classes.map((cls) => cls.name)),
     baseCodes: new Set(bundles.bases.bases.map((base) => base.code)),
+    baseByCode: new Map(bundles.bases.bases.map((base) => [base.code, base])),
+    typeByCode: new Map(bundles.types.types.map((type) => [type.code, type])),
+    socketables: bundles.socketables === undefined ? null : new Set(bundles.socketables),
+    affixes: bundles.affixes?.affixes ?? null,
+    runewords: bundles.runewords?.runewords ?? null,
     forgings: new Set(bundles.crafting.forgings.map((option) => forgeKey(option.kind, option.key))),
     stacking: new Set(bundles.crafting.stacking.map((option) => stackingKey(option.kind, option.material.code, option.switchItem?.code))),
     corruption: new Set(bundles.enhance.corruptionOutcomes.map((outcome) => rollKey(outcome.slot, outcome.roll))),
     anointment: new Set(bundles.enhance.anointmentOutcomes.map((outcome) => rollKey(outcome.pool, outcome.roll))),
+    outcomeModCounts: new Map([
+      ...bundles.enhance.corruptionOutcomes.flatMap((outcome) => modCounts(`corruption:${rollKey(outcome.slot, outcome.roll)}`, outcome)),
+      ...bundles.enhance.anointmentOutcomes.flatMap((outcome) => modCounts(`anointment:${rollKey(outcome.pool, outcome.roll)}`, outcome)),
+    ]),
     specializationPerks: new Map(
       bundles.specializations.trees.map((tree) => [tree.slug, new Set(tree.perks.map((perk) => perk.statName))])
     ),

@@ -86,6 +86,7 @@ import { buildTypesBundle } from './bundleTypes.ts';
 import type { EsrSources } from './esrSources.ts';
 import { itemRowName, readUniqueOrSetRows, resolveName } from './itemNames.ts';
 import { savedStatsReader } from './itemTextBases.ts';
+import { createSavedModReader } from './savedStatMods.ts';
 import { readAffixes, readCharStats, readItems, readItemTypes, readRuneRecipes, type ItemRow } from './model.ts';
 import type { ModsRenderer } from './bundleRunewords.ts';
 import type { EnhanceContext } from './bundleEnhance.ts';
@@ -170,7 +171,6 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   const statTables = readStatTables(sources.tables);
   const renderer = createStatRenderer(statTables, strings);
   const renderMods = (mods: Parameters<typeof renderer.renderMods>[0]) => renderer.renderMods(mods);
-  const runewords = buildRunewordsBundle(readRuneRecipes(table('runes')), misc, types.bundle, strings, renderMods);
   // Row-numbered tables keep their Expansion marker rows so ids match the game's row numbers
   const rowTable = (name: keyof EsrSources['tables']) => parseTsv(sources.tables[name], `${name}.txt`, { keepExpansionRows: true });
   const affixRows = [
@@ -186,6 +186,26 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     return row === null ? null : (statTables.skills[row]?.name ?? null);
   };
   const statIndex = readStatIndex(rowTable('itemstatcost'));
+  // Saved-stat ranges per mod (the Item Planner): runewords.json, enhance.json and crafting.json, one shared reader each
+  // so every warning carries its bundle's prefix (affixes.json builds its own in bundleAffixes.ts)
+  const savedModReader = (bundle: string, sink: Set<string>) =>
+    createSavedModReader(
+      {
+        statIds: new Map([...statIndex].map(([name, stat]) => [name, stat.id])),
+        expand: { properties: statTables.properties, strings, skills: skillLookup },
+        groups: statTables.groups,
+      },
+      (warning) => sink.add(`${bundle}: ${warning}`)
+    );
+  const runewordSavedWarnings = new Set<string>();
+  const runewords = buildRunewordsBundle(
+    readRuneRecipes(table('runes')),
+    misc,
+    types.bundle,
+    strings,
+    renderMods,
+    savedModReader('runewords', runewordSavedWarnings)
+  );
   const layers = createPropertyLayerResolver(statTables.properties, statIndex, (param) => skillLookup.skillId(param));
   const affixes = buildAffixesBundle(affixRows, types.bundle, strings, renderMods, {
     properties: statTables.properties,
@@ -281,6 +301,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     stringColors
   );
 
+  const enhanceSavedWarnings = new Set<string>();
   const enhance = buildEnhanceBundle(
     {
       cubemain: table('cubemain'),
@@ -292,6 +313,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...enhanceContext(strings, items, types.bundle, statTables.properties, rowTable('itemstatcost'), renderMods),
       skillIdOf,
       propertyGroups: statTables.groups,
+      savedMods: savedModReader('enhance', enhanceSavedWarnings),
     }
   );
   const { corruptionSlots, corruptionOutcomes, anointmentOutcomes, vesselRecipes, vesselTransforms } = enhance.bundle;
@@ -578,6 +600,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   const skillDetailCount = (pick: (skill: SkillDetailsBundle['skills'][number]) => boolean) =>
     skillDetails.bundle.skills.filter(pick).length;
 
+  const craftingSavedWarnings = new Set<string>();
   const crafting = buildCraftingBundle({
     cube: cubeTables.cube,
     nameOf: cubeTables.nameOf,
@@ -585,6 +608,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     bases: basesBundle.bases,
     renderMods,
     statIdsOf: propertyStatIds(statTables.properties, rowTable('itemstatcost'), statTables.groups),
+    savedMods: savedModReader('crafting', craftingSavedWarnings),
   });
 
   const tiers = buildTiersBundle(items);
@@ -1054,11 +1078,13 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...bases.warnings,
       ...superior.warnings,
       ...runewords.warnings,
+      ...runewordSavedWarnings,
       ...affixes.warnings,
       ...sourceItems.warnings,
       ...lootfilter.warnings,
       ...lootFilterSkills.warnings,
       ...enhance.warnings,
+      ...enhanceSavedWarnings,
       ...cube.warnings,
       ...materials.warnings,
       ...sets.warnings,
@@ -1069,6 +1095,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...staticFacts.warnings,
       ...skillNotes.warnings,
       ...crafting.warnings,
+      ...craftingSavedWarnings,
       ...tiers.warnings,
       ...areas.warnings,
       ...stash.warnings,

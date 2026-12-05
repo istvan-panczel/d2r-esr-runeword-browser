@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAGIC_BLADE, OUTDATED_AFFIX, RARE_BLADE } from './utils/plannedItems.mock';
 import {
   alternativesSection,
   asBuildData,
@@ -10,6 +11,9 @@ import {
   asVariantData,
   asVariantList,
   isItemRef,
+  magicBaseForBuild,
+  refHasPlannedItem,
+  sanitizeItemRef,
   SPECIALIZATION_ID_MAX_LENGTH,
   SPECIALIZATION_PERKS_MAX,
 } from './buildData';
@@ -282,6 +286,44 @@ describe('asBuildData with crafting annotations', () => {
     });
   });
 
+  it('round-trips the optional corruption / anointment rolls byte for byte, and annotations without them unchanged', () => {
+    const withRolls = [
+      { kind: 'corruption', slot: 'weapon', roll: 1, rolls: [175] },
+      { kind: 'corruption', slot: 'helm', roll: 19, rolls: [0] },
+      { kind: 'anointment', itemType: 'swor', roll: 7, rolls: [25, -3, 25600] },
+    ];
+    const value = { ...FULL_EXAMPLE, itemCrafts: { weapon: [...crafts, ...withRolls].slice(0, 8) } };
+    const data = asBuildData(JSON.parse(JSON.stringify(value)));
+    expect(JSON.stringify(data.itemCrafts)).toBe(JSON.stringify(value.itemCrafts));
+    expect(JSON.parse(JSON.stringify(data))).toEqual(value);
+    // without rolls: the same keys in the same order as before the field existed
+    for (const craft of crafts) expect(JSON.stringify(asCraftAnnotation(structuredClone(craft)))).toBe(JSON.stringify(craft));
+    // shuffled keys come back in the fixed order, rolls last
+    expect(Object.keys(asCraftAnnotation({ rolls: [1], roll: 1, slot: 'weapon', kind: 'corruption' }) ?? {})).toEqual([
+      'kind',
+      'slot',
+      'roll',
+      'rolls',
+    ]);
+  });
+
+  it('rejects malformed rolls and drops them from an ESR 3.2 anointment', () => {
+    for (const rolls of [[], [1.5], ['3'], [null], 'x', Array.from({ length: 9 }, () => 1), [1_000_001]]) {
+      expect(asCraftAnnotation({ kind: 'corruption', slot: 'weapon', roll: 1, rolls })).toBeUndefined();
+      expect(asCraftAnnotation({ kind: 'anointment', itemType: 'swor', roll: 1, rolls })).toBeUndefined();
+    }
+    expect(asCraftAnnotation({ kind: 'anointment', pool: 'weapon', roll: 1, rolls: [3] })).toEqual({
+      kind: 'anointment',
+      pool: 'weapon',
+      roll: 1,
+    });
+    expect(asCraftAnnotation({ kind: 'forge', forge: 'rune', key: 'r19', rolls: [3] })).toEqual({
+      kind: 'forge',
+      forge: 'rune',
+      key: 'r19',
+    });
+  });
+
   it('keeps at most eight annotations per slot', () => {
     const many = Array.from({ length: 10 }, (_, index) => ({ kind: 'meld', material: `m${String(index)}`, uses: 1 }));
     const list = asBuildData({ itemCrafts: { weapon: many } }).itemCrafts?.weapon;
@@ -525,5 +567,119 @@ describe('asBuildData with variants and alternatives', () => {
     const data = asBuildData({ items: { helmet: unique }, itemAlternatives: { helmet: [{ ref: { type: 'bogus' } }, { ref: freetext }] } });
     expect(data.items).toEqual({ helmet: unique });
     expect(data.itemAlternatives).toEqual({ helmet: [{ ref: freetext }] });
+  });
+});
+
+describe('planned item refs', () => {
+  const planned = { type: 'planned', name: 'Doom Edge', item: RARE_BLADE };
+  const crafts = [{ kind: 'forge', forge: 'rune', key: 'r19' }];
+
+  it('accepts a well-formed planned ref and keeps it unchanged', () => {
+    expect(isItemRef(planned)).toBe(true);
+    const data = asBuildData({ items: { weapon: structuredClone(planned) } });
+    expect(JSON.stringify(data.items?.weapon)).toBe(JSON.stringify(planned));
+  });
+
+  it('rejects a planned ref with a malformed name or item (the whole ref is dropped)', () => {
+    const malformed: unknown[] = [
+      { type: 'planned', item: RARE_BLADE },
+      { ...planned, name: '   ' },
+      { ...planned, name: 'x'.repeat(101) },
+      { ...planned, name: 7 },
+      { type: 'planned', name: 'Doom Edge' },
+      { ...planned, item: null },
+      { ...planned, item: { ...RARE_BLADE, v: 2 } },
+      { ...planned, item: { ...RARE_BLADE, base: '' } },
+      { ...planned, item: { ...RARE_BLADE, q: 'unique' } },
+      { ...planned, item: { ...RARE_BLADE, ilvl: 0 } },
+      { ...planned, item: { ...RARE_BLADE, affixes: 'Sharp' } },
+      { ...planned, item: { ...RARE_BLADE, affixes: [{ ...OUTDATED_AFFIX, k: 'x' }] } },
+      { ...planned, item: { ...RARE_BLADE, crafts: [{ kind: 'bogus' }] } },
+      { ...planned, item: { ...MAGIC_BLADE, name: 'Magic items have no name' } },
+    ];
+    expect(malformed.filter(isItemRef)).toEqual([]);
+    const data = asBuildData({ items: Object.fromEntries(malformed.map((ref, index) => [`slot${String(index)}`, ref])) });
+    expect(data.items).toEqual({});
+  });
+
+  it("strips the item's crafts, the build-level socketed and unknown keys, and rebuilds the key order", () => {
+    const stored = { item: { ...RARE_BLADE, crafts }, socketed: ['Ber Rune'], futureField: 1, name: ' Doom Edge ', type: 'planned' };
+    expect(isItemRef(stored)).toBe(true);
+    const data = asBuildData({ items: { weapon: stored } });
+    expect(JSON.stringify(data.items?.weapon)).toBe(JSON.stringify(planned));
+  });
+
+  it('keeps the planned item its own socket fillers', () => {
+    const socketed = { ...planned, item: { ...RARE_BLADE, sockets: 2, socketed: ['r01'] } };
+    expect(asBuildData({ items: { weapon: socketed } }).items?.weapon).toEqual(socketed);
+  });
+
+  it('accepts a planned ref as an alternative', () => {
+    expect(asItemAlternative({ ref: { ...planned, item: { ...RARE_BLADE, crafts } }, note: 'Budget' })).toEqual({
+      ref: planned,
+      note: 'Budget',
+    });
+  });
+
+  it('refHasPlannedItem finds planned refs and magic runeword bases only', () => {
+    expect(refHasPlannedItem(planned as never)).toBe(true);
+    expect(refHasPlannedItem(runeword as never)).toBe(false);
+    expect(refHasPlannedItem(null)).toBe(false);
+  });
+});
+
+describe('magic runeword bases (magicBase)', () => {
+  const base = { code: 'bld', name: 'Blade' };
+  const magicRuneword = { ...runeword, base, magicBase: MAGIC_BLADE };
+
+  it('keeps a valid magic base as the last key', () => {
+    const stored = { ...runeword, magicBase: MAGIC_BLADE, socketed: ['Ber Rune'], base };
+    const ref = asBuildData({ items: { weapon: stored } }).items?.weapon;
+    expect(ref).toEqual({ ...runeword, base, socketed: ['Ber Rune'], magicBase: MAGIC_BLADE });
+    expect(Object.keys(ref ?? {}).slice(-3)).toEqual(['base', 'socketed', 'magicBase']);
+    expect(refHasPlannedItem(ref)).toBe(true);
+  });
+
+  it('round-trips a build with a magic runeword byte for byte', () => {
+    const value = { items: { weapon: magicRuneword } };
+    expect(JSON.stringify(asBuildData(structuredClone(value)))).toBe(JSON.stringify(value));
+  });
+
+  it("strips the magic base's crafts", () => {
+    const stored = { ...magicRuneword, magicBase: { ...MAGIC_BLADE, crafts: [{ kind: 'meld', material: 'grb', uses: 1 }] } };
+    expect(asBuildData({ items: { weapon: stored } }).items?.weapon).toEqual(magicRuneword);
+  });
+
+  it("strips the magic base's own runeword and its socket fillers (the ref is the runeword, the runes are its)", () => {
+    const rw = { key: 'Runeword789', name: 'Grand Leon', rolls: [] };
+    const runes = ['r33', 'r15', 'r40', 'r41'];
+    const stored = { ...magicRuneword, magicBase: { ...MAGIC_BLADE, sockets: 4, socketed: runes, rw } };
+    const ref = asBuildData({ items: { weapon: stored } }).items?.weapon;
+    expect(ref).toEqual({ ...magicRuneword, magicBase: { ...MAGIC_BLADE, sockets: 4 } });
+    expect(magicBaseForBuild({ ...MAGIC_BLADE, sockets: 4, socketed: runes })).toEqual({ ...MAGIC_BLADE, sockets: 4 });
+    expect(magicBaseForBuild({ ...MAGIC_BLADE, rw, crafts: [{ kind: 'meld', material: 'grb', uses: 1 }] })).toEqual(MAGIC_BLADE);
+  });
+
+  it('drops a magic base without a base, of another base, rare, or malformed, but keeps the runeword', () => {
+    const cases: unknown[] = [
+      { ...runeword, magicBase: MAGIC_BLADE },
+      { ...runeword, base: { code: 'plt', name: 'Plate' }, magicBase: MAGIC_BLADE },
+      { ...runeword, base, magicBase: { ...RARE_BLADE, name: undefined } },
+      { ...runeword, base, magicBase: { ...MAGIC_BLADE, ilvl: 100 } },
+      { ...runeword, base, magicBase: 'Sharp Blade' },
+    ];
+    const data = asBuildData({ items: Object.fromEntries(cases.map((ref, index) => [`slot${String(index)}`, ref])) });
+    expect(data.items).toEqual({
+      slot0: runeword,
+      slot1: { ...runeword, base: { code: 'plt', name: 'Plate' } },
+      slot2: { ...runeword, base },
+      slot3: { ...runeword, base },
+      slot4: { ...runeword, base },
+    });
+  });
+
+  it('leaves magicBase alone on other ref types (an unknown key there)', () => {
+    const custom = { ...freetext, magicBase: MAGIC_BLADE };
+    expect(sanitizeItemRef(custom as never)).toBe(custom);
   });
 });

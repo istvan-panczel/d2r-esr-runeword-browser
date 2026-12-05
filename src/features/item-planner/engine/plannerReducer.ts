@@ -9,9 +9,14 @@
  * whether the affixes may roll there is shown by plannerLegality, not enforced (an item level change never removes an
  * affix). Changing the base keeps the affixes the picker would still offer on the new base (`canAddAffix`, in pick
  * order) and drops the others.
+ *
+ * A runeword in a magic item (`rw`, plannerRuneword.ts) owns the sockets: picking one sets the count to its row's and
+ * fills them with its runes; while it is set the socket count and fillers do not change, and an affix that would change
+ * the count (a Socketed affix of another count) is not added. Removing it keeps the count and empties the sockets. A
+ * change of quality (rare), item level or base after which no row of it fits removes it the same way.
  */
 import type { CraftAnnotation } from '@/features/builds/buildData';
-import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
+import type { Affix, BaseItem, TxtRuneword } from '@/features/game-data/engine/schema';
 import { socketCapAt } from '@/features/game-data/engine/sockets';
 import {
   asPlannedItem,
@@ -38,6 +43,7 @@ import {
   toPlannedAffix,
   type PlannerType,
 } from './plannerLegality';
+import { isGemRow, plannedRunewordFor, rowRunes, runewordRowReasons, runewordState } from './plannerRuneword';
 import { clampRoll, isRollableMod, resolvePlannedAffix } from './plannerStats';
 
 export interface PlannerRules {
@@ -45,6 +51,8 @@ export interface PlannerRules {
   affixes: readonly Affix[];
   /** For the socket thresholds and the quality flags of a base's own type */
   types: readonly PlannerType[];
+  /** runewords.json `runewords`: the runewords a magic item can take */
+  runewords: readonly TxtRuneword[];
 }
 
 export type PlannerState = PlannedItem | null;
@@ -65,6 +73,9 @@ export type PlannerAction =
   | { type: 'clearFiller'; index: number }
   | { type: 'setCrafts'; crafts: readonly CraftAnnotation[] }
   | { type: 'setName'; name: string }
+  | { type: 'setRuneword'; key: string; row: number }
+  | { type: 'removeRuneword' }
+  | { type: 'setRunewordRoll'; mod: number; value: number }
   | { type: 'load'; item: PlannedItem }
   | { type: 'clear' };
 
@@ -88,6 +99,12 @@ export const plannerActions = {
   setCrafts: (crafts: readonly CraftAnnotation[]): PlannerAction => ({ type: 'setCrafts', crafts }),
   /** Rare items only; empty removes the name, longer than 60 characters is cut */
   setName: (name: string): PlannerAction => ({ type: 'setName', name }),
+  /** Magic items only: `row` is the index into the runeword's `rows` (the variant picked) */
+  setRuneword: (key: string, row: number): PlannerAction => ({ type: 'setRuneword', key, row }),
+  /** Keeps the socket count, empties the sockets */
+  removeRuneword: (): PlannerAction => ({ type: 'removeRuneword' }),
+  /** `mod`: index into the runeword row's `mods` / `rw.rolls` */
+  setRunewordRoll: (mod: number, value: number): PlannerAction => ({ type: 'setRunewordRoll', mod, value }),
   load: (item: PlannedItem): PlannerAction => ({ type: 'load', item }),
   clear: (): PlannerAction => ({ type: 'clear' }),
 } as const;
@@ -147,6 +164,23 @@ function dropOverflow(item: PlannedItem, base: BaseItem): PlannedItem {
   return affixes.length === item.affixes.length ? item : patchItem(item, { affixes });
 }
 
+/** The item without its runeword: the count is kept, the sockets emptied (the runes were the runeword's). */
+function withoutRuneword(item: PlannedItem): PlannedItem {
+  return item.rw === undefined ? item : patchItem(item, { rw: undefined, socketed: undefined });
+}
+
+/**
+ * `next` without its runeword when the runeword fitted `before` but no row of it fits `next` (an item level or base
+ * change); a runeword that did not fit before (loaded so, or outdated) is left for the problems list to report.
+ */
+function dropUnfitRuneword(before: PlannedItem, beforeBase: BaseItem, next: PlannedItem, base: BaseItem, rules: PlannerRules): PlannedItem {
+  if (next.rw === undefined || runewordState(before, beforeBase, rules.runewords).status !== 'ok') return next;
+  const state = runewordState(next, base, rules.runewords);
+  if (state.status !== 'ok') return withoutRuneword(next);
+  // the row can change with the base (Grief: a two-handed sword row and a sword / axe row): realign the rolls
+  return patchItem(next, { rw: plannedRunewordFor(state.runeword, state.row, next.rw.rolls) });
+}
+
 function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerRules): PlannerState {
   if (action.type === 'clear') return null;
   if (action.type === 'load') return loadItem(action.item, rules) ?? item;
@@ -162,7 +196,8 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
   switch (action.type) {
     case 'setQuality': {
       if (action.quality === item.q || !baseQualities(base, rules.types).includes(action.quality)) return item;
-      if (action.quality === 'rare') return patchItem(item, { q: 'rare' });
+      // a runeword in a magic item needs magic quality
+      if (action.quality === 'rare') return patchItem(withoutRuneword(item), { q: 'rare' });
       // Magic: the first prefix, the first suffix, the automod and, with the perk, the next prefix or suffix in pick order
       const firstP = item.affixes.findIndex((affix) => affix.k === 'p');
       const firstS = item.affixes.findIndex((affix) => affix.k === 's');
@@ -175,7 +210,7 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       if (!Number.isFinite(action.ilvl)) return item;
       const ilvl = Math.min(PLANNED_ILVL_MAX, Math.max(PLANNED_ILVL_MIN, Math.round(action.ilvl)));
       if (ilvl === item.ilvl) return item;
-      return syncSockets(patchItem(item, { ilvl }), base, rules);
+      return dropUnfitRuneword(item, base, syncSockets(patchItem(item, { ilvl }), base, rules), base, rules);
     }
     case 'toggleEthereal':
       if (item.eth === true) return patchItem(item, { eth: undefined });
@@ -192,7 +227,10 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       if (!hasFreeSlot(item, base, affix.kind)) return item;
       // An automod replaces the one already there
       const kept = affix.kind === 'a' ? item.affixes.filter((picked) => picked.k !== 'a') : item.affixes;
-      return syncSockets(patchItem(item, { affixes: [...kept, toPlannedAffix(affix)] }), base, rules);
+      return keepRunewordSockets(
+        item,
+        syncSockets(patchItem(item, { affixes: [...kept, toPlannedAffix(affix, rules.affixes)] }), base, rules)
+      );
     }
     case 'removeAffix': {
       if (action.index < 0 || action.index >= item.affixes.length) return item;
@@ -204,8 +242,8 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       const affix = findAffix(rules, old.k, action.id);
       if (affix === undefined) return item;
       if (isOnItem(item, affix, rules, action.index)) return item;
-      const affixes = item.affixes.map((picked, i) => (i === action.index ? toPlannedAffix(affix) : picked));
-      return syncSockets(patchItem(item, { affixes }), base, rules);
+      const affixes = item.affixes.map((picked, i) => (i === action.index ? toPlannedAffix(affix, rules.affixes) : picked));
+      return keepRunewordSockets(item, syncSockets(patchItem(item, { affixes }), base, rules));
     }
     case 'setRoll': {
       if (action.index < 0 || action.index >= item.affixes.length) return item;
@@ -227,15 +265,18 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       if (!Number.isFinite(action.count)) return item;
       const thresholds = baseThresholds(base, rules.types);
       if (affixSocketCount(item, base, rules.affixes, thresholds) !== null) return item; // the Socketed affix decides
+      if (item.rw !== undefined) return item; // the runeword decides
       return syncSockets(item, base, rules, Math.round(action.count));
     }
     case 'setFiller': {
+      if (item.rw !== undefined) return item; // the runeword's runes
       const socketed = [...(item.socketed ?? [])];
       if (action.code === '' || action.index < 0 || action.index > socketed.length || action.index >= (item.sockets ?? 0)) return item;
       socketed[action.index] = action.code;
       return patchItem(item, { socketed });
     }
     case 'clearFiller': {
+      if (item.rw !== undefined) return item;
       const socketed = (item.socketed ?? []).filter((_, i) => i !== action.index);
       return patchItem(item, { socketed: socketed.length > 0 ? socketed : undefined });
     }
@@ -246,7 +287,46 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       const name = action.name.slice(0, PLANNED_NAME_MAX_LENGTH);
       return patchItem(item, { name: name.length > 0 ? name : undefined });
     }
+    case 'setRuneword':
+      return setRuneword(item, base, action.key, action.row, rules);
+    case 'removeRuneword':
+      return withoutRuneword(item);
+    case 'setRunewordRoll': {
+      const state = runewordState(item, base, rules.runewords);
+      const mod = state.status === 'ok' ? state.row.mods?.[action.mod] : undefined;
+      if (state.status !== 'ok' || mod === undefined || !isRollableMod(mod) || !Number.isFinite(action.value)) return item;
+      const rw = plannedRunewordFor(state.runeword, state.row, state.rw.rolls);
+      return patchItem(item, { rw: { ...rw, rolls: rw.rolls.map((roll, i) => (i === action.mod ? clampRoll(mod, action.value) : roll)) } });
+    }
   }
+}
+
+/** `next`, unless the item has a runeword and `next` changed its socket count (a Socketed affix of another count): then `item`. */
+function keepRunewordSockets(item: PlannedItem, next: PlannedItem): PlannedItem {
+  return item.rw !== undefined && (next.sockets ?? 0) !== (item.sockets ?? 0) ? item : next;
+}
+
+/**
+ * Makes the runeword's row `rowIndex` in a magic item (replacing any runeword): the row must have no gem, fit the base's
+ * item types, have at most the base's socket limit at the item level, and the socket count a Socketed affix sets. The
+ * socket count becomes the row's, the sockets hold its runes (its jewel sockets stay empty), the rolls start at max.
+ */
+function setRuneword(item: PlannedItem, base: BaseItem, key: string, rowIndex: number, rules: PlannerRules): PlannedItem {
+  if (item.q !== 'magic') return item;
+  const runeword = rules.runewords.find((entry) => entry.key === key);
+  const row = runeword?.rows[rowIndex];
+  if (runeword === undefined || row === undefined || isGemRow(row)) return item;
+  const thresholds = baseThresholds(base, rules.types);
+  const reasons = runewordRowReasons(base, row, {
+    cap: socketCapAt(base, item.ilvl, thresholds),
+    fromAffix: affixSocketCount(item, base, rules.affixes, thresholds),
+  });
+  if (reasons.length > 0) return item;
+  const next = patchItem(item, { sockets: row.sockets, socketed: rowRunes(row) });
+  // the row that applies is the first one with these sockets and runes (it may be an earlier row than the one picked)
+  const state = runewordState({ ...next, rw: { key, name: runeword.name, rolls: [] } }, base, rules.runewords);
+  if (state.status !== 'ok') return item;
+  return patchItem(next, { rw: plannedRunewordFor(state.runeword, state.row) });
 }
 
 /**
@@ -271,10 +351,16 @@ function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules):
   };
   for (const planned of item.affixes) {
     const affix = resolvePlannedAffix(planned, rules.affixes);
-    if (affix === undefined || !canAddAffix(next, base, rules.affixes, affix)) continue;
+    if (affix === undefined || !canAddAffix(next, base, rules.affixes, affix, rules.types)) continue;
     next = patchItem(next, { affixes: [...next.affixes, { ...planned, id: affix.id }] });
   }
-  return syncSockets(patchItem(next, { sockets: item.sockets, socketed: item.socketed }), base, rules);
+  next = syncSockets(patchItem(next, { sockets: item.sockets, socketed: item.socketed }), base, rules);
+  if (item.rw === undefined) return next;
+  // the runeword stays when it is magic still and a row of it fits the new base; else the sockets are emptied
+  const oldBase = findBase(rules, item.base);
+  next = patchItem(next, { rw: item.rw });
+  if (next.q !== 'magic' || oldBase === undefined) return withoutRuneword(next);
+  return dropUnfitRuneword(item, oldBase, next, base, rules);
 }
 
 /** A loaded item, its affixes moved to their current ids when an ESR update moved the rows (see resolvePlannedAffix). */
@@ -285,7 +371,11 @@ function loadItem(value: PlannedItem, rules: PlannerRules): PlannedItem | undefi
     const affix = resolvePlannedAffix(planned, rules.affixes);
     return affix === undefined || affix.id === planned.id ? planned : { ...planned, id: affix.id };
   });
-  return patchItem(item, { affixes });
+  // a runeword: its current key and rolls aligned with its row (an outdated or unfit one is kept for the problems list)
+  const base = findBase(rules, item.base);
+  const state = runewordState(item, base, rules.runewords);
+  const rw = state.status === 'ok' ? plannedRunewordFor(state.runeword, state.row, state.rw.rolls) : item.rw;
+  return patchItem(item, { affixes, rw });
 }
 
 /** The reducer with its game data: pure, returns the same state when the action changes nothing or would break it. */

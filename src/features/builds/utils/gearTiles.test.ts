@@ -10,6 +10,7 @@ import type {
   SetItemRef,
   UniqueItemRef,
 } from '../buildData';
+import { magicRef, rareRef } from './plannedItems.mock';
 import {
   DOLL_EQUIPMENT_SLOTS,
   GEAR_SLOT_AREAS,
@@ -17,6 +18,7 @@ import {
   WEAPON_SWAP_SLOTS,
   gearSlotKey,
   hasSlotMarkers,
+  itemRefNameClass,
   itemRefTile,
   parseGearSlotKey,
   slotMarkers,
@@ -209,5 +211,27 @@ describe('gear slot keys', () => {
     for (const key of ['', 'player', 'player:', 'player:weapon2', 'swap:weapon', 'merc:shield2', 'other:helmet', 'player:helmet:x']) {
       expect(parseGearSlotKey(key)).toBeNull();
     }
+  });
+});
+
+describe('planned item tiles', () => {
+  it("shows a planned item with its base's art, its stored name and its quality colour", () => {
+    expect(itemRefTile(magicRef, 'weapon')).toEqual({
+      name: 'Sharp Blade of Might',
+      nameClass: KIND_NAME_CLASS.magic,
+      icon: { kind: 'base', code: 'bld' },
+      placeholderKind: 'planned',
+    });
+    expect(itemRefTile(rareRef, 'ring1')).toMatchObject({
+      name: 'Doom Edge',
+      nameClass: KIND_NAME_CLASS.rare,
+      icon: { kind: 'base', code: 'bld' },
+    });
+  });
+
+  it('itemRefNameClass keeps the type colours of the other refs', () => {
+    expect(itemRefNameClass(magicRef)).toBe(KIND_NAME_CLASS.magic);
+    expect(itemRefNameClass(rareRef)).toBe(KIND_NAME_CLASS.rare);
+    expect(itemRefNameClass({ type: 'freetext', name: 'x' })).toBe('text-foreground');
   });
 });

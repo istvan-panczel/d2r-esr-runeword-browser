@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Affix, Gemword, HtmUniqueItem, Runeword, SocketableBonuses } from '@/core/db';
+import { MAGIC_BLADE, MAGIC_BLADE_NAME } from './plannedItems.mock';
 import {
   compactItems,
   compactNotes,
@@ -7,6 +8,7 @@ import {
   gemwordToRef,
   itemRefName,
   mythicalToRef,
+  plannedRef,
   runewordToRef,
   slotToColumn,
   uniqueToRef,
@@ -150,5 +152,18 @@ describe('buildSnapshot', () => {
     expect(slotToColumn('gloves')).toBe('weaponsGloves');
     expect(slotToColumn('armor')).toBe('armorShieldsBelts');
     expect(slotToColumn('ring1')).toBe('armorShieldsBelts');
+  });
+});
+
+describe('plannedRef', () => {
+  it('builds a planned ref with the trimmed name and the item without its crafts; itemRefName gives the name', () => {
+    const withCrafts = { ...MAGIC_BLADE, crafts: [{ kind: 'forge', forge: 'rune', key: 'r19' }] as const };
+    const ref = plannedRef(withCrafts, `  ${MAGIC_BLADE_NAME} `);
+    expect(ref).toEqual({ type: 'planned', name: MAGIC_BLADE_NAME, item: MAGIC_BLADE });
+    expect(Object.keys(ref)).toEqual(['type', 'name', 'item']);
+    expect(ref.item).not.toHaveProperty('crafts');
+    expect(itemRefName(ref)).toBe(MAGIC_BLADE_NAME);
+    // An item without crafts is stored as it is
+    expect(plannedRef(MAGIC_BLADE, MAGIC_BLADE_NAME).item).toBe(MAGIC_BLADE);
   });
 });

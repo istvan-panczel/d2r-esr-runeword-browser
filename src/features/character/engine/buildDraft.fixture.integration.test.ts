@@ -5,12 +5,24 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
-import type { RunewordItemRef, SetItemRef, UniqueItemRef } from '@/features/builds/buildData';
+import {
+  asBuildData,
+  isItemRef,
+  type ItemRef,
+  type RunewordItemRef,
+  type SetItemRef,
+  type UniqueItemRef,
+} from '@/features/builds/buildData';
+import { plannerTextDataOf } from '@/features/builds/utils/plannedItems';
+import { isPlannerBase } from '@/features/item-planner/engine/plannerLegality';
 import { CHARM_MAX_LENGTH } from '@/features/builds/constants';
 import type {
+  AffixesBundle,
+  BasesBundle,
   CharSheetBundle,
   ItemTextBundle,
   LootFilterDataBundle,
+  MaterialsBundle,
   SetsBundle,
   SpecializationsBundle,
   StashBundle,
@@ -28,7 +40,8 @@ import { createItemTextContext } from '@/features/stash/engine/items/itemText';
 import { buildItemTypeIndex } from '@/features/stash/engine/itemTypes';
 import { createCharacterData } from '../parser/characterData';
 import { parseCharacter } from '../parser/parseCharacter';
-import { createBuildDraft, type BuildDraft, type BuildDraftData } from './buildDraft';
+import type { CharacterItem } from '../parser/types';
+import { createBuildDraft, type BuildDraft, type BuildDraftData, type DraftReviewRow } from './buildDraft';
 import { createSheetData } from './sheet';
 import { draftFromSaveBytes } from './buildDraftRead';
 import { statsFromSaveBytes } from './buildDraftStats';
@@ -204,6 +217,137 @@ describe.skipIf(!READY)('build draft from the real saves', () => {
     expect(runewords.every((ref) => ref.base !== undefined)).toBe(true);
     const sets = refs.filter((ref): ref is SetItemRef => ref?.type === 'set');
     expect(sets.length).toBeGreaterThan(0);
+  });
+
+  describe('with the planner bundles: magic and rare items as planned items', () => {
+    const planner = plannerTextDataOf({
+      affixes: json<AffixesBundle>('affixes'),
+      bases: json<BasesBundle>('bases'),
+      types,
+      itemtext: itemText,
+      materials: json<MaterialsBundle>('materials'),
+      runewords: json<TxtRunewordsBundle>('runewords'),
+      stash: json<StashBundle>('stash'),
+    });
+    const withPlanner: BuildDraftData = { ...data, planner };
+    const files = new Map(
+      SAVES.map((save) => [save, parseCharacter(new Uint8Array(readFileSync(resolve(CHAR_DIR, `${save}.d2s`))), characterData)])
+    );
+    const plannedDrafts = new Map([...files].map(([save, file]) => [save, createBuildDraft(file, withPlanner, `${save}.d2s`)]));
+
+    /** Why an equipped magic / rare item stayed a custom item */
+    const freetextReason = (item: CharacterItem): string => {
+      const base = planner.bases.find((entry) => entry.code === item.code);
+      if (base === undefined) return 'base not in bases.json';
+      if (!isPlannerBase(base, planner.types)) return `not a planner base (${base.type})`;
+      return 'an affix not in affixes.json';
+    };
+
+    interface Row {
+      save: string;
+      slot: string;
+      quality: string;
+      ref: ItemRef;
+      row: DraftReviewRow | undefined;
+      item: CharacterItem;
+    }
+    const rows: Row[] = [...files].flatMap(([save, file]) => {
+      const draft = plannedDrafts.get(save) as BuildDraft;
+      const variant = draft.values.variants[0];
+      const equipped: [string, string, CharacterItem | null][] = [
+        ['player', 'helmet', file.gear.head],
+        ['player', 'amulet', file.gear.neck],
+        ['player', 'armor', file.gear.torso],
+        ['player', 'weapon', file.gear.weaponSets[0].rightHand],
+        ['player', 'shield', file.gear.weaponSets[0].leftHand],
+        ['player', 'ring1', file.gear.rightRing],
+        ['player', 'ring2', file.gear.leftRing],
+        ['player', 'belt', file.gear.belt],
+        ['player', 'boots', file.gear.feet],
+        ['player', 'gloves', file.gear.gloves],
+        ['swap', 'weapon2', file.gear.weaponSets[1].rightHand],
+        ['swap', 'shield2', file.gear.weaponSets[1].leftHand],
+        ['merc', 'helmet', file.mercGear.head],
+        ['merc', 'amulet', file.mercGear.neck],
+        ['merc', 'armor', file.mercGear.torso],
+        ['merc', 'weapon', file.mercGear.weaponSets[0].rightHand],
+        ['merc', 'shield', file.mercGear.weaponSets[0].leftHand],
+        ['merc', 'ring1', file.mercGear.rightRing],
+        ['merc', 'ring2', file.mercGear.leftRing],
+        ['merc', 'belt', file.mercGear.belt],
+        ['merc', 'boots', file.mercGear.feet],
+        ['merc', 'gloves', file.mercGear.gloves],
+      ];
+      const sectionItems = { player: variant.items, swap: variant.weaponSwap, merc: variant.mercenary } as Record<
+        string,
+        Partial<Record<string, ItemRef>> | undefined
+      >;
+      return equipped.flatMap(([section, slot, item]) => {
+        if (item === null || (item.quality !== 'magic' && item.quality !== 'rare')) return [];
+        const ref = sectionItems[section]?.[slot];
+        if (ref === undefined) return [];
+        const row = draft.report.rows.find((candidate) => candidate.id === `${section}:${slot}`);
+        return [{ save, slot: `${section}:${slot}`, quality: item.quality, ref, row, item }];
+      });
+    });
+
+    const outcomeOf = (row: Row): string => {
+      if (row.ref.type === 'planned') return 'planned';
+      if (row.ref.type === 'runeword') return row.ref.magicBase === undefined ? 'runeword' : 'runeword + magicBase';
+      return row.ref.type === 'freetext' ? `freetext: ${freetextReason(row.item)}` : row.ref.type;
+    };
+    const tally = (list: readonly Row[]) => {
+      const counts: Record<string, number> = {};
+      for (const row of list) counts[outcomeOf(row)] = (counts[outcomeOf(row)] ?? 0) + 1;
+      return counts;
+    };
+
+    it('turns every equipped magic and rare item into a planned item, per save', () => {
+      const perSave = Object.fromEntries(SAVES.map((save) => [save, tally(rows.filter((row) => row.save === save))]));
+      console.log(`Planned items from the saves: ${JSON.stringify(perSave)}`);
+      expect(tally(rows)).toEqual({ planned: 20, 'runeword + magicBase': 2 });
+      expect(perSave.EleBowazon).toEqual({ planned: 9 });
+      // The 20 that were custom items before are the planned ones now; the runewords were named already
+      const items = [...plannedDrafts.values()].flatMap((draft) => draft.report.items);
+      expect(items.filter((item) => item.outcome === 'custom')).toHaveLength(0);
+      expect([...plannedDrafts.values()].reduce((sum, draft) => sum + draft.report.planned, 0)).toBe(22);
+      // None needed a look: no estimated roll, no left-out bonus on a plain planned item
+      expect(rows.filter((row) => row.ref.type === 'planned' && row.row !== undefined)).toEqual([]);
+    });
+
+    it("keeps the rare's in-game name and the magic name", () => {
+      const names = rows.flatMap((row) => (row.ref.type === 'planned' ? [`${row.save} ${row.slot}: ${row.ref.name}`] : []));
+      expect(names).toContain('EleBowazon player:ring2: Havoc Finger');
+      expect(names).toContain('Dudu player:ring2: Azure Ring of the Jackal');
+      for (const row of rows) {
+        if (row.ref.type === 'planned' && row.quality === 'rare') expect(row.ref.item.name).toBe(row.ref.name);
+      }
+    });
+
+    it('makes the magic runewords of SpinToWin runewords in a planned magic base, its runes not in the base', () => {
+      const spinRows = rows.filter((row) => row.save === 'SpinToWin' && row.ref.type === 'runeword');
+      const grandLeon = spinRows.find((row) => row.ref.type === 'runeword' && row.ref.name === 'Grand Leon');
+      expect(grandLeon).toBeDefined();
+      for (const { ref } of spinRows) {
+        if (ref.type !== 'runeword') continue;
+        expect(ref.magicBase).toMatchObject({ q: 'magic', base: ref.base?.code, sockets: 4 });
+        expect(ref.magicBase?.socketed).toBeUndefined();
+      }
+      // The other one (Hand of Justice) carries bonuses that are no affix's: the row says so
+      const other = spinRows.find((row) => row !== grandLeon);
+      expect(other?.row?.message).toContain('other bonuses that were not imported');
+    });
+
+    it('gives refs that pass the build validator, and a draft that survives the stored round trip', () => {
+      for (const row of rows) expect(isItemRef(row.ref)).toBe(true);
+      for (const draft of plannedDrafts.values()) {
+        const variant = draft.values.variants[0];
+        const stored = asBuildData(JSON.parse(JSON.stringify(variant)));
+        expect(stored.items).toEqual(variant.items);
+        expect(stored.weaponSwap ?? {}).toEqual(variant.weaponSwap ?? {});
+        expect(stored.mercenary ?? {}).toEqual(variant.mercenary ?? {});
+      }
+    });
   });
 
   it.each(SAVES)('%s fits the build form limits', (save) => {

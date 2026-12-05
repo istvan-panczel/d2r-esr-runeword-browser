@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AffixesBundle, BasesBundle, ItemTextBundle, MaterialsBundle, TypesBundle } from '@/features/game-data/engine/schema';
+import type {
+  AffixesBundle,
+  BasesBundle,
+  ItemTextBundle,
+  MaterialsBundle,
+  StashBundle,
+  TypesBundle,
+} from '@/features/game-data/engine/schema';
 import { modRollLines, plannedToStashItem, renderPlannedItem, type PlannerTextData } from './plannerItemText';
 import {
   A_LIFE,
@@ -140,14 +147,14 @@ describe('renderPlannedItem', () => {
     expect(render({ affixes: [pickAt(S_PROC)] }).stats).toEqual(['5% Chance to Cast Level 5 Poison Enhanced Arrow on Striking']);
   });
 
-  it('notes what it leaves out: staffmods, class required level, quiver quantity, enhancements', () => {
+  it('notes what it leaves out: staffmods, class required level, quiver quantity, enhancements without their data', () => {
     expect(render({ base: 'wnd' }).notes).toEqual(['Random Necromancer skills that this base can add are not included.']);
     expect(render({ affixes: [pickAt(P_CLASS)] }).notes).toEqual([
       'Necro: the different required level for Necromancer characters is not shown.',
     ]);
     expect(render({ base: 'aq2' }).notes).toEqual(["The quiver's quantity is not shown."]);
     expect(render({ crafts: [{ kind: 'meld', material: 'x', uses: 1 }] }).notes).toEqual([
-      'Enhancements are not included in these numbers.',
+      'The enhancement data is not loaded here: the enhancements are not included in these numbers.',
     ]);
   });
 
@@ -177,6 +184,7 @@ describe('with the real game data', () => {
     types: read<TypesBundle>('types.json').types,
     itemText: read<ItemTextBundle>('itemtext.json'),
     materials: read<MaterialsBundle>('materials.json').items,
+    statSave: read<StashBundle>('stash.json').stats,
   };
   const real = (k: 'p' | 's' | 'a', id: number) => {
     const found = data.affixes.find((affix) => affix.kind === k && affix.id === id);

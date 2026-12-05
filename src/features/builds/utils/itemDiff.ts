@@ -16,6 +16,7 @@ import type {
 import { supportsSocketed } from '../buildData';
 import { gemwordToRef, mythicalToRef, runewordToRef, setItemToRef, uniqueToRef } from './buildSnapshot';
 import { findMythicalRecord, findUniqueRecord } from './itemLookup';
+import { diffPlannedRef, loadPlannerTextData, refreshPlannedRef } from './plannedItems';
 import { propertyText } from './propertyText';
 import { findSetItem, loadSetsBundle } from './setItems';
 
@@ -50,16 +51,20 @@ export interface AlternativeItemDiffs {
 export type VariantItemDiffs = BuildItemDiffs & { readonly alternatives: AlternativeItemDiffs };
 
 /**
- * Copies the author's choices (`base`, `socketed`) from the stored ref onto a freshly
- * rebuilt one. They are not part of the snapshot, so rebuilding must never drop them.
+ * Copies the author's choices (`base`, `socketed`, a runeword's `magicBase`) from the stored ref onto a freshly
+ * rebuilt one. They are not part of the snapshot, so rebuilding must never drop them. A planned ref has no snapshot to
+ * rebuild (its refresh is its name, refreshPlannedRef), so it is returned as resolved.
  */
 export function withAuthorChoices(stored: ItemRef, current: ItemRef): ItemRef {
   if (current === stored || !supportsSocketed(stored) || !supportsSocketed(current)) return current;
-  const base = stored.type === 'runeword' && current.type === 'runeword' ? stored.base : undefined;
+  const runeword = stored.type === 'runeword' && current.type === 'runeword';
+  const base = runeword ? stored.base : undefined;
+  const magicBase = runeword ? stored.magicBase : undefined;
   return {
     ...current,
     ...(base !== undefined ? { base } : {}),
     ...(stored.socketed !== undefined ? { socketed: stored.socketed } : {}),
+    ...(magicBase !== undefined ? { magicBase } : {}),
   };
 }
 
@@ -67,7 +72,8 @@ export function withAuthorChoices(stored: ItemRef, current: ItemRef): ItemRef {
  * Resolves an item reference against the current local DB, rebuilding its snapshot
  * from live data and keeping the author's choices (`base`, `socketed`). Returns null
  * when the item no longer exists (removed/renamed in a newer ESR version). Freetext
- * items have no DB row, so they resolve to themselves.
+ * items have no DB row, so they resolve to themselves. A planned item resolves to itself with its name re-rendered
+ * from the planner bundles (loaded only for it; kept as stored when they fail or something no longer resolves).
  */
 export async function resolveCurrentRef(ref: ItemRef): Promise<ItemRef | null> {
   const current = await resolveCurrentSnapshotRef(ref);
@@ -96,6 +102,8 @@ async function resolveCurrentSnapshotRef(ref: ItemRef): Promise<ItemRef | null> 
       return resolveCurrentSetRef(ref);
     case 'freetext':
       return ref;
+    case 'planned':
+      return refreshPlannedRef(ref, await loadPlannerTextData());
   }
 }
 
@@ -210,6 +218,9 @@ export function refSnapshotsEqual(a: ItemRef, b: ItemRef): boolean {
   switch (a.type) {
     case 'freetext':
       return b.type === 'freetext' && a.name === b.name;
+    case 'planned':
+      // The name is a display cache (refreshed with the data), the item is what was planned
+      return b.type === 'planned' && deepEqual(a.item, b.item);
     case 'unique':
     case 'mythical':
       return b.type === a.type && uniqueSnapshotsEqual(a.snapshot, b.snapshot);
@@ -221,11 +232,22 @@ export function refSnapshotsEqual(a: ItemRef, b: ItemRef): boolean {
   }
 }
 
-/** Classifies a stored reference against its freshly-resolved current counterpart. */
+/**
+ * Classifies a stored reference against its freshly-resolved current counterpart. A planned ref's real status needs the
+ * planner data (diffStoredRef → diffPlannedRef); here it is `missing` without a counterpart, else `unchanged`.
+ */
 export function diffRef(stored: ItemRef, current: ItemRef | null): ItemDiff {
   if (stored.type === 'freetext') return { stored, current: stored, status: 'unchanged' };
+  if (stored.type === 'planned')
+    return current === null ? { stored, current, status: 'missing' } : { stored, current, status: 'unchanged' };
   if (current === null) return { stored, current: null, status: 'missing' };
   return { stored, current, status: refSnapshotsEqual(stored, current) ? 'unchanged' : 'changed' };
+}
+
+/** The version diff of one stored ref against the viewer's current data (a planned ref through diffPlannedRef). */
+export async function diffStoredRef(ref: ItemRef): Promise<ItemDiff> {
+  if (ref.type === 'planned') return diffPlannedRef(ref, await loadPlannerTextData());
+  return diffRef(ref, await resolveCurrentRef(ref));
 }
 
 async function diffSection<K extends string>(
@@ -237,8 +259,7 @@ async function diffSection<K extends string>(
     (Object.keys(section) as K[]).map(async (slot) => {
       const ref = section[slot];
       if (!ref) return null;
-      const current = await resolveCurrentRef(ref);
-      return [slot, diffRef(ref, current)] as const;
+      return [slot, await diffStoredRef(ref)] as const;
     })
   );
   for (const entry of entries) {
@@ -265,7 +286,7 @@ async function diffAlternatives<K extends string>(
   const entries = await Promise.all(
     (Object.keys(section) as K[]).map(async (slot) => {
       const list = section[slot] ?? [];
-      const diffs = await Promise.all(list.map(async ({ ref }) => diffRef(ref, await resolveCurrentRef(ref))));
+      const diffs = await Promise.all(list.map(({ ref }) => diffStoredRef(ref)));
       return [slot, diffs] as const;
     })
   );

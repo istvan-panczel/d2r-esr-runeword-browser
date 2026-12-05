@@ -1,7 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/core/db';
+import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
 import type { BuildData, ItemRef } from '../buildData';
+import { MAGIC_BLADE, magicRef, OUTDATED_AFFIX, rareRef, SPIRIT_IN_BLADE, TEXT_DATA } from './plannedItems.mock';
 import { refreshBuildData } from './refreshBuildData';
+
+const { loadPlannerTextData } = vi.hoisted(() => ({ loadPlannerTextData: vi.fn<() => Promise<PlannerTextData | null>>() }));
+vi.mock('./plannedItems', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./plannedItems')>()),
+  loadPlannerTextData,
+}));
 
 afterEach(async () => {
   await db.htmUniqueItems.clear();
@@ -199,5 +207,55 @@ describe('refreshBuildData with alternatives and variants', () => {
     const refreshed = await refreshBuildData({ items: { gloves: { type: 'freetext', name: 'GG rare gloves' } } });
     expect(refreshed).not.toHaveProperty('variants');
     expect(refreshed).not.toHaveProperty('itemAlternatives');
+  });
+});
+
+describe('refreshBuildData with planned items', () => {
+  afterEach(async () => {
+    await db.runewords.clear();
+  });
+
+  it("refreshes a planned ref's name from the planner data, in main items, alternatives and variants", async () => {
+    loadPlannerTextData.mockResolvedValue(TEXT_DATA);
+    const stale = { ...magicRef, name: 'Old name' };
+    const refreshed = await refreshBuildData({
+      items: { weapon: stale },
+      itemAlternatives: { weapon: [{ ref: { ...rareRef, name: 'Old rare' }, note: 'Budget' }] },
+      variants: [{ mercenary: { weapon: stale } }],
+    });
+    expect(refreshed.items?.weapon).toEqual(magicRef);
+    expect(refreshed.itemAlternatives?.weapon).toEqual([{ ref: rareRef, note: 'Budget' }]);
+    expect(refreshed.variants?.[0].mercenary?.weapon).toEqual(magicRef);
+  });
+
+  it('keeps the stored planned ref without planner data, or when its base or an affix no longer resolves', async () => {
+    const stale = { ...magicRef, name: 'Old name' };
+    loadPlannerTextData.mockResolvedValue(null);
+    expect((await refreshBuildData({ items: { weapon: stale } })).items?.weapon).toEqual(stale);
+    loadPlannerTextData.mockResolvedValue(TEXT_DATA);
+    const outdated = { ...stale, item: { ...MAGIC_BLADE, affixes: [OUTDATED_AFFIX] } };
+    const unknown = { ...stale, item: { ...MAGIC_BLADE, base: 'zzz' } };
+    const refreshed = await refreshBuildData({ items: { weapon: outdated, shield: unknown } });
+    expect(refreshed.items).toEqual({ weapon: outdated, shield: unknown });
+  });
+
+  it("keeps a runeword's magic base when its snapshot is rebuilt", async () => {
+    await db.runewords.add({
+      name: 'Spirit',
+      variant: 1,
+      sockets: 4,
+      reqLevel: 54,
+      sortKey: 0,
+      isLod: false,
+      runes: ['Tal', 'Thul', 'Ort', 'Amn'],
+      gems: [],
+      allowedItems: ['Sword'],
+      excludedItems: [],
+      columnAffixes: { weaponsGloves: [], helmsBoots: [], armorShieldsBelts: [] },
+    } as never);
+    const stored = { ...SPIRIT_IN_BLADE, magicBase: MAGIC_BLADE };
+    const refreshed = (await refreshBuildData({ items: { weapon: stored } })).items?.weapon;
+    expect(refreshed?.type === 'runeword' && refreshed.snapshot.columnAffixes.weaponsGloves).toEqual([]);
+    expect(refreshed).toMatchObject({ base: SPIRIT_IN_BLADE.base, magicBase: MAGIC_BLADE });
   });
 });

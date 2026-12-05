@@ -96,7 +96,14 @@ Apply what the findings call for; reference.md says how for each kind. Do not co
    data files and `content/`; propose generator constants (`GROUP_RULES`, `HIDDEN_MOD_LABELS`, `CUBE_SECTIONS`,
    `FAMILY_NOTES`, `TYPE_NAMES`, `NAME_ALIASES`, `NAME_OVERRIDES`, `SUPERUNIQUE_LEVELS`). Upstream data bugs and
    page-vs-files differences become questions for the mod author (reference.md "Hand-kept data").
-9. Do **not** apply without asking: a `LOOT_FILTER_PLUGIN_VERSION` bump, generator or app code changes, skill edits.
+9. Item Planner (`planner.*` checks, the scan's `planned …` lines, the planner tests; reference.md "Item Planner"):
+   re-pin its tests only from the release diff (an old save reading shifted affix ids is a stale fixture: ask for new
+   saves, never add a known mismatch), refresh the counts and examples of `docs/features/ITEM-PLANNER.md` and
+   GAME-DATA.md "Saved-stat ranges per mod", and list the patch-note lines that answer one of its "Game facts not
+   verified" or change a magic / rare / runeword / enhancement rule (affix limits, the perks, corruption, Enhanced Damage
+   caps). Never rewrite stored planned items or add a saved-id migration: outdated affixes and runewords stay shown as
+   outdated.
+10. Do **not** apply without asking: a `LOOT_FILTER_PLUGIN_VERSION` bump, generator or app code changes, skill edits.
 
 Then `npx prettier --write` on the touched files, `npm run guide:generate`, `npm run guide:check` and `npm run test`;
 all must pass.
@@ -107,7 +114,9 @@ First print the numbered list of applied edits (from `$S/findings.md`) and the s
 `AskUserQuestion` call, at most 4 questions, skipping any that do not apply:
 
 1. **Data update**: "Accept ESR <old> → <new> and commit?" (count deltas, new warnings, user-data impact in the
-   question): commit / leave uncommitted / reject (revert the working tree only after a second confirmation).
+   question, planned items included: outdated affixes, affixes resolving to another row, outdated runewords and how
+   many PROD builds hold them): commit / leave uncommitted / reject (revert the working tree only after a second
+   confirmation).
 2. **Applied edits**: keep all / keep none / Other: the numbers to drop.
 3. **Loot filter**: the plugin version bump (and what to re-verify in game), when the plugin changed.
 4. **Skill update and follow-ups** (multi-select): the proposals from step 8 and the unresolved findings (generator
@@ -149,15 +158,17 @@ commit; follow reference.md "Patch-note check".
 
 ## 10. Final report
 
-ESR old → new; what changed for players; bundles (count deltas with their explanations, warnings, icons, renamed
-skills or ids, variant shifts, user-data impact); guide and doc edits; template, links and plugin; whether the vanilla
+ESR old → new; what changed for players; bundles (count deltas with their explanations, warnings, icons, renamed skills
+or ids, variant shifts, user-data impact); Item Planner impact (the `planner.*` counts, PROD builds with outdated
+planned items, that browser libraries and shared codes cannot be scanned, the ground-truth counts or "saves from the new
+version needed", the game-fact and rule questions); guide and doc edits; template, links and plugin; whether the vanilla
 art folder, `metadata.json` and the docs site were at the new version; commits (hashes) or "uncommitted"; everything
 deferred. Next steps for the owner: merge into `master`, `npm run release`, `git push --follow-tags`, then the Deploy
 workflow. Deploy soon: until then players see the old data, new item codes fail stash uploads, and the loot filter
 editor flags new codes as unknown. Questions for the mod author: new ones ready to paste and the ones in the owner's
 latest `owner-notes/owner-checks-*.md` (gitignored) this release answers. The PDF's full path and its verdict counts
-(lines that are partly true, differ or are not found). Guide notes still needing in-game checks: the `draft` / `review` /
-`old` lists of `npm run guide:report`; the owner runs `npm run guide:verify -- <slug>` after checking.
+(lines that are partly true, differ or are not found). Guide notes still needing in-game checks: the `draft` / `review`
+/ `old` lists of `npm run guide:report`; the owner runs `npm run guide:verify -- <slug>` after checking.
 
 ## Do not
 
@@ -165,4 +176,5 @@ latest `owner-notes/owner-checks-*.md` (gitignored) this release answers. The PD
 - Run `npm run guide:verify` or touch `verified:` / `content/guide/.verify-lock.json`.
 - Invent facts; type numbers into notes that a directive or data link can provide.
 - Change generator or app code, or this skill, without asking.
+- Migrate, rewrite or "repair" saved planned items, builds or affix ids; outdated stays visible as outdated.
 - Commit without the owner's approval; push or release at all.

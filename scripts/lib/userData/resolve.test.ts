@@ -331,3 +331,224 @@ describe('ScanCollector + formatScanText', () => {
     expect(text).toContain('ESR version stamps of builds: 3.2.24: 1');
   });
 });
+
+describe('checkBuild with planned items', () => {
+  // A ring prefix row of affixes.json: kind, id, name and the fields its signature reads (level, mods' props, item
+  // types, group, rare, class), and the range its roll is checked against
+  const AFFIX = {
+    kind: 'p',
+    id: 4,
+    name: 'Shimmering',
+    lvl: 12,
+    itypes: ['ring'],
+    group: 4,
+    rare: true,
+    cls: null,
+    mods: [{ prop: 'res-all', param: null, min: 5, max: 10, stats: [[39, 0, 5, 10]] }],
+  };
+  const WITH_AFFIXES = buildCurrentData({ ...BUNDLES, affixes: { affixes: [AFFIX] } } as unknown as GameDataBundles, HTM);
+  const affix = (extra: object = {}) => ({ k: 'p', id: 4, name: 'Shimmering', sig: '12:res-all|ring|g4|r', rolls: [10], ...extra });
+  const planned = (item: object) => ({
+    type: 'planned',
+    name: 'Shimmering Ring',
+    item: { v: 1, base: 'rin', q: 'magic', ilvl: 30, ...item },
+  });
+
+  it('resolves a planned item by base code and affixes, and a magic runeword base the same way', () => {
+    const build = {
+      items: {
+        ring1: planned({ affixes: [affix()] }),
+        weapon: {
+          type: 'runeword',
+          name: 'Spirit',
+          variant: 1,
+          snapshot: {},
+          base: { code: 'rin' },
+          magicBase: planned({ affixes: [affix()] }).item,
+        },
+      },
+    };
+    const result = checkBuild('Paladin', build, WITH_AFFIXES);
+    expect(result.problems).toEqual([]);
+    // the class; ring1: base + affix + its rolls; weapon: runeword, base, magic base + its affix + its rolls
+    expect(result.checked).toBe(9);
+  });
+
+  it('finds an affix by name and signature when its row moved', () => {
+    expect(checkBuild('Paladin', { items: { ring1: planned({ affixes: [affix({ id: 9 })] }) } }, WITH_AFFIXES).problems).toEqual([]);
+  });
+
+  it('reports an unknown base code and affixes that no longer resolve', () => {
+    const build = {
+      items: { ring1: planned({ base: 'zzz', affixes: [affix({ sig: '13:res-all' })] }) },
+      itemAlternatives: {
+        ring2: [
+          {
+            ref: {
+              type: 'runeword',
+              name: 'Spirit',
+              variant: 1,
+              snapshot: {},
+              base: { code: 'rin' },
+              magicBase: { base: 'rin', affixes: [affix({ name: 'Gone' })] },
+            },
+          },
+        ],
+      },
+    };
+    expect(checkBuild('Paladin', build, WITH_AFFIXES).problems).toEqual([
+      { kind: 'planned base', ref: 'items.ring1 planned "Shimmering Ring" base zzz', reason: 'not in bases.json' },
+      {
+        kind: 'planned affix',
+        ref: 'items.ring1 planned "Shimmering Ring" affix p4 "Shimmering"',
+        reason: 'no affixes.json row with this name and signature',
+      },
+      {
+        kind: 'planned affix',
+        ref: 'itemAlternatives.ring2[0] magicBase affix p4 "Gone"',
+        reason: 'no affixes.json row with this name and signature',
+      },
+    ]);
+  });
+
+  describe("a planned item's own runeword (item.rw)", () => {
+    // runewords.json rows: only the fields the resolution reads (key, name, the rows' ingredient codes)
+    const ICE = { key: 'Runeword651', name: 'Ice', rows: [{ codes: ['r19', 'r21', 'r09'] }] };
+    const RAIN_A = { key: 'Runeword700', name: 'Rain', rows: [{ codes: ['r04', 'r05'] }] };
+    const RAIN_B = { key: 'Runeword701', name: 'Rain', rows: [{ codes: ['r04', 'r05'] }] };
+    const withRunewords = (runewords: object[]) =>
+      buildCurrentData({ ...BUNDLES, affixes: { affixes: [AFFIX] }, runewords: { runewords } } as unknown as GameDataBundles, HTM);
+    const magicIce = (rw: object, socketed = ['r19', 'r21', 'r09']) =>
+      planned({ affixes: [affix()], sockets: socketed.length, socketed, rw: { rolls: [], ...rw } });
+
+    it('resolves by key and name, and by name and runes when the key moved', () => {
+      const data = withRunewords([ICE]);
+      const byKey = checkBuild('Paladin', { items: { ring1: magicIce({ key: 'Runeword651', name: 'Ice' }) } }, data);
+      expect(byKey.problems).toEqual([]);
+      // the class; base, affix, its rolls and the runeword (its row needs the base's item types: not in these bundles);
+      // the three socket fillers unchecked without itemtext.json
+      expect(byKey).toMatchObject({ checked: 5, unchecked: 3 });
+      expect(checkBuild('Paladin', { items: { ring1: magicIce({ key: 'Runeword999', name: 'Ice' }) } }, data).problems).toEqual([]);
+    });
+
+    it('reports a runeword that no longer resolves, like an outdated affix', () => {
+      const build = {
+        items: {
+          // the key is now another runeword's and no runeword is called Frost
+          ring1: magicIce({ key: 'Runeword651', name: 'Frost' }),
+          // two runewords are called Rain with these runes: ambiguous after the key moved
+          ring2: magicIce({ key: 'Runeword999', name: 'Rain' }, ['r04', 'r05']),
+        },
+        // the key still names Ice: resolves whatever the runes
+        itemAlternatives: { ring1: [{ ref: magicIce({ key: 'Runeword651', name: 'Ice' }, ['r01']) }] },
+      };
+      expect(checkBuild('Paladin', build, withRunewords([ICE, RAIN_A, RAIN_B])).problems).toEqual([
+        {
+          kind: 'planned runeword',
+          ref: 'items.ring1 planned "Shimmering Ring" runeword Runeword651 "Frost"',
+          reason: 'no runewords.json runeword with this key and name, or with this name and runes',
+        },
+        {
+          kind: 'planned runeword',
+          ref: 'items.ring2 planned "Shimmering Ring" runeword Runeword999 "Rain"',
+          reason: 'no runewords.json runeword with this key and name, or with this name and runes',
+        },
+      ]);
+    });
+
+    it('counts the runeword as unchecked without runewords.json, and skips a malformed one', () => {
+      const result = checkBuild('Paladin', { items: { ring1: magicIce({ key: 'Runeword651', name: 'Ice' }) } }, WITH_AFFIXES);
+      expect(result).toEqual({ checked: 4, unchecked: 4, problems: [] });
+      const malformed = checkBuild('Paladin', { items: { ring1: magicIce({ key: 651, name: 'Ice' }) } }, withRunewords([ICE]));
+      expect(malformed).toEqual({ checked: 4, unchecked: 3, problems: [] });
+    });
+  });
+
+  describe("the planner's rules a data change can break", () => {
+    // full enough rows: a ring base (type, item types, socket caps), its type's flags, two socket fillers, runewords
+    // with mods, outcomes with mods
+    const RING = { code: 'rin', type: 'ring', ancestors: ['ring', 'misc'], socketCaps: [1, 1, 1] };
+    const FROST = {
+      key: 'Runeword651',
+      name: 'Frost',
+      rows: [
+        {
+          codes: ['r01'],
+          sockets: 1,
+          itypes: ['ring'],
+          etypes: [],
+          mods: [{ prop: 'res-cold', min: 10, max: 20, stats: [[43, 0, 10, 20]] }],
+        },
+      ],
+    };
+    const data = buildCurrentData(
+      {
+        ...BUNDLES,
+        bases: { bases: [RING] },
+        types: { types: [{ code: 'ring', ancestors: ['ring', 'misc'], thresholds: [25, 40], rare: false, normal: false }], classes: [] },
+        enhance: {
+          corruptionOutcomes: [{ slot: 'ring', roll: 3, mods: [{}, {}], variants: [{ qualities: ['nor'], mods: [{}] }] }],
+          anointmentOutcomes: [],
+        },
+        affixes: { affixes: [AFFIX] },
+        runewords: { runewords: [FROST] },
+        socketables: ['r01'],
+      } as unknown as GameDataBundles,
+      HTM
+    );
+
+    it('reports socket fillers, rolls, the quality and the socket count the current data no longer allows', () => {
+      const build = {
+        items: {
+          ring1: planned({
+            q: 'rare',
+            sockets: 2,
+            socketed: ['r01', 'zzz'],
+            affixes: [affix({ rolls: [12] })],
+            rw: { key: 'Runeword651', name: 'Frost', rolls: [25] },
+          }),
+        },
+        itemCrafts: { ring1: [{ kind: 'corruption', slot: 'ring', roll: 3, rolls: [1, 2, 3] }] },
+      };
+      const label = 'items.ring1 planned "Shimmering Ring"';
+      expect(checkBuild('Paladin', build, data).problems).toEqual([
+        { kind: 'planned quality', ref: `${label} rare`, reason: 'the base can no longer be rare' },
+        { kind: 'planned sockets', ref: `${label} 2 sockets`, reason: 'the base has at most 1 at item level 30' },
+        { kind: 'planned socket filler', ref: `${label} socket filler zzz`, reason: 'not a socket filler of itemtext.json' },
+        { kind: 'planned affix roll', ref: `${label} affix p4 "Shimmering"`, reason: 'roll 12 outside 5 to 10 (res-all)' },
+        // two sockets with r01 + zzz: no row of Frost (one socket, El) fits
+        {
+          kind: 'planned runeword fit',
+          ref: `${label} runeword Runeword651 "Frost"`,
+          reason: "no recipe row of it fits the item's base, sockets and runes any more",
+        },
+        { kind: 'craft rolls', ref: 'itemCrafts.ring1 corruption ring:3', reason: '3 rolls for an outcome with 2 or 1 mods' },
+      ]);
+    });
+
+    it('passes an item the data still allows, and checks the runeword row and its rolls', () => {
+      const ok = planned({ sockets: 1, socketed: ['r01'], affixes: [affix()], rw: { key: 'Runeword651', name: 'Frost', rolls: [15] } });
+      const build = { items: { ring1: ok }, itemCrafts: { ring1: [{ kind: 'corruption', slot: 'ring', roll: 3, rolls: [1] }] } };
+      expect(checkBuild('Paladin', build, data).problems).toEqual([]);
+      const tooHigh = planned({
+        sockets: 1,
+        socketed: ['r01'],
+        affixes: [affix()],
+        rw: { key: 'Runeword651', name: 'Frost', rolls: [25] },
+      });
+      expect(checkBuild('Paladin', { items: { ring1: tooHigh } }, data).problems).toEqual([
+        {
+          kind: 'planned runeword roll',
+          ref: 'items.ring1 planned "Shimmering Ring" runeword Runeword651 "Frost"',
+          reason: 'roll 25 outside 10 to 20 (res-cold)',
+        },
+      ]);
+    });
+  });
+
+  it('counts the affixes as unchecked without affixes.json', () => {
+    const result = checkBuild('Paladin', { items: { ring1: planned({ affixes: [affix(), affix({ k: 's' })] }) } }, DATA);
+    // the class and the base checked, the two affixes not
+    expect(result).toEqual({ checked: 2, unchecked: 2, problems: [] });
+  });
+});

@@ -21,6 +21,7 @@ import {
   itemBase,
   removeCraft,
   renderCraft,
+  renderCrafts,
   setCraftUses,
 } from './crafts';
 
@@ -92,6 +93,13 @@ describe('itemBase', () => {
     expect(itemBase(null, fake)).toBeUndefined();
     // No lookups yet (bundles loading)
     expect(itemBase(maidenJavelin, undefined)).toBeUndefined();
+  });
+
+  it("finds a planned item's base by code (and a magic runeword's by its chosen base)", () => {
+    const planned = { type: 'planned', name: 'Sharp Javelin', item: { v: 1, base: 'jav', q: 'magic', ilvl: 30, affixes: [] } } as ItemRef;
+    expect(itemBase(planned, fake)?.name).toBe('Javelin');
+    const unknown = { type: 'planned', name: 'Lost', item: { v: 1, base: 'zzz', q: 'rare', ilvl: 30, affixes: [] } } as ItemRef;
+    expect(itemBase(unknown, fake)).toBeUndefined();
   });
 });
 
@@ -206,6 +214,108 @@ describe('renderCraft', () => {
     });
   });
 
+  it('adds the level requirement only for the uses a cube row applies to, with the rows (crafting.json stackingRows)', () => {
+    // a toy step: +5 then +4 while the cap stat 584 is low, a blocker at 9; untiered, plus an elite-only +3 level row
+    const rowsBundle: CraftingBundle = {
+      forgings: [],
+      stacking: [
+        {
+          kind: 'dstone',
+          material: { code: 'ppp', label: 'Dragon Stone' },
+          bySlot: { weapon: { lines: ['+5% IAS'], steps: [5, 4], levelReq: 2, cap: 9, capLines: ['+9% IAS'], rows: [0, 1, 2, 3] } },
+        },
+        {
+          kind: 'meld',
+          material: { code: 'grb', label: 'Perfect Ruby' },
+          bySlot: { weapon: { lines: ['+10 Life'], levelReq: 3, rows: [4, 5] } },
+        },
+        {
+          kind: 'meld',
+          material: { code: 'gbb', label: 'Perfect Sapphire' },
+          bySlot: { weapon: { lines: ['+10 Mana'], levelReq: 3, rows: [4, 6] } },
+        },
+      ],
+      stackingRows: [
+        {
+          tier: 'elite',
+          if: [584, 16, 4],
+          stats: [
+            [93, 0, 5],
+            [92, 0, 3],
+          ],
+          raises: [[584, 5]],
+        },
+        {
+          if: [584, 16, 4],
+          stats: [
+            [93, 0, 5],
+            [92, 0, 2],
+          ],
+          raises: [[584, 5]],
+        },
+        {
+          if: [584, 16, 8],
+          stats: [
+            [93, 0, 4],
+            [92, 0, 2],
+          ],
+          raises: [[584, 4]],
+        },
+        { if: [584, 15, 9], stop: true },
+        // the one meld counter (251): two melds in all
+        { if: [251, 15, 2], stop: true },
+        {
+          stats: [
+            [7, 0, 10],
+            [92, 0, 3],
+          ],
+          raises: [[251, 1]],
+        },
+        {
+          stats: [
+            [9, 0, 10],
+            [92, 0, 3],
+          ],
+          raises: [[251, 1]],
+        },
+      ],
+    };
+    const withRows = craftLookups(rowsBundle, undefined);
+    const dstone = (uses: number) => renderCraft({ kind: 'dstone', material: 'ppp', uses }, 'weapon', withRows);
+    // within the cap: as without the rows
+    expect(dstone(2)).toEqual({
+      title: 'D-stoning · Dragon Stone ×2',
+      lines: ['+5% IAS', '+4 Level Required'],
+      note: 'per use: 5, 4 · cap: +9% IAS',
+      stale: false,
+    });
+    // past it: the level requirement of the two uses that apply, and what the others do
+    expect(dstone(5)).toEqual({
+      ...dstone(2),
+      title: 'D-stoning · Dragon Stone ×5',
+      unused: 'Only 2 of the 5 uses add anything: after that no cube recipe applies to this item.',
+    });
+    // a known elite base takes its tier's rows (the untiered ones without an item)
+    const elite = { ...bases[0], tier: 'elite' as const };
+    expect(renderCraft({ kind: 'dstone', material: 'ppp', uses: 2 }, 'weapon', withRows, { base: elite }).lines).toEqual([
+      '+5% IAS',
+      '+5 Level Required',
+    ]);
+    // the meld counter is shared in the slot's order: the second meld adds nothing at all
+    const melds = renderCrafts(
+      [
+        { kind: 'meld', material: 'grb', uses: 2 },
+        { kind: 'meld', material: 'gbb', uses: 1 },
+      ],
+      'weapon',
+      withRows
+    );
+    expect(melds.map((entry) => [entry.lines, entry.unused])).toEqual([
+      [['+10 Life', '+6 Level Required'], undefined],
+      [[], 'None of the 1 uses adds anything: no cube recipe applies to this item any more.'],
+    ]);
+  });
+
   it('renders gem melding', () => {
     expect(renderCraft({ kind: 'meld', material: 'grb', uses: 2 }, 'helmet', fake)).toEqual({
       title: 'Gem melding · Perfect Ruby ×2',
@@ -281,6 +391,18 @@ describe('crafting list edits', () => {
     expect(setCraftUses([forge, dstone], 1, 120)).toEqual([forge, { ...dstone, uses: 99 }]);
     expect(setCraftUses([forge, dstone], 0, 5)).toEqual([forge, dstone]);
     expect(removeCraft([forge, dstone], 0)).toEqual([dstone]);
+  });
+
+  it("keeps the planner's corruption / anointment rolls through the editor's edits (it never writes them)", () => {
+    const corruption: CraftAnnotation = { kind: 'corruption', slot: 'weapon', roll: 1, rolls: [175] };
+    const anointment: CraftAnnotation = { kind: 'anointment', itemType: 'swor', roll: 7, rolls: [25] };
+    const list = [corruption, anointment, dstone];
+    expect(setCraftUses(list, 2, 4)).toEqual([corruption, anointment, { ...dstone, uses: 4 }]);
+    expect(addCraft(list, forge)).toEqual([...list, forge]);
+    expect(addCraft(list, dstone)).toEqual([corruption, anointment, { ...dstone, uses: 2 }]);
+    expect(removeCraft(list, 2)).toEqual([corruption, anointment]);
+    // a new pick replaces the corruption, rolls included (a new outcome starts at its best roll)
+    expect(addCraft(list, { kind: 'corruption', slot: 'weapon', roll: 2 })[0]).toEqual({ kind: 'corruption', slot: 'weapon', roll: 2 });
   });
 
   it('compactCrafts drops empty and missing lists', () => {

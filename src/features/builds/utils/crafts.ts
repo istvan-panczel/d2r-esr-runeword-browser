@@ -11,7 +11,9 @@ import type {
   ForgingOption,
   SkillHint,
   StackingCraftOption,
+  StackingCraftRow,
 } from '@/features/game-data/engine/schema';
+import { stackingCraftStats, type StackingCaps } from '@/features/game-data/engine/stackingCraft';
 import { enhanceSkillHints } from '@/features/game-data/utils/skillHints';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type ItemRef } from '../buildData';
 import { slotGroup, type PickerSlot } from './slotFit';
@@ -78,6 +80,8 @@ export interface CraftLookups {
   /** Picker lists: all forging / stacking options in bundle order, outcomes per enhance slot in roll order */
   readonly forgingList: readonly ForgingOption[];
   readonly stackingList: readonly StackingCraftOption[];
+  /** crafting.json `stackingRows`: the cube rows of the D-stonings and gem melds (stackingCraftStats) */
+  readonly stackingRows: readonly StackingCraftRow[];
   readonly corruptionBySlot: ReadonlyMap<string, readonly CorruptionOutcome[]>;
   readonly anointmentByPool: ReadonlyMap<string, readonly AnointmentOutcome[]>;
   /** enhance.json anointment pools (one per item type), in bundle order: an item rolls the first its type is */
@@ -92,6 +96,35 @@ export interface CraftLookups {
 const forgeId = (kind: string, key: string) => `${kind}:${key}`;
 const stackingId = (kind: string, material: string, switchItem: string | undefined) => `${kind}:${material}:${switchItem ?? ''}`;
 const rollId = (slot: string, roll: number) => `${slot}:${String(roll)}`;
+
+/** The corruption outcome of an annotation; undefined when the bundles do not have it */
+export function corruptionOutcomeOf(
+  craft: Extract<CraftAnnotation, { kind: 'corruption' }>,
+  lookups: CraftLookups
+): CorruptionOutcome | undefined {
+  return lookups.corruption.get(rollId(craft.slot, craft.roll));
+}
+
+/** The anointment outcome of an ESR 3.3 annotation (by item type pool); undefined for an ESR 3.2 one or when unknown */
+export function anointmentOutcomeOf(
+  craft: Extract<CraftAnnotation, { kind: 'anointment' }>,
+  lookups: CraftLookups
+): AnointmentOutcome | undefined {
+  return 'itemType' in craft ? lookups.anointment.get(rollId(craft.itemType, craft.roll)) : undefined;
+}
+
+/** The forging option of an annotation; undefined when unknown */
+export function forgingOf(craft: Extract<CraftAnnotation, { kind: 'forge' }>, lookups: CraftLookups): ForgingOption | undefined {
+  return lookups.forgings.get(forgeId(craft.forge, craft.key));
+}
+
+/** The D-stoning / gem meld option of an annotation; undefined when unknown */
+export function stackingOf(
+  craft: Extract<CraftAnnotation, { kind: 'dstone' | 'meld' }>,
+  lookups: CraftLookups
+): StackingCraftOption | undefined {
+  return lookups.stacking.get(stackingId(craft.kind, craft.material, craft.kind === 'dstone' ? craft.switchItem : undefined));
+}
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
   const result = new Map<string, T[]>();
@@ -121,6 +154,7 @@ export function craftLookups(
     anointment: new Map(anointmentOutcomes.map((outcome) => [rollId(outcome.pool, outcome.roll), outcome])),
     forgingList,
     stackingList,
+    stackingRows: crafting?.stackingRows ?? [],
     corruptionBySlot: groupBy(corruptionOutcomes, (outcome) => outcome.slot),
     anointmentByPool: groupBy(anointmentOutcomes, (outcome) => outcome.pool),
     anointmentSlots: enhance?.anointmentSlots ?? [],
@@ -131,14 +165,16 @@ export function craftLookups(
 }
 
 /**
- * The base of a build item: a runeword's chosen base, a unique / mythical / set item's base by name; else undefined
- * (also while the bundles load: no lookups yet).
+ * The base of a build item: a runeword's chosen base, a planned item's base by code, a unique / mythical / set item's
+ * base by name; else undefined (also while the bundles load: no lookups yet).
  */
 export function itemBase(item: ItemRef | null | undefined, lookups: CraftLookups | undefined): BaseItem | undefined {
   if (item === null || item === undefined || lookups === undefined) return undefined;
   switch (item.type) {
     case 'runeword':
       return item.base === undefined ? undefined : lookups.baseByCode.get(item.base.code);
+    case 'planned':
+      return lookups.baseByCode.get(item.item.base);
     case 'unique':
     case 'mythical':
     case 'set':
@@ -187,6 +223,11 @@ export interface RenderedCraft {
   readonly hints?: readonly SkillHint[];
   /** A muted extra line (D-stoning per-use steps and cap, corruption quality variants) */
   readonly note?: string;
+  /**
+   * D-stoning / gem melds: the uses past the point where no cube recipe applies to the item ("Only 24 of the 30 uses
+   * add anything: …"); omitted when every use adds something or the rows are not in the bundle
+   */
+  readonly unused?: string;
   /** The ids no longer resolve in the current bundles (or the bundles are unavailable): title from the ids, no lines */
   readonly stale: boolean;
 }
@@ -198,11 +239,28 @@ function hintsOf(outcome: Pick<CorruptionOutcome, 'mods'>, lookups: CraftLookups
   const hints = enhanceSkillHints(outcome.mods, lookups?.enhanceSkills);
   return hints.length === 0 ? {} : { hints };
 }
-const levelLine = (levelReq: number, uses: number) => `+${String(levelReq * uses)} Level Required`;
+const levelLine = (levelReq: number) => `+${String(levelReq)} Level Required`;
+
+/** itemstatcost `item_levelreq`: the level requirement a stacking craft's rows add */
+const LEVEL_REQ_STAT = 92;
 
 /** The item an annotation is rendered on: its base (undefined when unknown, see itemBase) */
 export interface CraftItem {
   readonly base: BaseItem | undefined;
+}
+
+/** The plain sentence for uses that add nothing (the Item Planner's enhancement notes say the same) */
+export function unusedUsesText(applied: number, uses: number): string | undefined {
+  if (applied >= uses) return undefined;
+  return applied === 0
+    ? `None of the ${String(uses)} uses adds anything: no cube recipe applies to this item any more.`
+    : `Only ${String(applied)} of the ${String(uses)} uses add anything: after that no cube recipe applies to this item.`;
+}
+
+/** A rendered annotation and the cap / counter state after it (stackingCraftStats), for the next one on the same item */
+interface RenderedWithCaps {
+  readonly rendered: RenderedCraft;
+  readonly caps: StackingCaps;
 }
 
 /**
@@ -214,6 +272,100 @@ export function renderCraft(
   family: CraftingSlot,
   lookups: CraftLookups | undefined,
   item?: CraftItem
+): RenderedCraft {
+  return renderWithCaps(craft, family, lookups, item, {}).rendered;
+}
+
+/**
+ * The annotations of one item in their order (renderCraft each), the D-stonings and gem melds applied one after the
+ * other from the cap / counter state the earlier ones left, like the cube and the Item Planner (shared caps, the one
+ * meld counter: 20 melds on a weapon, 10 elsewhere, all gems together).
+ */
+export function renderCrafts(
+  crafts: readonly CraftAnnotation[],
+  family: CraftingSlot,
+  lookups: CraftLookups | undefined,
+  item?: CraftItem
+): RenderedCraft[] {
+  let caps: StackingCaps = {};
+  return crafts.map((craft) => {
+    const next = renderWithCaps(craft, family, lookups, item, caps);
+    caps = next.caps;
+    return next.rendered;
+  });
+}
+
+function renderWithCaps(
+  craft: CraftAnnotation,
+  family: CraftingSlot,
+  lookups: CraftLookups | undefined,
+  item: CraftItem | undefined,
+  caps: StackingCaps
+): RenderedWithCaps {
+  if (craft.kind === 'dstone' || craft.kind === 'meld') return renderStacking(craft, family, lookups, item, caps);
+  return { rendered: renderOther(craft, family, lookups, item), caps };
+}
+
+/**
+ * A D-stoning or gem meld: the first step's per-use bonus lines, the added level requirement, the per-use steps and the
+ * cap. With the cube rows in the bundle (crafting.json `stackingRows`) the level requirement is what `stackingCraftStats`
+ * adds for these uses from `caps` (the item's type and tier when its base is known, else the untiered rows), the uses
+ * that add nothing are said (`unused`), a craft that adds nothing at all has no bonus lines, and the note says when
+ * later uses add another bonus than the first use's lines; without the rows, the per-use level requirement times the
+ * uses.
+ */
+function renderStacking(
+  craft: Extract<CraftAnnotation, { kind: 'dstone' | 'meld' }>,
+  family: CraftingSlot,
+  lookups: CraftLookups | undefined,
+  item: CraftItem | undefined,
+  caps: StackingCaps
+): RenderedWithCaps {
+  const switchItem = craft.kind === 'dstone' ? craft.switchItem : undefined;
+  const option = lookups?.stacking.get(stackingId(craft.kind, craft.material, switchItem));
+  const step = option?.bySlot[family];
+  const uses = ` ×${String(craft.uses)}`;
+  const kindLabel = craft.kind === 'dstone' ? 'D-stoning' : 'Gem melding';
+  if (lookups === undefined || option === undefined || step === undefined) {
+    return { rendered: stale(`${kindLabel} (${craft.material}${switchItem !== undefined ? ` + ${switchItem}` : ''})${uses}`), caps };
+  }
+  const switchLabel = option.switchItem !== undefined ? ` + ${option.switchItem.label}` : '';
+  const steps = step.steps ?? [];
+  // Per-use amounts and the cap, never a summed total: the amount per use shrinks as the cap stat grows
+  const note = [
+    ...(steps.length > 1 ? [`per use: ${steps.join(', ')}`] : []),
+    ...(step.capLines !== undefined ? [`cap: ${step.capLines.join(', ')}`] : []),
+  ].join(' · ');
+  const title = `${kindLabel} · ${option.material.label}${switchLabel}${uses}`;
+  const base = item?.base;
+  const rows = step.rows === undefined || lookups.stackingRows.length === 0 ? null : lookups.stackingRows;
+  const options = { ...(base === undefined ? {} : { item: { ancestors: base.ancestors, tier: base.tier } }), caps };
+  const total = rows === null ? null : stackingCraftStats(step, rows, craft.uses, options);
+  // A later row with another bonus than the first use's (Void Shard on armour: summon resists, then physical resist):
+  // the lines show the first use only, so say there is more
+  const firstStats = new Set(rows === null ? [] : stackingCraftStats(step, rows, 1, options).stats.map(([stat]) => stat));
+  const more = total !== null && total.stats.some(([stat]) => !firstStats.has(stat));
+  const fullNote = [note, ...(more ? ['later uses add other bonuses too'] : [])].filter((part) => part !== '').join(' · ');
+  const levelReq =
+    total === null
+      ? step.levelReq * craft.uses
+      : total.stats.filter(([stat]) => stat === LEVEL_REQ_STAT).reduce((sum, [, , value]) => sum + value, 0);
+  const unused = total === null ? undefined : unusedUsesText(total.applied, craft.uses);
+  const rendered: RenderedCraft = {
+    title,
+    lines: total?.applied === 0 ? [] : [...step.lines, levelLine(levelReq)],
+    ...(fullNote !== '' ? { note: fullNote } : {}),
+    ...(unused !== undefined ? { unused } : {}),
+    stale: false,
+  };
+  return { rendered, caps: total?.caps ?? caps };
+}
+
+function renderOther(
+  craft: Exclude<CraftAnnotation, { kind: 'dstone' | 'meld' }>,
+  family: CraftingSlot,
+  lookups: CraftLookups | undefined,
+  item: CraftItem | undefined
 ): RenderedCraft {
   switch (craft.kind) {
     case 'corruption': {
@@ -246,30 +398,6 @@ export function renderCraft(
       const lines = option?.bySlot[family];
       if (option === undefined || lines === undefined) return stale(`Forging (${craft.forge} ${craft.key})`);
       return { title: `${FORGING_KIND_LABELS[option.kind]} · ${option.label}`, lines, stale: false };
-    }
-    case 'dstone':
-    case 'meld': {
-      const switchItem = craft.kind === 'dstone' ? craft.switchItem : undefined;
-      const option = lookups?.stacking.get(stackingId(craft.kind, craft.material, switchItem));
-      const step = option?.bySlot[family];
-      const uses = ` ×${String(craft.uses)}`;
-      const kindLabel = craft.kind === 'dstone' ? 'D-stoning' : 'Gem melding';
-      if (option === undefined || step === undefined) {
-        return stale(`${kindLabel} (${craft.material}${switchItem !== undefined ? ` + ${switchItem}` : ''})${uses}`);
-      }
-      const switchLabel = option.switchItem !== undefined ? ` + ${option.switchItem.label}` : '';
-      const steps = step.steps ?? [];
-      // Per-use amounts and the cap, never a summed total: the amount per use shrinks as the cap stat grows
-      const note = [
-        ...(steps.length > 1 ? [`per use: ${steps.join(', ')}`] : []),
-        ...(step.capLines !== undefined ? [`cap: ${step.capLines.join(', ')}`] : []),
-      ].join(' · ');
-      return {
-        title: `${kindLabel} · ${option.material.label}${switchLabel}${uses}`,
-        lines: [...step.lines, levelLine(step.levelReq, craft.uses)],
-        ...(note !== '' ? { note } : {}),
-        stale: false,
-      };
     }
   }
 }
