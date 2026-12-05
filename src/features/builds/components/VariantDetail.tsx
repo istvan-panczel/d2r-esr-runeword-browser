@@ -8,6 +8,7 @@ import { SectionHeader } from '@/components/SectionHeader';
 import { selectGearView } from '@/features/settings';
 import type { AlternativesMap, EquipmentSlot, ItemAlternative, ItemRef, VariantData, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
+import { PlannedItemContext, type PlannedItemDataState } from '../hooks/usePlannedItemData';
 import type { SkillTreeState } from '../hooks/useSkillTree';
 import type { SpecializationsState } from '../hooks/useSpecializations';
 import { compactItems } from '../utils/buildSnapshot';
@@ -22,6 +23,7 @@ import {
 } from '../utils/displayedSection';
 import { INITIAL_COMPACT_GEAR_STATE, type CompactGearState } from '../utils/gearSelection';
 import type { ItemDiff, VariantItemDiffs } from '../utils/itemDiff';
+import { hasPowerOverwhelming } from '../utils/powerOverwhelming';
 import { hasSetItems } from '../utils/setBonuses';
 import { hasSkillPoints } from '../utils/skillTree';
 import { AscendancyDisplay } from './AscendancyDisplay';
@@ -106,6 +108,8 @@ interface VariantDetailProps {
   /** The active variant's version diffs; undefined until they (and the local data) are ready. */
   readonly diffs: VariantItemDiffs | undefined;
   readonly craftData: CraftDataState;
+  /** The planner bundles (usePlannedItemData), for the planned items' cards */
+  readonly plannedData: PlannedItemDataState;
   readonly skillData: SkillTreeState;
   readonly specializationData: SpecializationsState;
   /** The build's description (shared by every variant); a non-blank one gets the last tab. */
@@ -125,6 +129,7 @@ export function VariantDetail({
   characterClass,
   diffs,
   craftData,
+  plannedData,
   skillData,
   specializationData,
   description,
@@ -265,246 +270,254 @@ export function VariantDetail({
   const hasSkills = availableTabs.includes('skills');
   const hasMercTab = availableTabs.includes('mercenary');
   const activeTab = shownDetailTab(tab, availableTabs);
+  const plannedContext = { data: plannedData, powerOverwhelming: hasPowerOverwhelming(variant) };
 
   return (
-    <Tabs
-      value={activeTab}
-      onValueChange={(value) => {
-        onTabChange(value as DetailTab);
-      }}
-      className="gap-4"
-    >
-      {availableTabs.length > 1 && (
-        // The row scrolls sideways when the labels don't fit (a phone with every tab and a long ascendancy name).
-        <div className="overflow-x-auto">
-          <TabsList className="w-max min-w-full sm:min-w-0">
-            <TabsTrigger value="player" className="sm:px-4">
-              Player
-            </TabsTrigger>
-            {hasSkills && (
-              <TabsTrigger value="skills" className="sm:px-4">
-                Skills
+    <PlannedItemContext value={plannedContext}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          onTabChange(value as DetailTab);
+        }}
+        className="gap-4"
+      >
+        {availableTabs.length > 1 && (
+          // The row scrolls sideways when the labels don't fit (a phone with every tab and a long ascendancy name).
+          <div className="overflow-x-auto">
+            <TabsList className="w-max min-w-full sm:min-w-0">
+              <TabsTrigger value="player" className="sm:px-4">
+                Player
               </TabsTrigger>
-            )}
-            {ascendancyName !== null && availableTabs.includes('ascendancy') && (
-              <TabsTrigger value="ascendancy" className="sm:px-4">
-                {ascendancyTabLabel(ascendancyName)}
-              </TabsTrigger>
-            )}
-            {hasMercTab && (
-              <TabsTrigger value="mercenary" className="sm:px-4">
-                Mercenary
-              </TabsTrigger>
-            )}
-            {specialization !== undefined && (
-              <TabsTrigger value="specialization" className="sm:px-4">
-                Specialization
-              </TabsTrigger>
-            )}
-            {hasDescriptionText(description) && (
-              <TabsTrigger value="description" className="sm:px-4">
-                Description
-              </TabsTrigger>
-            )}
-          </TabsList>
-        </div>
-      )}
+              {hasSkills && (
+                <TabsTrigger value="skills" className="sm:px-4">
+                  Skills
+                </TabsTrigger>
+              )}
+              {ascendancyName !== null && availableTabs.includes('ascendancy') && (
+                <TabsTrigger value="ascendancy" className="sm:px-4">
+                  {ascendancyTabLabel(ascendancyName)}
+                </TabsTrigger>
+              )}
+              {hasMercTab && (
+                <TabsTrigger value="mercenary" className="sm:px-4">
+                  Mercenary
+                </TabsTrigger>
+              )}
+              {specialization !== undefined && (
+                <TabsTrigger value="specialization" className="sm:px-4">
+                  Specialization
+                </TabsTrigger>
+              )}
+              {hasDescriptionText(description) && (
+                <TabsTrigger value="description" className="sm:px-4">
+                  Description
+                </TabsTrigger>
+              )}
+            </TabsList>
+          </div>
+        )}
 
-      <TabsContent value="player">
-        <div
-          className={
-            compact
-              ? COMPACT_PLAYER_TAB_CLASS[hasStats ? 'stats' : 'noStats']
-              : PLAYER_TAB_CLASS[hasStats ? 'stats' : 'noStats'][gearSideBySide ? 'fill' : 'capped']
-          }
-          ref={playerRowRef}
-          style={paneWidthStyle(STATS_WIDTH_VAR, statsWidth)}
-        >
-          <div className="flex min-w-0 flex-col gap-6">
-            <section>
-              <SectionHeader title="Equipment" action={hasPlayerGear || hasSwap ? <GearViewSwitch /> : undefined} />
-              {hasPlayerGear || hasSwap ? (
-                compact ? (
-                  <CompactGear
-                    kind="player"
-                    main={{
-                      shown: player,
-                      main: playerMain,
-                      alternatives: variant.itemAlternatives,
-                      onPick: (slot, index) => {
-                        pick('items', slot, index);
-                      },
-                    }}
-                    swap={
-                      hasSwap
-                        ? {
-                            shown: swap,
-                            main: swapMain,
-                            alternatives: variant.weaponSwapAlternatives,
-                            onPick: (slot, index) => {
-                              pick('weaponSwap', slot, index);
-                            },
-                          }
-                        : undefined
-                    }
-                    state={playerDoll}
-                    onStateChange={setPlayerDoll}
-                    craftData={craftData}
-                    below={
-                      hasSetItems(player.items) && <SetBonusesBlock items={player.items} columnsClassName="grid-cols-1" className="" />
-                    }
-                  />
+        <TabsContent value="player">
+          <div
+            className={
+              compact
+                ? COMPACT_PLAYER_TAB_CLASS[hasStats ? 'stats' : 'noStats']
+                : PLAYER_TAB_CLASS[hasStats ? 'stats' : 'noStats'][gearSideBySide ? 'fill' : 'capped']
+            }
+            ref={playerRowRef}
+            style={paneWidthStyle(STATS_WIDTH_VAR, statsWidth)}
+          >
+            <div className="flex min-w-0 flex-col gap-6">
+              <section>
+                <SectionHeader title="Equipment" action={hasPlayerGear || hasSwap ? <GearViewSwitch /> : undefined} />
+                {hasPlayerGear || hasSwap ? (
+                  compact ? (
+                    <CompactGear
+                      kind="player"
+                      main={{
+                        shown: player,
+                        main: playerMain,
+                        alternatives: variant.itemAlternatives,
+                        onPick: (slot, index) => {
+                          pick('items', slot, index);
+                        },
+                      }}
+                      swap={
+                        hasSwap
+                          ? {
+                              shown: swap,
+                              main: swapMain,
+                              alternatives: variant.weaponSwapAlternatives,
+                              onPick: (slot, index) => {
+                                pick('weaponSwap', slot, index);
+                              },
+                            }
+                          : undefined
+                      }
+                      state={playerDoll}
+                      onStateChange={setPlayerDoll}
+                      craftData={craftData}
+                      below={
+                        hasSetItems(player.items) && <SetBonusesBlock items={player.items} columnsClassName="grid-cols-1" className="" />
+                      }
+                    />
+                  ) : (
+                    <div className={gearSideBySide ? GEAR_SIDE_BY_SIDE_CLASS : 'flex flex-col gap-6'}>
+                      {hasPlayerGear && (
+                        <div>
+                          <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Player Gear</h3>
+                          <EquipmentGrid
+                            items={player.items}
+                            diffs={player.diffs}
+                            notes={player.notes}
+                            crafts={player.crafts}
+                            craftData={craftData}
+                            {...slotRenderers(
+                              'items',
+                              playerMain,
+                              variant.itemAlternatives,
+                              diffs?.alternatives.items,
+                              player,
+                              (slot, ref) => setPiecesIfWorn(player.items, slot, ref)
+                            )}
+                          />
+                          {hasSetItems(player.items) && <SetBonusesBlock items={player.items} />}
+                        </div>
+                      )}
+                      {hasSwap && (
+                        <div>
+                          <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Weapon Swap</h3>
+                          <WeaponSwapGrid
+                            items={swap.items}
+                            diffs={swap.diffs}
+                            notes={swap.notes}
+                            crafts={swap.crafts}
+                            craftData={craftData}
+                            {...slotRenderers('weaponSwap', swapMain, variant.weaponSwapAlternatives, diffs?.alternatives.weaponSwap, swap)}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )
                 ) : (
-                  <div className={gearSideBySide ? GEAR_SIDE_BY_SIDE_CLASS : 'flex flex-col gap-6'}>
-                    {hasPlayerGear && (
-                      <div>
-                        <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Player Gear</h3>
-                        <EquipmentGrid
-                          items={player.items}
-                          diffs={player.diffs}
-                          notes={player.notes}
-                          crafts={player.crafts}
-                          craftData={craftData}
-                          {...slotRenderers('items', playerMain, variant.itemAlternatives, diffs?.alternatives.items, player, (slot, ref) =>
-                            setPiecesIfWorn(player.items, slot, ref)
-                          )}
-                        />
-                        {hasSetItems(player.items) && <SetBonusesBlock items={player.items} />}
-                      </div>
-                    )}
-                    {hasSwap && (
-                      <div>
-                        <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Weapon Swap</h3>
-                        <WeaponSwapGrid
-                          items={swap.items}
-                          diffs={swap.diffs}
-                          notes={swap.notes}
-                          crafts={swap.crafts}
-                          craftData={craftData}
-                          {...slotRenderers('weaponSwap', swapMain, variant.weaponSwapAlternatives, diffs?.alternatives.weaponSwap, swap)}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {`No ${hasMercGear ? 'player gear' : 'gear'} has been added to ${multiVariant ? 'this variant' : 'this build'} yet.`}
-                </p>
+                  <p className="text-sm text-muted-foreground">
+                    {`No ${hasMercGear ? 'player gear' : 'gear'} has been added to ${multiVariant ? 'this variant' : 'this build'} yet.`}
+                  </p>
+                )}
+              </section>
+
+              {charms.length > 0 && <BuildCharms charms={charms} />}
+            </div>
+
+            {variant.stats !== undefined && (
+              <div ref={statsColumnRef} id={statsColumnId} className={STATS_COLUMN_CLASS}>
+                {/* First in the column (tab order: gear, splitter, stats); in the gap left of it, only beside the gear. */}
+                <PaneSplitter
+                  rowRef={playerRowRef}
+                  paneRef={statsColumnRef}
+                  paneId={statsColumnId}
+                  side="end"
+                  cssVar={STATS_WIDTH_VAR}
+                  limits={STATS_WIDTH_LIMITS}
+                  label="Resize the stats column"
+                  title="Drag to resize the stats column; double-click to reset"
+                  onResize={setStatsWidth}
+                  className="hidden lg:flex"
+                  gapRem={1.5}
+                />
+                {/* Focusable: the sticky column scrolls on its own on short windows, and Safari gives a scroll box no
+                  keyboard focus unless it asks for one */}
+                <aside aria-labelledby="variant-stats-title" tabIndex={0} className={STATS_SCROLL_CLASS}>
+                  <SectionHeader id="variant-stats-title" title="Stats" />
+                  <StatsDisplay stats={variant.stats} />
+                </aside>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+
+        {ascendancyName !== null && availableTabs.includes('ascendancy') && (
+          <TabsContent value="ascendancy">
+            <AscendancyDisplay name={ascendancyName} />
+          </TabsContent>
+        )}
+
+        {hasSkills && (
+          <TabsContent value="skills">
+            <section className="flex flex-col gap-4">
+              <SectionHeader title="Skills" />
+              {level !== null && <p className="text-sm font-medium">Level {level}</p>}
+              {hasSkillText && <p className="whitespace-pre-wrap text-sm">{skills}</p>}
+              {hasSkillPoints(skillPoints) && (
+                <SkillTreeDisplay characterClass={characterClass} skillPoints={skillPoints} skillData={skillData} />
               )}
             </section>
+          </TabsContent>
+        )}
 
-            {charms.length > 0 && <BuildCharms charms={charms} />}
-          </div>
-
-          {variant.stats !== undefined && (
-            <div ref={statsColumnRef} id={statsColumnId} className={STATS_COLUMN_CLASS}>
-              {/* First in the column (tab order: gear, splitter, stats); in the gap left of it, only beside the gear. */}
-              <PaneSplitter
-                rowRef={playerRowRef}
-                paneRef={statsColumnRef}
-                paneId={statsColumnId}
-                side="end"
-                cssVar={STATS_WIDTH_VAR}
-                limits={STATS_WIDTH_LIMITS}
-                label="Resize the stats column"
-                title="Drag to resize the stats column; double-click to reset"
-                onResize={setStatsWidth}
-                className="hidden lg:flex"
-                gapRem={1.5}
-              />
-              {/* Focusable: the sticky column scrolls on its own on short windows, and Safari gives a scroll box no
-                  keyboard focus unless it asks for one */}
-              <aside aria-labelledby="variant-stats-title" tabIndex={0} className={STATS_SCROLL_CLASS}>
-                <SectionHeader id="variant-stats-title" title="Stats" />
-                <StatsDisplay stats={variant.stats} />
-              </aside>
-            </div>
-          )}
-        </div>
-      </TabsContent>
-
-      {ascendancyName !== null && availableTabs.includes('ascendancy') && (
-        <TabsContent value="ascendancy">
-          <AscendancyDisplay name={ascendancyName} />
-        </TabsContent>
-      )}
-
-      {hasSkills && (
-        <TabsContent value="skills">
-          <section className="flex flex-col gap-4">
-            <SectionHeader title="Skills" />
-            {level !== null && <p className="text-sm font-medium">Level {level}</p>}
-            {hasSkillText && <p className="whitespace-pre-wrap text-sm">{skills}</p>}
-            {hasSkillPoints(skillPoints) && (
-              <SkillTreeDisplay characterClass={characterClass} skillPoints={skillPoints} skillData={skillData} />
-            )}
-          </section>
-        </TabsContent>
-      )}
-
-      {hasMercTab && (
-        <TabsContent value="mercenary">
-          <section className={compact ? COMPACT_GEAR_MAX_CLASS : undefined}>
-            <SectionHeader title="Mercenary Gear" action={hasMercItems ? <GearViewSwitch /> : undefined} />
-            {compact ? (
-              <CompactGear
-                kind="merc"
-                main={{
-                  shown: merc,
-                  main: mercMain,
-                  alternatives: variant.mercenaryAlternatives,
-                  onPick: (slot, index) => {
-                    pick('mercenary', slot, index);
-                  },
-                }}
-                state={mercDoll}
-                onStateChange={setMercDoll}
-                craftData={craftData}
-                below={hasSetItems(merc.items) && <SetBonusesBlock items={merc.items} columnsClassName="grid-cols-1" className="" />}
-              />
-            ) : (
-              <>
-                <EquipmentGrid
-                  items={merc.items}
-                  diffs={merc.diffs}
-                  notes={merc.notes}
-                  crafts={merc.crafts}
+        {hasMercTab && (
+          <TabsContent value="mercenary">
+            <section className={compact ? COMPACT_GEAR_MAX_CLASS : undefined}>
+              <SectionHeader title="Mercenary Gear" action={hasMercItems ? <GearViewSwitch /> : undefined} />
+              {compact ? (
+                <CompactGear
+                  kind="merc"
+                  main={{
+                    shown: merc,
+                    main: mercMain,
+                    alternatives: variant.mercenaryAlternatives,
+                    onPick: (slot, index) => {
+                      pick('mercenary', slot, index);
+                    },
+                  }}
+                  state={mercDoll}
+                  onStateChange={setMercDoll}
                   craftData={craftData}
-                  {...slotRenderers(
-                    'mercenary',
-                    mercMain,
-                    variant.mercenaryAlternatives,
-                    diffs?.alternatives.mercenary,
-                    merc,
-                    (slot, ref) => setPiecesIfWorn(merc.items, slot, ref)
-                  )}
+                  below={hasSetItems(merc.items) && <SetBonusesBlock items={merc.items} columnsClassName="grid-cols-1" className="" />}
                 />
-                {hasSetItems(merc.items) && <SetBonusesBlock items={merc.items} />}
-              </>
-            )}
-          </section>
-        </TabsContent>
-      )}
+              ) : (
+                <>
+                  <EquipmentGrid
+                    items={merc.items}
+                    diffs={merc.diffs}
+                    notes={merc.notes}
+                    crafts={merc.crafts}
+                    craftData={craftData}
+                    {...slotRenderers(
+                      'mercenary',
+                      mercMain,
+                      variant.mercenaryAlternatives,
+                      diffs?.alternatives.mercenary,
+                      merc,
+                      (slot, ref) => setPiecesIfWorn(merc.items, slot, ref)
+                    )}
+                  />
+                  {hasSetItems(merc.items) && <SetBonusesBlock items={merc.items} />}
+                </>
+              )}
+            </section>
+          </TabsContent>
+        )}
 
-      {specialization !== undefined && (
-        <TabsContent value="specialization">
-          <section>
-            <SectionHeader title="Specialization" />
-            <SpecializationDisplay specialization={specialization} data={specializationData} />
-          </section>
-        </TabsContent>
-      )}
+        {specialization !== undefined && (
+          <TabsContent value="specialization">
+            <section>
+              <SectionHeader title="Specialization" />
+              <SpecializationDisplay specialization={specialization} data={specializationData} />
+            </section>
+          </TabsContent>
+        )}
 
-      {hasDescriptionText(description) && (
-        <TabsContent value="description">
-          {/* A readable line length, so the text never stretches across a wide page. */}
-          <section className="max-w-prose">
-            <SectionHeader title="Description" />
-            <p className="whitespace-pre-wrap text-sm">{description}</p>
-          </section>
-        </TabsContent>
-      )}
-    </Tabs>
+        {hasDescriptionText(description) && (
+          <TabsContent value="description">
+            {/* A readable line length, so the text never stretches across a wide page. */}
+            <section className="max-w-prose">
+              <SectionHeader title="Description" />
+              <p className="whitespace-pre-wrap text-sm">{description}</p>
+            </section>
+          </TabsContent>
+        )}
+      </Tabs>
+    </PlannedItemContext>
   );
 }

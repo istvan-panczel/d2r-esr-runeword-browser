@@ -1,7 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/core/db';
-import type { BuildData, ItemRef } from '../buildData';
-import { computeBuildItemDiffs, computeVariantItemDiffs, diffRef, refSnapshotsEqual } from './itemDiff';
+import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
+import type { BuildData, ItemRef, RunewordItemRef } from '../buildData';
+import { computeBuildItemDiffs, computeVariantItemDiffs, diffRef, diffStoredRef, refSnapshotsEqual, withAuthorChoices } from './itemDiff';
+import { MAGIC_BLADE, magicRef, OUTDATED_AFFIX, rareRef, SPIRIT_IN_BLADE, TEXT_DATA } from './plannedItems.mock';
+
+const { loadPlannerTextData } = vi.hoisted(() => ({ loadPlannerTextData: vi.fn<() => Promise<PlannerTextData | null>>() }));
+vi.mock('./plannedItems', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./plannedItems')>()),
+  loadPlannerTextData,
+}));
 
 afterEach(async () => {
   await db.htmUniqueItems.clear();
@@ -344,5 +352,47 @@ describe('computeVariantItemDiffs', () => {
     });
     expect(diffs.items.gloves?.status).toBe('unchanged');
     expect(diffs.alternatives).toEqual({ items: {}, weaponSwap: {}, mercenary: {} });
+  });
+});
+
+describe('planned refs and magic runeword bases', () => {
+  it('compares planned refs by their item, not their display name', () => {
+    expect(refSnapshotsEqual(magicRef, { ...magicRef, name: 'Renamed' })).toBe(true);
+    expect(refSnapshotsEqual(magicRef, rareRef)).toBe(false);
+    expect(refSnapshotsEqual(magicRef, { type: 'freetext', name: magicRef.name })).toBe(false);
+  });
+
+  it('diffRef of a planned ref: missing without a counterpart, else unchanged', () => {
+    expect(diffRef(magicRef, null).status).toBe('missing');
+    expect(diffRef(magicRef, magicRef).status).toBe('unchanged');
+  });
+
+  it('diffStoredRef diffs a planned ref against the planner data (unchanged / changed / missing; unchanged without data)', async () => {
+    loadPlannerTextData.mockResolvedValue(TEXT_DATA);
+    expect((await diffStoredRef({ ...magicRef, name: 'Old' })).status).toBe('unchanged');
+    expect((await diffStoredRef({ ...magicRef, item: { ...MAGIC_BLADE, affixes: [OUTDATED_AFFIX] } })).status).toBe('changed');
+    expect((await diffStoredRef({ ...magicRef, item: { ...MAGIC_BLADE, base: 'zzz' } })).status).toBe('missing');
+    loadPlannerTextData.mockResolvedValue(null);
+    expect((await diffStoredRef({ ...magicRef, item: { ...MAGIC_BLADE, base: 'zzz' } })).status).toBe('unchanged');
+  });
+
+  it('computeVariantItemDiffs covers planned main items and alternatives', async () => {
+    loadPlannerTextData.mockResolvedValue(TEXT_DATA);
+    const diffs = await computeVariantItemDiffs({
+      items: { weapon: { ...magicRef, item: { ...MAGIC_BLADE, base: 'zzz' } } },
+      itemAlternatives: { weapon: [{ ref: rareRef }] },
+    });
+    expect(diffs.items.weapon?.status).toBe('missing');
+    expect(diffs.alternatives.items.weapon?.map((diff) => diff.status)).toEqual(['unchanged']);
+  });
+
+  it("withAuthorChoices carries a runeword's magicBase over, as the last key", () => {
+    const stored: RunewordItemRef = { ...SPIRIT_IN_BLADE, socketed: ['r01'], magicBase: MAGIC_BLADE };
+    const { base: _base, ...rebuilt } = SPIRIT_IN_BLADE;
+    const result = withAuthorChoices(stored, rebuilt);
+    expect(result).toEqual(stored);
+    expect(Object.keys(result).slice(-3)).toEqual(['base', 'socketed', 'magicBase']);
+    // A magic base never counts as a change
+    expect(refSnapshotsEqual(stored, rebuilt)).toBe(true);
   });
 });

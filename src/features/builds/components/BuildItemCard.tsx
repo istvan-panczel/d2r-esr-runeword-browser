@@ -12,6 +12,8 @@ import { itemRefKey, resolveFullItem } from '../utils/resolveItem';
 import { socketableGroupsFor } from '../utils/socketableGroups';
 import { ItemChoicesDisplay } from './ItemChoicesDisplay';
 import { ItemRefDisplay } from './ItemRefDisplay';
+import { MagicModifiersBlock } from './MagicModifiersBlock';
+import { PlannedItemBuildCard } from './PlannedItemBuildCard';
 import { SetItemBuildCard } from './SetItemBuildCard';
 
 // Gemwords need a gem-bonus map; load it here so callers don't have to thread it
@@ -57,18 +59,28 @@ interface BuildItemCardProps {
  * Renders an equipped item using the same rich cards as the browse pages, resolved
  * from the viewer's current local data. Falls back to the saved snapshot text for
  * freetext items, items missing from the current ESR data, or while data loads.
+ * A planned item draws the Item Planner's tooltip (PlannedItemBuildCard); a runeword made in a planned magic item gets
+ * its "Magic modifiers" block under the runeword card.
  */
 export function BuildItemCard({ item, slot, setPieces, showChoices = true }: BuildItemCardProps) {
-  if (!showChoices || !hasItemChoices(item)) return <ItemCard item={item} slot={slot} setPieces={setPieces} />;
+  const magicBase = item.type === 'runeword' ? item.magicBase : undefined;
+  const choices = showChoices && hasItemChoices(item);
+  if (!choices && magicBase === undefined) return <ItemCard item={item} slot={slot} setPieces={setPieces} />;
   return (
     <div className="flex h-full flex-col gap-1.5">
       <ItemCard item={item} slot={slot} setPieces={setPieces} />
-      <ItemChoicesDisplay item={item} slot={slot} />
+      {magicBase !== undefined && <MagicModifiersBlock magicBase={magicBase} />}
+      {choices && <ItemChoicesDisplay item={item} slot={slot} />}
     </div>
   );
 }
 
 function ItemCard({ item, slot, setPieces }: Omit<BuildItemCardProps, 'showChoices'>) {
+  if (item.type === 'planned') return <PlannedItemBuildCard item={item} />;
+  return <ResolvedItemCard item={item} slot={slot} setPieces={setPieces} />;
+}
+
+function ResolvedItemCard({ item, slot, setPieces }: Omit<BuildItemCardProps, 'showChoices'>) {
   const resolved = useLiveQuery(() => resolveFullItem(item), [itemRefKey(item)]);
 
   if (resolved) {

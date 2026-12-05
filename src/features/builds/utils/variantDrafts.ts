@@ -4,6 +4,7 @@
 import type { Build } from '@/core/supabase';
 import {
   asBuildData,
+  refHasPlannedItem,
   type AlternativesMap,
   type BuildData,
   type BuildSpecialization,
@@ -25,6 +26,18 @@ import { hasSkillPoints, parseLevelText, type SkillPoints } from './skillTree';
 import { fromStatsDraft, statsDraftValid, toStatsDraft } from './statsDraft';
 
 let draftKeyCounter = 0;
+
+function sectionDraftHasPlanned(section: SectionDraft<string>): boolean {
+  return (
+    Object.values(section.items).some(refHasPlannedItem) ||
+    Object.values(section.alternatives).some((list) => list?.some((alternative) => refHasPlannedItem(alternative.ref)))
+  );
+}
+
+/** Whether a draft holds a planned item in any slot or alternative (the editor's gate of the planner bundles). */
+export function draftHasPlannedItems(draft: VariantDraft): boolean {
+  return sectionDraftHasPlanned(draft.player) || sectionDraftHasPlanned(draft.swap) || sectionDraftHasPlanned(draft.merc);
+}
 
 /** A fresh ephemeral key for a variant or alternative draft (React keys only, never stored). */
 export function newDraftKey(prefix: 'variant' | 'alt'): string {

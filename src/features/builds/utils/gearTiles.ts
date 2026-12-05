@@ -82,21 +82,33 @@ export function slotTypeIcon(slot: BuildGearSlot): ItemIconRef | undefined {
   return SLOT_TYPE_ICON[slot];
 }
 
-/** Name colours per ref type: unique and mythical amber, set green, runeword gold, gemword sky, custom text plain. */
-export const ITEM_REF_NAME_CLASS: Readonly<Record<ItemRef['type'], string>> = {
-  unique: UNIQUE_NAME_CLASS,
-  mythical: UNIQUE_NAME_CLASS,
-  set: KIND_NAME_CLASS.set,
-  runeword: KIND_NAME_CLASS.runeword,
-  gemword: GEMWORD_NAME_CLASS,
-  freetext: 'text-foreground',
-};
+/**
+ * The name colour of a ref: unique and mythical amber, set green, runeword gold, gemword sky, custom text plain, a
+ * planned item by its quality (magic blue, rare yellow: the stash's and the planner preview's colours).
+ */
+export function itemRefNameClass(ref: ItemRef): string {
+  switch (ref.type) {
+    case 'unique':
+    case 'mythical':
+      return UNIQUE_NAME_CLASS;
+    case 'set':
+      return KIND_NAME_CLASS.set;
+    case 'runeword':
+      return KIND_NAME_CLASS.runeword;
+    case 'gemword':
+      return GEMWORD_NAME_CLASS;
+    case 'freetext':
+      return 'text-foreground';
+    case 'planned':
+      return KIND_NAME_CLASS[ref.item.q];
+  }
+}
 
 /** What a gear tile shows of a ref (GearTileItem without the placeholder node; the view draws it from `placeholderKind`). */
 export interface ItemRefTile {
   readonly name: string;
   readonly nameClass: string;
-  /** The item's own art (unique / set item / runeword base), else the slot's generic ring / amulet art, else none */
+  /** The item's own art (unique / set item / runeword or planned item base), else the slot's generic ring / amulet art, else none */
   readonly icon?: ItemIconRef;
   /** The ref's type: what to draw when there is no art (also when icons.json lacks the named art) */
   readonly placeholderKind: ItemRef['type'];
@@ -111,18 +123,20 @@ function ownIcon(ref: ItemRef): ItemIconRef | undefined {
       return { kind: 'set', name: ref.name };
     case 'runeword':
       return ref.base === undefined ? undefined : { kind: 'base', code: ref.base.code };
+    case 'planned':
+      return { kind: 'base', code: ref.item.base };
     case 'gemword':
     case 'freetext':
       return undefined;
   }
 }
 
-/** A ref as a tile: name, its type's name colour and its art (own art first, then the slot's generic art). */
+/** A ref as a tile: name, its name colour (itemRefNameClass) and its art (own art first, then the slot's generic art). */
 export function itemRefTile(ref: ItemRef, slot: BuildGearSlot): ItemRefTile {
   const icon = ownIcon(ref) ?? slotTypeIcon(slot);
   return {
     name: itemRefName(ref),
-    nameClass: ITEM_REF_NAME_CLASS[ref.type],
+    nameClass: itemRefNameClass(ref),
     ...(icon === undefined ? {} : { icon }),
     placeholderKind: ref.type,
   };

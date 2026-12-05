@@ -331,3 +331,78 @@ describe('ScanCollector + formatScanText', () => {
     expect(text).toContain('ESR version stamps of builds: 3.2.24: 1');
   });
 });
+
+describe('checkBuild with planned items', () => {
+  // A ring prefix row of affixes.json: kind, id, name and the fields its signature reads (level, mods' props)
+  const AFFIX = { kind: 'p', id: 4, name: 'Shimmering', lvl: 12, mods: [{ prop: 'res-all', param: null }] };
+  const WITH_AFFIXES = buildCurrentData({ ...BUNDLES, affixes: { affixes: [AFFIX] } } as unknown as GameDataBundles, HTM);
+  const affix = (extra: object = {}) => ({ k: 'p', id: 4, name: 'Shimmering', sig: '12:res-all', rolls: [10], ...extra });
+  const planned = (item: object) => ({
+    type: 'planned',
+    name: 'Shimmering Ring',
+    item: { v: 1, base: 'rin', q: 'magic', ilvl: 30, ...item },
+  });
+
+  it('resolves a planned item by base code and affixes, and a magic runeword base the same way', () => {
+    const build = {
+      items: {
+        ring1: planned({ affixes: [affix()] }),
+        weapon: {
+          type: 'runeword',
+          name: 'Spirit',
+          variant: 1,
+          snapshot: {},
+          base: { code: 'rin' },
+          magicBase: planned({ affixes: [affix()] }).item,
+        },
+      },
+    };
+    const result = checkBuild('Paladin', build, WITH_AFFIXES);
+    expect(result.problems).toEqual([]);
+    // the class; ring1: base + affix; weapon: runeword, base, magic base + its affix
+    expect(result.checked).toBe(7);
+  });
+
+  it('finds an affix by name and signature when its row moved', () => {
+    expect(checkBuild('Paladin', { items: { ring1: planned({ affixes: [affix({ id: 9 })] }) } }, WITH_AFFIXES).problems).toEqual([]);
+  });
+
+  it('reports an unknown base code and affixes that no longer resolve', () => {
+    const build = {
+      items: { ring1: planned({ base: 'zzz', affixes: [affix({ sig: '13:res-all' })] }) },
+      itemAlternatives: {
+        ring2: [
+          {
+            ref: {
+              type: 'runeword',
+              name: 'Spirit',
+              variant: 1,
+              snapshot: {},
+              base: { code: 'rin' },
+              magicBase: { base: 'rin', affixes: [affix({ name: 'Gone' })] },
+            },
+          },
+        ],
+      },
+    };
+    expect(checkBuild('Paladin', build, WITH_AFFIXES).problems).toEqual([
+      { kind: 'planned base', ref: 'items.ring1 planned "Shimmering Ring" base zzz', reason: 'not in bases.json' },
+      {
+        kind: 'planned affix',
+        ref: 'items.ring1 planned "Shimmering Ring" affix p4 "Shimmering"',
+        reason: 'no affixes.json row with this name and signature',
+      },
+      {
+        kind: 'planned affix',
+        ref: 'itemAlternatives.ring2[0] magicBase affix p4 "Gone"',
+        reason: 'no affixes.json row with this name and signature',
+      },
+    ]);
+  });
+
+  it('counts the affixes as unchecked without affixes.json', () => {
+    const result = checkBuild('Paladin', { items: { ring1: planned({ affixes: [affix(), affix({ k: 's' })] }) } }, DATA);
+    // the class and the base checked, the two affixes not
+    expect(result).toEqual({ checked: 2, unchecked: 2, problems: [] });
+  });
+});

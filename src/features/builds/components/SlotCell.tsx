@@ -129,7 +129,17 @@ export function SlotCell({
           )}
         </p>
         {labelExtra}
-        {status === 'changed' && (
+        {status === 'changed' && diff?.stored.type === 'planned' && (
+          // A planned item has no saved snapshot to compare with: the card itself lists the outdated affixes
+          <span
+            className="inline-flex items-center gap-1 rounded border border-amber-500/60 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400"
+            title="An affix of this item is no longer in the current game data"
+          >
+            <TriangleAlert className="size-3" />
+            Outdated affix
+          </span>
+        )}
+        {status === 'changed' && diff?.stored.type !== 'planned' && (
           <button
             type="button"
             onClick={() => {

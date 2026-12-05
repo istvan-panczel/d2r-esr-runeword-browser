@@ -3,6 +3,7 @@
 // See builds-feature-docs/FEATURE-BUILD-SHARING.md.
 
 import type { ForgingKind } from '@/features/game-data/engine/schema';
+import { asPlannedItem, type PlannedItem } from '@/features/item-planner/model/plannedItem';
 import { asBuildStats, type BuildStats } from './buildStats';
 import {
   ALTERNATIVES_MAX_PER_SLOT,
@@ -85,7 +86,7 @@ export interface RunewordBaseChoice {
   readonly name: string;
 }
 
-// `base` and `socketed` are AUTHOR CHOICES, not snapshots: the version diff ignores them,
+// `base`, `socketed` and `magicBase` are AUTHOR CHOICES, not snapshots: the version diff ignores them,
 // and a snapshot refresh (resolveCurrentRef / refreshBuildData) carries them over unchanged.
 
 export interface UniqueItemRef {
@@ -112,6 +113,12 @@ export interface RunewordItemRef {
   readonly base?: RunewordBaseChoice;
   /** Author-chosen fillers for the runeword's free (jewel) sockets, in socket order */
   readonly socketed?: readonly string[];
+  /**
+   * The runeword is made in this planned MAGIC item (the Archaeologist perk Power Overwhelming): it keeps its magic
+   * stats and gains the runeword's. Only with `base`, and `magicBase.base === base.code`; never has `crafts` (the slot's
+   * crafts are the enhancements). The last key, so builds saved without it keep their stored key order.
+   */
+  readonly magicBase?: PlannedItem;
 }
 
 export interface GemwordItemRef {
@@ -135,15 +142,35 @@ export interface FreetextItemRef {
   readonly name: string;
 }
 
-export type ItemRef = UniqueItemRef | MythicalItemRef | RunewordItemRef | GemwordItemRef | SetItemRef | FreetextItemRef;
+/**
+ * A magic or rare item planned in the Item Planner, stored whole so every viewer sees it without local data. `name` is
+ * its display name when placed or last refreshed (magic: prefix + base + suffix; rare: its own name or the base name),
+ * so lists, tiles and exports have a name without the planner bundles. `item` never has `crafts` (the slot's crafts are
+ * the enhancements in a build); its own socket fillers (`item.socketed`) stay inside it.
+ */
+export interface PlannedItemRef {
+  readonly type: 'planned';
+  readonly name: string;
+  readonly item: PlannedItem;
+}
 
-/** Item refs that can carry socket fillers (gemword sockets are the recipe; freetext has nothing to attach to). */
+export type ItemRef = UniqueItemRef | MythicalItemRef | RunewordItemRef | GemwordItemRef | SetItemRef | FreetextItemRef | PlannedItemRef;
+
+/**
+ * Item refs that can carry socket fillers (gemword sockets are the recipe; freetext has nothing to attach to; a planned
+ * item keeps its fillers inside `item`).
+ */
 export type SocketableItemRef = UniqueItemRef | MythicalItemRef | RunewordItemRef | SetItemRef;
 
 /** Most socket fillers stored on one item (the largest socket count in the game). */
 export const SOCKETED_MAX_ENTRIES = 6;
 /** Longest filler name / base code / base name accepted. */
 export const ITEM_CHOICE_MAX_LENGTH = 100;
+
+/** Whether a ref holds a planned item: a `planned` ref, or a runeword made in a planned magic item (`magicBase`). */
+export function refHasPlannedItem(ref: ItemRef | null | undefined): boolean {
+  return ref?.type === 'planned' || (ref?.type === 'runeword' && ref.magicBase !== undefined);
+}
 
 export function supportsSocketed(ref: ItemRef): ref is SocketableItemRef {
   return ref.type === 'unique' || ref.type === 'mythical' || ref.type === 'runeword' || ref.type === 'set';
@@ -305,10 +332,27 @@ function isSocketableSnapshot(s: UnknownRecord, recipeKey: 'runes' | 'gems'): bo
   return isStringArray(s[recipeKey]) && isColumnAffixes(s.columnAffixes);
 }
 
+const isChoiceText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && value.trim().length <= ITEM_CHOICE_MAX_LENGTH;
+
+/** A planned item as a build stores it: without its own `crafts` (the slot's crafts map holds a build's enhancements). */
+export function plannedItemForBuild(item: PlannedItem): PlannedItem {
+  if (item.crafts === undefined) return item;
+  const { crafts: _crafts, ...rest } = item;
+  return rest;
+}
+
+/** A stored planned item (asPlannedItem) without its crafts, or undefined when malformed. */
+function asBuildPlannedItem(value: unknown): PlannedItem | undefined {
+  const item = asPlannedItem(value);
+  return item === undefined ? undefined : plannedItemForBuild(item);
+}
+
 /** Runtime check of the fields the display/lookup/diff code dereferences. */
 export function isItemRef(value: unknown): value is ItemRef {
   if (!isRecord(value)) return false;
   if (value.type === 'freetext') return typeof value.name === 'string';
+  if (value.type === 'planned') return isChoiceText(value.name) && asPlannedItem(value.item) !== undefined;
   const snapshot = value.snapshot;
   if (!isRecord(snapshot)) return false;
   switch (value.type) {
@@ -328,9 +372,6 @@ export function isItemRef(value: unknown): value is ItemRef {
       return false;
   }
 }
-
-const isChoiceText = (value: unknown): value is string =>
-  typeof value === 'string' && value.trim().length > 0 && value.trim().length <= ITEM_CHOICE_MAX_LENGTH;
 
 /** A stored runeword base choice, or undefined when absent or malformed. */
 export function asRunewordBaseChoice(value: unknown): RunewordBaseChoice | undefined {
@@ -352,22 +393,40 @@ export function asSocketed(value: unknown): readonly string[] | undefined {
 }
 
 /**
- * Re-validates the optional author choices (`base`, `socketed`) of a ref that passed isItemRef:
- * malformed ones are dropped, never the item. Refs without them are returned as is, and the fields
- * are left alone on types that do not use them (unknown keys are ignored, as everywhere else).
+ * A stored magic runeword base, or undefined when absent, malformed, not magic, or not the runeword's chosen `base`
+ * (`magicBase.base` must be `base.code`). Rebuilt by asPlannedItem, without its crafts.
+ */
+export function asMagicBase(value: unknown, base: RunewordBaseChoice | undefined): PlannedItem | undefined {
+  if (base === undefined) return undefined;
+  const item = asBuildPlannedItem(value);
+  return item !== undefined && item.q === 'magic' && item.base === base.code ? item : undefined;
+}
+
+/**
+ * Re-validates the optional author choices (`base`, `socketed`, a runeword's `magicBase`) of a ref that passed
+ * isItemRef: malformed ones are dropped, never the item. Refs without them are returned as is, and the fields are left
+ * alone on types that do not use them (unknown keys are ignored, as everywhere else). A planned ref is rebuilt with
+ * only its three keys and its item without crafts.
  */
 export function sanitizeItemRef(ref: ItemRef): ItemRef {
+  if (ref.type === 'planned') {
+    const item = asBuildPlannedItem(ref.item);
+    // isItemRef accepted it, so the item is valid; the fallback only satisfies the types
+    return item === undefined ? ref : { type: 'planned', name: ref.name.trim(), item };
+  }
   if (!supportsSocketed(ref)) return ref;
   const raw = ref as unknown as UnknownRecord;
-  const choiceKeys = ref.type === 'runeword' ? ['base', 'socketed'] : ['socketed'];
+  const choiceKeys = ref.type === 'runeword' ? ['base', 'socketed', 'magicBase'] : ['socketed'];
   if (!choiceKeys.some((key) => key in raw)) return ref;
   const rest = Object.fromEntries(Object.entries(raw).filter(([key]) => !choiceKeys.includes(key)));
   const base = ref.type === 'runeword' ? asRunewordBaseChoice(raw.base) : undefined;
   const socketed = asSocketed(raw.socketed);
+  const magicBase = ref.type === 'runeword' ? asMagicBase(raw.magicBase, base) : undefined;
   return {
     ...rest,
     ...(base !== undefined ? { base } : {}),
     ...(socketed !== undefined ? { socketed } : {}),
+    ...(magicBase !== undefined ? { magicBase } : {}),
   } as unknown as ItemRef;
 }
 
@@ -512,10 +571,10 @@ export function alternativesSection(value: unknown): Record<string, readonly Ite
  * Defensive read of one variant (the top level of build_data, or an entry of `variants`). The column is
  * user-writable (any authenticated owner can PATCH arbitrary JSON through PostgREST), so every field is
  * validated: malformed item refs, notes and charms are dropped rather than crashing the detail/edit screens.
- * A malformed `base` / `socketed` drops just that field, a malformed crafting annotation just that entry,
- * a malformed level or skill point entry just that value, a malformed alternative just that alternative, a malformed
- * stats block or stat number (asBuildStats) just that block or number, a malformed specialization the whole block and a
- * malformed perk id just that perk.
+ * A malformed `base` / `socketed` / `magicBase` drops just that field (a malformed planned item its whole ref), a
+ * malformed crafting annotation just that entry, a malformed level or skill point entry just that value, a malformed
+ * alternative just that alternative, a malformed stats block or stat number (asBuildStats) just that block or number, a
+ * malformed specialization the whole block and a malformed perk id just that perk.
  */
 export function asVariantData(value: unknown): VariantData {
   if (!isRecord(value)) return {};

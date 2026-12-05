@@ -93,6 +93,13 @@ describe('itemBase', () => {
     // No lookups yet (bundles loading)
     expect(itemBase(maidenJavelin, undefined)).toBeUndefined();
   });
+
+  it("finds a planned item's base by code (and a magic runeword's by its chosen base)", () => {
+    const planned = { type: 'planned', name: 'Sharp Javelin', item: { v: 1, base: 'jav', q: 'magic', ilvl: 30, affixes: [] } } as ItemRef;
+    expect(itemBase(planned, fake)?.name).toBe('Javelin');
+    const unknown = { type: 'planned', name: 'Lost', item: { v: 1, base: 'zzz', q: 'rare', ilvl: 30, affixes: [] } } as ItemRef;
+    expect(itemBase(unknown, fake)).toBeUndefined();
+  });
 });
 
 describe('enhance slot mapping', () => {
