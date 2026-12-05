@@ -562,3 +562,147 @@ describe('buildCraftingBundle: D-stoning and gem melding', () => {
     expect(rowsUsed).toBe(cube.length - 6);
   });
 });
+
+describe('buildCraftingBundle: saved stats for the Item Planner', () => {
+  // Stat ids: levelreq 92, swing2 93, swing2-cap 584, meldflag 251, crush 136, dex 2, ac% 16, extra-fire 329, its cap 626
+  const STAT_IDS: Readonly<Record<string, number>> = {
+    levelreq: 92,
+    swing2: 93,
+    'swing2-cap': 584,
+    meldflag: 251,
+    crush: 136,
+    dex: 2,
+    'ac%': 16,
+    'extra-fire': 329,
+    'extra-fire-cap': 626,
+  };
+  const statIdsOf = (property: string) => (property in STAT_IDS ? [STAT_IDS[property]] : []);
+  const cube = numbered([
+    row(
+      'Stat Forging Ama_armo',
+      ['armo,nru', 'qqq', 'gcv'],
+      [
+        ['craftflag', 9],
+        ['ac%', 48],
+      ]
+    ),
+    row(
+      'Stat Forging Ama_armo',
+      ['armo,nru', 'qqq', 'gcb'],
+      [
+        ['craftflag', 9],
+        ['sock', 1],
+      ]
+    ),
+    row('DS + Any Weapon + key', ['weap', 'ppp', 'key'], [], { output: 'void', cap: 299 }),
+    row(
+      'DS + Any Weapon + key',
+      ['2hsw,eli', 'ppp', 'key'],
+      [
+        ['levelreq', 2],
+        ['extra-fire', 5],
+        ['extra-fire-cap', 5],
+      ],
+      { cap: 295 }
+    ),
+    row(
+      'DS + Any Weapon + key',
+      ['weap', 'ppp', 'key'],
+      [
+        ['levelreq', 2],
+        ['extra-fire', 2],
+        ['extra-fire-cap', 2],
+      ],
+      { cap: 298 }
+    ),
+    row(
+      'P-Eme + Any Wand + 3 ddd',
+      ['wand', 'ggb', 'ddd,qty=3'],
+      [
+        ['levelreq', 2],
+        ['dex', 5],
+        ['meldflag', 1],
+      ],
+      { cap: 1 }
+    ),
+    row(
+      'P-Eme + Any Weapon + 3 ddd',
+      ['weap', 'ggb', 'ddd,qty=3'],
+      [
+        ['levelreq', 2],
+        ['crush', 5],
+        ['meldflag', 1],
+      ],
+      { cap: 1 }
+    ),
+  ]).map((entry) =>
+    // The fixture's `cap` option reads stat 584; these rows read their own cap / counter stat
+    entry.condition === null
+      ? entry
+      : {
+          ...entry,
+          condition: {
+            ...entry.condition,
+            op: entry.outputs[0]?.spec === 'void' ? 15 : 16,
+            param: entry.description.startsWith('P-') ? 251 : 626,
+          },
+        }
+  );
+  const savedMods: CraftingInput['savedMods'] = (mod) =>
+    mod.code === 'sock' ? { text: 'Socketed (1)' } : { stats: [[STAT_IDS[mod.code] ?? -1, 0, mod.min, mod.max]] };
+  const { bundle, warnings } = buildCraftingBundle({ ...input(cube), statIdsOf, savedMods });
+  const rowsOf = (indices: readonly number[] | undefined) => (indices ?? []).map((index) => bundle.stackingRows?.[index]);
+
+  it('gives a forging its saved stats per slot, and the text of a mod that is no saved stat', () => {
+    const amethyst = bundle.forgings.find((option) => option.key === 'gcv');
+    expect(amethyst?.statsBySlot?.shield).toEqual([[16, 0, 48, 48]]);
+    expect(amethyst?.textBySlot).toBeUndefined();
+    const sapphire = bundle.forgings.find((option) => option.key === 'gcb');
+    expect(sapphire?.statsBySlot?.shield).toEqual([]);
+    expect(sapphire?.textBySlot?.shield).toEqual(['Socketed (1)']);
+  });
+
+  it('lists the rows a stacking craft picks from per slot: tier and type variants and blockers, in file order', () => {
+    expect(warnings).toEqual([]);
+    const fire = bundle.stacking.find((option) => option.material.code === 'ppp');
+    expect(rowsOf(fire?.bySlot.weapon?.rows)).toEqual([
+      { if: [626, 15, 299], stop: true },
+      {
+        if: [626, 16, 295],
+        type: '2hsw',
+        tier: 'elite',
+        stats: [
+          [92, 0, 2],
+          [329, 0, 5],
+        ],
+        raises: [[626, 5]],
+      },
+      {
+        if: [626, 16, 298],
+        stats: [
+          [92, 0, 2],
+          [329, 0, 2],
+        ],
+        raises: [[626, 2]],
+      },
+    ]);
+    const emerald = bundle.stacking.find((option) => option.material.code === 'ggb');
+    expect(rowsOf(emerald?.bySlot.weapon?.rows).map((entry) => [entry?.type, entry?.raises])).toEqual([
+      ['wand', [[251, 1]]],
+      [undefined, [[251, 1]]],
+    ]);
+  });
+
+  it('warns when the rows stop elsewhere than the step cap (a blocker on another item type of the slot)', () => {
+    const blocker: CubeRow = {
+      ...row('DS + Any Item + key', ['any', 'ppp', 'key'], [], { output: 'void' }),
+      condition: { op: 15, param: 626, value: 100 },
+    };
+    const result = buildCraftingBundle({
+      ...input([blocker, ...cube.map((entry) => ({ ...entry, line: entry.line + 1 }))]),
+      statIdsOf,
+      savedMods,
+    });
+    expect(result.warnings).toContain("crafting: dstone ppp + key on weapon: the rows stop at 100 after 50 uses, the step's cap is 300");
+  });
+});

@@ -21,14 +21,18 @@ import {
   type CraftingSlot,
   type ForgingKind,
   type ForgingOption,
+  type SavedStatRangeTuple,
   type StackingCraftOption,
+  type StackingCraftRow,
   type StackingCraftStep,
 } from '../engine/schema.ts';
+import { stackingCraftStats } from '../engine/stackingCraft.ts';
 import type { ModsRenderer } from './bundleRunewords.ts';
+import type { SavedModReader } from './savedStatMods.ts';
 import { EXTRA_FAMILIES } from './cube/cubeCatalog.ts';
 import { CUBE_FAMILIES } from './cube/cubeFamilies.ts';
 import type { CubeMod, CubeRow } from './cube/cubeRows.ts';
-import { dstoneBlockers, dstoneCap, isCapMod } from './cube/dstoneCaps.ts';
+import { dstoneBlockers, dstoneCap, isCapMod, MAX_DSTONE_USES } from './cube/dstoneCaps.ts';
 import { parseCubeCell } from './cube/cubeText.ts';
 
 export interface CraftingInput {
@@ -42,6 +46,8 @@ export interface CraftingInput {
   renderMods: ModsRenderer;
   /** itemstatcost ids a property sets, for the D-stoning cap stats; omitted: a cap mod raises its row's condition stat */
   statIdsOf?: (property: string) => readonly number[];
+  /** The saved stats of the bonus mods (forging `statsBySlot`, `stackingRows`); omitted: none written */
+  savedMods?: SavedModReader;
 }
 
 export interface CraftingBuildResult {
@@ -68,6 +74,13 @@ const ARMOUR_SLOTS: readonly CraftingSlot[] = ['shield', 'helmet', 'armor', 'glo
 /** Base tier qualifiers of an input cell (the D-stoning summon/elemental rows have per-tier variants) */
 const TIER_QUALIFIERS = new Set(['bas', 'exc', 'eli']);
 const LEVEL_REQ = 'levelreq';
+/** itemstatcost `item_levelreq` (92 in ESR 3.3.04, the stash engine's `LEVEL_REQ`) when `statIdsOf` does not know it */
+const ITEM_LEVELREQ = 92;
+
+/** cubemain tier qualifiers → `StackingCraftRow.tier` */
+const TIERS: Readonly<Record<string, NonNullable<StackingCraftRow['tier']>>> = { bas: 'normal', exc: 'exceptional', eli: 'elite' };
+/** cubemain condition ops a stacking row may use (see `stackingConditionHolds`) */
+const CONDITION_OPS = new Set([3, 15, 16, 17, 18]);
 
 /** Markers and caps: they only gate the recipe, never a bonus */
 function isMarker(mod: string): boolean {
@@ -76,8 +89,8 @@ function isMarker(mod: string): boolean {
 
 type SlotMatch =
   | { kind: 'slots'; slots: readonly CraftingSlot[] }
-  /** A narrower weapon/armour type (wand, staff, orb, two-handed weapons, Voodoo Heads) */
-  | { kind: 'subtype' }
+  /** A narrower weapon/armour type (wand, staff, orb, two-handed weapons, Voodoo Heads) of one slot family */
+  | { kind: 'subtype'; slot: CraftingSlot }
   /** Jewels, charms: not an equipment slot */
   | { kind: 'none' }
   | { kind: 'unknown' };
@@ -95,13 +108,14 @@ function slotMatcher(bases: CraftingInput['bases']): (type: string) => SlotMatch
     else {
       const matching = bases.filter((base) => base.ancestors.includes(type));
       const slots = new Set(matching.flatMap((base) => slotsOf(base.ancestors)));
+      const only = [...slots].at(0);
       match =
         matching.length === 0
           ? { kind: 'unknown' }
-          : slots.size === 0
+          : slots.size === 0 || only === undefined
             ? { kind: 'none' }
             : slots.size === 1
-              ? { kind: 'subtype' }
+              ? { kind: 'subtype', slot: only }
               : { kind: 'unknown' };
     }
     cache.set(type, match);
@@ -151,6 +165,20 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
     return match.slots;
   };
   const bonusMods = (row: CubeRow) => (row.outputs.at(0)?.mods ?? []).filter((mod) => !isMarker(mod.mod) && mod.mod !== LEVEL_REQ);
+  /** The saved stats and the text of what is no saved stat, of a row's mods (null without `savedMods`) */
+  const savedOf = (row: CubeRow, mods: readonly CubeMod[]): { stats: SavedStatRangeTuple[]; text: string[] } | null => {
+    if (input.savedMods === undefined) return null;
+    const result = { stats: [] as SavedStatRangeTuple[], text: [] as string[] };
+    for (const mod of mods) {
+      const read = input.savedMods(
+        { code: mod.mod, param: mod.param === '' ? null : mod.param, min: mod.min, max: mod.max },
+        `cubemain line ${String(row.line)}`
+      );
+      result.stats.push(...(read.stats ?? []));
+      if (read.text !== undefined) result.text.push(read.text);
+    }
+    return result;
+  };
 
   // --- forgings ---
   const classNames = new Map(input.classes.map((cls) => [cls.code as string, cls.name]));
@@ -191,7 +219,8 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
         continue;
       }
       const lines = render(row, mods);
-      const option: ForgingOption = { kind, key, label, bySlot: {} };
+      const saved = savedOf(row, mods);
+      const option: ForgingOption = { kind, key, label, bySlot: {}, ...(saved === null ? {} : { statsBySlot: {} }) };
       const entry = options.get(key) ?? { option, types: new Map<CraftingSlot, { type: string; lines: string[] }>() };
       options.set(key, entry);
       const type = parseCubeCell(row.inputs[0] ?? '').token;
@@ -200,6 +229,10 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
         if (first === undefined) {
           entry.types.set(slot, { type, lines });
           entry.option.bySlot[slot] = lines;
+          if (saved !== null && entry.option.statsBySlot !== undefined) {
+            entry.option.statsBySlot[slot] = saved.stats;
+            if (saved.text.length > 0) (entry.option.textBySlot ??= {})[slot] = saved.text;
+          }
         } else if (first.type === type && first.lines.join('\n') !== lines.join('\n')) {
           warnings.push(
             `crafting: ${kind} forging "${label}" on ${slot}: cubemain line ${String(row.line)} differs from an earlier ${type} row`
@@ -208,7 +241,12 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
       }
       rowsUsed++;
     }
-    const list = [...options.values()].map(({ option }) => ({ ...option, bySlot: sortSlots(option.bySlot) }));
+    const list = [...options.values()].map(({ option }) => ({
+      ...option,
+      bySlot: sortSlots(option.bySlot),
+      ...(option.statsBySlot === undefined ? {} : { statsBySlot: sortSlots(option.statsBySlot) }),
+      ...(option.textBySlot === undefined ? {} : { textBySlot: sortSlots(option.textBySlot) }),
+    }));
     if (kind === 'skill') {
       const order = [...classNames.keys()];
       list.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
@@ -219,6 +257,62 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
   // --- D-stoning and gem melding ---
   const stacking: StackingCraftOption[] = [];
   const blockers = dstoneBlockers(input.cube);
+  // The distinct stacking rows (`stackingRows`), by their JSON
+  const stackingRows: StackingCraftRow[] = [];
+  const rowIndex = new Map<string, number>();
+  const statIdsOf = input.statIdsOf ?? (() => []);
+  const ingredientsOf = (row: CubeRow) => row.inputs.slice(1).join('|');
+  /** A cubemain row as the planner applies it (`StackingCraftRow`), its index in `stackingRows` */
+  const stackingRowIndex = (row: CubeRow, filters: Pick<StackingCraftRow, 'type' | 'tier'>): number => {
+    const out: StackingCraftRow = {};
+    const condition = row.condition;
+    if (condition !== null) {
+      out.if = [condition.param, condition.op, condition.value];
+      if (!CONDITION_OPS.has(condition.op))
+        warnings.push(`crafting: cubemain line ${String(row.line)} "${row.description}": condition op ${String(condition.op)} is not read`);
+    }
+    if (filters.type !== undefined) out.type = filters.type;
+    if (filters.tier !== undefined) out.tier = filters.tier;
+    const output = row.outputs.at(0);
+    if (output?.spec === 'void') out.stop = true;
+    else {
+      const mods = output?.mods ?? [];
+      // The cap / counter stats a use raises, as dstoneCap reads them: a `-cap-group-N` raises each cap by N per point,
+      // a cap mod without known stats raises the row's own condition stat
+      const raises: [number, number][] = [];
+      for (const mod of mods) {
+        if (!isMarker(mod.mod)) continue;
+        const ids = statIdsOf(mod.mod);
+        const step = Number(/-cap-group-(\d+)$/.exec(mod.mod)?.[1] ?? 1);
+        const targets = ids.length > 0 ? ids : condition !== null && isCapMod(mod.mod) ? [condition.param] : [];
+        for (const id of targets) raises.push([id, mod.min * step]);
+      }
+      const saved = savedOf(
+        row,
+        mods.filter((mod) => !isMarker(mod.mod))
+      );
+      if (saved !== null) {
+        const stats = saved.stats.map(([stat, param, min, max]): [number, number, number] => {
+          if (min !== max)
+            warnings.push(
+              `crafting: cubemain line ${String(row.line)} "${row.description}": a use rolls ${String(min)}-${String(max)}, kept ${String(min)}`
+            );
+          return [stat, param, min];
+        });
+        if (stats.length > 0) out.stats = stats;
+        if (saved.text.length > 0) out.text = saved.text;
+      }
+      if (raises.length > 0) out.raises = raises;
+    }
+    const key = JSON.stringify(out);
+    let index = rowIndex.get(key);
+    if (index === undefined) {
+      index = stackingRows.length;
+      stackingRows.push(out);
+      rowIndex.set(key, index);
+    }
+    return index;
+  };
   for (const { kind, ids } of [
     { kind: 'dstone', ids: ['dstoning'] },
     { kind: 'meld', ids: ['gem-meld'] },
@@ -248,8 +342,13 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
     }
 
     const options = new Map<string, StackingCraftOption>();
+    // The ingredient cells (all inputs but the item) of each option's rows, for its `rows`
+    const optionIngredients = new Map<string, Set<string>>();
     for (const group of groups.values()) {
       const optionKey = `${group.material}|${group.switchItem ?? ''}`;
+      const ingredients = optionIngredients.get(optionKey) ?? new Set<string>();
+      for (const row of group.rows) ingredients.add(ingredientsOf(row));
+      optionIngredients.set(optionKey, ingredients);
       const option: StackingCraftOption = options.get(optionKey) ?? {
         kind,
         material: { code: group.material, label: input.nameOf(group.material) },
@@ -270,12 +369,78 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
         rowsSkipped += group.rows.length;
       }
     }
+    // The rows the cube picks from per slot: every row of the family with the option's ingredients (tier and subtype
+    // variants included, which the step's own lines leave out) and the blockers with them, in file order
+    if (input.savedMods !== undefined) {
+      const familyRows = input.cube.filter((row) => matches(row) && row.outputs.at(0)?.spec === 'useitem');
+      for (const [optionKey, option] of options) {
+        const ingredients = optionIngredients.get(optionKey) ?? new Set<string>();
+        const candidates = [...new Set([...familyRows, ...blockers])]
+          .filter((row) => ingredients.has(ingredientsOf(row)))
+          .sort((a, b) => a.line - b.line);
+        for (const [slot, step] of Object.entries(option.bySlot) as [CraftingSlot, StackingCraftStep][]) {
+          const indices: number[] = [];
+          for (const row of candidates) {
+            const item = parseCubeCell(row.inputs[0] ?? '');
+            const match = slotOf(item.token);
+            const type = match.kind === 'subtype' && match.slot === slot ? item.token : undefined;
+            if (type === undefined && !(match.kind === 'slots' && match.slots.includes(slot))) continue;
+            const others = item.qualifiers.filter((qualifier) => !(qualifier in TIERS));
+            if (others.length > 0) {
+              warnings.push(
+                `crafting: cubemain line ${String(row.line)} "${row.description}": item qualifiers ${others.join(', ')} are not read, row left out`
+              );
+              continue;
+            }
+            const tierQualifier = item.qualifiers.find((qualifier) => qualifier in TIERS);
+            indices.push(stackingRowIndex(row, { type, tier: tierQualifier === undefined ? undefined : TIERS[tierQualifier] }));
+          }
+          step.rows = indices;
+          checkStackingRows(option, slot, step, stackingRows, statIdsOf(LEVEL_REQ).at(0) ?? ITEM_LEVELREQ, warnings);
+        }
+      }
+    }
     // File order, the D-stonings without a switch item first
     const list = [...options.values()].map((option) => ({ ...option, bySlot: sortSlots(option.bySlot) }));
     stacking.push(...list.filter((option) => option.switchItem === undefined), ...list.filter((option) => option.switchItem !== undefined));
   }
 
-  return { bundle: { forgings, stacking }, rowsUsed, rowsSkipped, warnings };
+  return {
+    bundle: { forgings, stacking, ...(input.savedMods === undefined ? {} : { stackingRows }) },
+    rowsUsed,
+    rowsSkipped,
+    warnings,
+  };
+}
+
+/**
+ * The rows must give what the step says for an item without a narrower type or tier: one use adds the step's
+ * `levelReq`, and a capped D-stoning stops at `cap` (its first bonus stat, as dstoneCap sums it). A difference is a
+ * warning: the rows and the lines no longer tell the same story.
+ */
+function checkStackingRows(
+  option: StackingCraftOption,
+  slot: CraftingSlot,
+  step: StackingCraftStep,
+  rows: readonly StackingCraftRow[],
+  levelReqStat: number,
+  warnings: string[]
+): void {
+  const label = `${option.kind} ${option.material.code}${option.switchItem === undefined ? '' : ` + ${option.switchItem.code}`} on ${slot}`;
+  const levelReqOf = (stats: readonly [number, number, number][]) =>
+    stats.reduce((sum, [stat, , value]) => (stat === levelReqStat ? sum + value : sum), 0);
+  const one = stackingCraftStats(step, rows, 1);
+  if (one.applied !== 1 || levelReqOf(one.stats) !== step.levelReq)
+    warnings.push(
+      `crafting: ${label}: one use of the rows adds level requirement ${String(levelReqOf(one.stats))}, the step says ${String(step.levelReq)}`
+    );
+  if (step.cap === undefined) return;
+  const all = stackingCraftStats(step, rows, MAX_DSTONE_USES);
+  const first = all.stats.find(([stat]) => stat !== levelReqStat);
+  if (all.applied >= MAX_DSTONE_USES || first?.[2] !== step.cap)
+    warnings.push(
+      `crafting: ${label}: the rows stop at ${String(first?.[2])} after ${String(all.applied)} uses, the step's cap is ${String(step.cap)}`
+    );
 }
 
 /**

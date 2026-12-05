@@ -100,6 +100,8 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
       (entry) => `${field(entry, 'kind')}:${field(entry, 'key')} (${field(entry, 'label')})`
     ),
     stacking: list((entry) => `${field(entry, 'kind')}:${field(entry, 'material', 'code')}:${field(entry, 'switchItem', 'code')}`),
+    // the distinct D-stoning / meld cubemain rows the Item Planner applies (steps index them): a row is its whole content
+    stackingRows: list((entry) => JSON.stringify(entry)),
   },
   'cube.json': {
     sections: byField('id'),

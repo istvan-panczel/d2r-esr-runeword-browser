@@ -513,9 +513,16 @@ and gitleaks, and the exiftool check takes a few seconds.
 - **New generator warnings** (string conflicts, duplicate bases, unresolved stats, `affix stats: property … is not
 mapped`, `lootfilter skills:`, `stash:`, `itemtext:`, `skillcalc:` missing strings, `skilldetails: skill_information.htm`): find the rows in the table diff and explain
   them; a parser gap is a follow-up, not a silent code fix.
-- **Affix mod stat ranges** (`affixes.json` mod `stats`, the Item Planner's rolls): an `affixes: … saves a X-Y range,
-the mod rolls …` warning or an `affixes: … unknown stat / skill` warning means a mod's saved stats no longer follow its
-  roll; the integrity test also fails when a mod has neither `stats` nor `text`. Explain with the properties.txt diff.
+- **Affix mod stat ranges** (`affixes.json` mod `stats`, the Item Planner's rolls; the same reader,
+  `build/savedStatMods.ts`, fills `runewords.json` row `mods`, `enhance.json` corruption / anointment outcome `mods` and
+  `crafting.json` forging `statsBySlot` and `stackingRows`): an `affixes:` / `runewords:` / `enhance:` / `crafting:`
+  `… saves a X-Y range, the mod rolls …` warning, an `… unknown stat / skill / property` warning or a `… property group
+"…" rolls a random pool, kept as text` warning means a mod's saved stats no longer follow its roll; the integrity test
+  also fails when a mod has neither `stats` nor `text`, or a stat id has no itemtext.json `stats` entry. `crafting:`
+  warnings about stacking rows (`the rows stop at X after N uses, the step's cap is Y`, `one use of the rows adds level
+requirement …`, `condition op N is not read`, `item qualifiers … are not read`, `a use rolls X-Y`) mean a D-stoning or
+  meld row changed shape (a new blocker, qualifier or op): check the cubemain diff, `build/bundleCrafting.ts`
+  `stackingRowIndex` and `engine/stackingCraft.ts`. Explain with the properties.txt / cubemain.txt diff.
 - **Integrity test fails**: if the release diff explains the new count, update the pin (step 5); otherwise
   investigate. It also pins `r48` Fu Rune as the only spawnable item that never drops, disabled uniques 0 and 690–695,
   the five map tiers at 4 zones on the 100–108 ladder, The Hidden Vault, the five towns, and every cube family keeping

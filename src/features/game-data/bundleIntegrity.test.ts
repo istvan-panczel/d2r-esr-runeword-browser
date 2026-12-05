@@ -20,6 +20,7 @@ import {
 } from './engine/skillCalc/index.ts';
 import { formulaSkillKey } from '../loot-filter/engine/formula.ts';
 import { anointmentRowKey, vesselRecipeRowKey, vesselTransformRowKey } from './engine/enhanceRows.ts';
+import { stackingCraftStats } from './engine/stackingCraft.ts';
 import { decodeSkillLevelLayer, decodeTabLayer, MAX_STAT_PARAM, statLayerKind } from './engine/statLayers.ts';
 import { readSuperiorAffixes, superiorRollsFor, superiorRollsForBase } from './engine/superiorAffixes.ts';
 import {
@@ -33,6 +34,8 @@ import {
   type CombatBundle,
   type CraftingBundle,
   type CraftingSlot,
+  type SavedStatsOfMod,
+  type StackingCraftStep,
   type CubeBundle,
   type EnhanceBundle,
   type GameDataManifest,
@@ -508,6 +511,88 @@ describe('committed game-data bundles', () => {
         .filter((affix) => tables[affix.kind][affix.id + 1] !== (affix.name === '' ? null : affix.name))
         .map((affix) => affix.kind + String(affix.id))
     ).toEqual([]);
+  });
+
+  // The Item Planner sums these sources into an item (docs/features/GAME-DATA.md "Saved-stat ranges per mod"). After an
+  // ESR update, a failure here means a property the generator cannot turn into saved stats: check the generator log for
+  // `runewords:` / `enhance:` / `crafting:` warnings (unknown property, stat or skill; a range that does not follow its
+  // mod) and fix the property in build/savedStatMods.ts or itemTextBases.ts `savedStatRanges`, not the test
+  const savedProblems = (mods: readonly { at: string; mod: SavedStatsOfMod & { min: number; max: number } }[]) => ({
+    neitherOrBoth: mods.filter(({ mod }) => (mod.stats === undefined) === (mod.text === undefined)).map(({ at }) => at),
+    rangeNotTheMods: mods
+      .filter(({ mod }) => (mod.stats ?? []).some(([, , min, max]) => min < max && (min !== mod.min || max !== mod.max)))
+      .map(({ at }) => at),
+    unknownStat: mods.filter(({ mod }) => (mod.stats ?? []).some(([id]) => itemText.stats[id] == null)).map(({ at }) => at),
+  });
+  const noSavedProblems = { neitherOrBoth: [], rangeNotTheMods: [], unknownStat: [] };
+
+  it('give every runeword mod saved-stat ranges or text (ESR 3.3.04: no runeword mod is text-only)', () => {
+    const mods = runewords.flatMap((runeword) =>
+      runeword.rows.flatMap((row, i) => (row.mods ?? []).map((mod) => ({ at: `${runeword.key} row ${String(i)} ${mod.prop}`, mod })))
+    );
+    expect(runewords.flatMap((runeword) => runeword.rows).filter((row) => row.mods === undefined || row.mods.length === 0)).toEqual([]);
+    expect(savedProblems(mods), 'runewords.json mods without saved stats: see the generator log').toEqual(noSavedProblems);
+    expect(mods.filter(({ mod }) => mod.text !== undefined).map(({ mod }) => mod.prop)).toEqual([]);
+  });
+
+  it('give every corruption (and quality variant) and anointment outcome mod saved-stat ranges or text, its chance kept', () => {
+    const mods = [
+      ...enhance.corruptionOutcomes.flatMap((outcome) =>
+        [outcome, ...(outcome.variants ?? [])].flatMap((bonus) =>
+          bonus.mods.map((mod) => ({ at: `corruption ${outcome.slot} ${String(outcome.roll)} ${mod.code}`, mod }))
+        )
+      ),
+      ...enhance.anointmentOutcomes.flatMap((outcome) =>
+        outcome.mods.map((mod) => ({ at: `anointment ${outcome.pool} ${String(outcome.roll)} ${mod.code}`, mod }))
+      ),
+    ];
+    expect(savedProblems(mods), 'enhance.json outcome mods without saved stats: see the generator log').toEqual(noSavedProblems);
+    // ESR 3.3.04: only the anointments' "(Sockets)" outcomes (`sock`) are no saved stat
+    expect([...new Set(mods.filter(({ mod }) => mod.text !== undefined).map(({ mod }) => mod.code))]).toEqual(['sock']);
+    expect(mods.filter(({ mod }) => mod.chance !== undefined && mod.stats === undefined).map(({ at }) => at)).toEqual([]);
+    expect(mods.filter(({ mod }) => mod.chance !== undefined).length).toBeGreaterThan(0);
+  });
+
+  it('give every forging slot its saved stats and every stacking craft slot rows that reach its cap', () => {
+    const forgingProblems = crafting.forgings.flatMap((option) =>
+      Object.keys(option.bySlot).flatMap((slot) => {
+        const stats = option.statsBySlot?.[slot as CraftingSlot];
+        const text = option.textBySlot?.[slot as CraftingSlot];
+        const bad =
+          stats === undefined || (stats.length === 0) === (text === undefined) || stats.some(([id]) => itemText.stats[id] == null);
+        return bad ? [`${option.kind} ${option.key} ${slot}`] : [];
+      })
+    );
+    expect(forgingProblems, 'crafting.json forgings without saved stats: see the `crafting:` warnings of the generator log').toEqual([]);
+
+    const rows = crafting.stackingRows ?? [];
+    expect(
+      rows.flatMap((row, i) => {
+        const unknown = (row.stats ?? []).some(([id]) => itemText.stats[id] == null);
+        const empty = row.stop !== true && (row.stats ?? []).length === 0 && row.text === undefined;
+        return unknown || empty ? [i] : [];
+      }),
+      'stackingRows with an unknown stat or nothing to add'
+    ).toEqual([]);
+    const LEVEL_REQ_STAT = 92;
+    expect(itemText.stats[LEVEL_REQ_STAT]?.stat).toBe('item_levelreq');
+    const stepProblems = crafting.stacking.flatMap((option) =>
+      (Object.entries(option.bySlot) as [CraftingSlot, StackingCraftStep][]).flatMap(([slot, step]) => {
+        const at = `${option.kind} ${option.material.code}${option.switchItem === undefined ? '' : `+${option.switchItem.code}`} ${slot}`;
+        if (step.rows === undefined || step.rows.length === 0 || step.rows.some((index) => rows[index] === undefined))
+          return [`${at}: rows`];
+        // one use adds the step's level requirement; a capped D-stoning stops at its cap (the first bonus stat)
+        const one = stackingCraftStats(step, rows, 1);
+        if (one.stats.find(([id]) => id === LEVEL_REQ_STAT)?.[2] !== step.levelReq) return [`${at}: level requirement`];
+        if (step.cap === undefined) return [];
+        const all = stackingCraftStats(step, rows, 1000);
+        return all.applied < 1000 && all.stats.find(([id]) => id !== LEVEL_REQ_STAT)?.[2] === step.cap ? [] : [`${at}: cap`];
+      })
+    );
+    expect(stepProblems, 'crafting.json stacking rows disagree with the step: see the `crafting:` warnings').toEqual([]);
+    // the tier and narrower-type variants the steps' lines leave out are in the rows (ESR 3.3.04)
+    expect(new Set(rows.flatMap((row) => row.type ?? []))).toEqual(new Set(['2hsw', 'wand', 'staf', 'orb']));
+    expect(new Set(rows.flatMap((row) => row.tier ?? []))).toEqual(new Set(['exceptional', 'elite']));
   });
 
   it('contain a source label for every unique, set and misc entry', () => {
@@ -1252,7 +1337,7 @@ describe('committed game-data bundles', () => {
       (option) => option.kind === 'dstone' && option.material.code === 'ppp' && option.switchItem === undefined
     );
     expect(dragonStone?.material.label).toBe('Dragon Stone');
-    expect(dragonStone?.bySlot.weapon).toEqual({
+    expect(dragonStone?.bySlot.weapon).toMatchObject({
       lines: ['+5% Increased Attack Speed'],
       steps: [5, 4, 3, 2, 1],
       levelReq: 2,
