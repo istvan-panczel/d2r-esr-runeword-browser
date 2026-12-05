@@ -154,8 +154,9 @@ export function SlotAlternativesEditor({
                   slot={slot}
                   value={ref}
                   disabled={disabled}
-                  onChange={(next) => {
-                    patch(position, { ref: next });
+                  onChange={(next, placedCrafts) => {
+                    // A planned item that carries its own enhancements: they become the alternative's crafts
+                    patch(position, next !== null && placedCrafts !== undefined ? { ref: next, crafts: placedCrafts } : { ref: next });
                   }}
                 />
                 {ref !== null && (

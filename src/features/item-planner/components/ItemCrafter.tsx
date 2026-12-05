@@ -43,6 +43,11 @@ export interface ItemCrafterProps {
   readonly data: PlannerData;
   /** Limits the bases to those of this gear slot's group (the build editor's slot) */
   readonly slot?: PickerSlot;
+  /**
+   * Leaves out the Enhancements section (the build editor's dialog: a build's enhancements are the slot's crafts,
+   * edited on the slot). The item's own `crafts` are then neither shown nor changed here.
+   */
+  readonly hideEnhancements?: boolean;
 }
 
 const PERK_LABELS: Readonly<Record<ExtraAffixPerk, string>> = {
@@ -54,7 +59,7 @@ const PERK_LABELS: Readonly<Record<ExtraAffixPerk, string>> = {
  * The item editor, controlled: every edit goes through the planner reducer (`reducePlanner`) and reaches the parent as
  * the next item through `onChange`. Self-contained (no store, no route) so a dialog can host it too.
  */
-export function ItemCrafter({ value, onChange, data, slot }: ItemCrafterProps) {
+export function ItemCrafter({ value, onChange, data, slot, hideEnhancements = false }: ItemCrafterProps) {
   const dispatch = (action: PlannerAction) => {
     const next = reducePlanner(value, action, data);
     if (next !== value) onChange(next);
@@ -110,7 +115,7 @@ export function ItemCrafter({ value, onChange, data, slot }: ItemCrafterProps) {
   return (
     <div className="space-y-4">
       {basePicker}
-      <CrafterBody item={value} base={base} data={data} dispatch={dispatch} />
+      <CrafterBody item={value} base={base} data={data} dispatch={dispatch} hideEnhancements={hideEnhancements} />
     </div>
   );
 }
@@ -120,11 +125,12 @@ interface CrafterBodyProps {
   readonly base: BaseItem;
   readonly data: PlannerData;
   readonly dispatch: (action: PlannerAction) => void;
+  readonly hideEnhancements: boolean;
 }
 
 type PickerTarget = { readonly kind: Affix['kind']; readonly replaceIndex?: number } | null;
 
-function CrafterBody({ item, base, data, dispatch }: CrafterBodyProps) {
+function CrafterBody({ item, base, data, dispatch, hideEnhancements }: CrafterBodyProps) {
   const [picker, setPicker] = useState<PickerTarget>(null);
   // The affix row to focus once the picker has closed after a pick (the button that opened it may be gone)
   const focusRow = useRef<number | null>(null);
@@ -301,26 +307,28 @@ function CrafterBody({ item, base, data, dispatch }: CrafterBodyProps) {
         />
       </Section>
 
-      <Section title="Enhancements">
-        {craftSlot === undefined ? (
-          <p className="text-sm text-muted-foreground">The planner has no enhancements for this base.</p>
-        ) : (
-          <>
-            <p className="text-xs text-muted-foreground">
-              Corruption, anointment, forging, Dragon Stones and gem melds are listed under the item, not added into its numbers.
-            </p>
-            <EnhancementsEditor
-              slot={craftSlot}
-              base={base}
-              crafts={item.crafts ?? []}
-              craftData={data.craftData}
-              onChange={(crafts) => {
-                dispatch(plannerActions.setCrafts(crafts));
-              }}
-            />
-          </>
-        )}
-      </Section>
+      {!hideEnhancements && (
+        <Section title="Enhancements">
+          {craftSlot === undefined ? (
+            <p className="text-sm text-muted-foreground">The planner has no enhancements for this base.</p>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">
+                Corruption, anointment, forging, Dragon Stones and gem melds are listed under the item, not added into its numbers.
+              </p>
+              <EnhancementsEditor
+                slot={craftSlot}
+                base={base}
+                crafts={item.crafts ?? []}
+                craftData={data.craftData}
+                onChange={(crafts) => {
+                  dispatch(plannerActions.setCrafts(crafts));
+                }}
+              />
+            </>
+          )}
+        </Section>
+      )}
 
       {picker !== null && pickerSource !== null && (
         <AffixSlotPicker
