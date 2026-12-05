@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { affixLevel, eligibleAffixes, type EligibilityInput } from './affixEligibility.ts';
+import { affixFitReasons, affixLevel, eligibleAffixes, type EligibilityInput } from './affixEligibility.ts';
 import type { Affix } from './schema.ts';
 
 function affix(name: string, extra: Partial<Affix> = {}): Affix {
@@ -121,5 +121,18 @@ describe('eligibleAffixes', () => {
     expect(names(eligible(affixes, { base, includeAutomagic: true, quality: 'rare' }).automagic)).toEqual(['auto 300']);
     expect(eligible(affixes, { base, includeAutomagic: true }).prefixes).toEqual([]);
     expect(names(eligible(affixes, { includeAutomagic: true }).automagic)).toEqual([]);
+  });
+});
+
+describe('affixFitReasons', () => {
+  const set = new Set(ancestors);
+  it('is empty for an affix that fits', () => {
+    expect(affixFitReasons(affix('Fits'), 50, set, null)).toEqual([]);
+  });
+
+  it('lists every failed check', () => {
+    const misfit = affix('Misfit', { freq: 0, itypes: ['armo'], lvl: 60, cls: 'nec' });
+    expect(affixFitReasons(misfit, 50, set, 'pal')).toEqual(['freq', 'type', 'alvl-low', 'class']);
+    expect(affixFitReasons(affix('Low', { maxLvl: 40, etypes: ['mele'] }), 50, set, null)).toEqual(['type', 'alvl-high']);
   });
 });

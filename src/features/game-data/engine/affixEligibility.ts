@@ -55,18 +55,29 @@ function weighted(affixes: readonly Affix[]): WeightedAffix[] {
   return affixes.map((affix) => ({ affix, weight: total > 0 ? affix.freq / total : 0 }));
 }
 
+/** Why an affix cannot roll on a base at an affix level, before the quality (rare flag) and the item's other affixes. */
+export type AffixFitReason = 'freq' | 'type' | 'alvl-low' | 'alvl-high' | 'class';
+
+/**
+ * Every reason the affix cannot roll on a base with these type ancestors and class at affix level `alvl`; empty when it
+ * can. The checks of {@link eligibleAffixes}, one reason each.
+ */
+export function affixFitReasons(affix: Affix, alvl: number, ancestors: ReadonlySet<string>, baseCls: BaseItem['cls']): AffixFitReason[] {
+  const reasons: AffixFitReason[] = [];
+  if (affix.freq <= 0) reasons.push('freq');
+  if (!affix.itypes.some((code) => ancestors.has(code)) || affix.etypes.some((code) => ancestors.has(code))) reasons.push('type');
+  if (affix.lvl > alvl) reasons.push('alvl-low');
+  if (affix.maxLvl !== 0 && alvl > affix.maxLvl) reasons.push('alvl-high');
+  if (baseCls !== null && affix.cls !== null && affix.cls !== baseCls) reasons.push('class');
+  return reasons;
+}
+
 export function eligibleAffixes(input: EligibilityInput): EligibleAffixes {
   const { base, quality } = input;
   const alvl = affixLevel(input.ilvl, base.qlvl, base.magicLvl);
   const ancestors = new Set(input.ancestors);
 
-  const fits = (affix: Affix) =>
-    affix.freq > 0 &&
-    affix.lvl <= alvl &&
-    (affix.maxLvl === 0 || alvl <= affix.maxLvl) &&
-    affix.itypes.some((code) => ancestors.has(code)) &&
-    !affix.etypes.some((code) => ancestors.has(code)) &&
-    (base.cls === null || affix.cls === null || affix.cls === base.cls);
+  const fits = (affix: Affix) => affixFitReasons(affix, alvl, ancestors, base.cls).length === 0;
 
   const byKind = (kind: Affix['kind']) =>
     input.affixes.filter((affix) => affix.kind === kind && fits(affix) && (quality === 'magic' || affix.rare));

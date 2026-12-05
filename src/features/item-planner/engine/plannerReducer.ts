@@ -1,0 +1,275 @@
+/**
+ * The crafter's editing state (`PlannedItem | null`) as a pure reducer for `useReducer`:
+ *
+ *   const [item, dispatch] = useReducer(plannerReducerFor(rules), null);
+ *
+ * The game data the actions need comes in as a context argument (`rules`), never in the actions. Every result passes
+ * asPlannedItem: an action that would break it leaves the state as it was. The reducer keeps the item well formed and
+ * within the slot limits; whether the affixes may roll there is shown by plannerLegality, not enforced.
+ */
+import type { CraftAnnotation } from '@/features/builds/buildData';
+import type { Affix, BaseItem, ItemTypeInfo } from '@/features/game-data/engine/schema';
+import { socketCapAt } from '@/features/game-data/engine/sockets';
+import {
+  asPlannedItem,
+  PLANNED_ILVL_MAX,
+  PLANNED_ILVL_MIN,
+  PLANNED_ITEM_VERSION,
+  PLANNED_NAME_MAX_LENGTH,
+  type PlannedAffix,
+  type PlannedItem,
+  type PlannedQuality,
+} from '../model/plannedItem';
+import {
+  affixSocketCount,
+  canBeEthereal,
+  clampRoll,
+  extraAffixPerk,
+  hasFreeSlot,
+  resolvePlannedAffix,
+  SLOT_LIMITS,
+  toPlannedAffix,
+} from './plannerLegality';
+
+export interface PlannerRules {
+  bases: readonly BaseItem[];
+  affixes: readonly Affix[];
+  /** For the socket thresholds of a base's own type */
+  types: readonly Pick<ItemTypeInfo, 'code' | 'thresholds'>[];
+}
+
+export type PlannerState = PlannedItem | null;
+
+export type PlannerAction =
+  | { type: 'setBase'; code: string }
+  | { type: 'setQuality'; quality: PlannedQuality }
+  | { type: 'setItemLevel'; ilvl: number }
+  | { type: 'toggleEthereal' }
+  | { type: 'setDefence'; def: number }
+  | { type: 'addAffix'; kind: Affix['kind']; id: number }
+  | { type: 'removeAffix'; index: number }
+  | { type: 'replaceAffix'; index: number; id: number }
+  | { type: 'setRoll'; index: number; mod: number; value: number }
+  | { type: 'toggleExtra' }
+  | { type: 'setSockets'; count: number }
+  | { type: 'setFiller'; index: number; code: string }
+  | { type: 'clearFiller'; index: number }
+  | { type: 'setCrafts'; crafts: readonly CraftAnnotation[] }
+  | { type: 'setName'; name: string }
+  | { type: 'load'; item: PlannedItem }
+  | { type: 'clear' };
+
+export const plannerActions = {
+  setBase: (code: string): PlannerAction => ({ type: 'setBase', code }),
+  setQuality: (quality: PlannedQuality): PlannerAction => ({ type: 'setQuality', quality }),
+  setItemLevel: (ilvl: number): PlannerAction => ({ type: 'setItemLevel', ilvl }),
+  toggleEthereal: (): PlannerAction => ({ type: 'toggleEthereal' }),
+  setDefence: (def: number): PlannerAction => ({ type: 'setDefence', def }),
+  addAffix: (kind: Affix['kind'], id: number): PlannerAction => ({ type: 'addAffix', kind, id }),
+  removeAffix: (index: number): PlannerAction => ({ type: 'removeAffix', index }),
+  /** Same kind as the affix at `index` */
+  replaceAffix: (index: number, id: number): PlannerAction => ({ type: 'replaceAffix', index, id }),
+  /** `mod`: index into the affix's `mods` / `rolls` */
+  setRoll: (index: number, mod: number, value: number): PlannerAction => ({ type: 'setRoll', index, mod, value }),
+  toggleExtra: (): PlannerAction => ({ type: 'toggleExtra' }),
+  setSockets: (count: number): PlannerAction => ({ type: 'setSockets', count }),
+  /** `index` ≤ the current filler count (equal appends) */
+  setFiller: (index: number, code: string): PlannerAction => ({ type: 'setFiller', index, code }),
+  clearFiller: (index: number): PlannerAction => ({ type: 'clearFiller', index }),
+  setCrafts: (crafts: readonly CraftAnnotation[]): PlannerAction => ({ type: 'setCrafts', crafts }),
+  /** Rare items only; empty removes the name, longer than 60 characters is cut */
+  setName: (name: string): PlannerAction => ({ type: 'setName', name }),
+  load: (item: PlannedItem): PlannerAction => ({ type: 'load', item }),
+  clear: (): PlannerAction => ({ type: 'clear' }),
+} as const;
+
+const DEFAULT_THRESHOLDS: [number, number] = [25, 40];
+
+/** Socket thresholds of the base's own type ([25, 40] when the type is missing). */
+export function baseThresholds(base: Pick<BaseItem, 'type'>, types: PlannerRules['types']): [number, number] {
+  return types.find((type) => type.code === base.type)?.thresholds ?? DEFAULT_THRESHOLDS;
+}
+
+const findBase = (rules: PlannerRules, code: string) => rules.bases.find((base) => base.code === code);
+const findAffix = (rules: PlannerRules, kind: Affix['kind'], id: number) =>
+  rules.affixes.find((affix) => affix.kind === kind && affix.id === id);
+
+/** A new item on a base: rare, item level 99, the best base defence. */
+export function newPlannedItem(base: BaseItem): PlannedItem {
+  return {
+    v: PLANNED_ITEM_VERSION,
+    base: base.code,
+    q: 'rare',
+    ilvl: PLANNED_ILVL_MAX,
+    ...(base.def !== null ? { def: base.def[1] } : {}),
+    affixes: [],
+  };
+}
+
+/** The item with `patch` applied; keys set to undefined are removed. */
+function patchItem(item: PlannedItem, patch: Partial<Record<keyof PlannedItem, unknown>>): PlannedItem {
+  const next: Record<string, unknown> = { ...item, ...patch };
+  for (const key of Object.keys(next)) if (next[key] === undefined) Reflect.deleteProperty(next, key);
+  return next as unknown as PlannedItem;
+}
+
+/** Sockets follow a Socketed affix when there is one; fillers past the socket count are dropped. */
+function syncSockets(item: PlannedItem, base: BaseItem, rules: PlannerRules): PlannedItem {
+  const fromAffix = affixSocketCount(item, base, rules.affixes, baseThresholds(base, rules.types));
+  const sockets = fromAffix ?? item.sockets ?? 0;
+  const socketed = (item.socketed ?? []).slice(0, sockets);
+  return patchItem(item, { sockets: sockets > 0 ? sockets : undefined, socketed: socketed.length > 0 ? socketed : undefined });
+}
+
+/** Removes the last affix past the limits when the item has more than the quality (and perk) allow. */
+function dropOverflow(item: PlannedItem, base: BaseItem): PlannedItem {
+  const limit = SLOT_LIMITS[item.q];
+  const allowed = item.extra === true && extraAffixPerk(base) !== null ? 1 : 0;
+  let affixes = [...item.affixes];
+  const count = (kind: PlannedAffix['k']) => affixes.filter((affix) => affix.k === kind).length;
+  const overflow = () => Math.max(0, count('p') - limit) + Math.max(0, count('s') - limit);
+  while (overflow() > allowed) {
+    let last = affixes.length - 1;
+    while (last > 0 && !(affixes[last]?.k !== 'a' && count(affixes[last]?.k ?? 'a') > limit)) last -= 1;
+    affixes = affixes.filter((_, i) => i !== last);
+  }
+  return affixes.length === item.affixes.length ? item : patchItem(item, { affixes });
+}
+
+function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerRules): PlannerState {
+  if (action.type === 'clear') return null;
+  if (action.type === 'load') return loadItem(action.item, rules) ?? item;
+  if (action.type === 'setBase') {
+    const base = findBase(rules, action.code);
+    if (base === undefined) return item;
+    return setBase(item, base);
+  }
+  if (item === null) return null;
+  const base = findBase(rules, item.base);
+  if (base === undefined) return item;
+
+  switch (action.type) {
+    case 'setQuality': {
+      if (action.quality === item.q) return item;
+      if (action.quality === 'rare') return patchItem(item, { q: 'rare' });
+      // Magic: the first prefix, the first suffix, the automod (and one more with the perk)
+      const firstP = item.affixes.findIndex((affix) => affix.k === 'p');
+      const firstS = item.affixes.findIndex((affix) => affix.k === 's');
+      const affixes = item.affixes.filter((affix, i) => affix.k === 'a' || i === firstP || i === firstS);
+      return syncSockets(patchItem(item, { q: 'magic', name: undefined, affixes }), base, rules);
+    }
+    case 'setItemLevel': {
+      if (!Number.isFinite(action.ilvl)) return item;
+      const ilvl = Math.min(PLANNED_ILVL_MAX, Math.max(PLANNED_ILVL_MIN, Math.round(action.ilvl)));
+      if (ilvl === item.ilvl) return item;
+      return syncSockets(patchItem(item, { ilvl }), base, rules);
+    }
+    case 'toggleEthereal':
+      if (item.eth === true) return patchItem(item, { eth: undefined });
+      return canBeEthereal(base) ? patchItem(item, { eth: true }) : item;
+    case 'setDefence': {
+      if (base.def === null || !Number.isFinite(action.def)) return item;
+      const def = Math.min(base.def[1], Math.max(base.def[0], Math.round(action.def)));
+      return patchItem(item, { def });
+    }
+    case 'addAffix': {
+      const affix = findAffix(rules, action.kind, action.id);
+      if (affix === undefined) return item;
+      if (item.affixes.some((picked) => picked.k === affix.kind && picked.id === affix.id)) return item;
+      if (!hasFreeSlot(item, base, affix.kind)) return item;
+      // An automod replaces the one already there
+      const kept = affix.kind === 'a' ? item.affixes.filter((picked) => picked.k !== 'a') : item.affixes;
+      return syncSockets(patchItem(item, { affixes: [...kept, toPlannedAffix(affix)] }), base, rules);
+    }
+    case 'removeAffix': {
+      if (action.index < 0 || action.index >= item.affixes.length) return item;
+      return syncSockets(patchItem(item, { affixes: item.affixes.filter((_, i) => i !== action.index) }), base, rules);
+    }
+    case 'replaceAffix': {
+      if (action.index < 0 || action.index >= item.affixes.length) return item;
+      const old = item.affixes[action.index];
+      const affix = findAffix(rules, old.k, action.id);
+      if (affix === undefined) return item;
+      if (item.affixes.some((picked, i) => i !== action.index && picked.k === affix.kind && picked.id === affix.id)) return item;
+      const affixes = item.affixes.map((picked, i) => (i === action.index ? toPlannedAffix(affix) : picked));
+      return syncSockets(patchItem(item, { affixes }), base, rules);
+    }
+    case 'setRoll': {
+      if (action.index < 0 || action.index >= item.affixes.length) return item;
+      const planned = item.affixes[action.index];
+      const affix = resolvePlannedAffix(planned, rules.affixes);
+      const mod = affix?.mods[action.mod];
+      if (affix === undefined || mod === undefined) return item;
+      // Realign the rolls with the affix's mods (a remapped affix may have stored too few)
+      const rolls = affix.mods.map((m, i) => (i === action.mod ? clampRoll(mod, action.value) : clampRoll(m, planned.rolls[i] ?? m.max)));
+      const affixes = item.affixes.map((picked, i) => (i === action.index ? { ...picked, rolls } : picked));
+      return syncSockets(patchItem(item, { affixes }), base, rules);
+    }
+    case 'toggleExtra': {
+      if (item.extra === true) return dropOverflow(patchItem(item, { extra: undefined }), base);
+      return extraAffixPerk(base) !== null ? patchItem(item, { extra: true }) : item;
+    }
+    case 'setSockets': {
+      if (!Number.isFinite(action.count)) return item;
+      const thresholds = baseThresholds(base, rules.types);
+      if (affixSocketCount(item, base, rules.affixes, thresholds) !== null) return item; // the Socketed affix decides
+      const cap = socketCapAt(base, item.ilvl, thresholds);
+      const sockets = Math.min(cap, Math.max(0, Math.round(action.count)));
+      const socketed = (item.socketed ?? []).slice(0, sockets);
+      return patchItem(item, { sockets: sockets > 0 ? sockets : undefined, socketed: socketed.length > 0 ? socketed : undefined });
+    }
+    case 'setFiller': {
+      const socketed = [...(item.socketed ?? [])];
+      if (action.code === '' || action.index < 0 || action.index > socketed.length || action.index >= (item.sockets ?? 0)) return item;
+      socketed[action.index] = action.code;
+      return patchItem(item, { socketed });
+    }
+    case 'clearFiller': {
+      const socketed = (item.socketed ?? []).filter((_, i) => i !== action.index);
+      return patchItem(item, { socketed: socketed.length > 0 ? socketed : undefined });
+    }
+    case 'setCrafts':
+      return patchItem(item, { crafts: action.crafts.length > 0 ? action.crafts : undefined });
+    case 'setName': {
+      if (item.q !== 'rare') return item;
+      const name = action.name.slice(0, PLANNED_NAME_MAX_LENGTH);
+      return patchItem(item, { name: name.length > 0 ? name : undefined });
+    }
+  }
+}
+
+function setBase(item: PlannedItem | null, base: BaseItem): PlannedItem {
+  const fresh = newPlannedItem(base);
+  if (item === null) return fresh;
+  return {
+    ...fresh,
+    q: item.q,
+    ilvl: item.ilvl,
+    ...(item.eth === true && canBeEthereal(base) ? { eth: true as const } : {}),
+    ...(item.extra === true && extraAffixPerk(base) !== null ? { extra: true as const } : {}),
+    ...(item.name !== undefined ? { name: item.name } : {}),
+  };
+}
+
+/** A loaded item, its affixes moved to their current ids when an ESR update moved the rows (see resolvePlannedAffix). */
+function loadItem(value: PlannedItem, rules: PlannerRules): PlannedItem | undefined {
+  const item = asPlannedItem(value);
+  if (item === undefined) return undefined;
+  const affixes = item.affixes.map((planned) => {
+    const affix = resolvePlannedAffix(planned, rules.affixes);
+    return affix === undefined || affix.id === planned.id ? planned : { ...planned, id: affix.id };
+  });
+  return patchItem(item, { affixes });
+}
+
+/** The reducer with its game data: pure, returns the same state when the action changes nothing or would break it. */
+export function reducePlanner(state: PlannerState, action: PlannerAction, rules: PlannerRules): PlannerState {
+  const next = reduce(state, action, rules);
+  if (next === state || next === null) return next;
+  return asPlannedItem(next) ?? state;
+}
+
+/** `useReducer(plannerReducerFor(rules), null)` */
+export function plannerReducerFor(rules: PlannerRules): (state: PlannerState, action: PlannerAction) => PlannerState {
+  return (state, action) => reducePlanner(state, action, rules);
+}
