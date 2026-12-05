@@ -9,10 +9,9 @@
  * stored roll of any other mod is ignored. Five ESR mods write their range high-to-low (`dmg-ac` on s34–36,
  * `dmg-demon` / `dmg-undead` on s716): they are an ordinary range between the two values.
  *
- * One correction to the data: affixes.json keeps the length param of `dmg-cold`, `dmg-pois` and `dmg-bleed` on their
- * min / max damage stats (as itemtext.json's socketables do), but a save stores those stats without a param (they
- * have no Save Param Bits; the real saves agree, see plannerItemText.fixture.integration.test.ts), and only with
- * param 0 do two affixes' cold damage add up into one line. {@link savedStatRanges} drops that param.
+ * The entries are what a save stores: the generator writes param 0 for the min / max damage stats a save stores
+ * without a param (cold, poison and bleed damage: no Save Param Bits), so two affixes' cold damage add up into one
+ * line (docs/features/GAME-DATA.md).
  *
  * Affix resolution lives here too (the numbers need it, the legality rules import it from here).
  */
@@ -22,19 +21,6 @@ import type { PlannedAffix, PlannedItem } from '../model/plannedItem';
 
 type ModStats = Pick<AffixMod, 'stats'>;
 type ModRoll = Pick<AffixMod, 'min' | 'max' | 'stats'>;
-type StatRange = [statId: number, param: number, min: number, max: number];
-
-/**
- * Min / max damage stats a save stores without a param (no Save Param Bits in itemstatcost.txt) although affixes.json
- * gives them the damage length: coldmindam, coldmaxdam, poisonmindam, poisonmaxdam, bleedmindam, bleedmaxdam
- */
-export const PARAMLESS_DAMAGE_STATS: ReadonlySet<number> = new Set([54, 55, 57, 58, 435, 436]);
-
-/** The mod's saved-stat entries as a save stores them (see the header): `[statId, param, min, max]` */
-export function savedStatRanges(mod: ModStats): StatRange[] {
-  return (mod.stats ?? []).map(([id, param, min, max]) => [id, PARAMLESS_DAMAGE_STATS.has(id) ? 0 : param, min, max]);
-}
-
 const isRangedEntry = ([, , min, max]: readonly [number, number, number, number]) => min !== max;
 
 /** Whether the mod has a roll the user picks: at least one saved-stat entry with a range (min ≠ max). */
@@ -70,21 +56,32 @@ export function defaultRolls(affix: Pick<Affix, 'mods'>): number[] {
 }
 
 /**
- * The game-data affix a stored one refers to: the same kind and id with the same name; otherwise the only affix of
- * that kind and name with as many mods as stored rolls (an ESR update moved the row); otherwise undefined (outdated).
+ * The affix's short signature, stored with a picked affix (`PlannedAffix.sig`): its level and its mods' property
+ * codes with their params, e.g. `"48:ac%"` or `"1:dmg-cold,res-fire"`. Same-name rows of different stats or tiers
+ * (`of Sentence`: fire / cold / lightning / poison pierce; `Puncturing` p63–p69) have different signatures.
+ */
+export function affixSignature(affix: Pick<Affix, 'lvl' | 'mods'>): string {
+  const mods = affix.mods.map((mod) => (mod.param === null || mod.param === '' ? mod.prop : `${mod.prop}=${mod.param}`));
+  return `${String(affix.lvl)}:${mods.join(',')}`;
+}
+
+const sameAffix = (planned: PlannedAffix, affix: Affix) =>
+  affix.kind === planned.k && affix.name === planned.name && affixSignature(affix) === planned.sig;
+
+/**
+ * The game-data affix a stored one refers to: the same kind and id with the same name and signature; otherwise the
+ * only affix of that kind with that name and signature (an ESR update moved the row); otherwise undefined (outdated).
  */
 export function resolvePlannedAffix(planned: PlannedAffix, affixes: readonly Affix[]): Affix | undefined {
   const same = affixes.find((affix) => affix.kind === planned.k && affix.id === planned.id);
-  if (same?.name === planned.name) return same;
-  const byName = affixes.filter(
-    (affix) => affix.kind === planned.k && affix.name === planned.name && affix.mods.length === planned.rolls.length
-  );
-  return byName.length === 1 ? byName[0] : undefined;
+  if (same !== undefined && sameAffix(planned, same)) return same;
+  const moved = affixes.filter((affix) => sameAffix(planned, affix));
+  return moved.length === 1 ? moved[0] : undefined;
 }
 
 /** The saved stats one mod gives at a roll (see the header); [] for a text-only mod. */
 export function modStats(mod: ModRoll, roll: number | undefined): StashStat[] {
-  return savedStatRanges(mod).map(([id, param, min, max]) => {
+  return (mod.stats ?? []).map(([id, param, min, max]) => {
     if (min === max) return { id, param, value: min };
     const low = Math.min(min, max);
     const high = Math.max(min, max);

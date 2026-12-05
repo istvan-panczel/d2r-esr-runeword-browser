@@ -11,6 +11,9 @@ describe('affixPickerSource', () => {
     const { entries } = affixPickerSource(item, SWORD, AFFIXES, 'p');
     const sharp = entries.find((entry) => entry.status.affix.id === P_SHARP.id);
     expect(sharp).toMatchObject({ onItem: true, selectable: false, current: false });
+    // also when its stored id is an old one an ESR update moved
+    const moved = affixPickerSource(planned({ affixes: [{ ...pick(P_SHARP), id: 40 }] }), SWORD, AFFIXES, 'p');
+    expect(moved.entries.find((entry) => entry.status.affix.id === P_SHARP.id)).toMatchObject({ onItem: true, selectable: false });
   });
 
   it('judges a replacement without the replaced affix: its group and slot do not block, it is the current one', () => {
@@ -94,9 +97,9 @@ describe('kindSlots', () => {
 });
 
 describe('affixTitle', () => {
-  it('names a nameless affix by its stat text', () => {
-    expect(affixTitle({ name: 'Sharp', text: ['+10% Enhanced Damage'] })).toBe('Sharp');
-    expect(affixTitle({ name: '', text: ['+5 to Life', '+1 to Mana'] })).toBe('+5 to Life, +1 to Mana');
-    expect(affixTitle({ name: '', text: [] })).toBe('(unnamed)');
+  it('titles a nameless automatic modifier "Automatic modifier" (its stat text shows under the title)', () => {
+    expect(affixTitle({ name: 'Sharp', kind: 'p' })).toBe('Sharp');
+    expect(affixTitle({ name: '', kind: 'a' })).toBe('Automatic modifier');
+    expect(affixTitle({ name: '', kind: 's' })).toBe('(unnamed)');
   });
 });

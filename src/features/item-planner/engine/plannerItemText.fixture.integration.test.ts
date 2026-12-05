@@ -4,7 +4,7 @@
  * and the planner's renderer.
  *
  * 1. Every item whose prefix / suffix ids all resolve in affixes.json: each saved stat its affixes predict (plannerStats
- *    `savedStatRanges`) is on the real item, within the summed range of the affixes writing it. The real item may
+ *    `AffixMod.stats`) is on the real item, within the summed range of the affixes writing it. The real item may
  *    carry more (sockets, corruption, anointment, Dragon Stones, staffmods, a nameless technical automod).
  * 2. The simple ones (every rolled stat from exactly one mod; no stat beyond the predicted ones; only runes / gems in
  *    the sockets; no runeword; jewels and charms included, they render the same way): rebuilt as a `PlannedItem` with the rolls read off the real values, rendered
@@ -41,7 +41,7 @@ import type { StashItem } from '@/features/stash/parser/types';
 import type { PlannedAffix, PlannedItem } from '../model/plannedItem';
 import { isPlannerBase } from './plannerLegality';
 import { renderPlannedItem, type PlannerTextData } from './plannerItemText';
-import { isRollableMod, PARAMLESS_DAMAGE_STATS, savedStatRanges } from './plannerStats';
+import { affixSignature, isRollableMod } from './plannerStats';
 
 const ROOT = resolve(__dirname, '../../../..');
 const STASH = resolve(ROOT, 'test-fixtures/stash');
@@ -150,7 +150,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
     const predicted = new Map<string, Prediction>();
     for (const affix of affixes) {
       for (const mod of affix.mods) {
-        for (const [id, param, min, max] of savedStatRanges(mod)) {
+        for (const [id, param, min, max] of mod.stats ?? []) {
           const key = statKey(id, param);
           const entry = predicted.get(key) ?? { lo: 0, hi: 0, from: [], ranged: false };
           predicted.set(key, {
@@ -236,7 +236,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
     expect([...statMismatches.keys()].filter((kind) => !KNOWN_STAT_CLASSES.includes(kind))).toEqual([]);
   });
 
-  it('drops the param of exactly the stats a save stores without one', () => {
+  it('gives no affix stat a param that a save does not store (affixes.json writes param 0 for them)', () => {
     const paramless = new Set<number>();
     for (const affix of data.affixes) {
       for (const mod of affix.mods) {
@@ -247,7 +247,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
         }
       }
     }
-    expect([...paramless].sort((a, b) => a - b)).toEqual([...PARAMLESS_DAMAGE_STATS].sort((a, b) => a - b));
+    expect([...paramless]).toEqual([]);
   });
 
   const hasEnhancedDefense = (item: StashItem) => item.stats.some((entry) => entry.id === ARMOR_PERCENT && entry.value !== 0);
@@ -348,7 +348,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
       affix.mods.forEach((mod, m) => {
         const at = `${String(a)}.${String(m)}`;
         const keys: string[] = [];
-        for (const [id, param, min, max] of savedStatRanges(mod)) {
+        for (const [id, param, min, max] of mod.stats ?? []) {
           const key = statKey(id, param);
           writers.set(key, [...(writers.get(key) ?? []), { at, lo: Math.min(min, max), hi: Math.max(min, max) }]);
           if (min !== max) keys.push(key);
@@ -388,6 +388,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
       k: affix.kind,
       id: affix.id,
       name: affix.name,
+      sig: affixSignature(affix),
       rolls: affix.mods.map((mod, m) => rolls.get(`${String(a)}.${String(m)}`) ?? mod.max),
     }));
     // The saved defense is the base defence, × 1.5 when ethereal: find the base defence that gives it (with Enhanced

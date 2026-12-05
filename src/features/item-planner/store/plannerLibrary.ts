@@ -1,6 +1,8 @@
 /**
  * The local library of planned items (`localStorage['item-planner/library']`): a versioned envelope of entries, at
- * most {@link PLANNER_LIBRARY_MAX_ENTRIES}. Pure functions over the envelope plus thin read/write wrappers.
+ * most {@link PLANNER_LIBRARY_MAX_ENTRIES}. Pure functions over the envelope plus thin read/write wrappers. Another
+ * tab can write the library at any time, so every change is applied to the stored library as it is right then
+ * ({@link changePlannerLibrary}), never to an older in-memory copy.
  */
 import { readPersistentJson, writePersistentJson, type PersistentStorage } from '@/core/hooks/usePersistentState';
 import { asPlannedItem, type PlannedItem } from '../model/plannedItem';
@@ -119,4 +121,41 @@ export function readPlannerLibrary(storage: PersistentStorage | null): PlannerLi
 /** Writes the library; false when the browser refused (quota or blocked storage). */
 export function writePlannerLibrary(storage: PersistentStorage | null, library: PlannerLibrary): boolean {
   return writePersistentJson(storage, PLANNER_LIBRARY_STORAGE_KEY, library);
+}
+
+export interface LibraryChange {
+  /** The library after the change (the stored one when the change did nothing) */
+  readonly library: PlannerLibrary;
+  /** The change did something (false: e.g. the library is full or the entry is gone) */
+  readonly changed: boolean;
+  /** The browser stored it (false when it refused: quota or blocked storage) */
+  readonly written: boolean;
+}
+
+/**
+ * Applies `change` to the library as stored right now (another tab may have changed it since this one read it) and
+ * writes the result.
+ */
+export function changePlannerLibrary(
+  storage: PersistentStorage | null,
+  change: (library: PlannerLibrary) => PlannerLibrary
+): LibraryChange {
+  const fresh = readPlannerLibrary(storage);
+  const next = change(fresh);
+  if (next === fresh) return { library: fresh, changed: false, written: true };
+  return { library: next, changed: true, written: writePlannerLibrary(storage, next) };
+}
+
+/** Nothing worth asking about: no item, or a base with no affixes, sockets, enhancements or name yet. */
+export function isEmptyPlannedItem(item: PlannedItem | null): boolean {
+  return item === null || (item.affixes.length === 0 && item.sockets === undefined && item.crafts === undefined && item.name === undefined);
+}
+
+/**
+ * Whether replacing the working item would lose work: it is not empty and either was never saved (`saved` undefined:
+ * no library entry, or the entry is gone) or differs from the saved copy.
+ */
+export function hasUnsavedWork(item: PlannedItem | null, saved: PlannedItem | undefined): boolean {
+  if (item === null || isEmptyPlannedItem(item)) return false;
+  return saved === undefined || JSON.stringify(asPlannedItem(saved)) !== JSON.stringify(asPlannedItem(item));
 }

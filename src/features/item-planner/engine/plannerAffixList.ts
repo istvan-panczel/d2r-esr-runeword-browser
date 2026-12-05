@@ -7,6 +7,7 @@ import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import { affixSearchText } from '@/features/game-data/utils/filterAffixes';
 import type { PlannedItem } from '../model/plannedItem';
 import { affixStatuses, hasFreeSlot, SLOT_LIMITS, type AffixStatus, type PickedAffixStatus } from './plannerLegality';
+import { resolvePlannedAffix } from './plannerStats';
 
 /** How many picker rows are rendered at first, and added by each "Show more" */
 export const AFFIX_PICKER_PAGE_SIZE = 50;
@@ -42,11 +43,13 @@ export function affixPickerSource(
   const rest = replaced === undefined ? item : { ...item, affixes: item.affixes.filter((_, i) => i !== replaceIndex) };
   const statuses = affixStatuses(rest, base, affixes);
   const list = kind === 'p' ? statuses.prefixes : kind === 's' ? statuses.suffixes : statuses.automods;
-  const onItem = new Set(rest.affixes.filter((planned) => planned.k === kind).map((planned) => planned.id));
+  // compared by the affix a pick resolves to (a stored id an ESR update moved still counts)
+  const onItem = new Set(statuses.picked.flatMap((status) => (status.affix === null ? [] : [status.affix])));
+  const current = replaced === undefined ? undefined : resolvePlannedAffix(replaced, affixes);
   const entries = list.map((status): AffixPickerEntry => {
-    const current = replaced?.k === kind && replaced.id === status.affix.id;
-    const taken = onItem.has(status.affix.id);
-    return { status, current, onItem: taken, selectable: status.ok && !current && !taken };
+    const isCurrent = current === status.affix;
+    const taken = onItem.has(status.affix);
+    return { status, current: isCurrent, onItem: taken, selectable: status.ok && !isCurrent && !taken };
   });
   return { alvl: statuses.alvl, entries };
 }
@@ -125,8 +128,11 @@ export function kindSlots(
   };
 }
 
-/** The affix's name in the crafter; a nameless one (most automatic modifiers) by its stat text. */
-export function affixTitle(affix: Pick<Affix, 'name' | 'text'>): string {
+/**
+ * The affix's name in the crafter; a nameless automatic modifier (most of them) is "Automatic modifier": its stat
+ * text shows under the title already (the picker row, the roll row), so it is not repeated as the title.
+ */
+export function affixTitle(affix: Pick<Affix, 'name' | 'kind'>): string {
   if (affix.name !== '') return affix.name;
-  return affix.text.length > 0 ? affix.text.join(', ') : '(unnamed)';
+  return affix.kind === 'a' ? 'Automatic modifier' : '(unnamed)';
 }

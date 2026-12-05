@@ -5,7 +5,10 @@
  *
  * The game data the actions need comes in as a context argument (`rules`), never in the actions. Every result passes
  * asPlannedItem: an action that would break it leaves the state as it was. The reducer keeps the item well formed and
- * within the slot limits; whether the affixes may roll there is shown by plannerLegality, not enforced.
+ * within the slot limits, the sockets at most the base's limit at the item level and the fillers at most the sockets;
+ * whether the affixes may roll there is shown by plannerLegality, not enforced (an item level change never removes an
+ * affix). Changing the base keeps the affixes the picker would still offer on the new base (`canAddAffix`, in pick
+ * order) and drops the others.
  */
 import type { CraftAnnotation } from '@/features/builds/buildData';
 import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
@@ -23,7 +26,9 @@ import {
 import {
   affixSocketCount,
   baseQualities,
+  allowedOverflow,
   baseThresholds,
+  canAddAffix,
   canBeEthereal,
   defaultQuality,
   extraAffixPerk,
@@ -110,12 +115,21 @@ function patchItem(item: PlannedItem, patch: Partial<Record<keyof PlannedItem, u
   return next as unknown as PlannedItem;
 }
 
-/** Sockets follow a Socketed affix when there is one; fillers past the socket count are dropped. */
-function syncSockets(item: PlannedItem, base: BaseItem, rules: PlannerRules): PlannedItem {
-  const fromAffix = affixSocketCount(item, base, rules.affixes, baseThresholds(base, rules.types));
-  const sockets = fromAffix ?? item.sockets ?? 0;
+/**
+ * The one socket rule of every action: a Socketed affix sets the count, else the chosen count; either is capped at the
+ * base's limit at the item level, and fillers past the count are dropped.
+ */
+function syncSockets(item: PlannedItem, base: BaseItem, rules: PlannerRules, chosen = item.sockets ?? 0): PlannedItem {
+  const thresholds = baseThresholds(base, rules.types);
+  const fromAffix = affixSocketCount(item, base, rules.affixes, thresholds); // capped already
+  const sockets = fromAffix ?? Math.min(socketCapAt(base, item.ilvl, thresholds), Math.max(0, chosen));
   const socketed = (item.socketed ?? []).slice(0, sockets);
   return patchItem(item, { sockets: sockets > 0 ? sockets : undefined, socketed: socketed.length > 0 ? socketed : undefined });
+}
+
+/** Whether `affix` (a game-data row) is already on the item (compared by resolved affix), skipping index `except` */
+function isOnItem(item: PlannedItem, affix: Affix, rules: PlannerRules, except?: number): boolean {
+  return item.affixes.some((picked, i) => i !== except && resolvePlannedAffix(picked, rules.affixes) === affix);
 }
 
 /** Removes the last affix past the limits when the item has more than the quality (and perk) allow. */
@@ -139,7 +153,7 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
   if (action.type === 'setBase') {
     const base = findBase(rules, action.code);
     if (base === undefined || !isPlannerBase(base, rules.types)) return item;
-    return setBase(item, base, rules.types);
+    return setBase(item, base, rules);
   }
   if (item === null) return null;
   const base = findBase(rules, item.base);
@@ -149,10 +163,12 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
     case 'setQuality': {
       if (action.quality === item.q || !baseQualities(base, rules.types).includes(action.quality)) return item;
       if (action.quality === 'rare') return patchItem(item, { q: 'rare' });
-      // Magic: the first prefix, the first suffix, the automod (and one more with the perk)
+      // Magic: the first prefix, the first suffix, the automod and, with the perk, the next prefix or suffix in pick order
       const firstP = item.affixes.findIndex((affix) => affix.k === 'p');
       const firstS = item.affixes.findIndex((affix) => affix.k === 's');
-      const affixes = item.affixes.filter((affix, i) => affix.k === 'a' || i === firstP || i === firstS);
+      const extra =
+        allowedOverflow(item, base) > 0 ? item.affixes.findIndex((affix, i) => affix.k !== 'a' && i !== firstP && i !== firstS) : -1;
+      const affixes = item.affixes.filter((affix, i) => affix.k === 'a' || i === firstP || i === firstS || i === extra);
       return syncSockets(patchItem(item, { q: 'magic', name: undefined, affixes }), base, rules);
     }
     case 'setItemLevel': {
@@ -172,7 +188,7 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
     case 'addAffix': {
       const affix = findAffix(rules, action.kind, action.id);
       if (affix === undefined) return item;
-      if (item.affixes.some((picked) => picked.k === affix.kind && picked.id === affix.id)) return item;
+      if (isOnItem(item, affix, rules)) return item;
       if (!hasFreeSlot(item, base, affix.kind)) return item;
       // An automod replaces the one already there
       const kept = affix.kind === 'a' ? item.affixes.filter((picked) => picked.k !== 'a') : item.affixes;
@@ -187,7 +203,7 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       const old = item.affixes[action.index];
       const affix = findAffix(rules, old.k, action.id);
       if (affix === undefined) return item;
-      if (item.affixes.some((picked, i) => i !== action.index && picked.k === affix.kind && picked.id === affix.id)) return item;
+      if (isOnItem(item, affix, rules, action.index)) return item;
       const affixes = item.affixes.map((picked, i) => (i === action.index ? toPlannedAffix(affix) : picked));
       return syncSockets(patchItem(item, { affixes }), base, rules);
     }
@@ -211,10 +227,7 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       if (!Number.isFinite(action.count)) return item;
       const thresholds = baseThresholds(base, rules.types);
       if (affixSocketCount(item, base, rules.affixes, thresholds) !== null) return item; // the Socketed affix decides
-      const cap = socketCapAt(base, item.ilvl, thresholds);
-      const sockets = Math.min(cap, Math.max(0, Math.round(action.count)));
-      const socketed = (item.socketed ?? []).slice(0, sockets);
-      return patchItem(item, { sockets: sockets > 0 ? sockets : undefined, socketed: socketed.length > 0 ? socketed : undefined });
+      return syncSockets(item, base, rules, Math.round(action.count));
     }
     case 'setFiller': {
       const socketed = [...(item.socketed ?? [])];
@@ -236,12 +249,19 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
   }
 }
 
-function setBase(item: PlannedItem | null, base: BaseItem, types: readonly PlannerType[]): PlannedItem {
-  const fresh = newPlannedItem(base, types);
+/**
+ * A new base: the item level, the quality where the base allows it (else magic, nameless), Ethereal, the perk and the
+ * rare name are kept where they apply; the base defence starts at the new base's best. The picked affixes are kept, with
+ * their rolls, when the picker would still offer them on the new base (canAddAffix, judged in pick order, so the result
+ * has no slot or group problem); the others (outdated ones included) are dropped. Sockets and fillers are kept up to the
+ * new base's limit; the enhancements are cleared (they depend on the slot and item type).
+ */
+function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules): PlannedItem {
+  const fresh = newPlannedItem(base, rules.types);
   if (item === null) return fresh;
   // the quality is kept where the new base allows it (a rare on a base that cannot be rare becomes magic, nameless)
-  const q = baseQualities(base, types).includes(item.q) ? item.q : fresh.q;
-  return {
+  const q = baseQualities(base, rules.types).includes(item.q) ? item.q : fresh.q;
+  let next: PlannedItem = {
     ...fresh,
     q,
     ilvl: item.ilvl,
@@ -249,6 +269,12 @@ function setBase(item: PlannedItem | null, base: BaseItem, types: readonly Plann
     ...(item.extra === true && extraAffixPerk(base) !== null ? { extra: true as const } : {}),
     ...(item.name !== undefined && q === 'rare' ? { name: item.name } : {}),
   };
+  for (const planned of item.affixes) {
+    const affix = resolvePlannedAffix(planned, rules.affixes);
+    if (affix === undefined || !canAddAffix(next, base, rules.affixes, affix)) continue;
+    next = patchItem(next, { affixes: [...next.affixes, { ...planned, id: affix.id }] });
+  }
+  return syncSockets(patchItem(next, { sockets: item.sockets, socketed: item.socketed }), base, rules);
 }
 
 /** A loaded item, its affixes moved to their current ids when an ESR update moved the rows (see resolvePlannedAffix). */

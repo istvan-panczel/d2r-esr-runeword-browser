@@ -8,7 +8,7 @@ import type { Affix, BaseItem, ItemTypeInfo } from '@/features/game-data/engine/
 import { socketCapAt } from '@/features/game-data/engine/sockets';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
-import { clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
+import { affixSignature, clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
 
 export type AffixBlock = 'type' | 'alvl-low' | 'alvl-high' | 'group' | 'not-rare' | 'class' | 'slots-full' | 'automod-pool' | 'outdated';
 
@@ -105,7 +105,7 @@ export function isPlannableAffix(affix: Affix): boolean {
 }
 
 export function toPlannedAffix(affix: Affix): PlannedAffix {
-  return { k: affix.kind, id: affix.id, name: affix.name, rolls: defaultRolls(affix) };
+  return { k: affix.kind, id: affix.id, name: affix.name, sig: affixSignature(affix), rolls: defaultRolls(affix) };
 }
 
 /** How many affixes go past the quality's prefix and suffix limits. */
@@ -181,7 +181,8 @@ const ORDER: readonly AffixBlock[] = [
 ];
 const sorted = (reasons: AffixBlock[]) => ORDER.filter((reason) => reasons.includes(reason));
 
-export function affixStatuses(item: PlannedItem, base: BaseItem, affixes: readonly Affix[]): AffixStatuses {
+/** The candidate check of {@link affixStatuses} for one item: the item's affix level, its resolved picks and `candidate`. */
+function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly Affix[]) {
   const alvl = affixLevel(item.ilvl, base.qlvl, base.magicLvl);
   const ctx: BaseContext = { alvl, ancestors: new Set(base.ancestors), base, quality: item.q };
   const resolved = item.affixes.map((planned) => resolvePlannedAffix(planned, affixes) ?? null);
@@ -201,6 +202,20 @@ export function affixStatuses(item: PlannedItem, base: BaseItem, affixes: readon
     if (!isPicked(affix) && !hasFreeSlot(item, base, affix.kind)) reasons.push('slots-full');
     return { affix, ok: reasons.length === 0, reasons: sorted(reasons) };
   };
+  return { alvl, ctx, resolved, pickedGroups, isPicked, candidate };
+}
+
+/**
+ * Whether the picker would offer `affix` for the item: legal where it is (type, level, class, rare flag, automod pool,
+ * group, free slot) and not already on the item. Used to keep the affixes that still fit when the base changes.
+ */
+export function canAddAffix(item: PlannedItem, base: BaseItem, affixes: readonly Affix[], affix: Affix): boolean {
+  const { candidate, isPicked } = candidateContext(item, base, affixes);
+  return !isPicked(affix) && candidate(affix).ok;
+}
+
+export function affixStatuses(item: PlannedItem, base: BaseItem, affixes: readonly Affix[]): AffixStatuses {
+  const { alvl, ctx, resolved, pickedGroups, candidate } = candidateContext(item, base, affixes);
 
   const statusesOf = (kind: AffixKind) => affixes.filter((affix) => affix.kind === kind && isPlannableAffix(affix)).map(candidate);
 

@@ -8,8 +8,8 @@ const ITEM: PlannedItem = {
   q: 'rare',
   ilvl: 87,
   affixes: [
-    { k: 'p', id: 12, name: "Jeweler's", rolls: [4] },
-    { k: 's', id: 300, name: 'of the Whale', rolls: [-25, 100] },
+    { k: 'p', id: 12, name: "Jeweler's", sig: '1:x', rolls: [4] },
+    { k: 's', id: 300, name: 'of the Whale', sig: '1:x', rolls: [-25, 100] },
   ],
   sockets: 2,
   socketed: ['r01'],
