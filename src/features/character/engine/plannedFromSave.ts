@@ -243,7 +243,7 @@ export function plannedFromSave(
     k: affix.kind,
     id: affix.id,
     name: affix.name,
-    sig: affixSignature(affix),
+    sig: affixSignature(affix, data.affixes),
     rolls: affix.mods.map((mod, m) => rolls.get(`${String(a)}.${String(m)}`) ?? mod.max),
   }));
   const predicted = new Map<string, { value: number; ranged: boolean; from: Set<string> }>();

@@ -45,7 +45,7 @@ const DATA: PlannerTextData = {
 const pick = (kind: 'p' | 's', id: number): PlannedAffix => {
   const affix = DATA.affixes.find((entry) => entry.kind === kind && entry.id === id);
   if (affix === undefined) throw new Error(`${kind}${String(id)}`);
-  return { k: kind, id, name: affix.name, sig: affixSignature(affix), rolls: affix.mods.map((mod) => mod.max) };
+  return { k: kind, id, name: affix.name, sig: affixSignature(affix, DATA.affixes), rolls: affix.mods.map((mod) => mod.max) };
 };
 const furyRoll = enhance.anointmentOutcomes.find((outcome) => outcome.pool === 'swor' && outcome.label === 'of Fury')?.roll ?? 0;
 

@@ -142,7 +142,7 @@ describe('plannerReducer', () => {
 
   it('adds an affix with every roll at its maximum', () => {
     expect(run(planned(), act.addAffix('p', P_SHARP.id))?.affixes).toEqual([
-      { k: 'p', id: 0, name: 'Sharp', sig: '1:dmg%,att', rolls: [20, 9] },
+      { k: 'p', id: 0, name: 'Sharp', sig: '1:dmg%,att|weap|g1|r', rolls: [20, 9] },
     ]);
     expect(run(planned(), act.addAffix('p', 999))).toEqual(planned());
   });

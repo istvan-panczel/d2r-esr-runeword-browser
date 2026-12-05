@@ -186,7 +186,7 @@ export const pickAt = (a: Affix, rolls: number[] = a.mods.map((m) => m.max)): Pl
   k: a.kind,
   id: a.id,
   name: a.name,
-  sig: affixSignature(a),
+  sig: affixSignature(a, AFFIXES),
   rolls,
 });
 

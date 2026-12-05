@@ -46,7 +46,7 @@ function pick(kind: 'p' | 's', name: string, edMax: number): PlannedAffix {
   // Pinned to ESR 3.3.04's affixes. When this throws after an ESR update, pick another legal pair whose Enhanced Damage
   // sums past 500% (the storage limit) on a Dimensional Blade and update the names / numbers here and below.
   if (affix === undefined) throw new Error(`no ${kind} "${name}" with up to ${String(edMax)}% Enhanced Damage: re-pin the test item`);
-  return { k: kind, id: affix.id, name: affix.name, sig: affixSignature(affix), rolls: affix.mods.map((mod) => mod.max) };
+  return { k: kind, id: affix.id, name: affix.name, sig: affixSignature(affix, bundles.affixes.affixes), rolls: affix.mods.map((mod) => mod.max) };
 }
 
 /** "Bloodlust Dimensional Blade of Grand Mastery": +500% and +200% Enhanced Damage, more than an item can store */
