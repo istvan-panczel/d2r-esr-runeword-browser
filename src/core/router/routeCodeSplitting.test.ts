@@ -18,6 +18,7 @@ const routeScreenImports = [
   '@/features/stash',
   '@/features/character',
   '@/features/terror-zones',
+  '@/features/item-planner',
 ] as const;
 
 function readRouterSource(): string {

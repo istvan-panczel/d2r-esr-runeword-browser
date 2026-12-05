@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AffixesBundle, BasesBundle, ItemTextBundle, MaterialsBundle, TypesBundle } from '@/features/game-data/engine/schema';
-import { plannedToStashItem, renderPlannedItem, type PlannerTextData } from './plannerItemText';
+import { modRollLines, plannedToStashItem, renderPlannedItem, type PlannerTextData } from './plannerItemText';
 import {
   A_LIFE,
   item,
@@ -197,5 +197,16 @@ describe('with the real game data', () => {
     expect(view.base).toContain('Ethereal (Cannot be Repaired)');
     expect(view.stats).toContain('Indestructible');
     expect(view.name).toBe("Diablo's Long Sword");
+  });
+
+  it('writes one mod at a roll for the roll rows, the text of a mod without saved stats', () => {
+    const sturdy = real('p', 0);
+    expect(modRollLines(sturdy.mods[0], 14, data.itemText)).toEqual(['+14% Enhanced Defense']);
+    // clamped to the mod's range
+    expect(modRollLines(sturdy.mods[0], 500, data.itemText)).toEqual(['+20% Enhanced Defense']);
+    const socketed = data.affixes.find((affix) => affix.kind === 'p' && affix.mods.some((mod) => mod.prop === 'sock'));
+    const sock = socketed?.mods.find((mod) => mod.prop === 'sock');
+    if (sock === undefined) throw new Error('no Socketed affix');
+    expect(modRollLines(sock, undefined, data.itemText)).toEqual([sock.text]);
   });
 });

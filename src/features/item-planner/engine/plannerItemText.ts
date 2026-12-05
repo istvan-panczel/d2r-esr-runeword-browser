@@ -18,7 +18,7 @@
  * affixes, the random class skills of a class base's staffmods, per-level bonuses in damage / defence, a quiver's
  * quantity, enhancements (listed apart by the UI).
  */
-import type { Affix, BaseItem, ItemTextBundle, MaterialItem } from '@/features/game-data/engine/schema';
+import type { Affix, AffixMod, BaseItem, ItemTextBundle, MaterialItem } from '@/features/game-data/engine/schema';
 import { baseText, requiredLevel, socketStats } from '@/features/stash/engine/items/baseLines';
 import { statLines } from '@/features/stash/engine/items/itemText';
 import { magicItemName } from '@/features/stash/engine/items/itemNames';
@@ -27,7 +27,7 @@ import type { StashItem } from '@/features/stash/parser/types';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { affixSocketCount, baseThresholds, type PlannerType } from './plannerLegality';
-import { plannedStats, resolvePlannedAffix } from './plannerStats';
+import { modStats, plannedStats, resolvePlannedAffix } from './plannerStats';
 
 /** itemstatcost `item_armor_percent` (Enhanced Defense) */
 const ARMOR_PERCENT = 16;
@@ -266,4 +266,14 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     outdated: item.affixes.filter((planned) => resolvePlannedAffix(planned, data.affixes) === undefined).map((planned) => planned.name),
     notes: notesOf(item, base, affixes, stash, text),
   };
+}
+
+/**
+ * The lines one affix mod gives at a roll, for the crafter's roll rows ("+18% Enhanced Defense"): its saved stats
+ * through the stash renderer, else the mod's own text ("Socketed (3)"); [] for a mod with neither.
+ */
+export function modRollLines(mod: AffixMod, roll: number | undefined, itemText: ItemTextBundle): string[] {
+  const stats = modStats(mod, roll);
+  if (stats.length > 0) return statLines(stats, textDataFor(itemText));
+  return mod.text === undefined ? [] : [mod.text];
 }
