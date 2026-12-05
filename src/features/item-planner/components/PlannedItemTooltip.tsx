@@ -1,40 +1,48 @@
-import type { ReactNode } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
+import { SegmentedControl } from '@/features/loot-filter/components/rules/conditions/SegmentedControl';
+import { ITEM_STATS_VIEW_OPTIONS, selectItemStatsView, setItemStatsView, type ItemStatsViewMode } from '@/features/settings';
+import { SkillRefText } from '@/features/skills/components/SkillRefText';
 import { KIND_NAME_CLASS, STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { PlannedItem } from '../model/plannedItem';
 import { itemProblems } from '../engine/plannerLegality';
-import { renderPlannedItem, type PlannerTextData } from '../engine/plannerItemText';
-import { baseLinesWithEnhancements, outdatedAffixes } from '../engine/plannerPreview';
+import { ENHANCEMENT_KINDS, ENHANCEMENT_LABELS, entryTitle } from '../engine/plannerEnhancements';
+import { renderPlannedItem, type PlannedItemView, type PlannerTextData } from '../engine/plannerItemText';
+import { outdatedAffixes } from '../engine/plannerPreview';
 import { PowerOverwhelmingNote } from './PowerOverwhelmingNote';
+
+const VIEW_TITLES: Readonly<Record<ItemStatsViewMode, string>> = {
+  source: "The item's own lines, the runeword, each socket filler and each enhancement apart",
+  total: 'Every stat added up into one list, as the game shows it',
+};
+const VIEW_OPTIONS = ITEM_STATS_VIEW_OPTIONS.map((option) => ({ ...option, title: VIEW_TITLES[option.value] }));
 
 interface PlannedItemTooltipProps {
   readonly item: PlannedItem;
   readonly data: PlannerTextData;
   /** Removes `item.affixes[index]` (the outdated affixes' buttons); without it they have none */
   readonly onRemoveAffix?: (index: number) => void;
-  /** The item has enhancements: the required level line says "(before enhancements)" */
-  readonly hasEnhancements?: boolean;
-  /** Drawn at the foot of the card, before the facts line (the planner's enhancements) */
-  readonly enhancements?: ReactNode;
+  /**
+   * The stats view. Omitted: the remembered setting (`itemStatsView`), with the By source / Added up switch above the
+   * card; given: that view, without the switch.
+   */
+  readonly statsView?: ItemStatsViewMode;
   readonly className?: string;
 }
 
 /**
  * The planned item as the game's tooltip shows it (renderPlannedItem): what is wrong with it first, then the card in the
- * stash item cards' look (with `enhancements` at its foot when given), then what the numbers leave out. Presentational:
- * the Item Planner's preview and the builds' planned item card both draw it.
+ * stash item cards' look, then what the numbers leave out. The base lines are the final numbers (enhancements
+ * included) in both views; the stats are by source (own lines, runeword, socket fillers, enhancements) or added up.
+ * Presentational: the Item Planner's preview and the builds' planned item card both draw it.
  */
-export function PlannedItemTooltip({
-  item,
-  data,
-  onRemoveAffix,
-  hasEnhancements = false,
-  enhancements,
-  className,
-}: PlannedItemTooltipProps) {
+export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, className }: PlannedItemTooltipProps) {
+  const dispatch = useDispatch();
+  const stored = useSelector(selectItemStatsView);
+  const mode = statsView ?? stored;
   const view = renderPlannedItem(item, data);
   const base = data.bases.find((entry) => entry.code === item.base);
   const problems = itemProblems(item, base, data.affixes, data.types, data.runewords);
@@ -57,6 +65,18 @@ export function PlannedItemTooltip({
         </div>
       )}
 
+      {statsView === undefined && (
+        <div className="flex justify-end">
+          <SegmentedControl
+            aria-label="Stats view"
+            className="h-7"
+            value={mode}
+            options={VIEW_OPTIONS}
+            onChange={(next) => dispatch(setItemStatsView(next))}
+          />
+        </div>
+      )}
+
       <article aria-label="Item preview" className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-center text-sm shadow-sm">
         <header className="flex flex-col items-center gap-1">
           <ItemIcon item={{ kind: 'base', code: item.base }} size={64} />
@@ -65,37 +85,15 @@ export function PlannedItemTooltip({
             <span className={cn('text-sm', KIND_NAME_CLASS.rare)}>{view.baseName}</span>
           )}
         </header>
-        <PlannedLines lines={baseLinesWithEnhancements(view.base, hasEnhancements)} />
-        <PlannedLines lines={view.stats} className={STAT_LINE_CLASS} />
-        <PlannedLines lines={view.textMods} className={STAT_LINE_CLASS} />
-        {view.runeword !== null && (
-          <div className="space-y-1 border-t pt-2">
-            <p className={cn('font-medium', view.runeword.status !== 'ok' && 'text-amber-700 dark:text-amber-400')}>
-              Runeword: {view.runeword.name}
-            </p>
-            {view.runeword.status === 'outdated' && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">Outdated runeword: its stats are left out.</p>
-            )}
-            {view.runeword.status === 'unfit' && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">It cannot be made in this item as it is: its stats are left out.</p>
-            )}
-            <PlannedLines lines={view.runeword.lines} className={STAT_LINE_CLASS} />
-            <PowerOverwhelmingNote />
-          </div>
+        <PlannedLines lines={view.base} />
+        {view.storage.length > 0 && (
+          <ul aria-label="Storage limits" className="space-y-0.5 text-xs text-amber-700 dark:text-amber-400">
+            {view.storage.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
         )}
-        {view.socketed.length > 0 && (
-          <div className="space-y-1 border-t pt-2">
-            <p className="text-xs text-muted-foreground">Socketed with</p>
-            <ul className="space-y-1">
-              {view.socketed.map((filler, index) => (
-                <li key={`${String(index)}:${filler.code}`}>
-                  <span className="font-medium">{filler.name}</span>
-                  <PlannedLines lines={filler.lines} className={cn('text-xs', STAT_LINE_CLASS)} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {mode === 'total' ? <AddedUpStats view={view} /> : <SourceStats view={view} />}
         {outdated.length > 0 && (
           <ul className="space-y-1 border-t pt-2">
             {outdated.map((entry) => (
@@ -118,7 +116,6 @@ export function PlannedItemTooltip({
             ))}
           </ul>
         )}
-        {enhancements}
         <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t pt-2 text-xs text-muted-foreground">
           <span>{facts.join(' · ')}</span>
         </footer>
@@ -132,6 +129,120 @@ export function PlannedItemTooltip({
         </ul>
       )}
     </div>
+  );
+}
+
+/** A runeword that adds nothing: why (both views) */
+function RunewordProblem({ view }: { readonly view: PlannedItemView }) {
+  const status = view.runeword?.status;
+  if (status === 'outdated')
+    return <p className="text-xs text-amber-700 dark:text-amber-400">Outdated runeword: its stats are left out.</p>;
+  if (status === 'unfit')
+    return <p className="text-xs text-amber-700 dark:text-amber-400">It cannot be made in this item as it is: its stats are left out.</p>;
+  return null;
+}
+
+/** By source: the item's own lines, the runeword block, the socket fillers, the enhancements by kind */
+function SourceStats({ view }: { readonly view: PlannedItemView }) {
+  return (
+    <>
+      <PlannedLines lines={view.stats} className={STAT_LINE_CLASS} />
+      <PlannedLines lines={view.textMods} className={STAT_LINE_CLASS} />
+      {view.runeword !== null && (
+        <div className="space-y-1 border-t pt-2">
+          <p className={cn('font-medium', view.runeword.status !== 'ok' && 'text-amber-700 dark:text-amber-400')}>
+            Runeword: {view.runeword.name}
+          </p>
+          <RunewordProblem view={view} />
+          <PlannedLines lines={view.runeword.lines} className={STAT_LINE_CLASS} />
+          <PowerOverwhelmingNote />
+        </div>
+      )}
+      {view.socketed.length > 0 && (
+        <div className="space-y-1 border-t pt-2">
+          <p className="text-xs text-muted-foreground">Socketed with</p>
+          <ul className="space-y-1">
+            {view.socketed.map((filler, index) => (
+              <li key={`${String(index)}:${filler.code}`}>
+                <span className="font-medium">{filler.name}</span>
+                <PlannedLines lines={filler.lines} className={cn('text-xs', STAT_LINE_CLASS)} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <EnhancementLines view={view} />
+    </>
+  );
+}
+
+/** The enhancements under one heading, a small sub-heading per kind (fixed order), each with what it adds */
+function EnhancementLines({ view }: { readonly view: PlannedItemView }) {
+  if (view.enhancements.length === 0) return null;
+  const groups = ENHANCEMENT_KINDS.flatMap((kind) => {
+    const entries = view.enhancements.filter((entry) => entry.kind === kind);
+    return entries.length === 0 ? [] : [{ kind, entries }];
+  });
+  return (
+    <section aria-label="Enhancements" className="space-y-1.5 border-t pt-2 text-left">
+      <h3 className="text-center text-xs font-semibold text-muted-foreground">Enhancements</h3>
+      {groups.map((group) => (
+        <div key={group.kind} className="space-y-0.5">
+          <h4 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{ENHANCEMENT_LABELS[group.kind]}</h4>
+          <ul className="space-y-1">
+            {group.entries.map((entry) => {
+              const title = entryTitle(entry.title);
+              return (
+                <li key={entry.index}>
+                  {title !== null && <span className={cn('block', entry.stale && 'text-muted-foreground')}>{title}</span>}
+                  {entry.lines.map((line, lineIndex) => (
+                    <span key={`${String(lineIndex)}:${line}`} className={cn('block text-xs', STAT_LINE_CLASS)}>
+                      <SkillRefText line={line} hints={entry.hints} />
+                    </span>
+                  ))}
+                  {entry.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{entry.note}</span>}
+                  {entry.notAdded.map((reason) => (
+                    <span key={reason} className="block text-[11px] text-muted-foreground italic">
+                      {reason}
+                    </span>
+                  ))}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Added up: one stat list, the text-only bonuses, then which sources it includes and what was not added */
+function AddedUpStats({ view }: { readonly view: PlannedItemView }) {
+  const { addedUp } = view;
+  return (
+    <>
+      <PlannedLines lines={addedUp.lines} className={STAT_LINE_CLASS} />
+      <PlannedLines lines={addedUp.text} className={STAT_LINE_CLASS} />
+      {view.runeword !== null && view.runeword.status !== 'ok' && (
+        <div className="space-y-1 border-t pt-2">
+          <p className="font-medium text-amber-700 dark:text-amber-400">Runeword: {view.runeword.name}</p>
+          <RunewordProblem view={view} />
+        </div>
+      )}
+      {(addedUp.sources.length > 0 || addedUp.notAdded.length > 0) && (
+        <div className="space-y-1 border-t pt-2 text-xs text-muted-foreground">
+          {addedUp.sources.length > 0 && <p>Includes: {addedUp.sources.join(' · ')}</p>}
+          {addedUp.notAdded.length > 0 && (
+            <ul className="space-y-0.5 italic">
+              {addedUp.notAdded.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          )}
+          {view.runeword?.status === 'ok' && <PowerOverwhelmingNote />}
+        </div>
+      )}
+    </>
   );
 }
 

@@ -5,7 +5,14 @@ import type { CraftAnnotation } from '@/features/builds/buildData';
 import { craftLookups } from '@/features/builds/utils/crafts';
 import type { BaseItem, BasesBundle, CraftingBundle, EnhanceBundle } from '@/features/game-data/engine/schema';
 import type { StashStat } from '@/features/stash/parser/types';
-import { chanceRolled, corruptionBonusFor, defaultOutcomeRolls, enhancementSources, type EnhancementItem } from './plannerEnhancementStats';
+import {
+  chanceRolled,
+  corruptionBonusFor,
+  defaultOutcomeRolls,
+  enhancementSources,
+  outcomeMods,
+  type EnhancementItem,
+} from './plannerEnhancementStats';
 
 // The committed bundles (ESR 3.3.04)
 const json = <T>(file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf8')) as T;
@@ -158,5 +165,14 @@ describe('enhancementSources (committed enhance.json / crafting.json)', () => {
     expect(corruptionBonusFor(body, 'rare')).toBe(body);
     const asMagicVariant = { ...body, variants: [{ ...body, lines: ['x'], qualities: ['mag' as const] }] };
     expect(corruptionBonusFor(asMagicVariant, 'magic').lines).toEqual(['x']);
+  });
+
+  it('gives the roll inputs the outcome mods (none for the other kinds or an unknown outcome)', () => {
+    expect(
+      outcomeMods({ kind: 'corruption', slot: 'weapon', roll: 1 }, 'magic', lookups).map((mod) => [mod.code, mod.min, mod.max])
+    ).toEqual([['dmg%', 150, 200]]);
+    expect(outcomeMods({ kind: 'corruption', slot: 'weapon', roll: 999 }, 'magic', lookups)).toEqual([]);
+    expect(outcomeMods({ kind: 'anointment', pool: 'weapon', roll: 1 }, 'magic', lookups)).toEqual([]);
+    expect(outcomeMods({ kind: 'forge', forge: 'rune', key: 'r09' }, 'magic', lookups)).toEqual([]);
   });
 });

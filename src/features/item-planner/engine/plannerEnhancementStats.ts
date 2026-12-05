@@ -192,3 +192,16 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
     }
   });
 }
+
+/**
+ * The mods a corruption / anointment's rolls align with (the crafter's roll inputs): the outcome's, a corruption's
+ * variant for the item's quality; [] for the other kinds or an outcome the data does not have.
+ */
+export function outcomeMods(craft: CraftAnnotation, quality: PlannedQuality, lookups: CraftLookups): readonly EnhanceMod[] {
+  if (craft.kind === 'corruption') {
+    const outcome = corruptionOutcomeOf(craft, lookups);
+    return outcome === undefined ? [] : corruptionBonusFor(outcome, quality).mods;
+  }
+  if (craft.kind === 'anointment') return anointmentOutcomeOf(craft, lookups)?.mods ?? [];
+  return [];
+}

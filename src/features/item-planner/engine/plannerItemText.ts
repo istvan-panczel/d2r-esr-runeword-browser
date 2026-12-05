@@ -582,7 +582,11 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
  * The lines one affix mod gives at a roll, for the crafter's roll rows ("+18% Enhanced Defense"): its saved stats
  * through the stash renderer, else the mod's own text ("Socketed (3)"); [] for a mod with neither.
  */
-export function modRollLines(mod: AffixMod, roll: number | undefined, itemText: ItemTextBundle): string[] {
+export function modRollLines(
+  mod: Pick<AffixMod, 'min' | 'max' | 'stats' | 'text'>,
+  roll: number | undefined,
+  itemText: ItemTextBundle
+): string[] {
   const stats = modStats(mod, roll);
   if (stats.length > 0) return statLines(stats, textDataFor(itemText));
   return mod.text === undefined ? [] : [mod.text];
