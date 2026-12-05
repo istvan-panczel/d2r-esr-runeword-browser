@@ -452,7 +452,9 @@ Same-name variants (Tathamet's Awakening, Ember of Creation, a runeword tie afte
 one by the item's stats and flagged the same way.
 
 **The review panel** (top of `BuildForm`) lists each unmatched or guessed item with its slot, name, base and rolled stats (session
-only, never saved), plus Go to slot, Keep as custom and Clear. A row resolves itself when its slot no longer holds the imported item;
+only, never saved), plus Go to slot, Keep as custom and Clear. Go to slot opens the imported variant's tab when another one is shown;
+in the Compact gear view it selects the slot (switching to the Mercenary doll or Set II when needed) and scrolls the doll and the
+slot's panel into view, in the Full view it scrolls to the slot's cell. A row resolves itself when its slot no longer holds the imported item;
 saving is never blocked. Banners, not blocks: a save from before the current ESR release (`assessSaveAge`), `incomplete` naming what
 stayed empty, and a corpse being present (equipped gear may be on it; INFERRED, no real sample).
 
