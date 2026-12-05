@@ -91,8 +91,9 @@ Reusable components used across features:
   divider 1rem (Shift: 4rem; `stepRem` / `bigStepRem`), Home / End go to the minimum / maximum. A focusable
   `role="separator"` whose `aria-valuenow/min/max` (px) follow a ResizeObserver and whose `aria-valuetext` reads "24 rem,
   31% of the row". `useStoredPaneWidth(key, limits)` keeps the width in localStorage (rem, try/catch; a stored value
-  outside the rem limits is clamped, a corrupt one ignored). Used by the loot filter's rule list (`RuleListSplitter`)
-  and the build editor's Compact gear doll
+  outside the rem limits is clamped, a corrupt one ignored). Used by the loot filter's rule list (`RuleListSplitter`),
+  the build editor's Compact gear doll, and on the build page the Compact gear doll (`CompactGear`) and the Player
+  tab's Stats column (`VariantDetail`, a `side="end"` pane in a sticky wrapper outside its scrolling `aside`)
 - `CopyLinkButton.tsx` - Copy shareable URL to clipboard
 - `CopyLinkHelpButton.tsx` - Help info for copy link
 - `ScrollToTopButton.tsx` - Floating action button to scroll to top, mounted once by `AppLayout` so screens never add it (bottom-right, `z-40`; the terror zone widget takes bottom-left)
@@ -162,18 +163,22 @@ PageShell            one centred width + the title row
   (`SkillTreesLayout`: `minmax(0,51rem)` / `minmax(0,56rem)` from `@8xl/page`, card `minmax(22rem,1fr)`) and the My
   Character Gear tab (`minmax(32rem,2fr)` gear, `minmax(0,3fr)` item card). The build page's Compact gear view
   (`CompactGear`) is the exception that caps the detail: its own section is the container (`@container/gear`), from
-  `@3xl/gear` the doll column is `minmax(0,24rem)` (sticky) and the selected item panel `minmax(0,44rem)`, so a card
-  never stretches across an ultrawide page; narrower, the panel goes under the doll (one panel element for both layouts:
+  `@3xl/gear` the doll column is 24rem (sticky; resizable with a `PaneSplitter`, 16rem to the smaller of 32rem and half
+  the section) and the selected item panel takes the rest up to 78.5rem minus the doll, so a card never stretches across
+  an ultrawide page; narrower, the panel goes under the doll (one panel element for both layouts:
   the doll column is `display: contents` there and flex `order` places the panel). A detail card that can get very wide is its
   own size container (`@container/skillcard`) and lays lists out in columns, keeping prose at `max-w-3xl`.
 - Screens that set their own frame: the home page (`max-w-5xl`), the guide note (`max-w-2xl`, `lg:max-w-7xl` in every
   mode: a reading column plus the graph aside), the guide overview (`max-w-2xl`, from `lg` the setting via
   `PAGE_WIDE_LG_CLASS`) and the build detail with the Stats column (Standard: breaks out of the container to a 1920 px
   cap when any variant has stats; Wide and Full: fills the app frame, so it lines up with the header, and is itself the
-  `page` container). Its Player tab is a two-track grid from `lg`, gear column (equipment, then charms) and Stats: in
-  the Compact gear view `minmax(0,69.5rem) minmax(24rem,1fr)` (the gear at the doll + panel width, Stats takes the
-  rest); in the Full gear view `minmax(0,1fr) 24rem`, where from `@10xl` a weapon swap sits beside the player gear, and
-  without one the gear column stops at 120rem and Stats takes the rest. The Stats groups and the charms lay out in
+  `page` container). Its Player tab is a two-track grid from `lg`, gear column (equipment, then charms) and Stats: by
+  default in the Compact gear view `minmax(0,69.5rem) minmax(24rem,1fr)` (the gear at the doll + panel width, Stats
+  takes the rest); in the Full gear view `minmax(0,1fr) 24rem`, where from `@10xl` a weapon swap sits beside the player
+  gear, and without one the gear column stops at 120rem and Stats takes the rest. A `PaneSplitter` left of Stats sets
+  `--build-stats-width` (16rem to half the row, remembered as `buildPageStatsWidth`); with a width set, Stats is that
+  wide and the gear column takes the rest, in both views (the Stats track is a `clamp()` whose `var()` fallback is the
+  view's default, so nothing stored means the default tracks). The Stats groups and the charms lay out in
   columns by their own width (CSS multi-column; charms through `@container/charms`). The user profile
   uses a width-only `PageShell`. The guide map graph (kept in the code, no longer routed) is never taller than the window minus
   15rem (never capped below 48rem, the Standard graph height), so a Full page does not get a graph taller than the screen.
