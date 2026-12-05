@@ -36,6 +36,7 @@ import { parseSpecialCraftPage, SPECIAL_CRAFT_PAGE_FILE } from './specialCraftPa
 import { parseVesselPage, VESSEL_PAGE_FILE } from './vesselPage.ts';
 import type { ModsRenderer } from './bundleRunewords.ts';
 import type { Perk } from './cube/perks.ts';
+import type { SavedModReader } from './savedStatMods.ts';
 import type { PropertyGroupDef } from './stats/tables.ts';
 import type { TsvRow, TsvTable } from './tsv.ts';
 
@@ -65,6 +66,8 @@ export interface EnhanceContext {
   skillIdOf?: SkillIdOf;
   /** propertygroups.txt by code (a Vessel transform's tinkering points can sit inside a group); omitted: no groups */
   propertyGroups?: ReadonlyMap<string, PropertyGroupDef>;
+  /** Fills the saved stats (`stats` / `text`) of the corruption and anointment outcome mods; omitted: none */
+  savedMods?: SavedModReader;
 }
 
 export interface EnhanceBuildResult {
@@ -915,13 +918,26 @@ export function buildEnhanceBundle(tables: EnhanceTables, ctx: EnhanceContext): 
   const sanctification = buildSanctification(recipes, ctx, renderLines, warnings);
   const standard = buildStandardOfHeroes(recipes, ctx, renderLines, warnings);
 
+  // The Item Planner sums these into an item: every corruption (and quality variant) and anointment outcome mod gets the
+  // stats a save stores for it; a mod's `chance` stays (the planner decides whether it applies)
+  const withSaved = <T extends EnhanceBonus>(bonus: T, where: string): T =>
+    ctx.savedMods === undefined ? bonus : { ...bonus, mods: bonus.mods.map((mod) => ({ ...mod, ...ctx.savedMods?.(mod, where) })) };
+  const corruptionOutcomes = corruption.outcomes.map((outcome) => {
+    const where = `corruption ${outcome.slot} roll ${String(outcome.roll)}`;
+    const variants = outcome.variants?.map((variant) => withSaved(variant, `${where} (${variant.qualities.join('/')})`));
+    return { ...withSaved(outcome, where), ...(variants === undefined ? {} : { variants }) };
+  });
+  const anointmentOutcomesWithStats = anointment.outcomes.map((outcome) =>
+    withSaved(outcome, `anointment ${outcome.pool} roll ${String(outcome.roll)}`)
+  );
+
   const bundle: EnhanceBundle = {
     corruption: corruption.corruption,
     corruptionSlots: corruption.slots,
-    corruptionOutcomes: corruption.outcomes,
+    corruptionOutcomes,
     anointment: anointment.anointment,
     anointmentSlots: anointment.slots,
-    anointmentOutcomes: anointment.outcomes,
+    anointmentOutcomes: anointmentOutcomesWithStats,
     sanctification: sanctification?.sanctification ?? {
       reagent: { code: '', name: '' },
       item: { code: '', name: '' },

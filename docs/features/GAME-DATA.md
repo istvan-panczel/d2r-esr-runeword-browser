@@ -243,6 +243,13 @@ Bases page cards and on the Skills page cards
   unreliable); ingredient names are misc.txt `namestr` → strings, kept raw ("Eth Rune", "Perfect Sapphire") exactly as
   the HTM parser stores them. `r19` and `r68` both resolve to "Ko Rune", so recipes are compared by display name.
 - `text`: the runeword's own stats rendered from `T1Code1-7` by the stat renderer (rune bonuses not included).
+- `mods` (for the Item Planner's runeword in a magic item, Archaeologist "Power Overwhelming"): the `T1Code1-7`
+  properties in file order as `AffixMod`s (`prop`, `param`, `min`, `max`) with the stats a save stores for each
+  (`stats` / `text`, the shared reader of "Saved-stat ranges per mod" under Affixes). A propertygroups.txt code (ESR
+  3.3.04: `moonlight-group`) is read as its PickMode 0 entries; a random pool would be `text` with a `runewords:`
+  warning. ESR 3.3.04: 3,603 mods in 521 rows, all with `stats`, none text-only, no warning. The field is optional in
+  the type only so hand-written test rows need not list it. It more than doubled the file (234.6 → 537.3 KB raw, 28.3
+  → 62.4 KB gzip): 117 of the 130 extra socket rows repeat their key's first row's mods.
 
 ### Affixes
 
@@ -256,19 +263,23 @@ placeholders named "null" are kept with an empty name when a stat is visible, ot
 ESR 3.3.04: the nameless `randomize` suffix s1466 and the empty dummy prefix p9; ESR 3.3.04 → 2563 affixes, 895 / 1526
 / 142); modifiers.json still counts their stats. `runewords.json` rows also carry `text`, rendered from `T1Code1-7`.
 
-Saved-stat ranges per mod (for the Item Planner; `build/itemTextBases.ts` `savedStatRanges`, the range-keeping core of
-the itemtext.json `savedStatsReader`): each mod carries `stats` = `[statId, param, min, max][]`, the stats a save stores
+Saved-stat ranges per mod (for the Item Planner; `build/savedStatMods.ts` `createSavedModReader` around
+`build/itemTextBases.ts` `savedStatRanges`, the range-keeping core of the itemtext.json `savedStatsReader`; the same
+reader fills `runewords.json` row `mods`, `enhance.json` corruption / anointment outcome `mods` and `crafting.json`
+forging `statsBySlot` and `stackingRows`, each with its bundle's warning prefix): each mod carries `stats` = `[statId, param, min, max][]`, the stats a save stores
 for it with their roll range, or `text` (a string) when it is no saved stat (ESR 3.3.04: `sock` 6, `skill-rand` 8,
 `ethereal` 1; no mod has neither). `param` is encoded as itemtext.json's saved stats are (event / charged
 `skill << 6 | level`, tab `class << 3 | tab`, skill id, class index, a numeric property param, else 0), so
 `[statId, param, value]` feeds the stash text renderer as it is. `dmg-cold` / `dmg-pois` / `dmg-bleed` give their
 min / max damage stats (`coldmindam`, `coldmaxdam`, `poisonmindam`, `poisonmaxdam`, `bleedmindam`, `bleedmaxdam`) the
-damage length as the param, but a save stores those six stats without one (no Save Param Bits), so `bundleAffixes.ts`
+damage length as the param, but a save stores those six stats without one (no Save Param Bits), so `savedStatMods.ts`
 writes param 0 for them (`PARAMLESS_DAMAGE_STATS`): `stats` is what a save stores, and two affixes' cold damage add up
 into one line. Checked against the fixture saves (`plannerItemText.fixture.integration.test.ts`: no affix stat keeps a
 param a save does not store). itemtext.json's socketables and charsheet.json keep the reader's output (`savedStatsReader`
 is unchanged). A ranged entry rolls the mod's own `min`–`max` (one roll for all of a
-mod's ranged entries; a different range is an `affixes:` warning, none in ESR 3.3.04); fixed entries have min = max:
+mod's ranged entries; a different range is an `affixes:` (`runewords:`, `enhance:`, `crafting:`) warning, none in
+ESR 3.3.04; a propertygroups.txt code, read only outside affixes.json, gives its PickMode 0 entries' stats, a random
+pool stays `text` with a warning); fixed entries have min = max:
 the halves of a pair (`dmg-fire`), per-level stats (value = the param), event skills (value = chance) and charges
 (value = `charges << 8 | charges`). ESR 3.3.04: 1883 of 3173 mods roll a range (in 1605 affixes); 5 mods have
 min > max (`dmg-ac` ×3, `dmg-demon`, `dmg-undead`) and are kept as written; the 11 "Poison Enhanced Arrow" procs
@@ -483,7 +494,12 @@ reagents, vessel item) + `anointmentSlots` + `anointmentOutcomes`, `sanctificati
 `vesselTransforms`, `standardOfHeroes` (reagent, once) + `standardOfHeroesOutcomes` (charm, mods, lines), `pageDiffs`
 (the official pages compared, see "Official page comparison" below). Every outcome and recipe has its visible `mods` (raw cubemain properties, with
 `chance` when the `mod N chance` column is below 100) and the `lines` rendered by the stat renderer; a property with a
-chance gets its own line ending in "(25% chance)". Mods the renderer warns about are dropped with a warning. `skills`:
+chance gets its own line ending in "(25% chance)". Mods the renderer warns about are dropped with a warning. For the
+Item Planner, every corruption outcome mod (its quality `variants` too) and every anointment outcome mod also carries
+the stats a save stores for it (`stats` / `text`, as affixes.json's `AffixMod`; see "Saved-stat ranges per mod" under
+Affixes), `chance` kept (ESR 3.3.04: 6,486 mods, 5 with a chance; text-only: `sock`, the 45 anointment "(Sockets)"
+outcomes; no `enhance:` warning). Sanctification, Vessel and Standard of Heroes mods have none. The file grew 17 %
+(1,193.9 → 1,396.6 KB raw, 64.7 → 75.7 KB gzip). `skills`:
 skills.txt row → `skill` id for every skill property param of the outcomes and recipes (cubemain names skills by row),
 so the skill peek links a same-name line ("Lower Resist") to the exact skill (`utils/skillHints.ts`
 `enhanceSkillHints`).
@@ -1310,8 +1326,36 @@ picker and the guide's `::dstone-caps` table read it.
   `weap,eli`, `2hsw,eli`: the untiered row is used for the slot); blocker rows (`void` output); a D-stoning group whose
   (material, switch, slot) an earlier group already took (warned). An item type that maps to no slot and is not a known
   subtype, jewel or charm is a warning.
-- **Known limitations**: the wand / staff / orb overrides and the per-tier summon and elemental D-stoning amounts are
-  not represented. ESR has no rune forging rows for the LoD runes (only the ES runes I … Wo, r01–r46,
+- **Saved stats (Item Planner)**: forgings carry `statsBySlot` (per slot, the `[stat id, param, min, max]` of the same
+  row as `bySlot`, by the shared reader of "Saved-stat ranges per mod" under Affixes) and `textBySlot` for mods that are
+  no saved stat (none in ESR 3.3.04). Stacking crafts carry the cubemain rows themselves: `stackingRows` (top level, one
+  distinct row per line, 361 in ESR 3.3.04) and per step `rows` (indices, cubemain order): every family row with the
+  option's ingredients whose item maps to the slot, including the tier (`weap,eli` → `tier: 'elite'`) and narrower-type
+  (`2hsw`, `wand`, `staf`, `orb` → `type`) variants the step's `lines` leave out, and the `void` `op 15` blockers with
+  those ingredients (`stop`). A row: `if` = `[stat id, op, value]` (the cubemain condition), `stats` = `[stat id, param,
+value]` one use adds (the `levelreq` mod included as `item_levelreq`, stat 92: the stat the stash engine's
+  `requiredLevel` adds, `LEVEL_REQ`, and renders as "+N Level Required"), `raises` = `[stat id, amount]` of the cap /
+  counter mods (`*-cap`, `*-cap-group[-N]` with its step, `meldflag`; a cap mod without stats raises the condition
+  stat, as `dstoneCap`). `engine/stackingCraft.ts` `stackingCraftStats(step, stackingRows, uses, { item?, caps? })`
+  applies them like the cube: each use takes the first row that fits the item (`type` among its ancestors, `tier` its
+  base tier; no item: only unfiltered rows, what the step's lines and `cap` describe) and whose condition holds; a
+  blocker or no row stops it, later uses add nothing (no level requirement either, unlike renderCraft's
+  `levelReq × uses` line). How the data works (ESR 3.3.04): the condition reads a cap stat that only these crafts
+  raise (Dragon Stone on a weapon: `item_fasterattackrate_cap` ≤ 115 … 119 → +5 … +1, so 24 uses of +5 reach 120); a
+  multi-stat D-stoning raises one cap per bonus stat and every stat steps together (Holy Symbol on a weapon: +12 / +8
+  demons and undead, the row reads the undead cap); several crafts can share a cap (Forging Hammer + Key and Blackmoor
+  - Key both raise `strength_cap` on armor, Blackmoor's blockers stop at 199) and every gem meld raises the one
+    `item_meldflag` counter (≤ 19 on weapons, ≤ 9 elsewhere: 20 / 10 melds per item, all gems together), so the caller
+    passes the returned `caps` on to the next craft of the same item. Per tier: the elemental-mastery D-stonings with a
+    Key / Stamina Potion on weapons add +2 (one-handed normal, the step's line), +3 exceptional, +4 elite, two-handed +3 /
+    +4 / +5, all to 300; Void Shard + Stamina Potion on a two-handed elite weapon alternates +2 / +3 through the
+    `passive_ele_mastery_half` toggle the rows set and clear (a bonus stat a condition reads is counted too). A
+    mythical base matches no tier row (assumed: the cube's `bas` / `exc` / `eli` compare the item code with the base's
+    normal / exceptional / elite codes). The generator checks every step against its rows (one use adds `levelReq`, a
+    capped D-stoning stops at `cap`; a difference, an unknown op or an unread input qualifier is a `crafting:` warning,
+    none in ESR 3.3.04); the integrity test repeats it. The file grew 85 % (65.4 → 121.1 KB raw, 6.9 → 13.6 KB gzip).
+- **Known limitations**: renderCraft (the builds feature) still shows only the untiered, one-handed step; the wand /
+  staff / orb rune forging overrides are not represented (forgings take the slot's generic row). ESR has no rune forging rows for the LoD runes (only the ES runes I … Wo, r01–r46,
   and the Kanji runes Moon … God, r84–r97). Switch item labels are the misc.txt names: `vps` reads "Stamina Potion"
   (the descriptions say "+ vps"), `yps` "Antidote Potion".
 
@@ -2305,11 +2349,11 @@ scripts/generate-item-icons.ts           CLI: item icons (sharp WebP encoding, f
 scripts/generate-skill-icons.ts          CLI: skill icons (cels of the HD skill icon sheets, see SKILLS.md)
 src/features/game-data/
   engine/      runtime + build time: schema.ts, itemTypes.ts, sockets.ts, matchRunewords.ts, bestBase.ts,
-               affixEligibility.ts, statLayers.ts, superiorAffixes.ts
+               affixEligibility.ts, statLayers.ts, superiorAffixes.ts, stackingCraft.ts (D-stoning / meld totals)
   engine/skillCalc/ skill-level calculator (parse.ts, evaluate.ts, lines.ts, text.ts, index.ts; also in the browser)
   engine/browser/loadGameData.ts         browser-only loader (fetch, import.meta.env)
   build/       build only: tsv.ts, strings.ts, model.ts, esrSources.ts, bundleTypes.ts, bundleBases.ts,
-               bundleRunewords.ts, bundleAffixes.ts, bundleSources.ts (+ treasureClasses.ts, pluginUniques.ts,
+               bundleRunewords.ts, bundleAffixes.ts (+ savedStatMods.ts, shared with runewords / enhance / crafting), bundleSources.ts (+ treasureClasses.ts, pluginUniques.ts,
                itemNames.ts), bundleLootFilter.ts (+ bundleLootFilterSkills.ts), bundleEnhance.ts (+ specialCraftPage.ts, vesselPage.ts,
                enhancePageDiffs.ts; engine/enhanceRows.ts row keys), bundleCube.ts, bundleMaterials.ts, bundleSets.ts,
                bundleSkills.ts, bundleSkillDetails.ts, bundleSkillCalc.ts, skillIcons.ts, bundleCrafting.ts, bundleTiers.ts (+ tiers.ts), bundleAreas.ts (+ bundleMapBosses.ts, treasureClassOdds.ts), itemIcons.ts,

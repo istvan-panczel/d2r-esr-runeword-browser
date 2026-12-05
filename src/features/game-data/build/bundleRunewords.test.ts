@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { TypesBundle } from '../engine/schema.ts';
+import type { SavedModReader } from './savedStatMods.ts';
 import { buildRunewordsBundle, type ModsRenderer } from './bundleRunewords.ts';
 import { readItems, readRuneRecipes } from './model.ts';
 import { parseTsv } from './tsv.ts';
@@ -79,14 +80,45 @@ const runesRow = (key: string, itypes: string[], etypes: string[], codes: string
   ...[0, 1, 2, 3, 4, 5, 6].flatMap((i) => mods[i] ?? ['', '', '', '']),
 ];
 
-function build(rows: string[][], stringTable: ReadonlyMap<string, string> = strings, renderMods?: ModsRenderer) {
+function build(
+  rows: string[][],
+  stringTable: ReadonlyMap<string, string> = strings,
+  renderMods?: ModsRenderer,
+  savedMods?: SavedModReader
+) {
   const recipes = readRuneRecipes(
     parseTsv(tsv([[...RUNES_COLUMNS, 'Rune1', 'Rune2', 'Rune3', 'Rune4', 'Rune5', 'Rune6', ...MOD_COLUMNS], ...rows]), 'runes.txt')
   );
-  return buildRunewordsBundle(recipes, misc, typesBundle, stringTable, renderMods);
+  return buildRunewordsBundle(recipes, misc, typesBundle, stringTable, renderMods, savedMods);
 }
 
 describe('buildRunewordsBundle', () => {
+  it('gives every mod its saved stats or text from the reader, keeping the property', () => {
+    const savedMods: SavedModReader = (mod, where) =>
+      mod.code === 'sock' ? { text: `${where} sockets` } : { stats: [[mod.code === 'str' ? 0 : 1, 0, mod.min, mod.max]] };
+    const { bundle } = build(
+      [
+        runesRow(
+          'Runeword1',
+          ['weap'],
+          [],
+          ['r01'],
+          [
+            ['str', '', '10', '20'],
+            ['sock', '', '1', '1'],
+          ]
+        ),
+      ],
+      strings,
+      undefined,
+      savedMods
+    );
+    expect(bundle.runewords[0]?.rows[0]?.mods).toEqual([
+      { prop: 'str', param: null, min: 10, max: 20, stats: [[0, 0, 10, 20]] },
+      { prop: 'sock', param: null, min: 1, max: 1, text: 'Runeword1 sockets' },
+    ]);
+  });
+
   it('resolves runeword and ingredient names through strings, not the *Rune Name comment', () => {
     const { bundle, warnings } = build([runesRow('Runeword1', ['weap', 'misl'], [], ['r01'])]);
     expect(warnings).toEqual([]);
@@ -95,7 +127,17 @@ describe('buildRunewordsBundle', () => {
         key: 'Runeword1',
         name: 'Boar',
         rows: [
-          { ingredients: ['I Rune'], codes: ['r01'], jewels: 0, sockets: 1, itypes: ['weap', 'misl'], etypes: [], reqLvl: 2, text: [] },
+          {
+            ingredients: ['I Rune'],
+            codes: ['r01'],
+            jewels: 0,
+            sockets: 1,
+            itypes: ['weap', 'misl'],
+            etypes: [],
+            reqLvl: 2,
+            mods: [],
+            text: [],
+          },
         ],
       },
     ]);
