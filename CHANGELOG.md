@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.76.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.75.0...v1.76.0) (2026-12-05)
+
+### Features
+
+* **builds:** ascendancy tab, charms under the gear, wider stats column ([02f3bee](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/02f3bee9ef52636774aaedd6c5b21f75d2d06e64))
+* **builds:** compact gear view in the build editor ([b43e945](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/b43e945fb7dc1cee2b6b96ffd79d6c7ea5278c54))
+* **builds:** compact gear view on the build page ([8ed5824](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8ed5824c2890e7a82d0ec5114768c3ebe4f5c007))
+* **builds:** doll slots of a gear section ([8cca796](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8cca7964a55ba08757e2e2bab11c864a8a3831f4))
+* **builds:** draggable gear | stats and doll | panel dividers on the build page ([07c1f52](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/07c1f523645dec2d45cc1000b08900e0b52de470))
+* **builds:** gear view setting, switch and doll tile model ([1466d5c](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1466d5c44b854f5036ece0b1e42436d28b8b48bd))
+* **builds:** resizable gear doll in the editor's Compact gear view ([45d2201](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/45d2201289bf5eb12e38132ef2d472287300edbe))
+* **builds:** selection transitions of the compact gear editor ([92cc54c](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/92cc54c50e0ea84958affcc50f205e5d9e4691fa))
+* **builds:** selection, alternative entry and charm chip helpers for the compact gear view ([7238fd1](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7238fd1cecde3915058677cc3021ef5c61bb5101))
+
+### Bug Fixes
+
+* **builds:** one compact gear panel, shared weapon set switch, panel reveal ([7e51133](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7e5113341a835c82c9c2b56c85a9866df6ffc72e))
+* **builds:** stats column never wider than half the row, neutral version note ([13b131b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/13b131bdc6ba90b9217969cb40c62ce4d541b97c))
+
+### Documentation
+
+* build page stats and doll dividers ([a81ebb7](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/a81ebb7ecb443a1cbe1f1696c1c01c8c82c6dda3))
+* build page tabs, charms grid, stats column and version badge ([1df5c92](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/1df5c920916ed0bb10f00183eef04ac76a7403c3))
+* compact gear panel, weapon set switch and GearTile behaviour ([0074b0b](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/0074b0b46e0cc1a35002f8a847427a73e81d74a7))
+* compact gear view of the build editor ([675542e](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/675542eb1926fefb934901373bf12e7f3e92ea49))
+* compact gear view on the build page ([ec3c980](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/ec3c98003c526278b788a5600bbb0ba7ff0df2de))
+* point the editor selection rules at gearEditorSelection.ts ([4a7503c](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/4a7503c00bf02753a84c135b08a287a5b04176cb))
+* shared PaneSplitter, rule list splitter and the editor's doll splitter ([63162ef](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/63162ef3910951ccdc3d104d2f97a1151f407f58))
+
+### Refactoring
+
+* **builds:** name the editor's gear selection helper apart from the page's ([97eadf8](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/97eadf8d034525329a904df4ed2e32ef62d62a45))
+* **character:** generic GearDoll and GearTile for the gear paperdoll ([2c7839e](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/2c7839e1914110315074a36a970b40011fc6f5ae))
+* **loot-filter:** move the rule list splitter into a shared PaneSplitter ([b21aa60](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/b21aa60095b7e0c6caf5544fcb32a351376eee65))
+
 ## [1.75.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.74.0...v1.75.0) (2026-12-01)
 
 ### Features
