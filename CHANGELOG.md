@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.77.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.76.0...v1.77.0) (2026-12-05)
+
+### Features
+
+* **builds:** build description in its own last tab on the detail page ([cda00d5](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/cda00d589ccd998d21c98c91d386cda1baca2887))
+
+### Documentation
+
+* build detail page Description tab ([dc02a12](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/dc02a12dc8ae2cbad64a715638bd05fcd5122ada))
+
 ## [1.76.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.75.0...v1.76.0) (2026-12-05)
 
 ### Features
