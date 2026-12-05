@@ -72,6 +72,8 @@ function RunewordChoicesEditor({
   };
   // The runeword's rows the chosen base can hold (none known: the bundles failed or the recipe is not matched)
   const baseRows = state.status === 'ready' && state.chosenBase !== undefined ? rowsForBase(state.rows, state.chosenBase) : [];
+  // The magic base goes with the Base row (hidden for a recipe without bases: charm runewords), or a stored base
+  const showMagicBase = item.base !== undefined || (state.status === 'ready' && state.candidates.length > 0);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -95,7 +97,7 @@ function RunewordChoicesEditor({
           />
         )
       )}
-      <MagicBaseControl item={item} slot={slot} rows={baseRows} disabled={disabled} onChange={onChange} />
+      {showMagicBase && <MagicBaseControl item={item} slot={slot} rows={baseRows} disabled={disabled} onChange={onChange} />}
       {(state.jewelSockets > 0 || (item.socketed?.length ?? 0) > 0) && (
         <SocketedEditor item={item} cap={state.jewelSockets} label="Jewel sockets" onChange={onChange} disabled={disabled} />
       )}
