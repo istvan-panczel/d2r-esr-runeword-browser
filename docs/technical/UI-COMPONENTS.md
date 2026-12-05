@@ -74,9 +74,11 @@ Reusable components used across features:
 - `SectionHeader.tsx` - In-page section heading with a hairline (Build detail, Cube and Materials sections); `action`
   holds right-aligned content (the build page's `Compact | Full` gear view switch)
 - `gear/GearDoll.tsx` + `gear/GearTile.tsx` - The paperdoll of item tiles (the in-game equipment arrangement as CSS
-  grid areas, `max-w-md`) and one tile (icon, name in its quality colour, slot label, corner badges; a button with
-  `aria-pressed` when selectable, a dashed "Empty" box otherwise). Used by My Character's Gear tab and the builds
-  Compact gear view (`gearDollSlots` turns a build section into doll slots)
+  grid areas, `max-w-md`) and one tile (icon, name in its quality colour, slot label, corner badges). A selectable tile
+  (`onSelect` given; on the doll `GearDollSlot.selectable`, default: filled tiles) is a button with `aria-pressed`; a
+  tile that is not is a plain box with the same look and no hover, a dashed "Empty" box when the slot is empty. Used by
+  My Character's Gear tab (every filled tile selectable) and the builds Compact gear view (`gearDollSlots` turns a build
+  section into doll slots)
 - `CopyLinkButton.tsx` - Copy shareable URL to clipboard
 - `CopyLinkHelpButton.tsx` - Help info for copy link
 - `ScrollToTopButton.tsx` - Floating action button to scroll to top, mounted once by `AppLayout` so screens never add it (bottom-right, `z-40`; the terror zone widget takes bottom-left)
@@ -147,7 +149,8 @@ PageShell            one centred width + the title row
   Character Gear tab (`minmax(32rem,2fr)` gear, `minmax(0,3fr)` item card). The build page's Compact gear view
   (`CompactGear`) is the exception that caps the detail: its own section is the container (`@container/gear`), from
   `@3xl/gear` the doll column is `minmax(0,24rem)` (sticky) and the selected item panel `minmax(0,44rem)`, so a card
-  never stretches across an ultrawide page; narrower, the panel goes under the doll. A detail card that can get very wide is its
+  never stretches across an ultrawide page; narrower, the panel goes under the doll (one panel element for both layouts:
+  the doll column is `display: contents` there and flex `order` places the panel). A detail card that can get very wide is its
   own size container (`@container/skillcard`) and lays lists out in columns, keeping prose at `max-w-3xl`.
 - Screens that set their own frame: the home page (`max-w-5xl`), the guide note (`max-w-2xl`, `lg:max-w-7xl` in every
   mode: a reading column plus the graph aside), the guide overview (`max-w-2xl`, from `lg` the setting via
