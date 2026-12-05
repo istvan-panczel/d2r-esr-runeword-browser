@@ -18,6 +18,7 @@ import {
   craftLookups,
   craftPickerGroups,
   enhanceSlotFor,
+  itemBase,
   removeCraft,
   renderCraft,
   setCraftUses,
@@ -81,6 +82,18 @@ const fakeBases = [
 ] as unknown as BaseItem[];
 const fake = craftLookups(fakeCrafting, fakeEnhance, fakeBases);
 const maidenJavelin = { type: 'unique', id: 1, snapshot: { name: 'Titan', baseItem: 'Maiden Javelin' } } as unknown as ItemRef;
+const maidenJavelinBase = itemBase(maidenJavelin, fake);
+
+describe('itemBase', () => {
+  it("finds a unique's base by name and a runeword's by code; else undefined", () => {
+    expect(maidenJavelinBase?.code).toBe('am5');
+    expect(itemBase({ type: 'runeword', id: 1, base: { code: 'xyz' } } as unknown as ItemRef, fake)?.name).toBe('Odd Stick');
+    expect(itemBase({ type: 'runeword', id: 1 } as unknown as ItemRef, fake)).toBeUndefined();
+    expect(itemBase(null, fake)).toBeUndefined();
+    // No lookups yet (bundles loading)
+    expect(itemBase(maidenJavelin, undefined)).toBeUndefined();
+  });
+});
 
 describe('enhance slot mapping', () => {
   it('maps every builds slot family to an existing corruption slot in the committed enhance.json', () => {
@@ -91,7 +104,7 @@ describe('enhance slot mapping', () => {
 
   it('picks the anointment pool from the base type (class types first), else offers the pools of the slot group', () => {
     const slots = (item: ItemRef | null, family: Parameters<typeof anointmentPoolsFor>[1], from = fake) =>
-      anointmentPoolsFor(item, family, from).map((pool) => pool.slot);
+      anointmentPoolsFor(itemBase(item, from), family, from).map((pool) => pool.slot);
     expect(slots(maidenJavelin, 'weapon')).toEqual(['ajav']);
     expect(slots(null, 'weapon')).toEqual(['ajav', 'jave']);
     expect(slots(null, 'helmet')).toEqual(['helm']);
@@ -102,7 +115,7 @@ describe('enhance slot mapping', () => {
     const tiara = { type: 'unique', id: 1, snapshot: { baseItem: 'Tiara' } } as unknown as ItemRef;
     expect(slots(tiara, 'helmet', lookups)).toEqual(['circ']);
     expect(slots(null, 'helmet', lookups)).toEqual(['phlm', 'pelt', 'circ', 'helm']);
-    for (const family of CRAFTING_SLOTS) expect(anointmentPoolsFor(null, family, lookups).length, family).toBeGreaterThan(0);
+    for (const family of CRAFTING_SLOTS) expect(anointmentPoolsFor(undefined, family, lookups).length, family).toBeGreaterThan(0);
   });
 
   it('maps the families to slots of the same item type', () => {
@@ -161,8 +174,12 @@ describe('renderCraft', () => {
     });
     // An anointment of another item type (the slot's item changed): outdated; without the item it is not checked
     const javelin = { kind: 'anointment', itemType: 'jave', roll: 1 } as const;
-    expect(renderCraft(javelin, 'weapon', fake, maidenJavelin)).toEqual({ title: OUTDATED_ANOINTMENT, lines: [], stale: true });
-    expect(renderCraft(javelin, 'weapon', fake, null).stale).toBe(false);
+    expect(renderCraft(javelin, 'weapon', fake, { base: maidenJavelinBase })).toEqual({
+      title: OUTDATED_ANOINTMENT,
+      lines: [],
+      stale: true,
+    });
+    expect(renderCraft(javelin, 'weapon', fake, { base: undefined }).stale).toBe(false);
     expect(renderCraft(javelin, 'weapon', fake).stale).toBe(false);
   });
 
@@ -273,7 +290,7 @@ describe('crafting list edits', () => {
 
 describe('craftPickerGroups', () => {
   it('lists the options for the slot family and hides the single-use groups once set', () => {
-    const groups = craftPickerGroups('weapon', fake, [], maidenJavelin);
+    const groups = craftPickerGroups('weapon', fake, [], maidenJavelinBase);
     expect(groups.map((group) => group.heading)).toEqual(['Corruption', 'Anointment · Amazon Javelin', 'Forging', 'D-stoning']);
     expect(groups[1]?.options.map((option) => option.craft)).toEqual([{ kind: 'anointment', itemType: 'ajav', roll: 1 }]);
     // Without a known base: first the item type, then its outcomes
@@ -283,7 +300,7 @@ describe('craftPickerGroups', () => {
       ['Amazon Javelin', 'ajav', null],
       ['Javelin', 'jave', null],
     ]);
-    expect(craftPickerGroups('weapon', fake, [], null, 'jave')[1]?.options.map((option) => option.craft)).toEqual([
+    expect(craftPickerGroups('weapon', fake, [], undefined, 'jave')[1]?.options.map((option) => option.craft)).toEqual([
       { kind: 'anointment', itemType: 'jave', roll: 1 },
     ]);
     expect(groups.find((group) => group.heading === 'Forging')?.options.map((option) => option.label)).toEqual(['Rune Forging · Ko Rune']);
@@ -303,12 +320,12 @@ describe('craftPickerGroups', () => {
         { kind: 'corruption', slot: 'weapon', roll: 1 },
         { kind: 'anointment', itemType: 'ajav', roll: 1 },
       ],
-      maidenJavelin
+      maidenJavelinBase
     );
     expect(withSingles.map((group) => group.heading)).toEqual(['D-stoning']);
     // An outdated anointment does not hide the group: a new pick replaces it
     const outdated: CraftAnnotation = { kind: 'anointment', pool: 'weapon', roll: 1 };
-    expect(craftPickerGroups('weapon', fake, [outdated], maidenJavelin).map((group) => group.heading)).toContain(
+    expect(craftPickerGroups('weapon', fake, [outdated], maidenJavelinBase).map((group) => group.heading)).toContain(
       'Anointment · Amazon Javelin'
     );
     expect(addCraft([outdated], { kind: 'anointment', itemType: 'ajav', roll: 1 })).toEqual([
@@ -316,7 +333,7 @@ describe('craftPickerGroups', () => {
     ]);
     // Nor does one of another item type (the slot's item changed)
     const otherType: CraftAnnotation = { kind: 'anointment', itemType: 'jave', roll: 1 };
-    expect(craftPickerGroups('weapon', fake, [otherType], maidenJavelin).map((group) => group.heading)).toContain(
+    expect(craftPickerGroups('weapon', fake, [otherType], maidenJavelinBase).map((group) => group.heading)).toContain(
       'Anointment · Amazon Javelin'
     );
   });

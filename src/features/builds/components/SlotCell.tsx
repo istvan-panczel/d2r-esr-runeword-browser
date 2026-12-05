@@ -6,6 +6,7 @@ import { ITEM_NOTE_MAX_LENGTH } from '../constants';
 import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import type { ItemDiff } from '../utils/itemDiff';
+import { itemBase } from '../utils/crafts';
 import { socketedOf } from '../utils/itemChoices';
 import { itemRefKey } from '../utils/resolveItem';
 import { BuildItemCard } from './BuildItemCard';
@@ -83,7 +84,14 @@ export function SlotCell({
         {item !== null && <ItemChoicesEditor item={item} slot={slot} disabled={disabled} onChange={onChange} />}
         {item !== null && <BuildItemCard item={item} slot={slot} setPieces={setPieces} showChoices={false} />}
         {item !== null && onCraftsChange !== undefined && (
-          <CraftsEditor slot={slot} item={item} crafts={crafts} craftData={craftData} disabled={disabled} onChange={onCraftsChange} />
+          <CraftsEditor
+            slot={slot}
+            base={itemBase(item, craftData.lookups)}
+            crafts={crafts}
+            craftData={craftData}
+            disabled={disabled}
+            onChange={onCraftsChange}
+          />
         )}
         {item !== null && onNoteChange !== undefined && (
           <Textarea
@@ -159,7 +167,7 @@ export function SlotCell({
         </div>
       )}
 
-      {item !== null && <CraftsDisplay slot={slot} item={item} crafts={crafts} craftData={craftData} />}
+      {item !== null && <CraftsDisplay slot={slot} base={itemBase(item, craftData.lookups)} crafts={crafts} craftData={craftData} />}
 
       {item !== null && noteText !== undefined && noteText.length > 0 && (
         <div className="rounded-md bg-muted/40 p-2">
