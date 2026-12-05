@@ -261,8 +261,10 @@ the itemtext.json `savedStatsReader`): each mod carries `stats` = `[statId, para
 for it with their roll range, or `text` (a string) when it is no saved stat (ESR 3.3.04: `sock` 6, `skill-rand` 8,
 `ethereal` 1; no mod has neither). `param` is encoded as itemtext.json's saved stats are (event / charged
 `skill << 6 | level`, tab `class << 3 | tab`, skill id, class index, a numeric property param, else 0), so
-`[statId, param, value]` feeds the stash text renderer as it is; like the socketables, `dmg-cold` / `dmg-pois` keep
-their length param on the min / max damage stats. A ranged entry rolls the mod's own `min`–`max` (one roll for all of a
+`[statId, param, value]` feeds the stash text renderer as it is; like the socketables, `dmg-cold` / `dmg-pois` /
+`dmg-bleed` keep their length param on the min / max damage stats, although a save stores those six stats without a
+param (no Save Param Bits; the Item Planner drops it, `item-planner/engine/plannerStats.ts` `savedStatRanges`, checked
+against the fixture saves). A ranged entry rolls the mod's own `min`–`max` (one roll for all of a
 mod's ranged entries; a different range is an `affixes:` warning, none in ESR 3.3.04); fixed entries have min = max:
 the halves of a pair (`dmg-fire`), per-level stats (value = the param), event skills (value = chance) and charges
 (value = `charges << 8 | charges`). ESR 3.3.04: 1883 of 3173 mods roll a range (in 1605 affixes); 5 mods have

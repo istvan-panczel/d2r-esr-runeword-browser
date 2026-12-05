@@ -9,9 +9,18 @@
 import type { StashItem } from '../../parser/types';
 import type { StashCatalog } from '../catalog';
 import { describeStashItem, type StashItemDescription } from '../describeItem';
-import type { ItemTextContext } from './itemText';
+import type { ItemNameTables, ItemTextContext } from './itemText';
 
 const join = (...parts: (string | null)[]) => parts.filter((part) => part !== null && part !== '').join(' ');
+
+/** A magic item's name: prefix + base + suffix by the saved affix ids (the first of each; 0 or unknown = none) */
+export function magicItemName(
+  names: Pick<ItemNameTables, 'magicPrefix' | 'magicSuffix'>,
+  item: Pick<StashItem, 'prefixIds' | 'suffixIds'>,
+  baseName: string
+): string {
+  return join(names.magicPrefix(item.prefixIds[0] ?? 0), baseName, names.magicSuffix(item.suffixIds[0] ?? 0));
+}
 
 /**
  * The item's name (one line). Without `text` (or with the placeholder context) affix and rare names fall back to the
@@ -35,7 +44,7 @@ export function itemDisplayName(
     const rare = names === null ? '' : join(names.rareName(first), names.rareName(second));
     name = rare === '' ? base : rare;
   } else if (item.quality === 'magic') {
-    name = names === null ? base : join(names.magicPrefix(item.prefixIds[0] ?? 0), base, names.magicSuffix(item.suffixIds[0] ?? 0));
+    name = names === null ? base : magicItemName(names, item, base);
   } else if (item.quality === 'superior') {
     name = join(names?.superior ?? 'Superior', base);
   } else if (item.quality === 'inferior') {

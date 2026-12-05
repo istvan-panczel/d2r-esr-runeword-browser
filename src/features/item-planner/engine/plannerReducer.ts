@@ -8,7 +8,7 @@
  * within the slot limits; whether the affixes may roll there is shown by plannerLegality, not enforced.
  */
 import type { CraftAnnotation } from '@/features/builds/buildData';
-import type { Affix, BaseItem, ItemTypeInfo } from '@/features/game-data/engine/schema';
+import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import { socketCapAt } from '@/features/game-data/engine/sockets';
 import {
   asPlannedItem,
@@ -22,20 +22,24 @@ import {
 } from '../model/plannedItem';
 import {
   affixSocketCount,
+  baseQualities,
+  baseThresholds,
   canBeEthereal,
-  clampRoll,
+  defaultQuality,
   extraAffixPerk,
   hasFreeSlot,
-  resolvePlannedAffix,
+  isPlannerBase,
   SLOT_LIMITS,
   toPlannedAffix,
+  type PlannerType,
 } from './plannerLegality';
+import { clampRoll, isRollableMod, resolvePlannedAffix } from './plannerStats';
 
 export interface PlannerRules {
   bases: readonly BaseItem[];
   affixes: readonly Affix[];
-  /** For the socket thresholds of a base's own type */
-  types: readonly Pick<ItemTypeInfo, 'code' | 'thresholds'>[];
+  /** For the socket thresholds and the quality flags of a base's own type */
+  types: readonly PlannerType[];
 }
 
 export type PlannerState = PlannedItem | null;
@@ -83,23 +87,16 @@ export const plannerActions = {
   clear: (): PlannerAction => ({ type: 'clear' }),
 } as const;
 
-const DEFAULT_THRESHOLDS: [number, number] = [25, 40];
-
-/** Socket thresholds of the base's own type ([25, 40] when the type is missing). */
-export function baseThresholds(base: Pick<BaseItem, 'type'>, types: PlannerRules['types']): [number, number] {
-  return types.find((type) => type.code === base.type)?.thresholds ?? DEFAULT_THRESHOLDS;
-}
-
 const findBase = (rules: PlannerRules, code: string) => rules.bases.find((base) => base.code === code);
 const findAffix = (rules: PlannerRules, kind: Affix['kind'], id: number) =>
   rules.affixes.find((affix) => affix.kind === kind && affix.id === id);
 
-/** A new item on a base: rare, item level 99, the best base defence. */
-export function newPlannedItem(base: BaseItem): PlannedItem {
+/** A new item on a base: rare (magic where the base's type cannot be rare), item level 99, the best base defence. */
+export function newPlannedItem(base: BaseItem, types: readonly PlannerType[]): PlannedItem {
   return {
     v: PLANNED_ITEM_VERSION,
     base: base.code,
-    q: 'rare',
+    q: defaultQuality(base, types),
     ilvl: PLANNED_ILVL_MAX,
     ...(base.def !== null ? { def: base.def[1] } : {}),
     affixes: [],
@@ -141,8 +138,8 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
   if (action.type === 'load') return loadItem(action.item, rules) ?? item;
   if (action.type === 'setBase') {
     const base = findBase(rules, action.code);
-    if (base === undefined) return item;
-    return setBase(item, base);
+    if (base === undefined || !isPlannerBase(base, rules.types)) return item;
+    return setBase(item, base, rules.types);
   }
   if (item === null) return null;
   const base = findBase(rules, item.base);
@@ -150,7 +147,7 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
 
   switch (action.type) {
     case 'setQuality': {
-      if (action.quality === item.q) return item;
+      if (action.quality === item.q || !baseQualities(base, rules.types).includes(action.quality)) return item;
       if (action.quality === 'rare') return patchItem(item, { q: 'rare' });
       // Magic: the first prefix, the first suffix, the automod (and one more with the perk)
       const firstP = item.affixes.findIndex((affix) => affix.k === 'p');
@@ -199,7 +196,8 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       const planned = item.affixes[action.index];
       const affix = resolvePlannedAffix(planned, rules.affixes);
       const mod = affix?.mods[action.mod];
-      if (affix === undefined || mod === undefined) return item;
+      // only a rollable mod has a roll to set
+      if (affix === undefined || mod === undefined || !isRollableMod(mod)) return item;
       // Realign the rolls with the affix's mods (a remapped affix may have stored too few)
       const rolls = affix.mods.map((m, i) => (i === action.mod ? clampRoll(mod, action.value) : clampRoll(m, planned.rolls[i] ?? m.max)));
       const affixes = item.affixes.map((picked, i) => (i === action.index ? { ...picked, rolls } : picked));
@@ -238,16 +236,18 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
   }
 }
 
-function setBase(item: PlannedItem | null, base: BaseItem): PlannedItem {
-  const fresh = newPlannedItem(base);
+function setBase(item: PlannedItem | null, base: BaseItem, types: readonly PlannerType[]): PlannedItem {
+  const fresh = newPlannedItem(base, types);
   if (item === null) return fresh;
+  // the quality is kept where the new base allows it (a rare on a base that cannot be rare becomes magic, nameless)
+  const q = baseQualities(base, types).includes(item.q) ? item.q : fresh.q;
   return {
     ...fresh,
-    q: item.q,
+    q,
     ilvl: item.ilvl,
     ...(item.eth === true && canBeEthereal(base) ? { eth: true as const } : {}),
     ...(item.extra === true && extraAffixPerk(base) !== null ? { extra: true as const } : {}),
-    ...(item.name !== undefined ? { name: item.name } : {}),
+    ...(item.name !== undefined && q === 'rare' ? { name: item.name } : {}),
   };
 }
 
