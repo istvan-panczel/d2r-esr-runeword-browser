@@ -158,7 +158,7 @@ describe('affixStatuses', () => {
   it('reports the picked affixes in order, with overflow and outdated ones', () => {
     const item = planned({
       q: 'magic',
-      affixes: [pick(P_SHARP), pick(P_THIRD), { k: 's', id: 77, name: 'of Gone', rolls: [] }, pick(S_SHARED), pick(P_SHARED)],
+      affixes: [pick(P_SHARP), pick(P_THIRD), { k: 's', id: 77, name: 'of Gone', sig: '1:x', rolls: [] }, pick(S_SHARED), pick(P_SHARED)],
     });
     const { picked } = affixStatuses(item, SWORD, AFFIXES);
     expect(picked.map((status) => status.reasons)).toEqual([
@@ -268,7 +268,12 @@ describe('itemProblems', () => {
 
   it('reports outdated affixes and rolls outside their range', () => {
     const item = planned({
-      affixes: [{ k: 'p', id: 50, name: 'Gone', rolls: [] }, pick(P_SHARP, [21, 5]), pick(S_MIGHT, [1, 2]), pick(P_REVERSED, [-30])],
+      affixes: [
+        { k: 'p', id: 50, name: 'Gone', sig: '1:x', rolls: [] },
+        pick(P_SHARP, [21, 5]),
+        pick(S_MIGHT, [1, 2]),
+        pick(P_REVERSED, [-30]),
+      ],
     });
     expect(problems(item)).toEqual([
       'Prefix "Gone": Outdated affix: no longer in the game data',

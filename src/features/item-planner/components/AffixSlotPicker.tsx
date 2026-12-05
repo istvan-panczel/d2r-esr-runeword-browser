@@ -17,7 +17,7 @@ import {
   type AffixPickerSource,
 } from '../engine/plannerAffixList';
 
-const KIND_WORDS: Readonly<Record<Affix['kind'], string>> = { p: 'prefix', s: 'suffix', a: 'automatic modifier' };
+const ADD_TITLES: Readonly<Record<Affix['kind'], string>> = { p: 'Add a prefix', s: 'Add a suffix', a: 'Pick the automatic modifier' };
 
 interface AffixSlotPickerProps {
   readonly open: boolean;
@@ -27,19 +27,21 @@ interface AffixSlotPickerProps {
   readonly replacing?: string;
   readonly source: AffixPickerSource;
   readonly onPick: (id: number) => void;
+  /** Where focus goes when the dialog closes (Radix `onCloseAutoFocus`; preventDefault to place it yourself) */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
  * The affix list of one slot in a dialog: search, the affixes that can roll first, blocked ones greyed out with their
  * reasons, the affixes for other item types behind a toggle, a capped list with "Show more".
  */
-export function AffixSlotPicker({ open, onOpenChange, kind, replacing, source, onPick }: AffixSlotPickerProps) {
-  const word = KIND_WORDS[kind];
+export function AffixSlotPicker({ open, onOpenChange, kind, replacing, source, onPick, onCloseAutoFocus }: AffixSlotPickerProps) {
+  const replaceTitle = kind === 'a' ? 'Replace the automatic modifier' : `Replace ${replacing ?? ''}`;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-3 sm:max-w-2xl">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-3 sm:max-w-2xl" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
-          <DialogTitle>{replacing === undefined ? `Add a ${word}` : `Replace ${replacing}`}</DialogTitle>
+          <DialogTitle>{replacing === undefined ? ADD_TITLES[kind] : replaceTitle}</DialogTitle>
           <DialogDescription>
             Affix level {source.alvl}. Ranges show what each affix can roll; you set the roll after picking.
           </DialogDescription>
@@ -136,10 +138,13 @@ function PickerRow({ entry, alvl, onPick }: { readonly entry: AffixPickerEntry; 
     affix.cls !== null && `${CLASS_NAMES[affix.cls]} items only`,
   ].filter(Boolean);
   return (
+    // Blocked rows stay focusable (aria-disabled, no action) so keyboard and screen reader users reach their reasons
     <button
       type="button"
-      disabled={!entry.selectable}
-      onClick={onPick}
+      aria-disabled={!entry.selectable}
+      onClick={() => {
+        if (entry.selectable) onPick();
+      }}
       className={cn(
         'w-full rounded-md border px-3 py-2 text-left text-sm transition-colors',
         entry.selectable ? 'hover:border-primary/60 hover:bg-accent' : 'cursor-not-allowed bg-muted/30',

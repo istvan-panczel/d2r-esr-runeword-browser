@@ -9,9 +9,9 @@ const FULL: PlannedItem = {
   eth: true,
   def: 110,
   affixes: [
-    { k: 'p', id: 3, name: 'Sharp', rolls: [20, 9] },
-    { k: 's', id: 0, name: 'of Might', rolls: [-5] },
-    { k: 'a', id: 1, name: 'Auto', rolls: [] },
+    { k: 'p', id: 3, name: 'Sharp', sig: '1:x', rolls: [20, 9] },
+    { k: 's', id: 0, name: 'of Might', sig: '1:x', rolls: [-5] },
+    { k: 'a', id: 1, name: 'Auto', sig: '1:x', rolls: [] },
   ],
   extra: true,
   sockets: 3,
@@ -43,7 +43,7 @@ describe('asPlannedItem', () => {
     const result = asPlannedItem({ ...FULL, extraKey: 1, affixes: [{ ...FULL.affixes[0], junk: true }] });
     expect(result).toBeDefined();
     expect(Object.keys(result ?? {})).not.toContain('extraKey');
-    expect(Object.keys(result?.affixes[0] ?? {})).toEqual(['k', 'id', 'name', 'rolls']);
+    expect(Object.keys(result?.affixes[0] ?? {})).toEqual(['k', 'id', 'name', 'sig', 'rolls']);
   });
 
   it('writes the keys in a fixed order, so the JSON round trips', () => {
@@ -93,14 +93,20 @@ describe('asPlannedItem', () => {
     ['a string defence', { ...FULL, def: '100' }],
     ['affixes missing', without('affixes')],
     ['an affix of another kind', { ...FULL, affixes: [{ k: 'x', id: 1, name: 'a', rolls: [] }] }],
-    ['a negative affix id', { ...FULL, affixes: [{ k: 'p', id: -1, name: 'a', rolls: [] }] }],
-    ['an affix without a name', { ...FULL, affixes: [{ k: 'p', id: 1, rolls: [] }] }],
-    ['a fractional roll', { ...FULL, affixes: [{ k: 'p', id: 1, name: 'a', rolls: [1.5] }] }],
-    ['a string roll', { ...FULL, affixes: [{ k: 'p', id: 1, name: 'a', rolls: ['1'] }] }],
-    ['too many rolls', { ...FULL, affixes: [{ k: 'p', id: 1, name: 'a', rolls: [1, 2, 3, 4, 5, 6, 7, 8, 9] }] }],
+    ['a negative affix id', { ...FULL, affixes: [{ k: 'p', id: -1, name: 'a', sig: '1:x', rolls: [] }] }],
+    ['an affix without a name', { ...FULL, affixes: [{ k: 'p', id: 1, sig: '1:x', rolls: [] }] }],
+    ['an affix without a signature', { ...FULL, affixes: [{ k: 'p', id: 1, name: 'a', rolls: [] }] }],
+    ['an empty signature', { ...FULL, affixes: [{ k: 'p', id: 1, name: 'a', sig: '', rolls: [] }] }],
+    ['a numeric signature', { ...FULL, affixes: [{ k: 'p', id: 1, name: 'a', sig: 12, rolls: [] }] }],
+    ['a fractional roll', { ...FULL, affixes: [{ k: 'p', id: 1, name: 'a', sig: '1:x', rolls: [1.5] }] }],
+    ['a string roll', { ...FULL, affixes: [{ k: 'p', id: 1, name: 'a', sig: '1:x', rolls: ['1'] }] }],
+    ['too many rolls', { ...FULL, affixes: [{ k: 'p', id: 1, name: 'a', sig: '1:x', rolls: [1, 2, 3, 4, 5, 6, 7, 8, 9] }] }],
     ['two automods', { ...FULL, affixes: [FULL.affixes[2], { ...FULL.affixes[2], id: 2 }] }],
-    ['five prefixes', { ...FULL, affixes: [0, 1, 2, 3, 4].map((id) => ({ k: 'p', id, name: 'a', rolls: [] })) }],
-    ['nine affixes', { ...FULL, affixes: Array.from({ length: 9 }, (_, id) => ({ k: id % 2 ? 'p' : 's', id, name: 'a', rolls: [] })) }],
+    ['five prefixes', { ...FULL, affixes: [0, 1, 2, 3, 4].map((id) => ({ k: 'p', id, name: 'a', sig: '1:x', rolls: [] })) }],
+    [
+      'nine affixes',
+      { ...FULL, affixes: Array.from({ length: 9 }, (_, id) => ({ k: id % 2 ? 'p' : 's', id, name: 'a', sig: '1:x', rolls: [] })) },
+    ],
     ['7 sockets', { ...FULL, sockets: 7 }],
     ['more fillers than sockets', { ...FULL, sockets: 1 }],
     ['fillers without sockets', without('sockets')],

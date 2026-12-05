@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -6,7 +7,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
-import { CraftsEditor } from '@/features/builds/components/CraftsEditor';
 import { baseSlot, type PickerSlot } from '@/features/builds/utils/slotFit';
 import { StatInput } from '@/features/game-data/components/CharacterForm';
 import { ComboPicker } from '@/features/game-data/components/ComboPicker';
@@ -29,10 +29,12 @@ import {
 } from '../engine/plannerLegality';
 import { renderPlannedItem } from '../engine/plannerItemText';
 import { plannerBaseOptions } from '../engine/plannerOptions';
+import { baseChangeMessage } from '../engine/plannerPreview';
 import { plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
 import type { PlannerData } from '../hooks/usePlannerData';
 import { AffixRollInputs } from './AffixRollInputs';
 import { AffixSlotPicker } from './AffixSlotPicker';
+import { EnhancementsEditor } from './EnhancementsEditor';
 import { SocketEditor } from './SocketEditor';
 
 export interface ItemCrafterProps {
@@ -71,7 +73,15 @@ export function ItemCrafter({ value, onChange, data, slot }: ItemCrafterProps) {
           placeholder="Pick a base…"
           searchPlaceholder="Search name, type or code…"
           onSelect={(code) => {
-            dispatch(plannerActions.setBase(code));
+            const next = reducePlanner(value, plannerActions.setBase(code), data);
+            if (next === value) return;
+            onChange(next);
+            // A base change keeps what still fits: say what it removed
+            const message =
+              value === null || next === null
+                ? null
+                : baseChangeMessage(value, next, data.bases.find((b) => b.code === code)?.name ?? code);
+            if (message !== null) toast.info(message);
           }}
         />
         {value !== null && (
@@ -116,6 +126,8 @@ type PickerTarget = { readonly kind: Affix['kind']; readonly replaceIndex?: numb
 
 function CrafterBody({ item, base, data, dispatch }: CrafterBodyProps) {
   const [picker, setPicker] = useState<PickerTarget>(null);
+  // The affix row to focus once the picker has closed after a pick (the button that opened it may be gone)
+  const focusRow = useRef<number | null>(null);
   const statuses = affixStatuses(item, base, data.affixes);
   const view = renderPlannedItem(item, data);
   const qualities = baseQualities(base, data.types);
@@ -162,26 +174,11 @@ function CrafterBody({ item, base, data, dispatch }: CrafterBodyProps) {
               ))}
             </div>
           </div>
-          <StatInput
-            id="planner-ilvl"
-            label="Item level"
-            value={item.ilvl}
-            range={{ min: PLANNED_ILVL_MIN, max: PLANNED_ILVL_MAX }}
+          <ItemLevelControl
+            ilvl={item.ilvl}
             onCommit={(ilvl) => {
               dispatch(plannerActions.setItemLevel(ilvl));
             }}
-          />
-          <Slider
-            className="mb-3 w-48"
-            min={PLANNED_ILVL_MIN}
-            max={PLANNED_ILVL_MAX}
-            step={1}
-            value={[item.ilvl]}
-            onValueChange={(values) => {
-              const ilvl = values.at(0);
-              if (ilvl !== undefined) dispatch(plannerActions.setItemLevel(ilvl));
-            }}
-            thumbProps={{ 'aria-label': 'Item level' }}
           />
           {canBeEthereal(base) && (
             <label className="flex h-8 cursor-pointer items-center gap-1.5">
@@ -267,12 +264,16 @@ function CrafterBody({ item, base, data, dispatch }: CrafterBodyProps) {
 
       {(hasAutomodPool || automodRows.length > 0) && (
         <Section title="Automatic modifier (optional)">
+          <p className="text-xs text-muted-foreground">
+            Some bases can roll a modifier of their own, apart from the prefixes and suffixes. It has no name on the item: its stat simply
+            shows among the item&apos;s lines. Pick it here if your item has one; leave this empty if it does not.
+          </p>
           {automodRows.map((status) => (
             <AffixRow key={status.index} status={status} extra={false} {...rowProps} />
           ))}
           {automodRows.length === 0 && (
             <AddButton
-              label="Add an automatic modifier"
+              label="Pick the automatic modifier"
               onClick={() => {
                 openPicker('a');
               }}
@@ -305,7 +306,10 @@ function CrafterBody({ item, base, data, dispatch }: CrafterBodyProps) {
           <p className="text-sm text-muted-foreground">The planner has no enhancements for this base.</p>
         ) : (
           <>
-            <CraftsEditor
+            <p className="text-xs text-muted-foreground">
+              Corruption, anointment, forging, Dragon Stones and gem melds are listed under the item, not added into its numbers.
+            </p>
+            <EnhancementsEditor
               slot={craftSlot}
               base={base}
               crafts={item.crafts ?? []}
@@ -314,9 +318,6 @@ function CrafterBody({ item, base, data, dispatch }: CrafterBodyProps) {
                 dispatch(plannerActions.setCrafts(crafts));
               }}
             />
-            <p className="text-xs text-muted-foreground">
-              Corruption, anointment, forging, Dragon Stones and gem melds are listed under the item, not added into its numbers.
-            </p>
           </>
         )}
       </Section>
@@ -331,12 +332,23 @@ function CrafterBody({ item, base, data, dispatch }: CrafterBodyProps) {
           replacing={replacing}
           source={pickerSource}
           onPick={(id) => {
+            // the new row: the replaced one, else the end (an automod replaces the automod, which leaves the list first)
+            focusRow.current = picker.replaceIndex ?? item.affixes.filter((planned) => picker.kind !== 'a' || planned.k !== 'a').length;
             dispatch(
               picker.replaceIndex === undefined
                 ? plannerActions.addAffix(picker.kind, id)
                 : plannerActions.replaceAffix(picker.replaceIndex, id)
             );
             setPicker(null);
+          }}
+          onCloseAutoFocus={(event) => {
+            const index = focusRow.current;
+            focusRow.current = null;
+            if (index === null) return;
+            const control = document.getElementById(`planner-affix-row-${String(index)}`)?.querySelector<HTMLElement>('button, input');
+            if (control == null) return;
+            event.preventDefault();
+            control.focus();
           }}
         />
       )}
@@ -384,10 +396,12 @@ function KindBlock({
   readonly onAdd: () => void;
 }) {
   const word = kind === 'p' ? 'prefix' : 'suffix';
+  // The real count: a loaded item can hold more than the quality allows (shown in the warning colour)
+  const over = slots.rows.some((row) => row.status.reasons.includes('slots-full'));
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-medium text-muted-foreground">
-        {title} ({Math.min(slots.rows.length, slots.limit)} of {slots.limit})
+      <h3 className={cn('text-xs font-medium text-muted-foreground', over && 'text-amber-700 dark:text-amber-400')}>
+        {title} ({slots.rows.length} of {slots.limit})
       </h3>
       {slots.rows.map((row: SlotRow) => (
         <AffixRow key={row.status.index} status={row.status} extra={row.extra} {...rowProps} />
@@ -423,9 +437,10 @@ function AffixRow({
       <X className="size-4" />
     </Button>
   );
+  const rowId = `planner-affix-row-${String(index)}`;
   if (affix === null) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-md border border-amber-500/50 px-3 py-2 text-sm">
+      <div id={rowId} className="flex items-center justify-between gap-2 rounded-md border border-amber-500/50 px-3 py-2 text-sm">
         <span className="text-amber-700 dark:text-amber-400">Outdated affix: {planned.name === '' ? '(unnamed)' : planned.name}</span>
         {remove}
       </div>
@@ -433,7 +448,7 @@ function AffixRow({
   }
   const problems = status.reasons.map((reason) => affixBlockText(reason, { kind: planned.k, affix, alvl }));
   return (
-    <div className={cn('space-y-2 rounded-md border px-3 py-2 text-sm', !status.ok && 'border-amber-500/50')}>
+    <div id={rowId} className={cn('space-y-2 rounded-md border px-3 py-2 text-sm', !status.ok && 'border-amber-500/50')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="font-medium">{affixTitle(affix)}</span>
@@ -501,5 +516,67 @@ function DefenceInput({
         {range[0]} to {range[1]}
       </span>
     </div>
+  );
+}
+
+/**
+ * Item level as a number field and a slider that show what is typed or dragged at once but change the item only when
+ * done (the field on blur or Enter, the slider on release): a socket cap or filler is never cut by a value on the way
+ * (typing "9" on the way to "99").
+ */
+function ItemLevelControl({ ilvl, onCommit }: { readonly ilvl: number; readonly onCommit: (ilvl: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<number | null>(null);
+  const typed = text === null ? null : Number(text);
+  const shown =
+    dragged ?? (typed !== null && Number.isInteger(typed) && typed >= PLANNED_ILVL_MIN && typed <= PLANNED_ILVL_MAX ? typed : ilvl);
+  const commitText = () => {
+    if (text === null) return;
+    const value = Number(text);
+    setText(null);
+    if (text.trim() !== '' && Number.isFinite(value)) onCommit(value);
+  };
+  return (
+    <>
+      <div className="w-20 space-y-1">
+        <Label htmlFor="planner-ilvl" className="text-xs font-normal text-muted-foreground">
+          Item level
+        </Label>
+        <Input
+          id="planner-ilvl"
+          type="number"
+          inputMode="numeric"
+          min={PLANNED_ILVL_MIN}
+          max={PLANNED_ILVL_MAX}
+          className="h-8"
+          autoComplete="off"
+          value={text ?? String(dragged ?? ilvl)}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+          onBlur={commitText}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commitText();
+            if (event.key === 'Escape') setText(null);
+          }}
+        />
+      </div>
+      <Slider
+        className="mb-3 w-48"
+        min={PLANNED_ILVL_MIN}
+        max={PLANNED_ILVL_MAX}
+        step={1}
+        value={[shown]}
+        onValueChange={(values) => {
+          setDragged(values.at(0) ?? null);
+        }}
+        onValueCommit={(values) => {
+          setDragged(null);
+          const value = values.at(0);
+          if (value !== undefined) onCommit(value);
+        }}
+        thumbProps={{ 'aria-label': 'Item level' }}
+      />
+    </>
   );
 }

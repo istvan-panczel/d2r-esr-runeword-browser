@@ -17,6 +17,8 @@ interface ConfirmDeleteDialogProps {
   readonly description?: React.ReactNode;
   /** Default "Delete". */
   readonly confirmLabel?: string;
+  /** Default "Cancel". */
+  readonly cancelLabel?: string;
 }
 
 /** Asks before deleting something (a library entry by default). */
@@ -28,6 +30,7 @@ export function ConfirmDeleteDialog({
   title = 'Delete filter?',
   description,
   confirmLabel = 'Delete',
+  cancelLabel = 'Cancel',
 }: ConfirmDeleteDialogProps) {
   return (
     <Dialog
@@ -46,7 +49,7 @@ export function ConfirmDeleteDialog({
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button type="button" variant="destructive" onClick={onConfirm}>
             {confirmLabel}

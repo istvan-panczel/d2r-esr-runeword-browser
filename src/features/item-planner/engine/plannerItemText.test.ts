@@ -127,12 +127,12 @@ describe('renderPlannedItem', () => {
   });
 
   it('leaves an outdated affix out of the numbers and lists it', () => {
-    const view = render({ affixes: [{ k: 's', id: 50, name: 'of Old', rolls: [3] }, pickAt(S_STR, [6])] });
+    const view = render({ affixes: [{ k: 's', id: 50, name: 'of Old', sig: '1:x', rolls: [3] }, pickAt(S_STR, [6])] });
     expect(view.outdated).toEqual(['of Old']);
     expect(view.stats).toEqual(['+6 to Strength']);
   });
 
-  it('merges cold damage from two affixes into one line (the save stores it without the length param)', () => {
+  it('merges cold damage from two affixes into one line (affixes.json writes it without the length param, like a save)', () => {
     expect(render({ affixes: [pickAt(P_COLD), pickAt(S_COLD)] }).stats).toEqual(['Adds 5-9 Cold Damage to Attacks']);
   });
 
@@ -150,6 +150,18 @@ describe('renderPlannedItem', () => {
       'Enhancements are not included in these numbers.',
     ]);
   });
+
+  it.each(['constructor', '__proto__', 'toString'])(
+    'does not crash on the crafted code %s as a filler or a base (flags it instead)',
+    (code) => {
+      const filler = render({ sockets: 2, socketed: ['r01', code] });
+      expect(filler.socketed.map((child) => child.lines)).toEqual([expect.any(Array), []]);
+      expect(filler.notes).toContain(`No stats are known for the socket filler "${code}".`);
+      const base = renderPlannedItem({ ...item({ sockets: 1, socketed: [code] }), base: code }, TEXT_DATA);
+      expect(base.baseName).toBe(code);
+      expect(base.base).toEqual(['Socketed (1)']);
+    }
+  );
 
   it('is plain serialisable data', () => {
     const view = render({ affixes: [pickAt(P_ED, [50]), pickAt(S_REVERSED, [-30])] });

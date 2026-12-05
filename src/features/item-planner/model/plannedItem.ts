@@ -16,6 +16,11 @@ export interface PlannedAffix {
   readonly id: number;
   /** The affix name when it was picked: tells an outdated id apart after an ESR update */
   readonly name: string;
+  /**
+   * The affix's signature when it was picked (plannerStats.ts `affixSignature`: its level and its mods' property codes
+   * and params, e.g. `"48:ac%"`): with the name it tells apart same-name rows of different stats or tiers
+   */
+  readonly sig: string;
   /** One roll per `Affix.mods` entry, aligned by index */
   readonly rolls: readonly number[];
 }
@@ -59,6 +64,7 @@ export const PLANNED_DEF_MAX = 9999;
 const ROLL_LIMIT = 1_000_000;
 const AFFIX_ID_MAX = 100_000;
 const AFFIX_NAME_MAX_LENGTH = 100;
+const AFFIX_SIG_MAX_LENGTH = 200;
 const CODE_MAX_LENGTH = 32;
 
 type UnknownRecord = Record<string, unknown>;
@@ -74,14 +80,15 @@ const isCode = (value: unknown): value is string => typeof value === 'string' &&
 
 function asPlannedAffix(value: unknown): PlannedAffix | undefined {
   if (!isRecord(value)) return undefined;
-  const { k, id, name, rolls } = value;
+  const { k, id, name, sig, rolls } = value;
   if (k !== 'p' && k !== 's' && k !== 'a') return undefined;
   if (!isIntIn(id, 0, AFFIX_ID_MAX)) return undefined;
   if (typeof name !== 'string' || name.length > AFFIX_NAME_MAX_LENGTH) return undefined;
+  if (typeof sig !== 'string' || sig.length === 0 || sig.length > AFFIX_SIG_MAX_LENGTH) return undefined;
   if (!Array.isArray(rolls) || rolls.length > PLANNED_ROLLS_MAX) return undefined;
   const list: readonly unknown[] = rolls;
   if (!list.every((roll) => isIntIn(roll, -ROLL_LIMIT, ROLL_LIMIT))) return undefined;
-  return { k, id, name, rolls: [...list] };
+  return { k, id, name, sig, rolls: [...list] };
 }
 
 function asAffixList(value: unknown): readonly PlannedAffix[] | undefined {

@@ -27,3 +27,26 @@ export function codeErrorText(reason: 'format' | 'newer' | 'invalid'): string {
       return 'The code reads, but the item in it is not valid. It may be damaged or cut short.';
   }
 }
+
+const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
+
+/**
+ * What a base change removed (the reducer's setBase keeps what still fits): the affixes that cannot roll on the new base,
+ * socket fillers past its limit, a lower socket count, the enhancements. Null when nothing was removed.
+ */
+export function baseChangeMessage(before: PlannedItem, after: PlannedItem, baseName: string): string | null {
+  const parts: string[] = [];
+  const affixes = before.affixes.length - after.affixes.length;
+  if (affixes > 0) parts.push(`${count(affixes, 'affix', 'affixes')} that cannot roll on it`);
+  const sockets = before.sockets ?? 0;
+  const newSockets = after.sockets ?? 0;
+  const fillers = (before.socketed?.length ?? 0) - (after.socketed?.length ?? 0);
+  if (newSockets < sockets) {
+    const lost = fillers > 0 ? ` with ${count(fillers, 'socket filler', 'socket fillers')}` : '';
+    parts.push(`${count(sockets - newSockets, 'socket', 'sockets')} past its limit${lost}`);
+  }
+  if ((before.crafts?.length ?? 0) > 0 && (after.crafts?.length ?? 0) === 0) parts.push('the enhancements (they depend on the item type)');
+  if (parts.length === 0) return null;
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1] ?? ''}`;
+  return `Changed the base to ${baseName}: removed ${list}.`;
+}

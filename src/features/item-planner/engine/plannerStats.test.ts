@@ -7,8 +7,8 @@ import {
   modRange,
   modStats,
   plannedStats,
+  affixSignature,
   resolvePlannedAffix,
-  savedStatRanges,
 } from './plannerStats';
 import { A_LIFE, AFFIXES, item, mod, P_COLD, P_DIABLO, P_ED, P_SOCKET, pickAt, S_PROC, S_REVERSED, S_STR } from './plannerText.mock';
 
@@ -71,14 +71,13 @@ describe('saved stats of a mod', () => {
     expect(modStats(P_SOCKET.mods[0] ?? mod('x', 0, 0), 3)).toEqual([]);
   });
 
-  it('drops the length param a save does not store on the cold / poison / bleed min and max damage', () => {
-    expect(savedStatRanges(P_COLD.mods[0] ?? mod('x', 0, 0))).toEqual([
-      [54, 0, 3, 3],
-      [55, 0, 5, 5],
-      [56, 0, 50, 50],
+  it('passes the param of each entry through (an event skill keeps its `skill << 6 | level`)', () => {
+    expect(modStats(P_COLD.mods[0] ?? mod('x', 0, 0), undefined)).toEqual([
+      { id: 54, param: 0, value: 3 },
+      { id: 55, param: 0, value: 5 },
+      { id: 56, param: 0, value: 50 },
     ]);
-    // other params stay (an event skill's `skill << 6 | level`)
-    expect(savedStatRanges(S_PROC.mods[0] ?? mod('x', 0, 0))).toEqual([[198, (1581 << 6) | 5, 5, 5]]);
+    expect(modStats(S_PROC.mods[0] ?? mod('x', 0, 0), undefined)).toEqual([{ id: 198, param: (1581 << 6) | 5, value: 5 }]);
   });
 
   it('gives one roll to every ranged entry of a mod (all resistances)', () => {
@@ -103,18 +102,47 @@ describe('plannedStats', () => {
   });
 
   it('leaves out an outdated affix and ignores the stored roll of a fixed mod', () => {
-    const planned = item({ affixes: [{ k: 'p', id: 77, name: 'Gone', rolls: [5] }, pickAt(S_PROC, [99])] });
+    const planned = item({ affixes: [{ k: 'p', id: 77, name: 'Gone', sig: '1:x', rolls: [5] }, pickAt(S_PROC, [99])] });
     expect(plannedStats(planned, AFFIXES)).toEqual([{ id: 198, param: (1581 << 6) | 5, value: 5 }]);
   });
 });
 
+describe('affixSignature', () => {
+  it('writes the affix level and the mods with their params', () => {
+    expect(affixSignature(P_SHARP)).toBe('1:dmg%,att');
+    expect(affixSignature(affix('p', 1, 'Skilled', { lvl: 48, mods: [{ prop: 'skilltab', param: '3', min: 1, max: 1 }] }))).toBe(
+      '48:skilltab=3'
+    );
+  });
+});
+
 describe('resolvePlannedAffix', () => {
-  it('resolves by kind + id + name, then by a unique name with as many mods', () => {
+  it('resolves by kind + id + name + signature, then by the only affix with that name and signature', () => {
     expect(resolvePlannedAffix(pick(P_SHARP), RULE_AFFIXES)).toBe(P_SHARP);
     expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40 }, RULE_AFFIXES)).toBe(P_SHARP);
-    expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40, rolls: [1] }, RULE_AFFIXES)).toBeUndefined();
+    expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40, sig: '1:dmg%' }, RULE_AFFIXES)).toBeUndefined();
     expect(resolvePlannedAffix({ ...pick(P_SHARP), name: 'Blunt' }, RULE_AFFIXES)).toBeUndefined();
+    // the same row with another signature (ESR changed the affix) is outdated
+    expect(resolvePlannedAffix({ ...pick(P_SHARP), sig: '5:dmg%,att' }, RULE_AFFIXES)).toBeUndefined();
     const twin = affix('p', 41, 'Sharp', { mods: P_SHARP.mods });
     expect(resolvePlannedAffix({ ...pick(P_SHARP), id: 40 }, [...RULE_AFFIXES, twin])).toBeUndefined();
+  });
+
+  it('follows a shifted id among same-name rows of different stats or tiers (of Sentence, Puncturing)', () => {
+    const pierce = (id: number, prop: string, lvl = 30) =>
+      affix('s', id, 'of Sentence', { lvl, mods: [{ prop, param: null, min: 5, max: 10, stats: [[0, 0, 5, 10]] }] });
+    const before = [pierce(277, 'pierce-fire'), pierce(278, 'pierce-cold'), pierce(279, 'pierce-ltng'), pierce(280, 'pierce-pois')];
+    const coldPick = pick(before[1] ?? pierce(0, 'x'));
+    // ESR inserts a row before them: every id moves by one
+    const after = [pierce(277, 'pierce-mag'), ...before.map((row) => ({ ...row, id: row.id + 1 }))];
+    expect(resolvePlannedAffix(coldPick, after)).toEqual({ ...before[1], id: 279 });
+    // the old id now holds another stat under the same name: not taken
+    expect(resolvePlannedAffix(coldPick, after)?.mods[0]?.prop).toBe('pierce-cold');
+    // tiers of one stat under one name (Puncturing) differ by level
+    const tiers = [pierce(63, 'pierce-fire', 10), pierce(64, 'pierce-fire', 20)];
+    const tierPick = pick(tiers[1] ?? pierce(0, 'x'));
+    const shifted = [pierce(63, 'pierce-fire', 5), ...tiers.map((row) => ({ ...row, id: row.id + 1 }))];
+    expect(resolvePlannedAffix(tierPick, shifted)?.lvl).toBe(20);
+    expect(resolvePlannedAffix(tierPick, shifted)?.id).toBe(65);
   });
 });

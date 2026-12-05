@@ -1,6 +1,7 @@
 /** Small hand-made bases and affixes for the item planner tests. */
 import type { Affix, AffixMod, BaseItem } from '@/features/game-data/engine/schema';
-import type { PlannedItem } from '../model/plannedItem';
+import type { PlannedAffix, PlannedItem } from '../model/plannedItem';
+import { affixSignature } from './plannerStats';
 import type { PlannerType } from './plannerLegality';
 import type { PlannerRules } from './plannerReducer';
 
@@ -169,4 +170,10 @@ export function planned(extra: Partial<PlannedItem> = {}): PlannedItem {
   return { v: 1, base: 'swd', q: 'rare', ilvl: 99, affixes: [], ...extra };
 }
 
-export const pick = (a: Affix, rolls: number[] = a.mods.map((m) => m.max)) => ({ k: a.kind, id: a.id, name: a.name, rolls });
+export const pick = (a: Affix, rolls: number[] = a.mods.map((m) => m.max)): PlannedAffix => ({
+  k: a.kind,
+  id: a.id,
+  name: a.name,
+  sig: affixSignature(a),
+  rolls,
+});

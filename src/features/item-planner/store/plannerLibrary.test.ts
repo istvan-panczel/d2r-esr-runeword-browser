@@ -4,8 +4,11 @@ import type { PlannedItem } from '../model/plannedItem';
 import {
   addEntry,
   asPlannerLibrary,
+  changePlannerLibrary,
   deleteEntry,
   EMPTY_PLANNER_LIBRARY,
+  hasUnsavedWork,
+  isEmptyPlannedItem,
   PLANNER_LIBRARY_BACKUP_STORAGE_KEY,
   PLANNER_LIBRARY_MAX_ENTRIES,
   PLANNER_LIBRARY_STORAGE_KEY,
@@ -103,5 +106,37 @@ describe('plannerLibrary', () => {
     };
     expect(readPlannerLibrary(storage)).toEqual(EMPTY_PLANNER_LIBRARY);
     expect(writePlannerLibrary(storage, withOne())).toBe(false);
+  });
+
+  it('applies a change to the library as stored now, not to an older copy (two tabs)', () => {
+    const storage = memoryStorage();
+    // tab A reads the empty library; tab B saves an item meanwhile
+    const tabA = readPlannerLibrary(storage);
+    writePlannerLibrary(storage, addEntry(EMPTY_PLANNER_LIBRARY, { id: 'b', label: 'From B', item: ITEM }, 1));
+    const result = changePlannerLibrary(storage, (library) => addEntry(library, { id: 'a', label: 'From A', item: ITEM }, 2));
+    expect(tabA.entries).toEqual([]);
+    expect(result).toMatchObject({ changed: true, written: true });
+    expect(readPlannerLibrary(storage).entries.map((entry) => entry.id)).toEqual(['a', 'b']);
+    // a change that does nothing writes nothing
+    expect(changePlannerLibrary(storage, (library) => deleteEntry(library, 'gone'))).toMatchObject({ changed: false });
+  });
+});
+
+describe('unsaved work', () => {
+  const withAffix: PlannedItem = { ...ITEM, affixes: [{ k: 'p', id: 1, name: 'Sharp', sig: '1:dmg%', rolls: [5] }] };
+
+  it('counts an item without affixes, sockets, enhancements or name as empty', () => {
+    expect(isEmptyPlannedItem(null)).toBe(true);
+    expect(isEmptyPlannedItem(ITEM)).toBe(true);
+    expect(isEmptyPlannedItem({ ...ITEM, sockets: 2 })).toBe(false);
+    expect(isEmptyPlannedItem(withAffix)).toBe(false);
+  });
+
+  it('asks only when work would be lost: never saved, or changed since it was saved', () => {
+    expect(hasUnsavedWork(null, undefined)).toBe(false);
+    expect(hasUnsavedWork(ITEM, undefined)).toBe(false);
+    expect(hasUnsavedWork(withAffix, undefined)).toBe(true);
+    expect(hasUnsavedWork(withAffix, withAffix)).toBe(false);
+    expect(hasUnsavedWork({ ...withAffix, ilvl: 50 }, withAffix)).toBe(true);
   });
 });

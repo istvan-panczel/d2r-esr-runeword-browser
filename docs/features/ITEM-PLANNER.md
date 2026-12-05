@@ -9,25 +9,41 @@ charms or jewels.
 ## The page
 
 - **Crafter** (left; `ItemCrafter`, controlled, see below), in the order a player thinks:
-  1. Base: a searchable picker of the planner bases (`isPlannerBase`) with the item icon, and Clear.
-  2. Quality and level: Magic | Rare (only what `baseQualities` allows), item level 1–99 (default 99) with input and
-     slider, the affix level shown as on the Affixes page, Ethereal (weapons and armour only, `canBeEthereal`), base
+  1. Base: a searchable picker of the planner bases (`isPlannerBase`) with the item icon, and Clear. Changing the base
+     keeps what still fits (see Rules and numbers) and a toast says what it removed (`baseChangeMessage`: "Changed the
+     base to Dragon Shield: removed 1 affix that cannot roll on it and the enhancements (they depend on the item type).").
+  2. Quality and level: Magic | Rare (only what `baseQualities` allows), item level 1–99 (default 99) with a field and a
+     slider that show what is typed or dragged at once but change the item only when done (the field on blur or Enter,
+     the slider on release), so a value on the way ("9" on the way to "99") never cuts sockets; the affix level shown as on
+     the Affixes page, Ethereal (weapons and armour only, `canBeEthereal`), base
      defence (armour: the base's range; with Enhanced Defense the field shows the fixed value, disabled, with a note),
      the rare name (optional).
-  3. Affixes: Prefixes and Suffixes blocks with the quality's slots (1 + 1 or 3 + 3). A filled slot shows the affix
-     name, its level span and required level, one line per mod at its roll, and for a rollable mod (`isRollableMod`) a
-     number input and a slider limited to `modRange`; Replace and Remove. A picked affix that is not legal where it is
-     gets its reasons under it; an outdated one is a row "Outdated affix: <name>" with Remove.
-  4. Automatic modifier (optional): only when the base has an automod pool (or the item has one); one pick.
-  5. The extra-affix perk checkbox when `extraAffixPerk(base)` applies ("Scribe's Blessing (Blacksmith): one more
-     affix" / "Hidden Potential (Jeweler): one more affix"). With it on, one more prefix or suffix can be added once the
-     quality's slots are full; its row is tagged "extra affix".
-  6. Sockets: 0 to the base's limit at the item level (`socketCapAt`); disabled with a note when a Socketed affix sets
+  3. Affixes: first the extra-affix perk checkbox when `extraAffixPerk(base)` applies ("Scribe's Blessing (Blacksmith):
+     one more affix" / "Hidden Potential (Jeweler): one more affix"; with it on, one more prefix or suffix can be added
+     once the quality's slots are full, its row tagged "extra affix"), then Prefixes and Suffixes blocks with the
+     quality's slots (1 + 1 or 3 + 3). Each block heading shows the real count ("Prefixes (3 of 1)" for a loaded magic
+     item with three prefixes, in the warning colour when past the limit). A filled slot shows the affix name (a
+     nameless automatic modifier is "Automatic modifier": its stat line follows), its level span and required level, one
+     line per mod at its roll, and for a rollable mod (`isRollableMod`) a number input and a slider limited to
+     `modRange`; Replace and Remove. After a pick, focus moves to the new row's first control. A picked affix that is not
+     legal where it is gets its reasons under it; an outdated one is a row "Outdated affix: <name>" with Remove.
+  4. Automatic modifier (optional): only when the base has an automod pool (or the item has one); one pick. A short text
+     says what it is: some bases can roll a modifier of their own, apart from the prefixes and suffixes, without a name on
+     the item (its stat shows among the item's lines); pick it if your item has one. It does not say every such item has
+     one (unverified).
+  5. Sockets: 0 to the base's limit at the item level (`socketCapAt`); disabled with a note when a Socketed affix sets
      the count. One filler picker per socket, in socket order (a socket can be filled once the one before it is).
-  7. Enhancements: the builds' `CraftsEditor` (corruption, anointment, forge, Dragon Stones, gem melds) with the base's
-     gear slot (`baseSlot`); a note when the base has none.
+  6. Enhancements (`EnhancementsEditor`, on the builds' craft logic: `craftPickerGroups`, `renderCraft`, `addCraft` /
+     `removeCraft` / `setCraftUses`): the note that they are listed under the item, not added into its numbers, then one
+     block per kind in a fixed order (`plannerEnhancements.ts`): Corruption, Anointment, Forging, D-stoning (Dragon
+     Stones), Gem melding. Each block has its own picker limited to that kind and shows its current choices with their
+     bonus lines (the title without the kind, `entryTitle`); Corruption, Anointment and Forging hold one choice (Pick, then
+     Replace and remove), D-stoning and gem melds stack (Add, − / + uses, remove). A kind that offers nothing for the base
+     (and has no entry) is left out; a base without a gear slot (`baseSlot`) gets a note instead. At most 8 enhancements.
+     The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`.
 - **Affix picker** (`AffixSlotPicker`, a dialog): search over name and stat text; the affixes that can roll first, then
-  the blocked ones greyed out and not selectable, each with its reasons in plain words (`affixBlockText`). Affixes
+  the blocked ones greyed out and not selectable (`aria-disabled`: still focusable, so keyboard and screen reader users
+  reach their reasons; activating them does nothing), each with its reasons in plain words (`affixBlockText`). Affixes
   blocked because they are for other item types (reason `type`, or `automod-pool` for automods) are hidden behind "Show
   affixes for other item types" (off by default; the count of hidden matches is shown). Each row: name, level span,
   required level, "<Class> items only", the stat text with its ranges. 50 rows rendered, "Show more" adds 50. Replacing
@@ -35,15 +51,26 @@ charms or jewels.
 - **Preview** (right, sticky on wide pages; `PlannedItemPreview`): the `itemProblems` list as a warning when the item is
   not legal (an item loaded from a code can be anything `asPlannedItem` accepts); the card in the stash item cards' look
   (icon, name in magic blue / rare yellow, the base name under a named rare, base lines, stat lines, text mods, socket
-  fillers with their lines, outdated affixes with a remove button, quality and item level); the enhancements under their
-  own heading (`CraftsDisplay`); the view's `notes`. With enhancements the required level line reads "(before
+  fillers with their lines, outdated affixes with a remove button, the enhancements under one "Enhancements" heading
+  with a small sub-heading per kind in the same fixed order, quality and item level); a long rare name wraps; the view's
+  `notes`. With enhancements the required level line reads "(before
   enhancements)" and a note says they are not included in the numbers.
 - **My items** (`PlannerLibrary`): Save item (a new entry labelled with the item's display name), Update "<label>" for the
   entry the item was loaded from or saved to, Save as new, Copy code, Copy link; per entry Load, Rename (inline), Copy
   code, Copy link, Delete (confirm dialog). A "Paste a code or link" field loads an item, with one message per decode
-  failure (`format`, `newer`, `invalid`). Loading replaces the working item without asking.
+  failure (`format`, `newer`, `invalid`).
+- **Asking before work is lost**: loading a library entry, loading a pasted code, opening a `?item=` link and Clear ask
+  first (the shared confirm dialog: "Keep my item" or load / open / clear) when the working item is not empty (it has
+  affixes, sockets, enhancements or a name: `isEmptyPlannedItem`) and is either unsaved or changed since it was saved
+  (`hasUnsavedWork`, compared after both are normalised). Otherwise they act at once.
+- **Two tabs**: every library change re-reads the stored library and applies the change to it
+  (`changePlannerLibrary`), and a write from another tab (`storage` event) refreshes the list (`usePlannerLibrary`), so
+  two open tabs never drop each other's saved items. The working item (draft) is per tab as it was last written: a tab
+  opened later restores the last written draft.
 - A collapsed "What the planner does not model" section under the intro holds the general limits (below).
-- Narrow pages stack the crafter, then the preview and the library.
+- Narrow pages stack the crafter, then the preview and the library. While editing, a small sticky summary at the top of
+  the crafter column (`PlannedItemSummary`: icon, the name in its quality colour, Defense / damage lines, required
+  level, the problem count) keeps the result in view; tapping it scrolls to the preview. Wide pages do not show it.
 
 ## Data model: `PlannedItem` (`model/plannedItem.ts`)
 
@@ -52,8 +79,9 @@ interface PlannedAffix {
   k: 'p' | 's' | 'a';
   id: number;
   name: string;
+  sig: string;
   rolls: number[];
-} // id = Affix.id (0-based txt row)
+} // id = Affix.id (0-based txt row); sig = affixSignature(affix)
 interface PlannedItem {
   v: 1;
   base: string; // bases.json code
@@ -72,15 +100,24 @@ interface PlannedItem {
 
 `asPlannedItem(unknown)` is the only way in: it checks shape and ranges (no game data), drops unknown keys and rebuilds the
 item with a fixed key order, so its JSON is stable. One roll per mod (`rolls[i]` for `affix.mods[i]`), default `mod.max`;
-the roll of a mod that is not rollable is stored but ignored. Affix identity is kind + id + the stored name: on load an
-id whose row now has another name is remapped to the only affix of that kind and name with as many mods; otherwise the
-affix is outdated (shown, left out of the numbers, removable).
+the roll of a mod that is not rollable is stored but ignored. Affix identity is kind + id + the stored name + the
+signature `sig` (`plannerStats.ts` `affixSignature`: the affix level and its mods' property codes with their params,
+e.g. `"48:ac%"`, `"30:pierce-cold"`; at most 69 characters in ESR 3.3.04): 397 kind + name pairs repeat in the data,
+some as different stats or tiers under one name (`of Sentence` s277–s300: fire / cold / lightning / poison pierce;
+`Puncturing` p63–p69; `Vile` p847–p851). `resolvePlannedAffix`: the same kind and id with the same name and signature
+is that affix; otherwise the only affix of that kind with that name and signature (ESR inserted or removed a row, the id
+moved); otherwise the affix is outdated (shown, left out of the numbers, removable). A changed level or mod list makes a
+stored affix outdated rather than silently a neighbour. Every way in normalises the ids once (the reducer's `load`): a
+library entry, a pasted code, a link and the draft restored from this browser; duplicate checks compare resolved
+affixes.
 
 ## Share code and link (`engine/plannerCode.ts`)
 
 - Code: `ESRI1-` + base64url (no padding) of the item's UTF-8 JSON. No dependency (TextEncoder, btoa / atob).
 - Link: `/item-planner?item=<code>` under the app's base path (`copyItem.ts` `absoluteItemLink` uses
-  `import.meta.env.BASE_URL`). The page loads the item once, then removes the parameter (`replace`).
+  `import.meta.env.BASE_URL`). The page reads it on arrival (core `useUrlArrival`: also when a link arrives while the
+  page is open, the same link again included), asks first when work would be lost, and always removes the parameter
+  (`replace`), whether the item is opened or kept.
 - `decodePlannedItem(text)` trims, accepts a bare code or any pasted link containing `item=`, and returns
   `{ ok: false, reason }`: `format` (not a code, bad base64 or JSON, over 8 000 characters), `newer` (`ESRI2-`… or
   `v` > 1), `invalid` (JSON that `asPlannedItem` rejects).
@@ -100,10 +137,18 @@ makes the stored value unreadable, which is backed up instead of being overwritt
 ## Rules and numbers
 
 - Edits go through one pure reducer, `reducePlanner(state, action, rules)` (`engine/plannerReducer.ts`): it keeps the item
-  well formed and within the slot limits (a Socketed affix sets the sockets, extra fillers are dropped, magic keeps the
-  first prefix and suffix, turning the perk off drops the overflow) and returns the same state for an action that would
-  break `asPlannedItem`. Changing the base keeps the item level, the quality where allowed, Ethereal, the perk and the
-  rare name; the affixes, sockets and enhancements start over.
+  well formed and within the slot limits and returns the same state for an action that would break `asPlannedItem`.
+  One socket rule for every action (`syncSockets`): a Socketed affix sets the count, else the chosen count; either is
+  capped at the base's limit at the item level, and fillers past the count are dropped. So lowering the item level lowers
+  a chosen count too (Ancient Armor with 5 sockets at item level 1: 3), and raising it again does not bring the cut
+  sockets or fillers back. An item level change never removes an affix: an affix the new level does not allow stays and
+  is reported ("Item level too low / high"). Magic keeps the first prefix, the first suffix, the automod and, with the
+  extra-affix perk, the next prefix or suffix in pick order; turning the perk off drops the overflow.
+- Changing the base keeps the item level, the quality where allowed, Ethereal, the perk and the rare name; the picked
+  affixes that the picker would still offer on the new base at the current item level and quality (`canAddAffix`,
+  judged in pick order, so the result has no slot or group problem) with their rolls; the sockets and fillers up to the
+  new base's limit. The other affixes (outdated ones too) are dropped and the enhancements cleared (they depend on the
+  slot and item type); the crafter's toast says what was removed. The base defence starts at the new base's best.
 - Legality (`engine/plannerLegality.ts`) is shown, not enforced: `affixStatuses` gives every plannable affix (spawnable,
   with text) the reasons it cannot be added (`type`, `alvl-low`, `alvl-high`, `group` across all picked prefixes and
   suffixes, `not-rare`, `class`, `slots-full`, `automod-pool`) and every picked affix the reasons it is not legal
@@ -155,26 +200,31 @@ interface ItemCrafterProps {
 
 No store, route or Supabase dependency; the affix picker is its own dialog. `usePlannerData()` loads `affixes`, `bases`,
 `types`, `itemtext`, `materials` (`useGameData`) plus the enhancement data (`useCraftData(true)`, loaded separately) and
-returns `PlannerData`: a `PlannerRules` and `PlannerTextData` in one, the types by code, the socket filler options.
+returns `PlannerData`: a `PlannerRules` and `PlannerTextData` in one, the types by code, the socket filler options. A
+socket filler or base code the data does not know (also a crafted one such as `constructor`) renders without stats and
+is noted ("No stats are known for the socket filler …", "This item's base … is not in the current game data"): the
+stash text engine looks codes up as own properties only.
 
 ## Files
 
-| Path                                                      | What                                                                                                                       |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `src/features/item-planner/model/plannedItem.ts`          | `PlannedItem`, `asPlannedItem`, limits                                                                                     |
-| `src/features/item-planner/engine/plannerReducer.ts`      | `reducePlanner`, `plannerActions`, `newPlannedItem`, `PlannerRules`                                                        |
-| `src/features/item-planner/engine/plannerLegality.ts`     | `affixStatuses`, `itemProblems`, `affixBlockText`, perk, qualities, ethereal, sockets                                      |
-| `src/features/item-planner/engine/plannerStats.ts`        | rolls → saved stats, `isRollableMod`, `modRange`, affix resolution                                                         |
-| `src/features/item-planner/engine/plannerItemText.ts`     | `plannedToStashItem`, `renderPlannedItem` (`PlannedItemView`), `modRollLines`                                              |
-| `src/features/item-planner/engine/plannerCode.ts`         | share code and link                                                                                                        |
-| `src/features/item-planner/engine/plannerAffixList.ts`    | the picker's entries and list (search, order, hidden types, page size), slot rows                                          |
-| `src/features/item-planner/engine/plannerOptions.ts`      | bases per slot, socket filler options                                                                                      |
-| `src/features/item-planner/engine/plannerPreview.ts`      | "(before enhancements)", outdated affixes, decode error texts                                                              |
-| `src/features/item-planner/store/plannerLibrary.ts`       | the library envelope and its read / write                                                                                  |
-| `src/features/item-planner/hooks/usePlannerData.ts`       | the game data of the planner                                                                                               |
-| `src/features/item-planner/components/`                   | `ItemCrafter`, `AffixSlotPicker`, `AffixRollInputs`, `SocketEditor`, `PlannedItemPreview`, `PlannerLibrary`, `copyItem.ts` |
-| `src/features/item-planner/screens/ItemPlannerScreen.tsx` | the page: draft, `?item=` links, layout                                                                                    |
-| `src/features/game-data/utils/baseOptions.ts`             | base picker options (shared with the Affixes page)                                                                         |
+| Path                                                      | What                                                                                                                                                                   |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/features/item-planner/model/plannedItem.ts`          | `PlannedItem`, `asPlannedItem`, limits                                                                                                                                 |
+| `src/features/item-planner/engine/plannerReducer.ts`      | `reducePlanner`, `plannerActions`, `newPlannedItem`, `PlannerRules`                                                                                                    |
+| `src/features/item-planner/engine/plannerLegality.ts`     | `affixStatuses`, `itemProblems`, `affixBlockText`, perk, qualities, ethereal, sockets                                                                                  |
+| `src/features/item-planner/engine/plannerStats.ts`        | rolls → saved stats, `isRollableMod`, `modRange`, affix resolution                                                                                                     |
+| `src/features/item-planner/engine/plannerItemText.ts`     | `plannedToStashItem`, `renderPlannedItem` (`PlannedItemView`), `modRollLines`                                                                                          |
+| `src/features/item-planner/engine/plannerCode.ts`         | share code and link                                                                                                                                                    |
+| `src/features/item-planner/engine/plannerAffixList.ts`    | the picker's entries and list (search, order, hidden types, page size), slot rows                                                                                      |
+| `src/features/item-planner/engine/plannerOptions.ts`      | bases per slot, socket filler options                                                                                                                                  |
+| `src/features/item-planner/engine/plannerPreview.ts`      | "(before enhancements)", outdated affixes, decode error texts, the base-change message                                                                                 |
+| `src/features/item-planner/engine/plannerEnhancements.ts` | enhancements by kind: fixed order, labels, the editor's blocks and pickers, entry titles                                                                               |
+| `src/features/item-planner/store/plannerLibrary.ts`       | the library envelope, its read / write / change, unsaved-work checks                                                                                                   |
+| `src/features/item-planner/hooks/usePlannerData.ts`       | the game data of the planner                                                                                                                                           |
+| `src/features/item-planner/hooks/usePlannerLibrary.ts`    | the library in the page: re-read before each write, other tabs' writes followed                                                                                        |
+| `src/features/item-planner/components/`                   | `ItemCrafter`, `AffixSlotPicker`, `AffixRollInputs`, `SocketEditor`, `EnhancementsEditor`, `PlannedItemPreview`, `PlannedItemSummary`, `PlannerLibrary`, `copyItem.ts` |
+| `src/features/item-planner/screens/ItemPlannerScreen.tsx` | the page: draft, `?item=` links, layout                                                                                                                                |
+| `src/features/game-data/utils/baseOptions.ts`             | base picker options (shared with the Affixes page)                                                                                                                     |
 
 The data side (per-mod saved-stat ranges in `affixes.json`) is described in
 [GAME-DATA.md](./GAME-DATA.md) ("Saved-stat ranges per mod").

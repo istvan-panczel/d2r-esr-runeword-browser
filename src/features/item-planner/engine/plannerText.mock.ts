@@ -5,6 +5,7 @@
 import type { Affix, AffixMod, ItemTextBundle, ItemTextStatDef } from '@/features/game-data/engine/schema';
 import type { PlannedAffix, PlannedItem } from '../model/plannedItem';
 import type { PlannerTextData } from './plannerItemText';
+import { affixSignature } from './plannerStats';
 import { affix, base } from './plannerRules.mock';
 
 type Entry = [number, number, number, number];
@@ -62,8 +63,8 @@ export const P_COLD = affix('p', 2, 'Icy', {
   group: 3,
   mods: [
     mod('dmg-cold', 3, 5, [
-      [54, 50, 3, 3],
-      [55, 50, 5, 5],
+      [54, 0, 3, 3],
+      [55, 0, 5, 5],
       [56, 0, 50, 50],
     ]),
   ],
@@ -72,8 +73,8 @@ export const S_COLD = affix('s', 2, 'of Frost', {
   group: 23,
   mods: [
     mod('dmg-cold', 2, 4, [
-      [54, 75, 2, 2],
-      [55, 75, 4, 4],
+      [54, 0, 2, 2],
+      [55, 0, 4, 4],
       [56, 0, 75, 75],
     ]),
   ],
@@ -183,6 +184,7 @@ export const pickAt = (a: Affix, rolls: number[] = a.mods.map((m) => m.max)): Pl
   k: a.kind,
   id: a.id,
   name: a.name,
+  sig: affixSignature(a),
   rolls,
 });
 

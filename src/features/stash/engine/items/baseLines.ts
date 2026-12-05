@@ -24,16 +24,24 @@ export const REQ_PERCENT = 91;
 export const LEVEL_REQ = 92;
 const MAX_LEVEL = 99;
 
+/**
+ * A record's own entry for an item code; undefined for a code without one. Item codes can come from user input (a
+ * planner share code), so `constructor` or `__proto__` must not reach Object.prototype.
+ */
+const own = <T>(record: Readonly<Record<string, T>>, code: string): T | undefined =>
+  Object.hasOwn(record, code) ? record[code] : undefined;
+
 /** A code's base data; undefined for a code without any (the record only lists codes with data) */
-const baseOf = (bases: Readonly<Record<string, ItemTextBase>>, code: string): ItemTextBase | undefined => bases[code];
+const baseOf = (bases: Readonly<Record<string, ItemTextBase>>, code: string): ItemTextBase | undefined => own(bases, code);
 
 const toStat = ([id, param, value]: ItemTextSavedStat): StashStat => ({ id, param, value });
 
 /** The stats a socketed item gives its parent: a socket filler's gems.txt column, else its own saved stats */
 export function socketStats(child: StashItem, parent: StashItem, data: TextData | null): StashStat[] {
-  const columns = data?.bundle.socketables[child.code];
+  if (data === null) return child.stats;
+  const columns = own(data.bundle.socketables, child.code);
   if (columns === undefined) return child.stats;
-  const column = columns[data?.bundle.bases[parent.code]?.gem ?? 0] ?? columns[0];
+  const column = columns[baseOf(data.bundle.bases, parent.code)?.gem ?? 0] ?? columns[0];
   return [...column.map(toStat), ...child.stats];
 }
 
@@ -97,7 +105,7 @@ export function baseText(item: StashItem, data: TextData | null, characterLevel?
   const lines: string[] = [];
   const values: StatValue[] = [];
   const stats = data === null ? [] : totalStats(item, data);
-  const base = data?.bundle.bases[item.code];
+  const base = data === null ? undefined : baseOf(data.bundle.bases, item.code);
   /** A per-level stat's amount at the character's level, its sources added up first; 0 without a level or a definition */
   const atLevel = (id: number): number => {
     const def = data?.defs[id];
