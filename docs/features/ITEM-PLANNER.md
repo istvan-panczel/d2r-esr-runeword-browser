@@ -153,8 +153,8 @@ A magic Crystal Sword with Ice (runes in `socketed`, the socket count in `socket
   "q": "magic",
   "ilvl": 99,
   "affixes": [
-    { "k": "p", "id": 60, "name": "Cruel", "sig": "51:dmg%", "rolls": [300] },
-    { "k": "s", "id": 70, "name": "of Swiftness", "sig": "34:swing2", "rolls": [30] }
+    { "k": "p", "id": 60, "name": "Cruel", "sig": "51:dmg%|weap|g105|r", "rolls": [300] },
+    { "k": "s", "id": 70, "name": "of Swiftness", "sig": "34:swing2|weap|g7|r", "rolls": [30] }
   ],
   "sockets": 3,
   "socketed": ["r19", "r21", "r09"],
@@ -185,31 +185,36 @@ stored name, else (ESR moved the key) the only runeword with that name that has 
 `load` follows a moved key and realigns the rolls with the row (clamped, max where missing); an outdated or unfitting
 runeword is kept for the problems list.
 
-`asPlannedItem(unknown)` is the only way in: it checks shape and ranges (no game data), drops unknown keys and rebuilds the
-item with a fixed key order, so its JSON is stable. One roll per mod (`rolls[i]` for `affix.mods[i]`), default `mod.max`;
-the roll of a mod that is not rollable is stored but ignored. Affix identity is kind + id + the stored name + the
-signature `sig` (`engine/affixResolve.ts` `affixSignature(affix, affixes)`): `lvl:mods|itypes|g<group>[|r][|<class>]`,
-the affix level, its mods' property codes with their params, its item types (`itypes`), its group, `|r` when rare items
-roll it and its class (`cls`) when class-specific, e.g. `"48:ac%|tors,shld|g104|r"`, `"30:pierce-cold|weap|g55|r"`
-(at most about 115 characters in ESR 3.3.04; the validator allows 200). Rows of one kind and name that are alike in all
-of that too get `#2`, `#3` … in file order after the first (computed from the affix list, cached per list). Not in it:
-the roll ranges and the frequency, which a balance patch changes (a rebalanced range keeps the affix: its stored roll
-is clamped and reported). 397 kind + name pairs repeat in the data, some as different stats, tiers or item types under
-one name (`of Sentence` s277–s300: fire / cold / lightning / poison pierce; `Puncturing` p63–p69; `Vile` p847–p851;
-`Stout`, `Bronze`: one level and stat for other item types). Measured on ESR 3.3.04's affixes.json: with the level and
-mods alone 643 rows in 264 groups shared kind + name + signature (inserting one prefix row made 11 stored affixes
-silently resolve to a sibling with other ranges or item types); with the item types, group, rare flag and class 18 rows
-in 9 pairs remain, alike in all but their ranges and frequency (the class skill prefixes `Valkyrie's`,
-`Arch-Angel's` … +2 / +3, `Fascinating`): the `#2` tells them apart, so none is left
-(`affixResolve.data.test.ts`, which also inserts a prefix row in the middle and before each pair: every stored affix
-resolves to its own moved row). The residual risk: ESR inserting a new row alike in all but its ranges before an
-existing one renumbers the `#n`. `resolvePlannedAffix`: the same kind and id with the same name and signature is that
-affix; otherwise the only affix of that kind with that name and signature (ESR inserted or removed a row, the id
-moved); otherwise the affix is outdated (shown, left out of the numbers, removable; also when several rows match). A
-changed level, mod list, item type list, group, rare flag or class makes a stored affix outdated rather than silently a
-neighbour. Every way in normalises the ids once (the reducer's `load`): a
-library entry, a pasted code, a link and the draft restored from this browser; duplicate checks compare resolved
-affixes.
+`asPlannedItem(unknown)` is the only way in: it checks shape and ranges (no game data), drops unknown keys and rebuilds
+the item with a fixed key order, so its JSON is stable. One roll per mod (`rolls[i]` for `affix.mods[i]`), default
+`mod.max`; the roll of a mod that is not rollable is stored but ignored. Affix identity is kind + id + the stored name +
+the signature `sig` (`engine/affixResolve.ts` `affixSignature(affix, affixes)`):
+`lvl:mods|itypes|g<group>[|r][|<class>]`, the affix level, its mods' property codes with their params, its item types
+(`itypes`), its group, `|r` when rare items roll it and its class (`cls`) when class-specific, e.g.
+`"48:ac%|armo|g101|r"` (`Awesome` p7), `"36:pierce-cold|arrm,boqm|g14|r"` (`of Sentence` s285),
+`"90:ama|amul,circ,scrn|g125|r|ama#2"` (`Valkyrie's` +3 p391) (at most 110 characters in ESR 3.3.04; the validator
+allows 200). Rows of one kind and name that are alike in all of that too get `#2`, `#3` … in file order after the first
+(computed from the affix list, cached per list). Not in it: the roll ranges and the frequency, which a balance patch
+changes (a rebalanced range keeps the affix: its stored roll is clamped and reported). 397 kind + name pairs repeat in
+the data, some as different stats, tiers or item types under one name (`of Sentence` s277–s300: fire / cold / lightning
+/ poison pierce; `Puncturing` p63–p69; `Vile` p847–p851; `Stout`, `Bronze`: one level and stat for other item types).
+Measured on ESR 3.3.04's affixes.json: with the level and mods alone 643 rows in 264 groups shared kind + name +
+signature (inserting one prefix row made 11 stored affixes silently resolve to a sibling with other ranges or item
+types); with the item types, group, rare flag and class 18 rows in 9 pairs remain, alike in all but their ranges and
+frequency (the class skill prefixes `Valkyrie's`, `Arch-Angel's` … +2 / +3, `Fascinating`): the `#2` tells them apart,
+so none is left (`affixResolve.data.test.ts`, which also inserts a prefix row in the middle and before each pair: every
+stored affix resolves to its own moved row). The residual risk: ESR inserting a new row alike in all but its ranges
+before an existing one (or removing or reordering one of a pair) renumbers the `#n`, and the stored affixes of those
+look-alikes then silently resolve to the neighbouring look-alike (other ranges, same everything else); `npm run
+esr:review`'s `planner.affixes` reports that as "resolve to another row". `resolvePlannedAffix`: the same kind and id
+with the same name and signature is that affix; otherwise the only affix of that kind with that name and signature (ESR
+inserted or removed a row, the id moved); otherwise the affix is outdated (shown, left out of the numbers, removable;
+the signature is unique within a list, so several matching rows no longer happen). A changed level, mod list, item type
+list, group, rare flag or class makes a stored affix outdated rather than silently a neighbour; that is the cost of the
+stronger signature: an ESR edit to only the item types, group, rare flag or class of a row (which the old `lvl:mods`
+signature ignored) now turns the planned items holding it outdated, and `planner.affixes` counts those apart. Every way
+in normalises the ids once (the reducer's `load`): a library entry, a pasted code, a link and the draft restored from
+this browser; duplicate checks compare resolved affixes.
 
 ## Share code and link (`engine/plannerCode.ts`)
 

@@ -339,8 +339,8 @@ Snapshot fields for set items: `name`, `setName`, `setId`, `baseItem` (the base'
     "q": "rare",
     "ilvl": 85,
     "affixes": [
-      { "k": "p", "id": 247, "name": "Garnet", "sig": "35:res-fire", "rolls": [40] },
-      { "k": "s", "id": 508, "name": "of the Fox", "sig": "7:hp", "rolls": [10] }
+      { "k": "p", "id": 247, "name": "Garnet", "sig": "35:res-fire|amul,circ,ring,armo|g118|r", "rolls": [40] },
+      { "k": "s", "id": 508, "name": "of the Fox", "sig": "7:hp|amul,ring,armo,staf,wand|g27|r", "rolls": [10] }
     ],
     "name": "Rune Loop"
   }
@@ -377,8 +377,8 @@ Snapshot fields for set items: `name`, `setName`, `setId`, `baseItem` (the base'
     "q": "magic",
     "ilvl": 85,
     "affixes": [
-      { "k": "p", "id": 60, "name": "Cruel", "sig": "51:dmg%", "rolls": [300] },
-      { "k": "s", "id": 69, "name": "of Alacrity", "sig": "25:swing2", "rolls": [20] }
+      { "k": "p", "id": 60, "name": "Cruel", "sig": "51:dmg%|weap|g105|r", "rolls": [300] },
+      { "k": "s", "id": 69, "name": "of Alacrity", "sig": "25:swing2|weap,glov|g7|r", "rolls": [20] }
     ]
   }
 }

@@ -114,8 +114,9 @@ First print the numbered list of applied edits (from `$S/findings.md`) and the s
 `AskUserQuestion` call, at most 4 questions, skipping any that do not apply:
 
 1. **Data update**: "Accept ESR <old> → <new> and commit?" (count deltas, new warnings, user-data impact in the
-   question, planned items included: outdated / swapped affixes and runewords and how many PROD builds hold them):
-   commit / leave uncommitted / reject (revert the working tree only after a second confirmation).
+   question, planned items included: outdated affixes, affixes resolving to another row, outdated runewords and how
+   many PROD builds hold them): commit / leave uncommitted / reject (revert the working tree only after a second
+   confirmation).
 2. **Applied edits**: keep all / keep none / Other: the numbers to drop.
 3. **Loot filter**: the plugin version bump (and what to re-verify in game), when the plugin changed.
 4. **Skill update and follow-ups** (multi-select): the proposals from step 8 and the unresolved findings (generator

@@ -32,62 +32,119 @@ const STORED_WHERE =
 
 const affixLabel = (affix: Pick<Affix, 'kind' | 'id' | 'name'>) => `${affix.kind}${s(affix.id)} "${affix.name}"`;
 const modRanges = (affix: Affix) => affix.mods.map((mod) => `${mod.prop}${mod.param ? `=${mod.param}` : ''} ${s(mod.min)}-${s(mod.max)}`);
-/** The fields the planner's legality reads besides identity and rolls (a change can make a stored affix illegal on its base) */
-const RULE_FIELDS = ['maxLvl', 'reqLvl', 'freq', 'group', 'rare', 'cls', 'reqCls', 'itypes', 'etypes'] as const;
+const modCodes = (affix: Affix) => affix.mods.map((mod) => (mod.param ? `${mod.prop}=${mod.param}` : mod.prop)).join(',');
+/**
+ * The fields the planner's legality reads besides identity and rolls (a change can make a stored affix illegal on its
+ * base). Item types, group, rare flag and class are not here: they are part of the signature, so a change to them makes
+ * the stored affix outdated instead.
+ */
+const RULE_FIELDS = ['maxLvl', 'reqLvl', 'freq', 'reqCls', 'etypes'] as const;
+/** The signature fields that were not in the old `lvl:mods` signature (a change to one on a kept row is a new cost) */
+const NEW_SIGNATURE_FIELDS = ['itypes', 'group', 'rare', 'cls'] as const;
+const NEW_FIELD_WORDS: Record<(typeof NEW_SIGNATURE_FIELDS)[number], string> = {
+  itypes: 'item types',
+  group: 'group',
+  rare: 'rare flag',
+  cls: 'class',
+};
 
 /** An affix row without its id: the same content at another id is the same row moved */
 const content = (affix: Affix) => json({ ...affix, id: undefined });
+/** The signature without its `#n`: rows of one kind and name with the same plain signature are look-alikes */
+const plainOf = (sig: string) => sig.replace(/#\d+$/, '');
+const lookAlikeKey = (affix: Affix, sig: string) => `${affix.kind}\u0000${affix.name}\u0000${plainOf(sig)}`;
+const countBy = (keys: readonly string[]) => {
+  const map = new Map<string, number>();
+  for (const key of keys) map.set(key, (map.get(key) ?? 0) + 1);
+  return map;
+};
 
 /**
- * Every HEAD affix as a stored planned affix (kind, id, name, signature) resolved in the working data:
- * outdated (the planner shows "Outdated affix" and leaves its stats out), moved (followed by id), swapped (the id now
- * holds a sibling row with the same name and signature while the old row moved elsewhere: resolution keeps the id, so
- * the stored affix silently takes the sibling's ranges and item types), or the same row with other roll ranges, saved
- * stats or rules. ESR 3.3.04 has 643 affixes in 264 groups that share kind + name + signature (tiers differing only by
- * item types or ranges): when an inserted row shifts them, the fallback finds several rows and they turn outdated.
+ * Every HEAD affix as a stored planned affix (kind, id, name, signature `lvl:mods|itypes|g<group>[|r][|<class>]` with
+ * `#n` among look-alikes) resolved in the working data like the planner does (`resolvePlannedAffix`), classed by what it
+ * means for a stored item:
+ * - outdated (finding): no row has the kind, name and signature any more; the planner shows "Outdated affix" and leaves
+ *   its stats out. The reason names the row's counterpart: renamed, a changed level or mods, a changed item type list,
+ *   group, rare flag or class (signature fields since the fix pass: such an edit on an otherwise kept row now makes the
+ *   stored affix outdated, the cost of the stronger signature), renumbered look-alikes (`#n`), or gone.
+ * - another row (finding, silent): it resolves, but not to its own row. The signature is unique per list, so only the
+ *   `#n` numbering can do this: a look-alike row (same kind, name and plain signature, other ranges) inserted before,
+ *   removed from or reordered among existing ones. Seen as a resolved row with other content while the stored row's exact
+ *   content is at another id, or while the number of look-alikes changed.
+ * - moved (info): the same row at another id, followed on load.
+ * - the same row with other roll ranges, saved stats or rules (level requirement, frequency, …) (info).
  */
 export function plannerAffixCheck(head: readonly Affix[], working: readonly Affix[]): Check {
   const id = 'planner.affixes';
   const title = 'Item Planner: stored affixes';
   const outdated: string[] = [];
+  let outdatedByNewField = 0;
+  const otherRow: string[] = [];
   const moved: string[] = [];
   const ranges: string[] = [];
   const stats: string[] = [];
   const rules: string[] = [];
-  const swapped: string[] = [];
   const byKey = new Map(working.map((affix) => [`${affix.kind}${s(affix.id)}`, affix]));
   const byContent = new Map<string, Affix[]>();
   for (const affix of working) byContent.set(content(affix), [...(byContent.get(content(affix)) ?? []), affix]);
+  const lookAlikesBefore = countBy(head.map((affix) => lookAlikeKey(affix, affixSignature(affix, head))));
+  const lookAlikesAfter = countBy(working.map((affix) => lookAlikeKey(affix, affixSignature(affix, working))));
+  const lookAlikes = (key: string) => `look-alike rows ${s(lookAlikesBefore.get(key) ?? 0)} → ${s(lookAlikesAfter.get(key) ?? 0)}`;
   for (const old of head) {
     const sig = affixSignature(old, head);
+    const key = lookAlikeKey(old, sig);
     const now = resolvePlannedAffix({ k: old.kind, id: old.id, name: old.name, sig }, working);
     const label = `${affixLabel(old)} (${sig})`;
     if (now === undefined) {
+      // Its counterpart: the same content elsewhere, else the row at its id (renamed when only the name differs), else
+      // the only row of its kind with its name
+      const sameContent = (byContent.get(content(old)) ?? []).filter((affix) => affix.kind === old.kind);
       const atId = byKey.get(`${old.kind}${s(old.id)}`);
-      const same = working.filter((affix) => affix.kind === old.kind && affix.name === old.name && affixSignature(affix, working) === sig);
-      const why =
-        same.length > 1
-          ? `${s(same.length)} rows now have this name and signature (${same.map((affix) => affix.kind + s(affix.id)).join(', ')})`
-          : atId === undefined
-            ? 'gone (no row with this name and signature)'
-            : atId.name !== old.name && affixSignature(atId, working) === sig
-              ? `renamed to "${atId.name}"`
-              : atId.name === old.name
-                ? `signature now ${affixSignature(atId, working)}`
-                : `no row with this name and signature (${old.kind}${s(old.id)} is now "${atId.name}" ${affixSignature(atId, working)})`;
+      const renamed = atId !== undefined && atId.name !== old.name && plainOf(affixSignature(atId, working)) === plainOf(sig);
+      const named = working.filter((affix) => affix.kind === old.kind && affix.name === old.name);
+      const counterpart =
+        sameContent.length === 1 ? sameContent[0] : atId?.name === old.name ? atId : !renamed && named.length === 1 ? named[0] : undefined;
+      let why: string;
+      if (renamed && counterpart === undefined) {
+        why = `renamed to "${atId.name}"`;
+      } else if (counterpart !== undefined) {
+        const where = `${counterpart.kind}${s(counterpart.id)}`;
+        const changed: string[] = [];
+        if (counterpart.lvl !== old.lvl) changed.push(`level ${s(old.lvl)} → ${s(counterpart.lvl)}`);
+        if (modCodes(counterpart) !== modCodes(old)) changed.push(`mods ${modCodes(old)} → ${modCodes(counterpart)}`);
+        const newFields = NEW_SIGNATURE_FIELDS.filter((field) => json(old[field]) !== json(counterpart[field]));
+        for (const field of newFields) changed.push(`${NEW_FIELD_WORDS[field]} ${json(old[field])} → ${json(counterpart[field])}`);
+        if (changed.length === 0) {
+          why = `renumbered among look-alikes: the row (${where}) is now ${affixSignature(counterpart, working)} (${lookAlikes(key)})`;
+        } else if (changed.length === newFields.length) {
+          outdatedByNewField++;
+          why = `${changed.join(', ')} on ${where} (a signature field: the stored affix no longer matches its row)`;
+        } else {
+          why = `${changed.join(', ')} on ${where}`;
+        }
+      } else {
+        why =
+          atId === undefined
+            ? `gone (no ${old.kind} row named "${old.name}" with this signature)`
+            : `gone (${old.kind}${s(old.id)} is now "${atId.name}" ${affixSignature(atId, working)})`;
+      }
       outdated.push(`outdated ${label}: ${why}`);
       continue;
     }
-    if (now.id !== old.id) moved.push(`moved ${affixLabel(old)} → ${now.kind}${s(now.id)}`);
-    else if (content(now) !== content(old)) {
-      const elsewhere = (byContent.get(content(old)) ?? []).filter((affix) => affix.id !== old.id);
-      if (elsewhere.length > 0) {
-        swapped.push(
-          `swapped ${affixLabel(old)}: the row moved to ${elsewhere.map((affix) => affix.kind + s(affix.id)).join(', ')}, the id now holds a sibling with the same name and signature`
+    if (content(now) !== content(old)) {
+      const elsewhere = (byContent.get(content(old)) ?? []).filter((affix) => affix !== now && affix.kind === old.kind);
+      const renumbered = (lookAlikesBefore.get(key) ?? 0) !== (lookAlikesAfter.get(key) ?? 0);
+      if (elsewhere.length > 0 || renumbered) {
+        const target = `${now.kind}${s(now.id)} ${affixSignature(now, working)}`;
+        otherRow.push(
+          `another row ${label} → ${target}${
+            elsewhere.length > 0 ? `, its own row is at ${elsewhere.map((affix) => affix.kind + s(affix.id)).join(', ')}` : ''
+          } (${lookAlikes(key)}; ranges ${modRanges(old).join(', ')} → ${modRanges(now).join(', ')})`
         );
         continue;
       }
     }
+    if (now.id !== old.id) moved.push(`moved ${affixLabel(old)} → ${now.kind}${s(now.id)}`);
     const before = modRanges(old).join(', ');
     const after = modRanges(now).join(', ');
     if (before !== after) ranges.push(`ranges ${affixLabel(old)}: ${before} → ${after}`);
@@ -101,23 +158,28 @@ export function plannerAffixCheck(head: readonly Affix[], working: readonly Affi
   const headKeys = new Set(head.map((affix) => `${affix.kind}:${affix.name}:${affixSignature(affix, head)}`));
   const added = working.filter((affix) => !headKeys.has(`${affix.kind}:${affix.name}:${affixSignature(affix, working)}`)).length;
   const counts =
-    `${s(head.length)} → ${s(working.length)} affixes; ${s(outdated.length)} outdated, ${s(swapped.length)} swapped, ${s(moved.length)} moved, ` +
-    `${s(ranges.length)} with other roll ranges, ${s(stats.length)} with other saved stats, ${s(rules.length)} with other rules, ${s(added)} new`;
+    `${s(head.length)} → ${s(working.length)} affixes; ${s(outdated.length)} outdated (${s(outdatedByNewField)} by item types, group, rare flag or class alone), ` +
+    `${s(otherRow.length)} resolve to another row, ${s(moved.length)} moved, ${s(ranges.length)} with other roll ranges, ` +
+    `${s(stats.length)} with other saved stats, ${s(rules.length)} with other rules, ${s(added)} new`;
   const details = [
     counts,
+    ...capLines(otherRow, 15),
     ...capLines(outdated, 25),
-    ...capLines(swapped, 10),
     ...capLines(moved, 10),
     ...capLines(ranges, 10),
     ...capLines(stats, 5),
     ...capLines(rules, 10),
   ];
-  if (outdated.length + swapped.length > 0) {
+  if (outdated.length + otherRow.length > 0) {
+    const newFieldNote =
+      outdatedByNewField > 0
+        ? ` (${s(outdatedByNewField)} of them only because their row's item types, group, rare flag or class changed: these are part of the signature, so such an edit turns a stored affix outdated where the old level + mods signature kept it)`
+        : '';
     return finding(
       id,
       title,
-      `${s(outdated.length)} affixes a planned item can store no longer resolve (same kind and id with the same name and signature, or one row elsewhere with them) and ${s(swapped.length)} silently resolve to a sibling row`,
-      `planned items in ${STORED_WHERE} now show "Outdated affix: <name>" and leave its stats out (no migration, by design), or take a sibling's ranges and item types without notice`,
+      `${s(outdated.length)} affixes a planned item can store no longer resolve${newFieldNote} and ${s(otherRow.length)} silently resolve to another row (a look-alike row inserted, removed or reordered renumbered the #n)`,
+      `planned items in ${STORED_WHERE} now show "Outdated affix: <name>" and leave its stats out (no migration, by design), or take another row's ranges without notice`,
       details
     );
   }
@@ -125,8 +187,8 @@ export function plannerAffixCheck(head: readonly Affix[], working: readonly Affi
     return info(
       id,
       title,
-      `No stored affix turns outdated. ${s(moved.length)} moved id (followed on load), ${s(ranges.length)} changed roll ranges ` +
-        `(stored rolls outside them show "roll … is outside its range"), ${s(stats.length)} changed saved stats, ${s(rules.length)} changed rules (level, group, item types).`,
+      `No stored affix turns outdated or resolves to another row. ${s(moved.length)} moved id (followed on load), ${s(ranges.length)} changed roll ranges ` +
+        `(stored rolls outside them show "roll … is outside its range"), ${s(stats.length)} changed saved stats, ${s(rules.length)} changed rules (required level, max level, frequency, class requirement, excluded types).`,
       details
     );
   }
