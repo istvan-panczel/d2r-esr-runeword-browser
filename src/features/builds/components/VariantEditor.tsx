@@ -1,13 +1,18 @@
+import { useSelector } from 'react-redux';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { selectGearView } from '@/features/settings';
 import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
 import { SKILLS_MAX_LENGTH, type CharacterClass } from '../constants';
 import type { CraftDataState } from '../hooks/useCraftData';
+import type { GearSelection } from '../utils/gearSelection';
 import type { SlotTarget, VariantDraftAction } from '../utils/variantDrafts';
 import { AscendancyPicker } from './AscendancyPicker';
 import { slotAnchorId, type GearSection, type SectionDraft, type VariantDraft } from './buildFormModel';
 import { CharmsEditor } from './CharmsEditor';
+import { CompactGearEditor } from './CompactGearEditor';
 import { EquipmentGrid } from './EquipmentGrid';
+import { GearViewSwitch } from './GearViewSwitch';
 import { SkillTreeEditor } from './SkillTreeEditor';
 import { SlotAlternativesEditor } from './SlotAlternativesEditor';
 import { SpecializationEditor } from './SpecializationEditor';
@@ -23,10 +28,23 @@ interface VariantEditorProps {
   /** Offer "Fill from a save file" in the stats card (the form was not started from a save) */
   readonly disabled: boolean;
   readonly dispatch: (action: VariantDraftAction) => void;
+  /** The Compact gear view's selected slot and shown weapon set (kept by the form across variants, for "Go to slot"). */
+  readonly gearSelection: GearSelection;
+  readonly onGearSelectionChange: (selection: GearSelection) => void;
 }
 
 /** Everything one variant owns: skills, character stats, the three gear sections (with alternatives), charms, ascendancy and specialization. */
-export function VariantEditor({ draft, index, characterClass, craftData, disabled, dispatch }: VariantEditorProps) {
+export function VariantEditor({
+  draft,
+  index,
+  characterClass,
+  craftData,
+  disabled,
+  dispatch,
+  gearSelection,
+  onGearSelectionChange,
+}: VariantEditorProps) {
+  const gearView = useSelector(selectGearView);
   const target = (section: GearSection, slot: EquipmentSlot | WeaponSwapSlot): SlotTarget => ({ variant: index, section, slot });
 
   // Props shared by the three grids: main item, note and crafts of a slot, and its alternatives footer.
@@ -98,23 +116,50 @@ export function VariantEditor({ draft, index, characterClass, craftData, disable
 
       <StatsEditor stats={draft.stats} index={index} variantKey={draft.key} disabled={disabled} dispatch={dispatch} />
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Player Gear</h2>
-        <p className="text-sm text-muted-foreground">
-          Search uniques, mythicals, runewords, and gemwords — or type a custom name. Each slot can list alternative items.
-        </p>
-        <EquipmentGrid {...gridProps('player', draft.player, draft.player.items)} />
-      </section>
+      {gearView === 'compact' ? (
+        <section className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Gear</h2>
+            <GearViewSwitch />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Select a slot, then search uniques, mythicals, runewords, and gemwords — or type a custom name. Each slot can list alternative
+            items.
+          </p>
+          <CompactGearEditor
+            draft={draft}
+            index={index}
+            craftData={craftData}
+            disabled={disabled}
+            dispatch={dispatch}
+            selection={gearSelection}
+            onSelectionChange={onGearSelectionChange}
+          />
+        </section>
+      ) : (
+        <>
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">Player Gear</h2>
+              <GearViewSwitch />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Search uniques, mythicals, runewords, and gemwords — or type a custom name. Each slot can list alternative items.
+            </p>
+            <EquipmentGrid {...gridProps('player', draft.player, draft.player.items)} />
+          </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Weapon Swap</h2>
-        <WeaponSwapGrid {...gridProps('swap', draft.swap)} />
-      </section>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">Weapon Swap</h2>
+            <WeaponSwapGrid {...gridProps('swap', draft.swap)} />
+          </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Mercenary Gear</h2>
-        <EquipmentGrid {...gridProps('merc', draft.merc, draft.merc.items)} />
-      </section>
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">Mercenary Gear</h2>
+            <EquipmentGrid {...gridProps('merc', draft.merc, draft.merc.items)} />
+          </section>
+        </>
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Charms</h2>
