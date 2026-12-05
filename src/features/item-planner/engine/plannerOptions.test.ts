@@ -47,7 +47,7 @@ describe('fillerOptions', () => {
     expect(ber?.detail).toMatch(/^Rune · /);
     expect(options.find((option) => option.id === 'gsv')?.detail).toBe('Gem · gsv');
     // Ko Rune has no materials.json row (ESR 3.3.04): named by its item string
-    expect(options.find((option) => option.id === 'r19')?.label).toBe('Ko Rune');
+    expect(options.find((option) => option.id === 'r19')).toMatchObject({ label: 'Ko Rune', detail: 'Rune · r19' });
     expect(fillerOptions({ socketables: { zzz: [[], [], []] }, strings: {} }, []).at(0)).toMatchObject({
       id: 'zzz',
       label: 'zzz',

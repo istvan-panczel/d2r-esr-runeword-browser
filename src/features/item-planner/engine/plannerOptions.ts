@@ -57,7 +57,9 @@ export function fillerOptions(
   return Object.keys(itemText.socketables).map((code) => {
     const material = byCode.get(code);
     const name = socketFillerName(code, itemText, materials);
-    const kind = material === undefined ? 'Socket filler' : (BLOCK_LABELS[material.block] ?? 'Socket filler');
+    // a rune code without a materials.json row (Ko, r19) is still a rune
+    const kind =
+      material === undefined ? (/^r\d\d$/.test(code) ? 'Rune' : 'Socket filler') : (BLOCK_LABELS[material.block] ?? 'Socket filler');
     return { id: code, label: name, detail: `${kind} · ${code}`, search: `${name} ${kind} ${code}`.toLowerCase() };
   });
 }
