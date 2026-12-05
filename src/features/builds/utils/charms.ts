@@ -34,3 +34,16 @@ export function splitCharmLine(line: string): CharmLineParts {
   const stats = line.slice(separator + 2).trim();
   return stats === '' ? { name: line, stats: null } : { name: line.slice(0, separator), stats };
 }
+
+/** One charm of the build page's compact charm list: a name chip, which opens its stats when it has any. */
+export interface CharmChip extends CharmLineParts {
+  /** Unique within the list (charm lines may repeat) */
+  readonly key: string;
+  /** The stored line as written */
+  readonly line: string;
+}
+
+/** The stored charm lines as chips, in order, keyed like today's list (index and line). */
+export function charmChips(lines: readonly string[]): CharmChip[] {
+  return lines.map((line, index) => ({ key: `${String(index)}-${line}`, line, ...splitCharmLine(line) }));
+}
