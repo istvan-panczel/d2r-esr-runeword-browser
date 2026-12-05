@@ -22,12 +22,18 @@ const S_ED: Affix = affix('s', 5, 'of Cutting', {
 const S_FIXED_STR: Affix = affix('s', 6, 'of the Ox', { group: 31, mods: [mod('str', 3, 3, [[0, 0, 3, 3]])] });
 const CHARM = base('cm1', { name: 'Small Charm', kind: 'misc', type: 'scha', ancestors: ['scha', 'misc'], dmg1: null });
 
+/** itemstatcost `item_corrupted`: the marker a corruption leaves on the item (no tooltip line in the mock) */
+const CORRUPTED = 503;
+const stats = [...TEXT_DATA.itemText.stats];
+stats[CORRUPTED] = { stat: 'item_corrupted' };
+
 const DATA: PlannerTextData = {
   ...TEXT_DATA,
   bases: [...TEXT_DATA.bases, CHARM],
   affixes: [...TEXT_DATA.affixes, S_ED, S_FIXED_STR],
   itemText: {
     ...TEXT_DATA.itemText,
+    stats,
     rareNames: [null, 'Havoc', 'Finger'],
     autoAffixes: [null, 'Auto', 'Gone', null],
   },
@@ -136,6 +142,18 @@ describe('plannedFromSave', () => {
     expect(plannedFromSave(sharpBlade({ stats: [...ed(50), { id: 56, param: 0, value: 50 }] }), DATA)?.notes).toEqual([]);
   });
 
+  it('flags the rolls as estimates on an enhanced item: a bonus inside the range cannot be told apart', () => {
+    // Sharp (40–60%) rolled 45, corrupted for +10%: the save holds 55
+    const result = plannedFromSave(sharpBlade({ stats: [...ed(55), { id: CORRUPTED, param: 0, value: 1 }] }), DATA);
+    expect(result?.item.affixes[0].rolls).toEqual([55]);
+    expect(result?.estimated).toBe(true);
+    expect(result?.notes).toEqual([
+      "This item is corrupted: a rolled value may already include an enhancement's bonus, so the rolls are estimates (check them before adding the enhancements on the slot)",
+    ]);
+    // without the marker the roll is exact
+    expect(plannedFromSave(sharpBlade({ stats: ed(55) }), DATA)?.estimated).toBe(false);
+  });
+
   it('sets the extra-affix flag for a second prefix or suffix on a magic item', () => {
     const result = plannedFromSave(
       sharpBlade({
@@ -179,17 +197,41 @@ describe('plannedFromSave', () => {
       expect(result?.notes).toEqual([]);
     });
 
+    it("keeps the base defence when the Enhanced Defense is an enhancement's, not an affix's", () => {
+      // no affix, +25% Enhanced Defense from a corruption: the planner shows the stored base defence, not max + 1
+      const result = plannedFromSave(
+        plate({
+          defense: 105,
+          stats: [
+            { id: 16, param: 0, value: 25 },
+            { id: CORRUPTED, param: 0, value: 1 },
+          ],
+        }),
+        DATA
+      );
+      expect(result?.item.def).toBe(105);
+    });
+
     it('notes a defence no base defence gives', () => {
       const result = plannedFromSave(plate({ defense: 200 }), DATA);
       expect(result?.item.def).toBeUndefined();
       expect(result?.notes).toEqual(['The defence of 200 does not come from a base defence the planner can pick']);
     });
 
-    it('keeps the sockets and the known fillers; a jewel leaves its socket empty', () => {
+    it('keeps the sockets and the known fillers; a jewel is not imported', () => {
       const jewel = makeItem('jew', { quality: 'magic', x: 1 });
       const result = plannedFromSave(sharpBlade({ sockets: 2, socketed: [makeItem('r01', { compact: true }), jewel] }), DATA);
       expect(result?.item).toMatchObject({ sockets: 2, socketed: ['r01'] });
-      expect(result?.notes).toEqual(['Socket 2: only gems, runes and other socket fillers can be planned, so it is left empty']);
+      expect(result?.notes).toEqual(['Socket 2: only gems, runes and other socket fillers can be planned, so the jewel is not imported']);
+    });
+
+    it('moves the fillers after a jewel in the first socket up, and says so', () => {
+      const jewel = makeItem('jew', { quality: 'magic' });
+      const result = plannedFromSave(sharpBlade({ sockets: 2, socketed: [jewel, makeItem('r01', { compact: true, x: 1 })] }), DATA);
+      expect(result?.item).toMatchObject({ sockets: 2, socketed: ['r01'] });
+      expect(result?.notes).toEqual([
+        'Socket 1: only gems, runes and other socket fillers can be planned, so the jewel is not imported; the other fillers follow in order',
+      ]);
     });
   });
 
