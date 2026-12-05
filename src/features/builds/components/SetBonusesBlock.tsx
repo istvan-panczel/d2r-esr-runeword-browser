@@ -102,6 +102,10 @@ function SetSummaryCard({
 interface SetBonusesBlockProps {
   /** One equipment section (player main gear or mercenary gear); weapon swap is never mixed in. */
   readonly items: SectionItems;
+  /** The cards' column classes; default two columns from `md` (the Compact gear view's narrow doll column passes one) */
+  readonly columnsClassName?: string;
+  /** Classes of the block; default a top margin */
+  readonly className?: string;
 }
 
 /**
@@ -109,14 +113,14 @@ interface SetBonusesBlockProps {
  * render it only when the section has a set item (so builds without sets never fetch it).
  * While loading or after a failed load it still shows the piece counts and item bonuses.
  */
-export function SetBonusesBlock({ items }: SetBonusesBlockProps) {
+export function SetBonusesBlock({ items, columnsClassName = 'md:grid-cols-2', className = 'mt-4' }: SetBonusesBlockProps) {
   const sets = useGameData(['sets']);
   const summaries = setBonuses(items, sets.status === 'ready' ? sets.data.sets : null);
   if (summaries.length === 0) return null;
   return (
-    <div className="mt-4">
+    <div className={className}>
       <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Set bonuses</h3>
-      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+      <div className={cn('grid grid-cols-1 items-start gap-3', columnsClassName)}>
         {summaries.map((summary) => (
           <SetSummaryCard
             key={summary.setId}

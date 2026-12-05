@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Badge } from '@/components/ui/badge';
+import { useSelector } from 'react-redux';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SectionHeader } from '@/components/SectionHeader';
+import { selectGearView } from '@/features/settings';
 import type { AlternativesMap, EquipmentSlot, ItemAlternative, ItemRef, VariantData, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import type { SkillTreeState } from '../hooks/useSkillTree';
@@ -15,12 +16,15 @@ import {
   type DisplayedSection,
   type SlotPicks,
 } from '../utils/displayedSection';
+import { INITIAL_COMPACT_GEAR_STATE, type CompactGearState } from '../utils/gearSelection';
 import type { ItemDiff, VariantItemDiffs } from '../utils/itemDiff';
-import { splitCharmLine } from '../utils/charms';
 import { hasSetItems } from '../utils/setBonuses';
 import { hasSkillPoints } from '../utils/skillTree';
 import { AscendancyDisplay } from './AscendancyDisplay';
+import { BuildCharms } from './BuildCharms';
+import { CompactGear } from './CompactGear';
 import { EquipmentGrid } from './EquipmentGrid';
+import { GearViewSwitch } from './GearViewSwitch';
 import { SetBonusesBlock } from './SetBonusesBlock';
 import { SkillTreeDisplay } from './SkillTreeDisplay';
 import { SlotAlternativeLabel, SlotAlternativesView } from './SlotAlternativesView';
@@ -46,6 +50,16 @@ const PLAYER_TAB_CLASS = {
     capped: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] @10xl/page:grid-cols-[minmax(0,120rem)_24rem]',
   },
   noAside: { fill: 'flex flex-col gap-6', capped: 'flex flex-col gap-6 @10xl/page:max-w-[120rem]' },
+} as const;
+/** The Compact gear view's width (the doll's 24rem, the gap and the panel's 44rem), for capping the column it sits in. */
+const COMPACT_GEAR_MAX_CLASS = 'max-w-[69.5rem]';
+/*
+ * The Player tab in the Compact gear view: the gear column is capped at the compact view's own width (doll + panel),
+ * so the Stats / Charms / Ascendancy aside sits right next to it instead of across an empty stretch on wide pages.
+ */
+const COMPACT_PLAYER_TAB_CLASS = {
+  aside: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,69.5rem)_24rem]',
+  noAside: `flex flex-col gap-6 ${COMPACT_GEAR_MAX_CLASS}`,
 } as const;
 
 type SectionId = 'items' | 'weaponSwap' | 'mercenary';
@@ -95,6 +109,10 @@ export function VariantDetail({
   // View-only alternative picks per section and slot (never saved), and the slots showing every alternative.
   const [picks, setPicks] = useState<SectionPicks>(NO_PICKS);
   const [showAll, setShowAll] = useState<ReadonlySet<string>>(() => new Set());
+  // The Compact gear view's shown weapon set and selected slot, per doll (kept across tab and view switches).
+  const [playerDoll, setPlayerDoll] = useState<CompactGearState>(INITIAL_COMPACT_GEAR_STATE);
+  const [mercDoll, setMercDoll] = useState<CompactGearState>(INITIAL_COMPACT_GEAR_STATE);
+  const compact = useSelector(selectGearView) === 'compact';
 
   const pick = (section: SectionId, slot: string, index: number) => {
     setPicks((previous) => ({ ...previous, [section]: { ...previous[section], [slot]: index } }));
@@ -203,6 +221,7 @@ export function VariantDetail({
   const hasSwap = Object.keys(compactItems(swapMain.items)).length > 0 || sectionHasAlternatives(variant.weaponSwapAlternatives);
   const hasMercTab = variantHasMerc(variant);
   const hasMercGear = Object.keys(compactItems(mercMain.items)).length > 0;
+  const hasMercItems = hasMercGear || sectionHasAlternatives(variant.mercenaryAlternatives);
   const charms = variant.charms ?? [];
   const ascendancyName = variant.ascendancy ?? null;
   const skills = variant.skills ?? null;
@@ -254,41 +273,77 @@ export function VariantDetail({
       )}
 
       <TabsContent value="player">
-        <div className={PLAYER_TAB_CLASS[hasPlayerAside ? 'aside' : 'noAside'][gearSideBySide ? 'fill' : 'capped']}>
+        <div
+          className={
+            compact
+              ? COMPACT_PLAYER_TAB_CLASS[hasPlayerAside ? 'aside' : 'noAside']
+              : PLAYER_TAB_CLASS[hasPlayerAside ? 'aside' : 'noAside'][gearSideBySide ? 'fill' : 'capped']
+          }
+        >
           <section>
-            <SectionHeader title="Equipment" />
+            <SectionHeader title="Equipment" action={hasPlayerGear || hasSwap ? <GearViewSwitch /> : undefined} />
             {hasPlayerGear || hasSwap ? (
-              <div className={gearSideBySide ? GEAR_SIDE_BY_SIDE_CLASS : 'flex flex-col gap-6'}>
-                {hasPlayerGear && (
-                  <div>
-                    <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Player Gear</h3>
-                    <EquipmentGrid
-                      items={player.items}
-                      diffs={player.diffs}
-                      notes={player.notes}
-                      crafts={player.crafts}
-                      craftData={craftData}
-                      {...slotRenderers('items', playerMain, variant.itemAlternatives, diffs?.alternatives.items, player, (slot, ref) =>
-                        setPiecesIfWorn(player.items, slot, ref)
-                      )}
-                    />
-                    {hasSetItems(player.items) && <SetBonusesBlock items={player.items} />}
-                  </div>
-                )}
-                {hasSwap && (
-                  <div>
-                    <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Weapon Swap</h3>
-                    <WeaponSwapGrid
-                      items={swap.items}
-                      diffs={swap.diffs}
-                      notes={swap.notes}
-                      crafts={swap.crafts}
-                      craftData={craftData}
-                      {...slotRenderers('weaponSwap', swapMain, variant.weaponSwapAlternatives, diffs?.alternatives.weaponSwap, swap)}
-                    />
-                  </div>
-                )}
-              </div>
+              compact ? (
+                <CompactGear
+                  kind="player"
+                  main={{
+                    shown: player,
+                    main: playerMain,
+                    alternatives: variant.itemAlternatives,
+                    onPick: (slot, index) => {
+                      pick('items', slot, index);
+                    },
+                  }}
+                  swap={
+                    hasSwap
+                      ? {
+                          shown: swap,
+                          main: swapMain,
+                          alternatives: variant.weaponSwapAlternatives,
+                          onPick: (slot, index) => {
+                            pick('weaponSwap', slot, index);
+                          },
+                        }
+                      : undefined
+                  }
+                  state={playerDoll}
+                  onStateChange={setPlayerDoll}
+                  craftData={craftData}
+                  below={hasSetItems(player.items) && <SetBonusesBlock items={player.items} columnsClassName="grid-cols-1" className="" />}
+                />
+              ) : (
+                <div className={gearSideBySide ? GEAR_SIDE_BY_SIDE_CLASS : 'flex flex-col gap-6'}>
+                  {hasPlayerGear && (
+                    <div>
+                      <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Player Gear</h3>
+                      <EquipmentGrid
+                        items={player.items}
+                        diffs={player.diffs}
+                        notes={player.notes}
+                        crafts={player.crafts}
+                        craftData={craftData}
+                        {...slotRenderers('items', playerMain, variant.itemAlternatives, diffs?.alternatives.items, player, (slot, ref) =>
+                          setPiecesIfWorn(player.items, slot, ref)
+                        )}
+                      />
+                      {hasSetItems(player.items) && <SetBonusesBlock items={player.items} />}
+                    </div>
+                  )}
+                  {hasSwap && (
+                    <div>
+                      <h3 className="mb-2 text-sm font-semibold text-muted-foreground">Weapon Swap</h3>
+                      <WeaponSwapGrid
+                        items={swap.items}
+                        diffs={swap.diffs}
+                        notes={swap.notes}
+                        crafts={swap.crafts}
+                        craftData={craftData}
+                        {...slotRenderers('weaponSwap', swapMain, variant.weaponSwapAlternatives, diffs?.alternatives.weaponSwap, swap)}
+                      />
+                    </div>
+                  )}
+                </div>
+              )
             ) : (
               <p className="text-sm text-muted-foreground">
                 {`No ${hasMercGear ? 'player gear' : 'gear'} has been added to ${multiVariant ? 'this variant' : 'this build'} yet.`}
@@ -305,27 +360,7 @@ export function VariantDetail({
                 </section>
               )}
 
-              {charms.length > 0 && (
-                <section>
-                  <SectionHeader title="Charms" />
-                  <div className="flex flex-wrap gap-2">
-                    {charms.map((charm, index) => {
-                      const key = `${String(index)}-${charm}`;
-                      const { name, stats } = splitCharmLine(charm);
-                      return stats === null ? (
-                        <Badge key={key} variant="secondary">
-                          {charm}
-                        </Badge>
-                      ) : (
-                        <div key={key} className="w-full min-w-0 text-sm">
-                          <div className="font-medium break-words">{name}</div>
-                          <div className="text-muted-foreground break-words">{stats}</div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
+              {charms.length > 0 && <BuildCharms charms={charms} compact={compact} />}
 
               {ascendancyName !== null && (
                 <section>
@@ -353,19 +388,44 @@ export function VariantDetail({
 
       {hasMercTab && (
         <TabsContent value="mercenary">
-          <section>
-            <SectionHeader title="Mercenary Gear" />
-            <EquipmentGrid
-              items={merc.items}
-              diffs={merc.diffs}
-              notes={merc.notes}
-              crafts={merc.crafts}
-              craftData={craftData}
-              {...slotRenderers('mercenary', mercMain, variant.mercenaryAlternatives, diffs?.alternatives.mercenary, merc, (slot, ref) =>
-                setPiecesIfWorn(merc.items, slot, ref)
-              )}
-            />
-            {hasSetItems(merc.items) && <SetBonusesBlock items={merc.items} />}
+          <section className={compact ? COMPACT_GEAR_MAX_CLASS : undefined}>
+            <SectionHeader title="Mercenary Gear" action={hasMercItems ? <GearViewSwitch /> : undefined} />
+            {compact ? (
+              <CompactGear
+                kind="merc"
+                main={{
+                  shown: merc,
+                  main: mercMain,
+                  alternatives: variant.mercenaryAlternatives,
+                  onPick: (slot, index) => {
+                    pick('mercenary', slot, index);
+                  },
+                }}
+                state={mercDoll}
+                onStateChange={setMercDoll}
+                craftData={craftData}
+                below={hasSetItems(merc.items) && <SetBonusesBlock items={merc.items} columnsClassName="grid-cols-1" className="" />}
+              />
+            ) : (
+              <>
+                <EquipmentGrid
+                  items={merc.items}
+                  diffs={merc.diffs}
+                  notes={merc.notes}
+                  crafts={merc.crafts}
+                  craftData={craftData}
+                  {...slotRenderers(
+                    'mercenary',
+                    mercMain,
+                    variant.mercenaryAlternatives,
+                    diffs?.alternatives.mercenary,
+                    merc,
+                    (slot, ref) => setPiecesIfWorn(merc.items, slot, ref)
+                  )}
+                />
+                {hasSetItems(merc.items) && <SetBonusesBlock items={merc.items} />}
+              </>
+            )}
           </section>
         </TabsContent>
       )}
