@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { TypesBundle } from '../engine/schema.ts';
 import { buildAffixesBundle } from './bundleAffixes.ts';
 import { readAffixes } from './model.ts';
+import { createSkillLookup } from './stats/skills.ts';
 import { TEST_STRINGS, testRenderer, testStatIndex, testTables } from './stats/testContext.mock.ts';
 import { parseTsv } from './tsv.ts';
 
@@ -92,9 +93,12 @@ const table = (rows: RowSpec[]) => parseTsv([COLUMNS, ...rows.map(row)].map((cel
 const typesBundle = { types: ['armo', 'weap', 'shld', 'amaz'].map((code) => ({ code })), classes: [] } as unknown as TypesBundle;
 const strings = new Map([...TEST_STRINGS, ['of the Fox', 'of the Fox'], ['Sturdy', 'Sturdy']]);
 const renderer = testRenderer();
-const statTables = { properties: testTables().properties, stats: testStatIndex() };
+const statTables = { properties: testTables().properties, stats: testStatIndex(), skills: createSkillLookup(testTables(), TEST_STRINGS) };
 const statId = (name: string) => statTables.stats.get(name)?.id;
 const renderMods = (mods: Parameters<typeof renderer.renderMods>[0]) => renderer.renderMods(mods);
+
+/** A mod that renders a line, for rows whose mods do not matter */
+const STR = [['str', '', '1', '1']];
 
 function build(prefixes: RowSpec[], suffixes: RowSpec[] = [], automagic: RowSpec[] = []) {
   const rows = [...readAffixes(table(prefixes), 'p'), ...readAffixes(table(suffixes), 's'), ...readAffixes(table(automagic), 'a')];
@@ -133,7 +137,7 @@ describe('buildAffixesBundle', () => {
         rare: true,
         itypes: ['armo'],
         etypes: ['shld'],
-        mods: [{ prop: 'ac%', param: null, min: 10, max: 20 }],
+        mods: [{ prop: 'ac%', param: null, min: 10, max: 20, stats: [[statId('item_armor_percent'), 0, 10, 20]] }],
         stats: [statId('item_armor_percent')],
         text: ['Requirements +(10 to 20)%'],
       },
@@ -142,7 +146,10 @@ describe('buildAffixesBundle', () => {
 
   it('numbers ids per kind in file order, counting dropped rows, and drops spawnable != 1', () => {
     const { bundle, dropped } = build(
-      [{ name: 'Sturdy', spawnable: '0' }, { name: 'Sturdy' }],
+      [
+        { name: 'Sturdy', spawnable: '0', mods: STR },
+        { name: 'Sturdy', mods: STR },
+      ],
       [{ name: 'of the Fox', rare: '0', mods: [['str', '', '1', '3']] }]
     );
     expect(dropped).toBe(1);
@@ -154,8 +161,8 @@ describe('buildAffixesBundle', () => {
 
   it('resolves class columns and warns on unknown classes and item types', () => {
     const { bundle, warnings } = build([
-      { name: "Lancer's", classspecific: 'ama', cls: 'ama', classlevelreq: 5, itypes: ['amaz'] },
-      { name: 'Odd', classspecific: 'xyz', itypes: ['nope'] },
+      { name: "Lancer's", classspecific: 'ama', cls: 'ama', classlevelreq: 5, itypes: ['amaz'], mods: STR },
+      { name: 'Odd', classspecific: 'xyz', itypes: ['nope'], mods: STR },
     ]);
     expect(bundle.affixes.map((affix) => [affix.name, affix.cls, affix.reqCls, affix.clsReqLvl])).toEqual([
       ["Lancer's", 'ama', 'ama', 5],
@@ -228,5 +235,77 @@ describe('buildAffixesBundle', () => {
     expect(warnings.filter((warning) => warning.startsWith('affix stats'))).toEqual([
       'affix stats: property "affix-rand" is not mapped to item stats',
     ]);
+  });
+
+  it('leaves out rows that render no text and counts them', () => {
+    const { bundle, droppedNoText, withNoText } = build([{ name: 'Dummy' }, { name: 'Sturdy', mods: STR }]);
+    expect(droppedNoText).toBe(1);
+    expect(bundle.affixes.map((affix) => [affix.id, affix.name])).toEqual([[1, 'Sturdy']]);
+    expect(withNoText.map((affix) => [affix.id, affix.name])).toEqual([
+      [0, 'Dummy'],
+      [1, 'Sturdy'],
+    ]);
+  });
+
+  describe('mod saved stats', () => {
+    const modsOf = (mods: string[][]) => {
+      const { bundle, warnings } = build([{ name: 'Sturdy', mods }]);
+      expect(warnings).toEqual([]);
+      return bundle.affixes[0]?.mods;
+    };
+    const id = (name: string) => statId(name) ?? -1;
+
+    it('keeps the range of a plain stat, param 0, the same range on both halves of enhanced damage', () => {
+      expect(
+        modsOf([
+          ['str', '', '1', '3'],
+          ['dmg%', '', '10', '20'],
+        ])
+      ).toEqual([
+        { prop: 'str', param: null, min: 1, max: 3, stats: [[id('strength'), 0, 1, 3]] },
+        {
+          prop: 'dmg%',
+          param: null,
+          min: 10,
+          max: 20,
+          stats: [
+            [id('item_maxdamage_percent'), 0, 10, 20],
+            [id('item_mindamage_percent'), 0, 10, 20],
+          ],
+        },
+      ]);
+    });
+
+    it('fixes the halves of a pair mod and a per-level stat (min = max)', () => {
+      expect(
+        modsOf([
+          ['dmg-fire', '', '5', '9'],
+          ['dmg/lvl', '8', '', ''],
+        ])
+      ).toEqual([
+        {
+          prop: 'dmg-fire',
+          param: null,
+          min: 5,
+          max: 9,
+          stats: [
+            [id('firemindam'), 0, 5, 5],
+            [id('firemaxdam'), 0, 9, 9],
+          ],
+        },
+        { prop: 'dmg/lvl', param: '8', min: 0, max: 0, stats: [[id('item_maxdamage_perlevel'), 0, 8, 8]] },
+      ]);
+    });
+
+    it('encodes a proc as a save does: param skill << 6 | level, value = chance', () => {
+      const skill = createSkillLookup(testTables(), TEST_STRINGS).skillId('Fire Bolt') ?? -1;
+      expect(modsOf([['hit-skill', 'Fire Bolt', '5', '3']])).toEqual([
+        { prop: 'hit-skill', param: 'Fire Bolt', min: 5, max: 3, stats: [[id('item_skillonhit'), (skill << 6) | 3, 5, 5]] },
+      ]);
+    });
+
+    it('gives a mod that is no saved stat its text instead', () => {
+      expect(modsOf([['sock', '', '2', '2']])).toEqual([{ prop: 'sock', param: null, min: 2, max: 2, text: 'Socketed (2)' }]);
+    });
   });
 });

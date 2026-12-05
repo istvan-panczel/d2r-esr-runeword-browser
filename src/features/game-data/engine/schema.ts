@@ -312,6 +312,17 @@ export interface AffixMod {
   param: string | null;
   min: number;
   max: number;
+  /**
+   * The stats a save stores for this mod, each with its roll range: `[itemstatcost id, param, min, max]`. `param` is
+   * encoded as in itemtext.json's saved stats (event / charged `skill << 6 | level`, tab `class << 3 | tab`, skill id,
+   * class index, a numeric property param; 0 for a stat without a param layer), so `[id, param, value]` renders like a
+   * saved stat. A ranged entry rolls the mod's own `min`–`max` (one roll for every ranged entry of the mod); fixed
+   * entries have min = max: the halves of a pair (`dmg-fire`), per-level stats (value = the param), event skills
+   * (value = chance) and charges (value = `charges << 8 | charges`). Omitted when the mod writes no saved stat.
+   */
+  stats?: [statId: number, param: number, min: number, max: number][];
+  /** The tooltip text of a mod that is no saved stat (`sock`, a random skill, `ethereal`); several are joined by ", " */
+  text?: string;
 }
 
 export const CLASS_CODES: readonly ClassCode[] = ['ama', 'sor', 'nec', 'pal', 'bar', 'dru', 'ass', 'war'];
