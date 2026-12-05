@@ -189,7 +189,7 @@ export function BuildDetailScreen() {
   const hasStatsColumn = variantList.some(variantHasStats);
   const breakout = hasStatsColumn && pageWidth === 'standard';
   const esrLabel = `ESR ${effectiveVersion ?? 'Unknown'}`;
-  const versionNote = versionMismatch ? `Made on ESR ${effectiveVersion}, you are on ${currentEsrVersion}` : undefined;
+  const versionNote = versionMismatch ? `This build is for ESR ${effectiveVersion}, you are on ${currentEsrVersion}` : undefined;
 
   return (
     // With the sidebar and the Standard page width, break out of the app container so the gear column can grow;

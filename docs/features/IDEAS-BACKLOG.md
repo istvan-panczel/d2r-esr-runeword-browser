@@ -41,8 +41,8 @@ possibly the Cube and Enhance pages (`/cube-recipes`, `/enhance`). Value is low 
 ### Charm grid for builds (M)
 
 Partly done: the build page and the editor have a Compact gear view (a paperdoll of item tiles with art and one panel
-for the selected slot, per variant, following the picked alternatives), and the build page shows charms as name chips
-that open their stats. See `builds-feature-docs/FEATURE-BUILD-SHARING.md` ("Equipment Grid Layout").
+for the selected slot, per variant, following the picked alternatives), and the build page lists the charms under the
+gear with their stats in columns. See `builds-feature-docs/FEATURE-BUILD-SHARING.md` ("Equipment Grid Layout").
 
 Left: charms as an inventory grid with the real charm sizes (1×1, 1×2, 1×3) and art. Charms are still free-text
 entries (`CharmsEditor`, `splitCharmLine`), so the grid needs structured charm entries (an additive optional field on

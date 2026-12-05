@@ -46,7 +46,8 @@ const hasText = (value: string | null | undefined): boolean => value !== null &&
  *
  * The Stats track reads `--build-stats-width`, set only once its splitter has moved (a width the viewer chose, between
  * 16rem and half the row); the gear column then takes the rest of the row. Unset, the `var()` fallback is each view's
- * default, so the default tracks are exactly the ones below (the `clamp()` maximum never cuts a default Stats width):
+ * default, so the default tracks are the ones below. Stats is never wider than half the row, chosen or default (on
+ * rows past 142rem / 243rem the default would be), so the splitter's bounds and the rendered width always agree:
  *
  * - Compact gear view: the gear column grows up to the compact view's own width (69.5rem: the doll's 24rem, the gap
  *   and the panel's 44rem) and Stats takes whatever is left, never less than 24rem, so on wide pages its groups wrap
@@ -64,7 +65,7 @@ const FULL_STATS_TRACKS = 'lg:grid-cols-[minmax(0,1fr)_clamp(16rem,var(--build-s
 const PLAYER_TAB_CLASS = {
   stats: {
     fill: `grid grid-cols-1 gap-6 ${FULL_STATS_TRACKS}`,
-    capped: `grid grid-cols-1 gap-6 ${FULL_STATS_TRACKS} @10xl/page:grid-cols-[minmax(0,1fr)_clamp(16rem,var(--build-stats-width,max(24rem,100%_-_121.5rem)),max(50%,100%_-_121.5rem))]`,
+    capped: `grid grid-cols-1 gap-6 ${FULL_STATS_TRACKS} @10xl/page:grid-cols-[minmax(0,1fr)_clamp(16rem,var(--build-stats-width,max(24rem,100%_-_121.5rem)),50%)]`,
   },
   noStats: { fill: 'flex flex-col gap-6', capped: 'flex flex-col gap-6 @10xl/page:max-w-[120rem]' },
 } as const;
@@ -74,7 +75,8 @@ const PLAYER_TAB_CLASS = {
  * splitter (outside the scrolling aside, so it is neither clipped nor scrolled away) and the scrolling aside.
  */
 const STATS_COLUMN_CLASS = 'relative min-w-0 lg:sticky lg:top-4 lg:self-start';
-const STATS_SCROLL_CLASS = 'min-w-0 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto';
+const STATS_SCROLL_CLASS =
+  'min-w-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto';
 /** localStorage key of the Stats column's chosen width (rem), shared by both gear views; none: the view's default. */
 const STATS_WIDTH_STORAGE_KEY = 'buildPageStatsWidth';
 /** The Stats column's limits (the tracks' `clamp()` holds the same): under 16rem the stat lines get unreadable. */
@@ -83,8 +85,7 @@ const STATS_WIDTH_VAR = '--build-stats-width';
 /** The Compact gear view's width (the doll's 24rem, the gap and the panel's 44rem), for capping the column it sits in. */
 const COMPACT_GEAR_MAX_CLASS = 'max-w-[69.5rem]';
 const COMPACT_PLAYER_TAB_CLASS = {
-  stats:
-    'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(16rem,var(--build-stats-width,max(24rem,100%_-_71rem)),max(50%,100%_-_71rem))]',
+  stats: 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_clamp(16rem,var(--build-stats-width,max(24rem,100%_-_71rem)),50%)]',
   noStats: `flex flex-col gap-6 ${COMPACT_GEAR_MAX_CLASS}`,
 } as const;
 
@@ -404,7 +405,9 @@ export function VariantDetail({
                 className="hidden lg:flex"
                 gapRem={1.5}
               />
-              <aside aria-labelledby="variant-stats-title" className={STATS_SCROLL_CLASS}>
+              {/* Focusable: the sticky column scrolls on its own on short windows, and Safari gives a scroll box no
+                  keyboard focus unless it asks for one */}
+              <aside aria-labelledby="variant-stats-title" tabIndex={0} className={STATS_SCROLL_CLASS}>
                 <SectionHeader id="variant-stats-title" title="Stats" />
                 <StatsDisplay stats={variant.stats} />
               </aside>
