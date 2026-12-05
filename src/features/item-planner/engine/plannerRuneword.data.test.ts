@@ -2,6 +2,11 @@
  * Every runeword recipe of runewords.json against every planner base it is for: the planner makes it in a magic item
  * at item level 99 without problems wherever the base can have its socket count, and every recipe without gems has
  * at least one such base (charm recipes aside: charms are no planner bases).
+ *
+ * After an ESR update: `failures` lists the recipe and base the planner cannot make (a new item type or socket rule:
+ * check plannerRuneword.ts `runewordRowReasons` and the reducer), `unreachable` a recipe no planner base has the
+ * sockets for (a new recipe for a base type the planner leaves out: add it to isPlannerBase or to the exceptions
+ * here with the reason). The counts are floors (ESR 3.3.04: 505 rows, 39 693 made), not exact pins.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -76,9 +81,12 @@ describe('every runeword recipe on every planner base it is for', () => {
         `${String(notGear.length)} rows for no planner base (${notGear.join(', ')}); ` +
         `${String(unreachable.length)} rows no planner base has the sockets for${unreachable.length > 0 ? `:\n  ${unreachable.join('\n  ')}` : ''}`
     );
-    expect(notGear.every((entry) => entry.endsWith('(char)'))).toBe(true);
-    expect(counts.made).toBeGreaterThan(1000);
-    expect(failures).toEqual([]);
-    expect(unreachable).toEqual([]);
+    expect(
+      notGear.filter((entry) => !entry.endsWith('(char)')),
+      'recipes for item types no planner base has (charms aside)'
+    ).toEqual([]);
+    expect(counts.made, 'far fewer runewords made than in ESR 3.3.04 (39 693 pairs): check the runeword data').toBeGreaterThan(1000);
+    expect(failures, 'recipes the planner cannot make on a base they are for').toEqual([]);
+    expect(unreachable, 'recipes no planner base has the sockets for').toEqual([]);
   });
 });

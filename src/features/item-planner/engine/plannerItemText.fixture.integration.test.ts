@@ -484,8 +484,10 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
         `${String(outcome.withNotes)} with other bonuses left out); not converted: ` +
         [...skipped].map(([why, count]) => `${why} ${String(count)}`).join(', ')
     );
-    expect(outcome.converted).toBeGreaterThan(400);
-    expect(unknownNotes).toEqual([]);
+    // A floor, not a pin (the fixture saves are fixed; ESR 3.3.04 converts about 450): far fewer means affixes.json lost
+    // rows the saves use (an ESR update renumbered or removed affixes: the 'affix not in affixes.json' count grows)
+    expect(outcome.converted, 'far fewer real items convert: see the skipped reasons in the log').toBeGreaterThan(400);
+    expect(unknownNotes, 'a note kind the import should not give a real item (a range or a planner rule the data broke)').toEqual([]);
   });
 
   /**

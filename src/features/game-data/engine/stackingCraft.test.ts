@@ -5,7 +5,11 @@ import { craftLookups, renderCraft } from '@/features/builds/utils/crafts';
 import type { CraftingBundle, CraftingSlot, StackingCraftRow } from './schema';
 import { stackingConditionHolds, stackingCraftStats, type StackingCraftItem } from './stackingCraft';
 
-// The committed crafting.json (ESR 3.3.04): the totals are pinned against what the builds feature's renderCraft shows
+// The committed crafting.json (ESR 3.3.04): the totals are pinned against what the builds feature's renderCraft shows.
+// PINNED to ESR 3.3.04's cube rows (Dragon Stone +5 … +1 to 120% on weapons, Spider's Silk 12 / 8, Holy Symbol, Forging
+// Hammer, the meld counter 20 / 10, Void Shard). When a test fails after an ESR update: compare the D-stoning page
+// (/crafting) with the failing numbers; when the page shows the new value the cube rows changed, not the code: re-pin
+// the numbers here (the per-use steps are in crafting.json `stacking[].bySlot.<slot>.steps`).
 const crafting = JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data/crafting.json'), 'utf8')) as CraftingBundle;
 const rows = crafting.stackingRows ?? [];
 const lookups = craftLookups(crafting, undefined);
@@ -50,7 +54,9 @@ describe('stackingCraftStats (committed crafting.json, ESR 3.3.04)', () => {
       expect(valueOf(total.stats, ias)).toBe(Math.min(5 * uses, 120));
       expect(valueOf(total.stats, LEVEL_REQ), String(uses)).toBe(numberIn(rendered('dstone', 'ppp', 'weapon', uses).lines.at(-1)));
     }
-    expect(valueOf(stackingCraftStats(step, rows, 24).stats, ias)).toBe(step.cap);
+    expect(valueOf(stackingCraftStats(step, rows, 24).stats, ias), 'Dragon Stone on a weapon no longer caps at 24 uses: re-pin').toBe(
+      step.cap
+    );
     expect(rendered('dstone', 'ppp', 'weapon', 24).note).toBe('per use: 5, 4, 3, 2, 1 · cap: +120% Increased Attack Speed');
     // past the cap the cube does nothing: no more bonus and no more level requirement; renderCraft says so
     const beyond = stackingCraftStats(step, rows, 30);

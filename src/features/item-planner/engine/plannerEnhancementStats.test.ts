@@ -14,7 +14,11 @@ import {
   type EnhancementItem,
 } from './plannerEnhancementStats';
 
-// The committed bundles (ESR 3.3.04)
+// The committed bundles (ESR 3.3.04).
+// PINNED to ESR 3.3.04's enhance.json / crafting.json values (corruption roll 1 on weapons, the sword anointment
+// of Fury, Ri Rune forging, Forging Hammer / Holy Symbol / Perfect Skull steps). When a test fails after an ESR update:
+// look the enhancement up on /enhancements (corruption, anointment) or /crafting (forging, D-stoning, melds); when the
+// page shows the new value the data changed, not the code: re-pin the number here (the expect's message says which).
 const json = <T>(file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf8')) as T;
 const enhance = json<EnhanceBundle>('enhance.json');
 const bases = json<BasesBundle>('bases.json').bases;
@@ -63,7 +67,7 @@ describe('enhancementSources (committed enhance.json / crafting.json)', () => {
     expect(sources.map((source) => source.notAdded)).toEqual([[], [], [], [], [], []]);
     const [corruption, anointment, forging, hammer, holy, skull] = sources;
     // corruption roll 1: +(150 to 200)% Enhanced Damage at 175, both halves
-    expect(corruption?.stats).toEqual([
+    expect(corruption?.stats, 'weapon corruption roll 1 is no longer +(150 to 200)% Enhanced Damage: re-pin').toEqual([
       { id: 17, param: 0, value: 175 },
       { id: 18, param: 0, value: 175 },
     ]);
