@@ -191,6 +191,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     properties: statTables.properties,
     stats: statIndex,
     layers,
+    skills: skillLookup,
   });
   const withAutomods = attachAutomods(bases.bundle, affixes.bundle.affixes);
   const superior = buildSuperiorAffixes({
@@ -231,7 +232,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   // Every property list the game data puts on items (affixes, uniques, set items, runewords, cube outputs, set bonuses,
   // property groups): the params of the layered stats (lootfilter.json) and of the monster stats (itemtext.json)
   const modSources = [
-    ...affixes.bundle.affixes.map((affix) => ({
+    ...affixes.withNoText.map((affix) => ({
       label: `affix ${affix.kind}${String(affix.id)}`,
       mods: affix.mods.map((mod) => ({ code: mod.prop, param: mod.param, min: mod.min, max: mod.max })),
     })),
@@ -777,7 +778,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   const affixKinds = { p: 'prefix', s: 'suffix', a: 'automagic' } as const;
   const modCodes = (mods: readonly { code: string }[]) => mods.filter((mod) => mod.code !== '');
   const modifierSources: ModifierSource[] = [
-    ...affixes.bundle.affixes.map((affix) => ({
+    ...affixes.withNoText.map((affix) => ({
       kind: affixKinds[affix.kind],
       name: affix.name,
       mods: affix.mods.map((mod) => ({ code: mod.prop })),
@@ -905,6 +906,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       affixesAutomagic: countAffixes('a'),
       affixesDropped: affixes.dropped,
       affixesPlaceholdersDropped: affixes.droppedPlaceholders,
+      affixesNoTextDropped: affixes.droppedNoText,
       sourcesUnique: countSources('unique'),
       sourcesSet: countSources('set'),
       sourcesMisc: countSources('misc'),

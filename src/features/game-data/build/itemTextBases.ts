@@ -87,6 +87,80 @@ function baseOf(row: TsvRow, kind: 'weapon' | 'armor' | 'misc', throwable: Reado
   return base;
 }
 
+/** A saved stat with its roll range: [itemstatcost id, param (as `ItemTextSavedStat`), min, max] */
+export type SavedStatRange = [statId: number, param: number, min: number, max: number];
+
+/** What `savedStatRanges` reads from one property */
+export interface SavedStatRanges {
+  /** The stats a save would store, each with the range its value rolls in (min = max for a fixed value) */
+  stats: SavedStatRange[];
+  /** The tooltip text of the entries that are no saved stat (`sock`, a random skill, `ethereal`, unsupported funcs) */
+  text: string[];
+  /** The ranges of the plain (unlayered) stats that roll one, in entry order (skill and tab stats are not listed) */
+  plainRanges: [min: number, max: number][];
+}
+
+/**
+ * One property (`code`, `param`, `min`, `max`) → the stats a save would store for it, each with its roll range
+ * (`[stat id, param, min, max]`, the layered params encoded as a save stores them). Fixed values have min = max:
+ * event skills (value = chance), charges (value = `charges << 8 | charges`), per-level stats (value = the param) and
+ * the `min` / `max` halves of a pair property (`dmg-fire`). Stats without a param layer get param 0, the way a save
+ * stores them (a numeric property param is kept). Entries that are no saved stat come back as `text`. Problems
+ * (unknown stats and skills, expansion warnings) go to `warn` as "<where>: …".
+ */
+export function savedStatRanges(
+  statIds: ReadonlyMap<string, number>,
+  expand: ExpandContext,
+  warn: (warning: string) => void
+): (code: string, param: string, min: number, max: number, where: string) => SavedStatRanges {
+  const skillId = (param: string, where: string): number | null => {
+    const id = expand.skills.skillId(param);
+    if (id === null) warn(`${where}: unknown skill "${param}"`);
+    return id;
+  };
+  return (code, param, min, max, where) => {
+    const { entries, warnings: expandWarnings } = expandProperty({ code, param: param === '' ? null : param, min, max }, expand);
+    for (const warning of expandWarnings) warn(`${where}: ${warning}`);
+    const result: SavedStatRanges = { stats: [], text: [], plainRanges: [] };
+    for (const entry of entries) {
+      if (entry.text !== undefined) {
+        result.text.push(entry.text);
+        continue;
+      }
+      const id = statIds.get(entry.stat);
+      if (id === undefined) {
+        warn(`${where}: unknown stat "${entry.stat}"`);
+        continue;
+      }
+      switch (statLayerKind(entry.stat)) {
+        case 'event': {
+          const skill = skillId(entry.param, where);
+          if (skill !== null) result.stats.push([id, (skill << 6) | entry.max, entry.min, entry.min]);
+          break;
+        }
+        case 'charged': {
+          const skill = skillId(entry.param, where);
+          const charges = (entry.min << 8) | entry.min;
+          if (skill !== null) result.stats.push([id, (skill << 6) | entry.max, charges, charges]);
+          break;
+        }
+        case 'tab':
+          result.stats.push([id, skillTabLayer(Number(entry.param)) ?? 0, entry.min, entry.max]);
+          break;
+        case 'skill': {
+          const skill = skillId(entry.param, where);
+          if (skill !== null) result.stats.push([id, skill, entry.min, entry.max]);
+          break;
+        }
+        default:
+          if (entry.min !== entry.max) result.plainRanges.push([entry.min, entry.max]);
+          result.stats.push([id, /^\d+$/.test(entry.param) ? Number(entry.param) : 0, entry.min, entry.max]);
+      }
+    }
+    return result;
+  };
+}
+
 /**
  * One property (`code`, `param`, `min`, `max`) → the stats a save would store for it (`[stat id, param, value]`, the
  * layered params encoded as a save stores them; a roll range keeps the max). Problems go to `warn` as "<where>: …".
@@ -97,44 +171,12 @@ export function savedStatsReader(
   expand: ExpandContext,
   warn: (warning: string) => void
 ): (code: string, param: string, min: number, max: number, where: string) => ItemTextSavedStat[] {
-  const skillId = (param: string, where: string): number | null => {
-    const id = expand.skills.skillId(param);
-    if (id === null) warn(`${where}: unknown skill "${param}"`);
-    return id;
-  };
+  const ranges = savedStatRanges(statIds, expand, warn);
   return (code, param, min, max, where) => {
-    const { entries, warnings: expandWarnings } = expandProperty({ code, param: param === '' ? null : param, min, max }, expand);
-    for (const warning of expandWarnings) warn(`${where}: ${warning}`);
-    return entries.flatMap((entry): ItemTextSavedStat[] => {
-      if (entry.text !== undefined) {
-        warn(`${where}: "${code}" is not a saved stat ("${entry.text}"), left out`);
-        return [];
-      }
-      const id = statIds.get(entry.stat);
-      if (id === undefined) {
-        warn(`${where}: unknown stat "${entry.stat}"`);
-        return [];
-      }
-      switch (statLayerKind(entry.stat)) {
-        case 'event': {
-          const skill = skillId(entry.param, where);
-          return skill === null ? [] : [[id, (skill << 6) | entry.max, entry.min]];
-        }
-        case 'charged': {
-          const skill = skillId(entry.param, where);
-          return skill === null ? [] : [[id, (skill << 6) | entry.max, (entry.min << 8) | entry.min]];
-        }
-        case 'tab':
-          return [[id, skillTabLayer(Number(entry.param)) ?? 0, entry.max]];
-        case 'skill': {
-          const skill = skillId(entry.param, where);
-          return skill === null ? [] : [[id, skill, entry.max]];
-        }
-        default:
-          if (entry.min !== entry.max) warn(`${where}: "${code}" rolls ${String(entry.min)}-${String(entry.max)}, kept the max`);
-          return [[id, /^\d+$/.test(entry.param) ? Number(entry.param) : 0, entry.max]];
-      }
-    });
+    const read = ranges(code, param, min, max, where);
+    for (const text of read.text) warn(`${where}: "${code}" is not a saved stat ("${text}"), left out`);
+    for (const [lo, hi] of read.plainRanges) warn(`${where}: "${code}" rolls ${String(lo)}-${String(hi)}, kept the max`);
+    return read.stats.map(([id, statParam, , value]): ItemTextSavedStat => [id, statParam, value]);
   };
 }
 
