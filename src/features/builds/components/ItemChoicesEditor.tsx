@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { ChevronsUpDown, Plus, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { ChevronsUpDown, Pencil, Plus, Sparkles, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import type { BaseItem } from '@/features/game-data/engine/schema';
+import type { BaseItem, TxtRunewordRow } from '@/features/game-data/engine/schema';
+import { KIND_NAME_CLASS } from '@/features/stash/components/items/itemClasses';
 import { cn } from '@/lib/utils';
 import {
   ITEM_CHOICE_MAX_LENGTH,
@@ -16,11 +18,15 @@ import {
   type SocketableItemRef,
   type WeaponSwapSlot,
 } from '../buildData';
+import { usePlannedItemContext } from '../hooks/usePlannedItemData';
 import { useRunewordBases } from '../hooks/useRunewordBases';
 import { useSocketFillerCatalog } from '../hooks/useSocketFillerCatalog';
 import { withBase, withSocketed } from '../utils/itemChoices';
-import { baseSummary } from '../utils/runewordBases';
+import { magicBaseOffer, magicBaseRemovedMessage, withMagicBase } from '../utils/magicBaseChoice';
+import { plannedItemName } from '../utils/plannedItems';
+import { baseSummary, rowsForBase } from '../utils/runewordBases';
 import { slotSocketCap } from '../utils/sockets';
+import { PlannedItemDialog } from './PlannedItemDialog';
 
 const MAX_BASE_RESULTS = 60;
 const MAX_FILLERS_PER_GROUP = 12;
@@ -33,9 +39,9 @@ interface ItemChoicesEditorProps {
 }
 
 /**
- * The author's choices for an equipped item, under its slot picker: the base of a runeword
- * and the socket fillers (runeword jewel sockets, or up to the slot family's cap for
- * uniques / mythicals / set items). Nothing for gemwords and freetext.
+ * The author's choices for an equipped item, under its slot picker: the base of a runeword, the magic item it is made
+ * in (`magicBase`, the Archaeologist perk Power Overwhelming) and the socket fillers (runeword jewel sockets, or up to
+ * the slot family's cap for uniques / mythicals / set items). Nothing for gemwords and freetext.
  */
 export function ItemChoicesEditor({ item, slot, onChange, disabled }: ItemChoicesEditorProps) {
   if (item.type === 'runeword') return <RunewordChoicesEditor item={item} slot={slot} onChange={onChange} disabled={disabled} />;
@@ -58,8 +64,14 @@ function RunewordChoicesEditor({
   if (state.status === 'loading') return null;
 
   const setBase = (base: RunewordBaseChoice | undefined) => {
-    onChange(withBase(item, base));
+    const next = withBase(item, base);
+    onChange(next);
+    // A magic base is planned on the base: another base drops it (the validator would anyway)
+    const message = magicBaseRemovedMessage(item, next);
+    if (message !== null) toast.info(message);
   };
+  // The runeword's rows the chosen base can hold (none known: the bundles failed or the recipe is not matched)
+  const baseRows = state.status === 'ready' && state.chosenBase !== undefined ? rowsForBase(state.rows, state.chosenBase) : [];
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -83,8 +95,123 @@ function RunewordChoicesEditor({
           />
         )
       )}
+      <MagicBaseControl item={item} slot={slot} rows={baseRows} disabled={disabled} onChange={onChange} />
       {(state.jewelSockets > 0 || (item.socketed?.length ?? 0) > 0) && (
         <SocketedEditor item={item} cap={state.jewelSockets} label="Jewel sockets" onChange={onChange} disabled={disabled} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The magic item the runeword is made in (`magicBase`): "Make it in a magic item…" opens the crafter on the runeword's
+ * base (PlannedItemDialog's magic base mode); once set, its name with Edit and Remove. A base must be chosen first, and
+ * a recipe whose rows for the base all have a gem cannot be made in a magic item (the perk excludes gems).
+ */
+function MagicBaseControl({
+  item,
+  slot,
+  rows,
+  disabled,
+  onChange,
+}: {
+  readonly item: RunewordItemRef;
+  readonly slot: EquipmentSlot | WeaponSwapSlot;
+  readonly rows: readonly TxtRunewordRow[];
+  readonly disabled?: boolean;
+  readonly onChange: (ref: ItemRef) => void;
+}) {
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const { data } = usePlannedItemContext();
+  const offer = magicBaseOffer(item, rows);
+  const magicBase = item.magicBase;
+  const label = <span className="w-12 shrink-0 text-xs font-medium text-muted-foreground">Magic</span>;
+
+  if (magicBase === undefined && offer !== 'ok') {
+    return (
+      <div className="flex items-start gap-2">
+        {label}
+        <p className="text-xs text-muted-foreground">
+          {offer === 'no-base'
+            ? 'Choose a base first to make it in a magic item.'
+            : 'Its recipe has a gem: gem recipes cannot be made in a magic item.'}
+        </p>
+      </div>
+    );
+  }
+
+  const name =
+    magicBase === undefined
+      ? null
+      : data.status === 'ready'
+        ? plannedItemName(magicBase, data.data)
+        : `Magic ${item.base?.name ?? magicBase.base}`;
+
+  return (
+    <div className="flex items-center gap-2">
+      {label}
+      {name === null ? (
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1 text-xs"
+            disabled={disabled}
+            onClick={() => {
+              setDialogOpen(true);
+            }}
+          >
+            <Sparkles className="size-3.5" />
+            Make it in a magic item…
+          </Button>
+          <span className="text-xs text-muted-foreground">Needs Archaeologist: Power Overwhelming</span>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          <span className={cn('min-w-0 flex-1 text-xs font-medium break-words', KIND_NAME_CLASS.magic)}>{name}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-1.5 text-xs"
+            disabled={disabled}
+            aria-label={`Edit the magic item: ${name}`}
+            onClick={() => {
+              setDialogOpen(true);
+            }}
+          >
+            <Pencil className="size-3" />
+            Edit
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-1.5 text-xs"
+            disabled={disabled}
+            aria-label={`Remove the magic item: ${name}`}
+            onClick={() => {
+              onChange(withMagicBase(item, undefined));
+            }}
+          >
+            <X className="size-3" />
+            Remove
+          </Button>
+        </div>
+      )}
+      {dialogOpen && item.base !== undefined && (
+        <PlannedItemDialog
+          slot={slot}
+          initial={magicBase ?? null}
+          magicBase={{ runeword: item.name, base: item.base, rows }}
+          onConfirm={(planned) => {
+            onChange(withMagicBase(item, planned));
+          }}
+          onClose={() => {
+            setDialogOpen(false);
+          }}
+        />
       )}
     </div>
   );
