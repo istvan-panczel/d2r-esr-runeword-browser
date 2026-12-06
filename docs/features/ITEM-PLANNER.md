@@ -63,7 +63,11 @@ charms or jewels.
      rolled.", for a quiver the muted line "Quivers can only be corrupted." (its only block is Corruption, the 30 quiver
      outcomes), then one block per kind in a fixed order
      (`plannerEnhancements.ts`): Corruption, Anointment, Forging, D-stoning (Dragon Stones), Gem melding. Each block has
-     its own picker limited to that kind and shows its current choices with their bonus lines (the title without the
+     its own picker limited to that kind (every option, no cut: the longest list is an anointment pool of about 120
+     outcomes; the Forging picker has one group per forging kind: Skill Forging, All Skills Forging, Stat Forging, Rune
+     Forging with all 60 runes, Aura Forging on amulets; each option's line is its bonus on this base, `forgingBonus`;
+     the search matches every typed word over the kind, label and lines, `filterPickerGroups`: "ko rune", "rune fire")
+     and shows its current choices with their bonus lines (the title without the
      kind, `entryTitle`); Corruption, Anointment and Forging hold one choice (Pick, then Replace and remove), D-stoning and
      gem melds stack (Add, − / + uses, remove; the lines come from `renderCrafts`, so uses past the cube's cap say they
      add nothing, from the caps the earlier entries left). A corruption or anointment with a range or a chance shows its mods at
@@ -293,7 +297,8 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
   base, not the gear slot: `corruptionSlot`, the enhance.json corruption slot whose item type is the base's most
   specific type (`quiver` for Arrows and Bolts, type `misl`; the Unique Charm table never), `families`, the crafting
   families whose forging, D-stoning and meld rows apply (the corruption slot's family; none for a quiver), and
-  `anointmentPools`, the first pool the base's type is (none when no pool takes it: a quiver). No anointment, forging,
+  `anointmentPools`, the first pool the base's type is (none when no pool takes it: a quiver). The `base` itself picks a
+  forging's bonus among crafting.json `subtypes` (`forgingBonus`; wand, staff, orb rune forging), no extra field. No anointment, forging,
   D-stoning or gem meld recipe of cubemain takes a quiver (forging is blocked by "Trap Quiver" rows). The picker
   (`craftPickerGroups`), the lines (`renderCraft`), the sums (`enhancementSources`) and the problems (`itemProblems`) all
   take it; the build editor builds it from the slot's item (FEATURE-BUILD-SHARING.md, "Enhancement target").
@@ -308,7 +313,12 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
     Superior / Normal / Low Quality items (body armour roll 15, belt roll 18), so magic and rare items get the main
     outcome, the one `renderCraft` shows. A text-only mod (an anointment's "Socketed (3)") is shown, not added. A
     corruption for another slot or an anointment the base cannot roll (`anointmentFits`) adds nothing.
-  - **Forging**: `statsBySlot` of the target's family (fixed values).
+  - **Forging**: `forgingBonus` (fixed values): for a known base the first of the option's `subtypes` that matches it
+    (crafting.json, cubemain file order: a wand, staff or orb has its own rune forging bonus for 39 runes, I Rune +30
+    Defense instead of +15% Enhanced Damage; the Mythical Arcane Staff's own `m11` rows give the weapon bonus), else
+    `statsBySlot` of the target's family. That the cube takes the first matching row in file order is the standard cube
+    behaviour the data relies on, not checked in game for these rows. An unknown base (a custom item in a build slot)
+    gets the family's bonus, and its line says "Wands, staves and orbs get another bonus." when they do.
   - An enhancement that does not fit the target (`craftUnfitReason`: a corruption for another kind of item, a kind the
     base cannot take) adds nothing and says why ("Made for another kind of item, so nothing is added.", "Cannot be
     applied to a quiver."); `itemProblems`, given the enhancement data (its `enhancements` argument: the page's, the
