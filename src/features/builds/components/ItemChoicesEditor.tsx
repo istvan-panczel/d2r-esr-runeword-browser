@@ -475,7 +475,10 @@ function SocketedEditor({ item, cap, label = 'Sockets', onChange, disabled, jewe
                 jewel={jewel}
                 actions={
                   <>
-                    <span className="text-xs text-muted-foreground">socket {index + 1}</span>
+                    {/* a runeword's fillers are its jewel sockets, in the recipe's jewel order */}
+                    <span className="text-xs text-muted-foreground">
+                      {item.type === 'runeword' ? 'jewel socket' : 'socket'} {index + 1}
+                    </span>
                     <Button
                       type="button"
                       variant="ghost"

@@ -227,6 +227,14 @@ describe('a planned jewel in a socket', () => {
     expect(runewordState(withJewel, baseOf('crs'), runewords).status).toBe('ok');
   });
 
+  it("a magic quiver's one socket takes a planned jewel like any socket", () => {
+    const quiver: PlannedItem = { v: 1, base: 'aq2', q: 'magic', ilvl: 30, affixes: [], sockets: 1 };
+    const filled = reducePlanner(quiver, act.setSocketJewel(0, GLOOM_EYE), RULES) as PlannedItem;
+    expect(filled.socketed).toEqual([GLOOM_EYE]);
+    expect(reducePlanner(filled, act.setSocketJewel(1, GLOOM_EYE), RULES)).toBe(filled);
+    expect(renderPlannedItem(filled, DATA).addedUp.lines).toContain('All Resists +15');
+  });
+
   it('the share code of a 6-socket item full of the longest rare jewels decodes within the limit', () => {
     // the longest jewel affixes of the data (name + signature), 3 prefixes and 1 suffix per jewel, rolls at their max
     const longest = (kind: 'p' | 's', n: number) =>

@@ -30,7 +30,14 @@ export function ItemChoicesDisplay({ item, slot }: ItemChoicesDisplayProps) {
   return (
     <div className="space-y-1 rounded-md border bg-muted/30 px-3 py-2 text-sm">
       {item.type === 'runeword' && item.base !== undefined && <RunewordBaseLine item={item} slot={slot} />}
-      {socketedOf(item).length > 0 && <SocketedLines fillers={socketedOf(item)} slot={slot} />}
+      {socketedOf(item).length > 0 && (
+        // a runeword's fillers are its jewel sockets only, in the recipe's jewel order (its runes are the runeword's)
+        <SocketedLines
+          fillers={socketedOf(item)}
+          slot={slot}
+          heading={item.type === 'runeword' ? 'Jewel sockets, in recipe order:' : 'Socketed:'}
+        />
+      )}
       {item.type === 'runeword' && socketedOf(item).some(isPlannedJewelFiller) && <RunewordJewelCheck item={item} slot={slot} />}
     </div>
   );
@@ -52,12 +59,20 @@ function RunewordBaseLine({ item, slot }: { readonly item: RunewordItemRef; read
   );
 }
 
-function SocketedLines({ fillers, slot }: { readonly fillers: readonly SocketFiller[]; readonly slot: EquipmentSlot | WeaponSwapSlot }) {
+function SocketedLines({
+  fillers,
+  slot,
+  heading,
+}: {
+  readonly fillers: readonly SocketFiller[];
+  readonly slot: EquipmentSlot | WeaponSwapSlot;
+  readonly heading: string;
+}) {
   const catalog = useSocketFillerCatalog();
   const column = slotToColumn(slot);
   return (
     <div>
-      <p className="text-xs font-medium text-muted-foreground">Socketed:</p>
+      <p className="text-xs font-medium text-muted-foreground">{heading}</p>
       <ul className="space-y-0.5">
         {fillers.map((filler, index) => {
           if (isPlannedJewelFiller(filler))

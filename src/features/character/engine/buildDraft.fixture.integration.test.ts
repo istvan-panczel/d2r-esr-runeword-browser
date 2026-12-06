@@ -16,6 +16,7 @@ import {
 } from '@/features/builds/buildData';
 import { plannerTextDataOf } from '@/features/builds/utils/plannedItems';
 import { isJewelCode } from '@/features/item-planner/engine/plannerJewels';
+import { jewelsFitRow } from '@/features/item-planner/engine/runewordResolve';
 import { isPlannerBase } from '@/features/item-planner/engine/plannerLegality';
 import { CHARM_MAX_LENGTH } from '@/features/builds/constants';
 import type {
@@ -361,6 +362,19 @@ describe.skipIf(!READY)('build draft from the real saves', () => {
             found.push(`${save} ${slot} ${ref.type} socket ${String(index + 1)}`);
           } else expect(typeof entry).toBe('string');
         });
+        // a runeword: the save has its jewels in the first sockets (the recipe's order), and the ref's jewel sockets keep
+        // that order: some recipe row of the item's socket count takes them socket by socket (the planner's jewelsFitRow)
+        if (ref.type === 'runeword') {
+          expect(item.socketed.slice(0, children.length).every((child) => isJewelCode(child.code))).toBe(true);
+          const rows = data.txtRunewords.runewords
+            .filter((runeword) => runeword.name === ref.name)
+            .flatMap((runeword) => runeword.rows.filter((entry) => entry.sockets === item.sockets));
+          const fills = socketed.map((entry) => (typeof entry === 'string' ? null : entry.base));
+          expect(
+            rows.some((entry) => jewelsFitRow(entry, fills)),
+            `${save} ${slot} ${ref.name}`
+          ).toBe(true);
+        }
         // the real jewels convert without a note: the row needs no look for them
         expect(row?.message ?? '').not.toContain('jewel:');
       }
