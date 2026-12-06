@@ -24,24 +24,27 @@ interface PlannedJewelFillerProps {
  * A planned jewel among a slot's socket fillers: its socket when given, its name in its quality colour (magic blue, rare
  * yellow) with the quality and kind in words ("Rare · Jewel"), its own stat
  * lines (renderPlannedItem `stats` and `textMods`, listed, not added into the item: unique, set and runeword cards have
- * no totals) and its problems (itemProblems: outdated affixes after an ESR update, rules it breaks). Drawn with the
+ * no totals), its sanctification under its title (with the screen's craft lookups; without them the jewel's notes say
+ * it is not included) and its problems (itemProblems: outdated affixes after an ESR update, rules it breaks). Drawn with the
  * screen's planner data (PlannedItemContext); while it loads the quick name and a skeleton, when it failed the quick name
  * and "Jewel details unavailable".
  */
 export function PlannedJewelFiller({ jewel, extraProblems = [], actions, place }: PlannedJewelFillerProps) {
-  const { data } = usePlannedItemContext();
-  const view = data.status === 'ready' ? renderPlannedItem(jewel, data.data) : null;
+  const { data, craftLookups } = usePlannedItemContext();
+  // the jewel's own enhancements (its sanctification) need the screen's craft data
+  const textData = data.status === 'ready' ? (craftLookups === undefined ? data.data : { ...data.data, craftLookups }) : null;
+  const view = textData === null ? null : renderPlannedItem(jewel, textData);
   const problems =
-    data.status === 'ready'
-      ? itemProblems(
+    textData === null
+      ? []
+      : itemProblems(
           jewel,
-          data.data.bases.find((base) => base.code === jewel.base),
-          data.data.affixes,
-          data.data.types,
-          data.data.runewords,
-          data.data
-        )
-      : [];
+          textData.bases.find((base) => base.code === jewel.base),
+          textData.affixes,
+          textData.types,
+          textData.runewords,
+          textData
+        );
   const allProblems = [...problems, ...extraProblems];
 
   return (
@@ -67,6 +70,18 @@ export function PlannedJewelFiller({ jewel, extraProblems = [], actions, place }
           {view.stats.length + view.textMods.length === 0 && <p className="text-muted-foreground">No modifiers</p>}
           <PlannedLines lines={view.stats} className={STAT_LINE_CLASS} />
           <PlannedLines lines={view.textMods} className={STAT_LINE_CLASS} />
+          {/* its sanctification (a jewel's only enhancement), listed like its stats */}
+          {view.enhancements.map((enhancement) => (
+            <div key={enhancement.index}>
+              <p className="text-muted-foreground">{enhancement.title}</p>
+              <PlannedLines lines={enhancement.lines} className={STAT_LINE_CLASS} />
+              {enhancement.notAdded.map((reason) => (
+                <p key={reason} className="text-muted-foreground italic">
+                  {reason}
+                </p>
+              ))}
+            </div>
+          ))}
         </div>
       )}
       {allProblems.map((problem) => (

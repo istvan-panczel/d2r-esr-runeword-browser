@@ -7,7 +7,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
-import { craftLookups, type CraftLookups } from '@/features/builds/utils/crafts';
+import { craftLookups, mapleLeafStep, type CraftLookups } from '@/features/builds/utils/crafts';
 import type {
   AffixesBundle,
   BaseItem,
@@ -104,9 +104,15 @@ describe('one enhancement target for the planner (plannerEnhancementTarget)', ()
     expect(target({ rolledAs: 'zvb', rw: { key: 'Runeword1', name: 'x', rolls: [] } })?.families).toEqual(['gloves']);
   });
 
-  it('has no target for a jewel, whatever it carries', () => {
-    expect(plannerEnhancementTarget(jewelBase, planner.typeByCode, lookups, {})).toBeUndefined();
-    expect(plannerEnhancementTarget(jewelBase, planner.typeByCode, lookups, { rolledAs: 'zvb', mapled: true })).toBeUndefined();
+  it('gives a jewel its own target (Sanctification only), whatever it carries: never transformed or mapled', () => {
+    for (const item of [{}, { rolledAs: 'zvb', mapled: true as const }]) {
+      const target = plannerEnhancementTarget(jewelBase, planner.typeByCode, lookups, item);
+      expect(target?.sanctification).toBe('jewel');
+      expect(target?.transformed).toBe(false);
+      expect(target?.mapled).toBeUndefined();
+      expect(target?.families).toEqual([]);
+      expect(target?.anointmentPools).toEqual([]);
+    }
   });
 
   it('the numbers and the problems use it: a transformed item counts a belt forging, the same item untransformed does not', () => {
@@ -131,10 +137,12 @@ describe('a jewel is never transformed, mapled or twice-anointed', () => {
     expect(asPlannedItem({ ...TITANS_JEWEL, crafts: [anointment, anointment] })).toBeUndefined();
   });
 
-  it('the crafter has nothing to offer a jewel: no transform choices, no enhancement target (no Maple Leaves switch)', () => {
+  it('the crafter offers a jewel no transform choices and no Maple Leaves step (its target is Sanctification only)', () => {
     expect(canBeTransformed(jewelBase)).toBe(false);
     expect(transformOptions(jewelBase, bases)).toEqual([]);
-    expect(plannerEnhancementTarget(byCode('mjw'), planner.typeByCode, lookups, {})).toBeUndefined();
+    const target = plannerEnhancementTarget(byCode('mjw'), planner.typeByCode, lookups, {});
+    expect(target?.sanctification).toBe('jewel');
+    expect(target === undefined ? 'none' : mapleLeafStep(target)).toBeUndefined();
   });
 
   it('the reducer refuses setRolledAs and setMapled on a jewel', () => {

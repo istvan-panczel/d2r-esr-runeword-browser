@@ -96,10 +96,10 @@ export type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets'
 export type PlannedSocketEntry = string | PlannedJewel;
 
 /**
- * The enhancement kinds a jewel item may carry in `crafts` (asPlannedItem rejects a jewel with any other kind). None
- * yet: jewel Sanctification adds its kind here.
+ * The enhancement kinds a jewel item may carry in `crafts` (asPlannedItem rejects a jewel with any other kind):
+ * Sanctification (Lucion's Relic, cubemain "Add Sanctification Dummy Stat - Jewel"), the jewel's own enhancement.
  */
-export const JEWEL_CRAFT_KINDS: readonly CraftAnnotation['kind'][] = [];
+export const JEWEL_CRAFT_KINDS: readonly CraftAnnotation['kind'][] = ['sanctification'];
 
 export const PLANNED_ILVL_MIN = 1;
 export const PLANNED_ILVL_MAX = 99;

@@ -194,6 +194,18 @@ export function refHasPlannedItem(ref: ItemRef | null | undefined): boolean {
   return supportsSocketed(ref) && (ref.socketed ?? []).some(isPlannedJewelFiller);
 }
 
+/**
+ * Whether a ref holds a planned jewel with enhancements of its own (a sanctified jewel) in its sockets: a planned item's
+ * `socketed`, a unique's, mythical's, set item's or runeword's socket fillers (gates the crafting bundles like the
+ * slots' crafts: the jewel's sanctification is summed with them)
+ */
+export function refHasJewelCrafts(ref: ItemRef | null | undefined): boolean {
+  if (ref === null || ref === undefined) return false;
+  const entries: readonly (string | PlannedJewel)[] =
+    ref.type === 'planned' ? (ref.item.socketed ?? []) : supportsSocketed(ref) ? (ref.socketed ?? []) : [];
+  return entries.some((entry) => typeof entry !== 'string' && (entry.crafts?.length ?? 0) > 0);
+}
+
 export type EquipmentSlot = 'helmet' | 'armor' | 'weapon' | 'shield' | 'gloves' | 'boots' | 'belt' | 'amulet' | 'ring1' | 'ring2';
 export type WeaponSwapSlot = 'weapon2' | 'shield2';
 
@@ -214,6 +226,9 @@ export type WeaponSwapSlot = 'weapon2' | 'shield2';
  * - `as` (forge and meld, optional): the crafting family the item was when it was applied, for a glove, belt or boot
  *   that the Ancient Scrolls 31–36 turned into another of the three (a transformed item); absent = the item's own family.
  *   D-stoning needs none (the same rows for the three).
+ * - sanctification: enhance.json `sanctificationOutcomes` (`roll` = the row's dummy value, 1..rollRange): Lucion's Relic
+ *   of Sanctification on a jewel (rings and amulets with the Jeweler perk Hallowed Accessories); `rolls` as a
+ *   corruption's. Once per item.
  */
 export type CraftAnnotation =
   | { readonly kind: 'corruption'; readonly slot: string; readonly roll: number; readonly rolls?: readonly number[] }
@@ -222,7 +237,8 @@ export type CraftAnnotation =
   | { readonly kind: 'anointment'; readonly pool: string; readonly roll: number }
   | { readonly kind: 'forge'; readonly forge: ForgingKind; readonly key: string; readonly as?: TransformFamily }
   | { readonly kind: 'dstone'; readonly material: string; readonly switchItem?: string; readonly uses: number }
-  | { readonly kind: 'meld'; readonly material: string; readonly uses: number; readonly as?: TransformFamily };
+  | { readonly kind: 'meld'; readonly material: string; readonly uses: number; readonly as?: TransformFamily }
+  | { readonly kind: 'sanctification'; readonly roll: number; readonly rolls?: readonly number[] };
 
 /** The crafting families the transform recipes (Ancient Scrolls 31–36) turn into each other, in this order */
 export const TRANSFORM_FAMILIES = ['gloves', 'belt', 'boots'] as const;
@@ -237,7 +253,7 @@ export const CRAFTS_MAX_PER_SLOT = 8;
 export const CRAFT_USES_MAX = 99;
 /** Longest id string (slot, pool, key, material, switch item) accepted. */
 export const CRAFT_ID_MAX_LENGTH = 100;
-/** Most entries of a corruption / anointment `rolls` list (ESR 3.3.04 outcomes have at most 3 mods). */
+/** Most entries of a corruption / anointment / sanctification `rolls` list (ESR 3.3.04 outcomes have at most 3 mods). */
 export const CRAFT_ROLLS_MAX = 8;
 /** Largest roll magnitude accepted (charges are stored as `charges << 8 | charges`, up to 65 535). */
 export const CRAFT_ROLL_MAX_ABS = 1_000_000;
@@ -586,6 +602,11 @@ export function asCraftAnnotation(value: unknown): CraftAnnotation | undefined {
     case 'meld':
       if (!isCraftId(value.material) || !isUses(value.uses) || !asOk(value.as)) return undefined;
       return { kind: 'meld', material: value.material, uses: value.uses, ...asField(value.as) };
+    case 'sanctification': {
+      const rolls = rollsField(value.rolls);
+      if (!isPositiveInt(value.roll) || rolls === undefined) return undefined;
+      return { kind: 'sanctification', roll: value.roll, ...rolls };
+    }
     default:
       return undefined;
   }

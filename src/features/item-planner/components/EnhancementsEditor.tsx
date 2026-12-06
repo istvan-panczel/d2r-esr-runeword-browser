@@ -37,6 +37,7 @@ import {
 import { isRollableMod } from '../engine/plannerStats';
 import { RollRow } from './AffixRollInputs';
 import { SecondAnointmentNote } from './SecondAnointmentNote';
+import { SanctificationPerkNote } from './SanctificationPerkNote';
 
 /** The item the enhancements are on: its quality picks a corruption's variant, the text data renders the rolls */
 export interface EnhancementsItem {
@@ -222,6 +223,8 @@ function EntryRow({ entry, target, item, crafts, lookups, onChange, replace, onP
         )}
         {rendered.perk !== undefined ? (
           <SecondAnointmentNote perk={rendered.perk} />
+        ) : rendered.sanctifyPerk !== undefined ? (
+          <SanctificationPerkNote perk={rendered.sanctifyPerk} />
         ) : (
           rendered.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{rendered.note}</span>
         )}
@@ -303,7 +306,10 @@ interface OutcomeRollsProps {
  * rolled), a fixed mod as its line.
  */
 function OutcomeRolls({ craft, index, mods, item, crafts, onChange }: OutcomeRollsProps) {
-  const rolls = craft.kind === 'corruption' || (craft.kind === 'anointment' && 'itemType' in craft) ? craft.rolls : undefined;
+  const rolls =
+    craft.kind === 'corruption' || craft.kind === 'sanctification' || (craft.kind === 'anointment' && 'itemType' in craft)
+      ? craft.rolls
+      : undefined;
   const idPrefix = `${item.idPrefix ?? 'planner'}-enhancement-${String(index)}`;
   return (
     <ul className="mt-1 space-y-1.5 text-xs">

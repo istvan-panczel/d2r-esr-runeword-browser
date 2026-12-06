@@ -8,6 +8,7 @@ import type { CraftDataState } from '../hooks/useCraftData';
 import { PlannedItemContext, type PlannedItemDataState } from '../hooks/usePlannedItemData';
 import { hasPowerOverwhelming } from '../utils/powerOverwhelming';
 import { hasSanctimonious } from '../utils/sanctimonious';
+import { hasHallowedAccessories } from '../utils/hallowedAccessories';
 import type { GearSelection } from '../utils/gearEditorSelection';
 import type { SlotTarget, VariantDraftAction } from '../utils/variantDrafts';
 import { AscendancyPicker } from './AscendancyPicker';
@@ -96,6 +97,7 @@ export function VariantEditor({
     data: plannedData,
     powerOverwhelming: hasPowerOverwhelming({ specialization: draft.specialization ?? undefined }),
     sanctimonious: hasSanctimonious({ specialization: draft.specialization ?? undefined }),
+    hallowedAccessories: hasHallowedAccessories({ specialization: draft.specialization ?? undefined }),
     craftLookups: craftData.lookups,
   };
 

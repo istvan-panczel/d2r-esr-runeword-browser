@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import type { CraftAnnotation } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { SecondAnointmentPerk } from './SecondAnointmentPerk';
+import { SanctificationPerk } from './SanctificationPerk';
 import { craftIdentity, renderCrafts, type EnhancementTarget } from '../utils/crafts';
 
 interface CraftsDisplayProps {
@@ -54,6 +55,8 @@ export function CraftsDisplay({ target, crafts, craftData }: CraftsDisplayProps)
               )}
               {rendered.perk !== undefined ? (
                 <SecondAnointmentPerk perk={rendered.perk} />
+              ) : rendered.sanctifyPerk !== undefined ? (
+                <SanctificationPerk perk={rendered.sanctifyPerk} />
               ) : (
                 rendered.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{rendered.note}</span>
               )}

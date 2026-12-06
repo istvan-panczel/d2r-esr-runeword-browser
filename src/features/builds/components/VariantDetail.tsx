@@ -25,6 +25,7 @@ import { INITIAL_COMPACT_GEAR_STATE, type CompactGearState } from '../utils/gear
 import type { ItemDiff, VariantItemDiffs } from '../utils/itemDiff';
 import { hasPowerOverwhelming } from '../utils/powerOverwhelming';
 import { hasSanctimonious } from '../utils/sanctimonious';
+import { hasHallowedAccessories } from '../utils/hallowedAccessories';
 import { hasSetItems } from '../utils/setBonuses';
 import { hasSkillPoints } from '../utils/skillTree';
 import { AscendancyDisplay } from './AscendancyDisplay';
@@ -278,6 +279,7 @@ export function VariantDetail({
     data: plannedData,
     powerOverwhelming: hasPowerOverwhelming(variant),
     sanctimonious: hasSanctimonious(variant),
+    hallowedAccessories: hasHallowedAccessories(variant),
     craftLookups: craftData.lookups,
   };
 

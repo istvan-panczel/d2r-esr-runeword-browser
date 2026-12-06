@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { SecondAnointmentPerk } from './SecondAnointmentPerk';
+import { SanctificationPerk } from './SanctificationPerk';
 import {
   addCraft,
   craftIdentity,
@@ -101,6 +102,7 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
             </Badge>
             {rendered.unfit !== undefined && <span className="px-1 text-[11px] text-muted-foreground italic">{rendered.unfit}</span>}
             {rendered.perk !== undefined && <SecondAnointmentPerk perk={rendered.perk} />}
+            {rendered.sanctifyPerk !== undefined && <SanctificationPerk perk={rendered.sanctifyPerk} />}
           </span>
         );
       })}

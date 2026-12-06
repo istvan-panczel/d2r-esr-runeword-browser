@@ -18,8 +18,8 @@ import type { EnhanceMod } from '@/features/game-data/engine/schema';
 import { defaultOutcomeRolls } from './plannerEnhancementStats';
 import { clampRoll } from './plannerStats';
 
-/** The blocks' order */
-export const ENHANCEMENT_KINDS: readonly CraftAnnotationKind[] = ['corruption', 'anointment', 'forge', 'dstone', 'meld'];
+/** The blocks' order (Sanctification last: a jewel's only kind, a ring's or amulet's with the Jeweler perk) */
+export const ENHANCEMENT_KINDS: readonly CraftAnnotationKind[] = ['corruption', 'anointment', 'forge', 'dstone', 'meld', 'sanctification'];
 
 export const ENHANCEMENT_LABELS: Readonly<Record<CraftAnnotationKind, string>> = {
   corruption: 'Corruption',
@@ -27,6 +27,7 @@ export const ENHANCEMENT_LABELS: Readonly<Record<CraftAnnotationKind, string>> =
   forge: 'Forging',
   dstone: 'D-stoning (Dragon Stones)',
   meld: 'Gem melding',
+  sanctification: 'Sanctification',
 };
 
 /** D-stoning and gem melds stack (several entries, − / + uses); the other kinds hold one choice that a pick replaces */
@@ -35,7 +36,7 @@ export function isStackingKind(kind: CraftAnnotationKind): boolean {
 }
 
 /** renderCraft's title prefixes that repeat the kind (its block heading says it already) */
-const KIND_TITLE_PREFIXES: readonly string[] = ['Corruption', 'Anointment', 'D-stoning', 'Gem melding'];
+const KIND_TITLE_PREFIXES: readonly string[] = ['Corruption', 'Anointment', 'D-stoning', 'Gem melding', 'Sanctification'];
 
 /**
  * An entry's title under its kind's heading: renderCraft's title without the kind ("D-stoning · Spider's Silk ×2" →
@@ -128,7 +129,7 @@ export function anointmentReplacePicker(
 type OutcomeMod = Pick<EnhanceMod, 'min' | 'max' | 'stats' | 'chance'>;
 
 /**
- * The crafts with the roll entries of the corruption / anointment at `index` changed by `update` (all entries written,
+ * The crafts with the roll entries of the corruption / anointment / sanctification at `index` changed by `update` (all entries written,
  * aligned with `mods`: a missing one at its default, `defaultOutcomeRolls`). Other entries and kinds are unchanged; an
  * ESR 3.2 anointment has no rolls.
  */

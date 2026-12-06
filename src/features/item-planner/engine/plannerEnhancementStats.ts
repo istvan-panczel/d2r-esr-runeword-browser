@@ -15,6 +15,9 @@
  *   a transformed item's melds of the three types count together); a meld made as another type uses that type's rows.
  *   On a target whose added level requirement was removed with Maple Leaves (`mapled`) their `item_levelreq` is left
  *   out (and said in `notAdded`).
+ * - **Sanctification** (a jewel's; a ring's or amulet's with the Jeweler perk Hallowed Accessories): the outcome's mods
+ *   (enhance.json `sanctificationOutcomes` `stats`) at the annotation's `rolls`, like a corruption; a second one adds
+ *   nothing (builds `sanctificationOrderReason`).
  * - A second anointment (the Blacksmith perk Sanctimonious) adds like the first; a third one, or a second one an item
  *   cannot have (builds `anointmentOrderReason`), adds nothing.
  *
@@ -35,6 +38,7 @@ import {
   LEVEL_REQ_STAT,
   MAPLED_TEXT,
   renderCrafts,
+  sanctificationOutcomeOf,
   stackingItemOf,
   stackingOf,
   unusedUsesText,
@@ -165,6 +169,11 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
           ...outcomeStats(outcome, 'rolls' in craft ? craft.rolls : undefined),
         };
       }
+      case 'sanctification': {
+        const outcome = sanctificationOutcomeOf(craft, lookups);
+        if (outcome === undefined) return unknown('Not in the current game data, so nothing is added.');
+        return { index, craft, name: 'Sanctification', ...outcomeStats(outcome, craft.rolls) };
+      }
       case 'forge': {
         const option = forgingOf(craft, lookups);
         const bonus = option === undefined ? undefined : forgingBonus(option, target, craft.as);
@@ -219,7 +228,7 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
 }
 
 /**
- * The mods a corruption / anointment's rolls align with (the crafter's roll inputs): the outcome's, a corruption's
+ * The mods a corruption / anointment / sanctification's rolls align with (the crafter's roll inputs): the outcome's, a corruption's
  * variant for the item's quality; [] for the other kinds or an outcome the data does not have.
  */
 export function outcomeMods(craft: CraftAnnotation, quality: PlannedQuality, lookups: CraftLookups): readonly EnhanceMod[] {
@@ -228,6 +237,7 @@ export function outcomeMods(craft: CraftAnnotation, quality: PlannedQuality, loo
     return outcome === undefined ? [] : corruptionBonusFor(outcome, quality).mods;
   }
   if (craft.kind === 'anointment') return anointmentOutcomeOf(craft, lookups)?.mods ?? [];
+  if (craft.kind === 'sanctification') return sanctificationOutcomeOf(craft, lookups)?.mods ?? [];
   return [];
 }
 

@@ -8,6 +8,7 @@ import {
   baseEnhancementTarget,
   craftMadeAs,
   craftUnfitReasonAt,
+  jewelEnhancementTarget,
   TRANSFORM_FAMILY_LABELS,
   type CraftLookups,
   type EnhancementTarget,
@@ -450,8 +451,8 @@ export interface EnhancementCheckData {
 /**
  * What the planner's enhancements on this base are chosen, summed and checked by (the Enhancements section, the numbers,
  * the problems): builds `baseEnhancementTarget`; undefined when the planner has none for the base: a base without a
- * gear slot, which includes the jewels. THE SEAM for jewel Sanctification: return the jewels' target here (and add the
- * kind to the model's JEWEL_CRAFT_KINDS); the crafter shows the Enhancements section for a jewel once this is defined.
+ * gear slot. A jewel's target offers only Sanctification (builds `jewelEnhancementTarget`; the model's JEWEL_CRAFT_KINDS),
+ * so the crafter shows the Enhancements section for a jewel with that one block.
  * The item's options (plannerTransform `plannedTargetOptions`) shape the target: a runeword (`rw`, a magic runeword:
  * builds' forgings cubemain marks `nru`, no corruption or anointment), a transformed item (`rolledAs`: the three
  * glove, belt and boot types), `mapled`. This is the planner's one call of `baseEnhancementTarget`.
@@ -462,7 +463,8 @@ export function plannerEnhancementTarget(
   lookups: CraftLookups | undefined,
   item: Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled'>
 ): EnhancementTarget | undefined {
-  if (isJewelBase(base)) return undefined;
+  // a jewel takes only Sanctification (the model's JEWEL_CRAFT_KINDS)
+  if (isJewelBase(base)) return jewelEnhancementTarget(base);
   return baseEnhancementTarget(base, typeByCode, lookups, plannedTargetOptions(item));
 }
 
@@ -472,6 +474,7 @@ const ENHANCEMENT_KIND_LABELS = {
   forge: 'Forging',
   dstone: 'D-stoning',
   meld: 'Gem melding',
+  sanctification: 'Sanctification',
 };
 
 /**

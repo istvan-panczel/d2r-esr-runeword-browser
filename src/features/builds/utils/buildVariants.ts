@@ -2,6 +2,7 @@
 // holds the rest (see BuildData). The editor and detail page work on a flat list of VariantData.
 
 import {
+  refHasJewelCrafts,
   refHasPlannedItem,
   type AlternativesMap,
   type BuildData,
@@ -192,9 +193,22 @@ function hasAlternativeCrafts(map: AlternativesMap<string> | undefined): boolean
   );
 }
 
-/** Whether any slot of the variant (main item or alternative) carries a crafting annotation (gates the crafting bundles). */
+/**
+ * Whether any slot of the variant (main item or alternative) carries a crafting annotation, or holds a planned jewel
+ * with its own (a sanctified jewel in its sockets: refHasJewelCrafts) (gates the crafting bundles).
+ */
 export function variantHasCrafts(variant: VariantData): boolean {
+  const sectionJewels = (section: Partial<Record<string, ItemRef | null>> | undefined) =>
+    section !== undefined && Object.values(section).some(refHasJewelCrafts);
+  const alternativeJewels = (map: AlternativesMap<string> | undefined) =>
+    map !== undefined && Object.values(map).some((list) => list?.some((alternative) => refHasJewelCrafts(alternative.ref)));
   return (
+    sectionJewels(variant.items) ||
+    sectionJewels(variant.weaponSwap) ||
+    sectionJewels(variant.mercenary) ||
+    alternativeJewels(variant.itemAlternatives) ||
+    alternativeJewels(variant.weaponSwapAlternatives) ||
+    alternativeJewels(variant.mercenaryAlternatives) ||
     hasCrafts(variant.itemCrafts) ||
     hasCrafts(variant.weaponSwapCrafts) ||
     hasCrafts(variant.mercenaryCrafts) ||

@@ -98,6 +98,24 @@ const fakeEnhance = {
     { pool: 'helm', roll: 1, label: 'of the Wizard', mods: [], lines: ['+30% Faster Cast Rate'] },
     { pool: 'charm', roll: 2, mods: [], lines: ['+1 to All Skills'] },
   ],
+  // ESR 3.3: jewels; amulets and rings with the Jeweler perk Hallowed Accessories (the same outcomes)
+  sanctification: {
+    reagent: { code: 'u18', name: "Lucion's Relic of Sanctification" },
+    item: { code: 'jewl', name: 'Jewel' },
+    perkItems: {
+      items: [
+        { code: 'amul', name: 'Amulet' },
+        { code: 'ring', name: 'Ring' },
+      ],
+      perk: { title: 'Hallowed Accessories', tree: 'Jeweler' },
+    },
+    rollRange: 2,
+    once: true,
+  },
+  sanctificationOutcomes: [
+    { roll: 1, mods: [{ code: 'str', param: null, min: 15, max: 25 }], lines: ['+(15 to 25) to Strength', '+1% to Maximum Fire Resist'] },
+    { roll: 2, mods: [{ code: 'mana', param: null, min: 30, max: 50 }], lines: ['+(30 to 50) to Mana'] },
+  ],
 } as unknown as EnhanceBundle;
 const fakeBases = [
   { code: 'am5', name: 'Maiden Javelin', ancestors: ['ajav', 'jave', 'weap'] },

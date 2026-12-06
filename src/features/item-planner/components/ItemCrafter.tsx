@@ -287,8 +287,8 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const automodRows = statuses.picked.filter((status) => status.planned.k === 'a');
   const hasAutomodPool = statuses.automods.some((status) => !status.reasons.includes('automod-pool'));
   const jewel = isJewelBase(base);
-  // the planner's enhancement target (plannerEnhancementTarget: transformed, runeword, mapled): undefined for a jewel
-  // until jewel Sanctification, so a jewel shows neither the Enhancements section nor the Maple Leaves switch
+  // the planner's enhancement target (plannerEnhancementTarget: transformed, runeword, mapled); a jewel's offers only
+  // Sanctification (its Maple Leaves switch never shows: no jewel enhancement adds a level requirement)
   const enhancementTarget = plannerEnhancementTarget(base, data.typeByCode, data.craftData.lookups, item);
   const pickerSource =
     picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types, affixBase);
@@ -491,7 +491,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
         </Section>
       )}
 
-      {/* a jewel has no Enhancements section until the planner has enhancements for jewels (plannerEnhancementTarget) */}
+      {/* a jewel's Enhancements section holds Sanctification only (plannerEnhancementTarget) */}
       {!hideEnhancements && !(jewel && enhancementTarget === undefined) && (
         <Section title="Enhancements">
           {enhancementTarget === undefined ? (
@@ -499,8 +499,11 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           ) : (
             <>
               <p className="text-xs text-muted-foreground">
-                Corruption, anointment, forging, Dragon Stones and gem melds are added into the item&apos;s numbers. Set what a random bonus
-                rolled.
+                {jewel
+                  ? "Sanctification is added into the jewel's numbers. Set what each bonus rolled."
+                  : enhancementTarget.sanctification === 'perk'
+                    ? "Corruption, anointment, forging, Dragon Stones, gem melds and sanctification are added into the item's numbers. Set what a random bonus rolled."
+                    : "Corruption, anointment, forging, Dragon Stones and gem melds are added into the item's numbers. Set what a random bonus rolled."}
               </p>
               <EnhancementsEditor
                 target={enhancementTarget}

@@ -10,6 +10,7 @@ import type {
   EnhanceQuality,
   ForgingKind,
   ForgingOption,
+  SanctificationOutcome,
   SavedStatRangeTuple,
   SkillHint,
   StackingCraftOption,
@@ -99,6 +100,14 @@ export interface CraftLookups {
   readonly baseByName: ReadonlyMap<string, BaseItem>;
   /** enhance.json `skills` (skills.txt row → id): the exact skills of an outcome's lines for the skill peek */
   readonly enhanceSkills: EnhanceBundle['skills'];
+  /** enhance.json sanctification outcomes by roll, and in roll order (the picker) */
+  readonly sanctification: ReadonlyMap<number, SanctificationOutcome>;
+  readonly sanctificationList: readonly SanctificationOutcome[];
+  /**
+   * enhance.json `sanctification.perkItems`: the item types (`amul`, `ring`) a perk lets the character sanctify too, with
+   * the same outcomes, and that perk (Jeweler: Hallowed Accessories); undefined when the data has none
+   */
+  readonly sanctificationPerk?: { readonly types: readonly string[]; readonly perk: AnointmentPerk };
 }
 
 const forgeId = (kind: string, key: string) => `${kind}:${key}`;
@@ -119,6 +128,14 @@ export function anointmentOutcomeOf(
   lookups: CraftLookups
 ): AnointmentOutcome | undefined {
   return 'itemType' in craft ? lookups.anointment.get(rollId(craft.itemType, craft.roll)) : undefined;
+}
+
+/** The sanctification outcome of an annotation; undefined when the bundles do not have it */
+export function sanctificationOutcomeOf(
+  craft: Extract<CraftAnnotation, { kind: 'sanctification' }>,
+  lookups: CraftLookups
+): SanctificationOutcome | undefined {
+  return lookups.sanctification.get(craft.roll);
 }
 
 /** The forging option of an annotation; undefined when unknown */
@@ -155,6 +172,8 @@ export function craftLookups(
   const stackingList = crafting?.stacking ?? [];
   const corruptionOutcomes = enhance?.corruptionOutcomes ?? [];
   const anointmentOutcomes = enhance?.anointmentOutcomes ?? [];
+  const sanctificationOutcomes = enhance?.sanctificationOutcomes ?? [];
+  const perkItems = enhance?.sanctification.perkItems;
   return {
     forgings: new Map(forgingList.map((option) => [forgeId(option.kind, option.key), option])),
     stacking: new Map(stackingList.map((option) => [stackingId(option.kind, option.material.code, option.switchItem?.code), option])),
@@ -170,6 +189,9 @@ export function craftLookups(
     baseByCode: new Map(bases.map((base) => [base.code, base])),
     baseByName: new Map([...bases].reverse().map((base) => [base.name.toLowerCase(), base])),
     enhanceSkills: enhance?.skills,
+    sanctification: new Map(sanctificationOutcomes.map((outcome) => [outcome.roll, outcome])),
+    sanctificationList: sanctificationOutcomes,
+    ...(perkItems === undefined ? {} : { sanctificationPerk: { types: perkItems.items.map((item) => item.code), perk: perkItems.perk } }),
   };
 }
 
@@ -251,6 +273,13 @@ export interface EnhancementTarget {
    * (cubemain `[SECRET50]` "Lvl Req -1 / -2"): their lines say so and their sums leave it out. Absent otherwise.
    */
   readonly mapled?: true;
+  /**
+   * The item takes Lucion's Relic of Sanctification (cubemain "Add Sanctification Dummy Stat - Jewel / Amulet / Ring"
+   * and the 217 "<type> Sanctification N" outcome rows, the same outcomes for the three): `jewel` for a jewel (no perk;
+   * jewelEnhancementTarget), `perk` for a ring or amulet (enhance.json `sanctification.perkItems`: a "Trap … Sanctification
+   * - Requires Jewelcrafting 11" void row without the Jeweler perk Hallowed Accessories). Absent: it cannot be sanctified.
+   */
+  readonly sanctification?: 'jewel' | 'perk';
 }
 
 /**
@@ -336,9 +365,31 @@ export function enhancementTarget(
   }
   const { runeword, transformed = false, mapled = false } = options;
   if (mapled) target = { ...target, mapled: true };
+  // rings and amulets with the Jeweler perk Hallowed Accessories (the perk item types of enhance.json)
+  if (takesPerkSanctification(base, family, lookups)) target = { ...target, sanctification: 'perk' };
   // a runeword is never transformed (the transform rows take rare, set, crafted and unique items)
   if (runeword !== undefined) return { ...target, runeword };
   return transformed ? transformedTarget(target, anointmentSlots) : target;
+}
+
+/**
+ * Whether an item with this base (by its types; an unknown base by its slot family's corruption slot type) is of an
+ * item type the sanctification perk lets the character sanctify (enhance.json `sanctification.perkItems`: `amul`, `ring`)
+ */
+function takesPerkSanctification(base: BaseItem | undefined, family: CraftingSlot, lookups: CraftLookups | undefined): boolean {
+  const types = lookups?.sanctificationPerk?.types ?? [];
+  if (base !== undefined) return types.some((type) => base.ancestors.includes(type));
+  const typeCode = lookups?.corruptionSlots.find((slot) => slot.slot === ENHANCE_SLOT_BY_FAMILY[family])?.typeCode;
+  return typeCode !== undefined && types.includes(typeCode);
+}
+
+/**
+ * The enhancement target of a jewel (Jewel, Mythical Jewel): only Sanctification (cubemain "Add Sanctification Dummy
+ * Stat - Jewel": `jewl` + Lucion's Relic, any quality); no corruption, anointment, forging, D-stoning or meld row takes
+ * a jewel, and no gear slot does (baseEnhancementTarget is undefined for it).
+ */
+export function jewelEnhancementTarget(base: BaseItem): EnhancementTarget {
+  return { base, corruptionSlot: '', corruptionSlots: [], families: [], anointmentPools: [], transformed: false, sanctification: 'jewel' };
 }
 
 /**
@@ -476,6 +527,7 @@ export function craftMadeAs(craft: CraftAnnotation, target: EnhancementTarget): 
       family = craft.as;
       break;
     case 'dstone':
+    case 'sanctification':
       family = undefined;
   }
   return isTransformFamily(family) && family !== own ? family : undefined;
@@ -634,8 +686,11 @@ function forgingBlocksRuneword(kind: ForgingKind, runeword: 'normal' | 'magic'):
  * (forgingBlocksRuneword): RUNEWORD_FORGING.
  */
 export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget, lookups?: CraftLookups): string | undefined {
-  const cannot = `Cannot be applied to ${OWN_KIND_NAMES[target.corruptionSlot]?.one ?? 'this item'}.`;
+  const cannot = `Cannot be applied to ${target.sanctification === 'jewel' ? 'a jewel' : (OWN_KIND_NAMES[target.corruptionSlot]?.one ?? 'this item')}.`;
   switch (craft.kind) {
+    // jewels; rings and amulets with the Jeweler perk (EnhancementTarget.sanctification)
+    case 'sanctification':
+      return target.sanctification === undefined ? NOT_SANCTIFIABLE : undefined;
     // cubemain keeps every corruption and anointment off a runeword, magic ones included: every gear row that starts or
     // rolls one has `nru` (the "Add Corruption / Anointment Dummy Stat" rows, the Sanctimonious ones too, and every
     // outcome row). D-stoning and gem melds have no `nru` row, so a runeword takes them.
@@ -666,6 +721,9 @@ export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarg
     }
   }
 }
+
+/** Said of a sanctification on an item that cannot take one (only jewels, and rings and amulets with a perk) */
+export const NOT_SANCTIFIABLE = 'Only jewels, rings and amulets can be sanctified, so nothing is added.';
 
 /** Said of a forging or meld made as another type (`as`) on an item that is not a transformed glove, belt or boot */
 const madeAsOtherType = (as: TransformFamily) =>
@@ -755,9 +813,23 @@ export function anointmentOrderReason(crafts: readonly CraftAnnotation[], index:
   return isSocketOutcome(first, target) && isSocketOutcome(craft, target) ? SECOND_SOCKETED : undefined;
 }
 
+// --- Sanctification (Lucion's Relic) --------------------------------------------------------------------------------
+
+/** Said of a second sanctification: cubemain "Check if already Sanctified" (the marker stat = 1 → void), enhance.json `once` */
+export const SECOND_SANCTIFICATION = 'An item can be sanctified once, so nothing is added.';
+
+/** Why the sanctification at `index` cannot be on the item: another one comes before it (SECOND_SANCTIFICATION); else undefined */
+export function sanctificationOrderReason(crafts: readonly CraftAnnotation[], index: number): string | undefined {
+  if (crafts.at(index)?.kind !== 'sanctification') return undefined;
+  return crafts.slice(0, index).some((craft) => craft.kind === 'sanctification') ? SECOND_SANCTIFICATION : undefined;
+}
+
+/** "Sanctifying a ring or amulet needs the Jeweler perk Hallowed Accessories." */
+export const sanctificationPerkNote = (perk: AnointmentPerk) => `Sanctifying a ring or amulet needs the ${perk.tree} perk ${perk.title}.`;
+
 /**
  * Why the annotation at `index` of the item's list does not fit (craftUnfitReason, then its place among the
- * anointments: anointmentOrderReason); undefined when it does
+ * anointments: anointmentOrderReason, or a second sanctification: sanctificationOrderReason); undefined when it does
  */
 export function craftUnfitReasonAt(
   crafts: readonly CraftAnnotation[],
@@ -767,7 +839,9 @@ export function craftUnfitReasonAt(
 ): string | undefined {
   const craft = crafts.at(index);
   if (craft === undefined) return undefined;
-  return craftUnfitReason(craft, target, lookups) ?? anointmentOrderReason(crafts, index, target);
+  return (
+    craftUnfitReason(craft, target, lookups) ?? anointmentOrderReason(crafts, index, target) ?? sanctificationOrderReason(crafts, index)
+  );
 }
 
 /**
@@ -800,6 +874,11 @@ export interface RenderedCraft {
    * note; `note` holds the same as a plain sentence (secondAnointmentNote)
    */
   readonly perk?: AnointmentPerk;
+  /**
+   * The perk a ring's or amulet's sanctification needs (EnhancementTarget.sanctification `perk`: the Jeweler perk
+   * Hallowed Accessories), for a linked note; `note` holds the same as a plain sentence (sanctificationPerkNote)
+   */
+  readonly sanctifyPerk?: AnointmentPerk;
 }
 
 const stale = (title: string): RenderedCraft => ({ title, lines: [], stale: true });
@@ -872,7 +951,8 @@ export function renderCrafts(
 ): RenderedCraft[] {
   let caps: StackingCaps = {};
   return crafts.map((craft, index) => {
-    const order = lookups === undefined ? undefined : anointmentOrderReason(crafts, index, target);
+    const order =
+      lookups === undefined ? undefined : (anointmentOrderReason(crafts, index, target) ?? sanctificationOrderReason(crafts, index));
     const next =
       order === undefined || craftUnfitReason(craft, target, lookups) !== undefined
         ? renderWithCaps(craft, target, lookups, caps)
@@ -909,6 +989,8 @@ function unfitTitle(craft: CraftAnnotation, lookups: CraftLookups | undefined): 
   switch (craft.kind) {
     case 'corruption':
       return 'Corruption';
+    case 'sanctification':
+      return 'Sanctification';
     case 'anointment': {
       const label = lookups === undefined ? undefined : anointmentOutcomeOf(craft, lookups)?.label;
       return label === undefined ? 'Anointment' : `Anointment · ${label}`;
@@ -1030,6 +1112,19 @@ function renderOther(
         stale: false,
       };
     }
+    case 'sanctification': {
+      const outcome = lookups?.sanctification.get(craft.roll);
+      if (outcome === undefined) return stale(`Sanctification (roll ${String(craft.roll)})`);
+      // a ring or amulet: the Jeweler perk (a jewel needs none)
+      const perk = target.sanctification === 'perk' ? lookups?.sanctificationPerk?.perk : undefined;
+      return {
+        title: 'Sanctification',
+        lines: outcome.lines,
+        ...hintsOf(outcome, lookups),
+        ...(perk === undefined ? {} : { sanctifyPerk: perk, note: sanctificationPerkNote(perk) }),
+        stale: false,
+      };
+    }
   }
 }
 
@@ -1045,6 +1140,7 @@ export function craftIdentity(craft: CraftAnnotation): string {
     case 'corruption':
     case 'anointment':
     case 'forge':
+    case 'sanctification':
       return craft.kind;
     case 'dstone':
       return stackingId('dstone', craft.material, craft.switchItem);
@@ -1323,6 +1419,19 @@ export function craftPickerGroups(
       return [option(id, label, [...step.lines, ...cap], craft, kindSearch(kind === 'dstone' ? 'D-stoning' : 'Gem melding', family))];
     });
   const forgingKinds = Object.keys(FORGING_KIND_LABELS) as ForgingKind[];
+  // a jewel, or a ring or amulet (with the Jeweler perk): the 217 outcomes, one per item
+  const sanctification =
+    target.sanctification === undefined || has('sanctification')
+      ? []
+      : lookups.sanctificationList.map((outcome) =>
+          option(
+            `sanctification:${String(outcome.roll)}`,
+            outcomeLabel(outcome),
+            outcome.lines.slice(1),
+            { kind: 'sanctification', roll: outcome.roll },
+            'Sanctification'
+          )
+        );
 
   if (types.length > 0) {
     // a transformed glove / belt / boot: each kind once per type; the pools' and slots' order is the families' order
@@ -1368,6 +1477,7 @@ export function craftPickerGroups(
     ...forgingKinds.map((kind) => ({ heading: FORGING_KIND_LABELS[kind], options: forging(kind, undefined) })),
     { heading: 'D-stoning', options: stacking('dstone', undefined) },
     { heading: 'Gem melding', options: stacking('meld', undefined) },
+    { heading: 'Sanctification', options: sanctification },
   ].filter((group) => group.options.length > 0);
 }
 
