@@ -24,11 +24,6 @@ export function jewelQuickName(jewel: PlannedJewel): string {
   return quickPlannedName(jewel, JEWEL_BASE_NAMES[jewel.base]);
 }
 
-/** A filler's label for chips, aria labels and counts: the name, or a planned jewel's quick name */
-export function fillerLabel(filler: SocketFiller): string {
-  return isPlannedJewelFiller(filler) ? jewelQuickName(filler) : filler;
-}
-
 /** What the filler picker says for a pasted code that holds another item than a jewel */
 export const NOT_A_JEWEL_CODE_TEXT = 'This code holds an item, not a jewel: only a jewel goes in a socket.';
 

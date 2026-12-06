@@ -4,7 +4,6 @@ import { codeErrorText } from '@/features/item-planner/engine/plannerPreview';
 import { MAGIC_BLADE, MAGIC_MYTHICAL_JEWEL, OUTDATED_AFFIX, RARE_JEWEL, TEXT_DATA } from './plannedItems.mock';
 import {
   currentJewel,
-  fillerLabel,
   jewelQuickName,
   NOT_A_JEWEL_CODE_TEXT,
   pastedJewelOffer,
@@ -12,12 +11,10 @@ import {
   runewordJewelProblem,
 } from './socketJewels';
 
-describe('jewelQuickName / fillerLabel', () => {
+describe('jewelQuickName', () => {
   it('names a rare jewel by its own name and a magic one by its affixes around the base name', () => {
     expect(jewelQuickName(RARE_JEWEL)).toBe('Gloom Eye');
     expect(jewelQuickName(MAGIC_MYTHICAL_JEWEL)).toBe('Mythical Jewel of Might');
-    expect(fillerLabel('Ko Rune')).toBe('Ko Rune');
-    expect(fillerLabel(RARE_JEWEL)).toBe('Gloom Eye');
   });
 });
 
