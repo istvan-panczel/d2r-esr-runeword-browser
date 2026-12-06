@@ -81,7 +81,12 @@ charms or jewels.
      Forging with all 60 runes, Aura Forging on amulets; each option's line is its bonus on this base, `forgingBonus`;
      the search matches every typed word over the kind (Corruption, Anointment, the forging kind, D-stoning, Gem melding), label and lines, `filterPickerGroups`: "ko rune", "rune fire"; a one-letter word only as a whole word, so "i rune" finds I Rune)
      and shows its current choices with their bonus lines (the title without the
-     kind, `entryTitle`); Corruption, Anointment and Forging hold one choice (Pick, then Replace and remove), D-stoning and
+     kind, `entryTitle`); Corruption and Forging hold one choice (Pick, then Replace and remove); Anointment one or two
+     (Pick; then "Add second" while the item's pool has a second anointment, the Blacksmith perk Sanctimonious, see "Second
+     anointment" below; Replace and Remove on each entry, the second one's picker being the second-anointment picker;
+     the second entry is titled "Second anointment · …" with "A second anointment needs the Blacksmith perk
+     Sanctimonious." and the perk linked, `SecondAnointmentNote`; on a transformed item the muted line "Whether a
+     transformed item can take its second anointment as another type than its first is not verified."), D-stoning and
      gem melds stack (Add, − / + uses, remove; the lines come from `renderCrafts`, so uses past the cube's cap say they
      add nothing, from the caps the earlier entries left). A corruption or anointment with a range or a chance shows its mods at
      their rolls instead of the range lines (`outcomeMods`; the annotation's `rolls`, see Data model): a ranged mod gets
@@ -90,8 +95,15 @@ charms or jewels.
      (`setOutcomeRoll` / `setOutcomeChance`). A new pick starts at the best roll, chance bonuses not rolled. A kind that offers nothing for the base
      (and has no entry) is left out; a base without a gear slot (`baseSlot`) gets a note instead. At most 8 enhancements.
      A stored enhancement the base cannot take (a loaded or shared item: a shield corruption on a quiver, a forging on a
-     quiver) stays in its block with Remove, muted, without lines or roll inputs, and says why ("Made for another kind of
-     item, so nothing is added.", "Cannot be applied to a quiver.").
+     quiver, a third anointment) stays in its block with Remove, muted, without lines or roll inputs, and says why ("Made
+     for another kind of item, so nothing is added.", "Cannot be applied to a quiver.", "An item can be anointed twice at
+     most, so nothing is added.").
+     Under the blocks, **Maple Leaves** (`MapleLeavesSwitch`): for a weapon, armour, ring or amulet base
+     (`mapleLeafStep`) whose enhancements add level requirement (`enhancementLevelReq` > 0), or while it is on, the
+     checkbox "Added level requirement removed with Maple Leaves" (`setMapled`, `PlannedItem.mapled`) and "The cube takes
+     it off with a Perfect Gem and a Maple Leaf (Ancient Scroll 50 comes back): 1 per recipe on a weapon, 2 on armor,
+     rings and amulets. The enhancements here add +48, so 24 recipes remove it." (the count is arithmetic from the rows,
+     `mapleLeafCount`).
      The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "Which
      enhancements a magic runeword can take is not verified." Rune Forging and Skill Forging are not offered for an item
      with a runeword and a stored one says "Cannot be applied to a runeword." (`EnhancementTarget.runeword`,
@@ -170,6 +182,7 @@ interface PlannedItem {
   sockets?: number; // omitted when 0
   socketed?: string[]; // filler codes in socket order, at most `sockets`
   crafts?: CraftAnnotation[]; // the builds' enhancement annotations (corruption / anointment with optional `rolls`)
+  mapled?: true; // the level requirement the enhancements added was removed with Maple Leaves (see Rules and numbers)
   name?: string; // rare only, 1..60 characters
   rw?: PlannedRuneword; // magic only: a runeword made in the item (Power Overwhelming)
 }
@@ -372,6 +385,16 @@ lookups, plannedTargetOptions(item))`; undefined for a base without a gear slot)
     nothing, level requirement included ("Only 20 of the 25 uses add anything: after that no cube recipe applies to this
     item."). The cap stats themselves (`item_fasterattackrate_cap` …, which a real item stores) are not added: they
     have no tooltip line.
+  - **Maple Leaves** (`mapled`): the item's added level requirement was removed (cubemain `[SECRET50]`, see "Maple
+    Leaves" below): the D-stonings' and melds' `item_levelreq` is left out of the sums (Required Level, Added up, the
+    summary bar, the build cards), their "+12 Level Required" goes to what they do not add ("+12 Level Required: removed
+    with Maple Leaves."), and the builds' stacking lines say so. All of it: neither a partial removal nor the leaf count
+    is stored. No affix of affixes.json carries stat 92 (`levelreq`), so for a magic or rare item the added level
+    requirement is the enhancements'.
+  - **Second anointment** (the Blacksmith perk Sanctimonious): the second `anointment` entry adds its outcome at its own
+    `rolls` like the first; a third one, a second one on a ring or amulet and a second Socketed outcome add nothing and
+    say why (builds `anointmentOrderReason`); `itemProblems` lists them ("Anointment: an item can be anointed twice at
+    most, so nothing is added.").
   - Each enhancement says what it does not add (`notAdded`): a chance bonus that did not roll, a text-only mod, unused
     uses, an annotation the data or the base does not take. Without the enhancement data (the builds' planner data) or
     for a base without a gear slot, a note says the enhancements are not included.
@@ -439,12 +462,44 @@ item can go back and forth, so one item can carry a gloves corruption, a belt an
   the item's type swapped for that type, `stackingItemOf`).
 - Preview notes: "Transformed: affixes rolled as a belt (Military Belt)." (`transformNote`); with any D-stoning or meld
   also "The transform recipes need an item without added level requirement (Maple Leaves remove it)." (the rows'
-  `item_levelreq` = 0 condition; D-stones and melds add to it). Nothing else about the level requirement is modelled
-  here.
+  `item_levelreq` = 0 condition; D-stones and melds add to it), or with `mapled` "The transform recipes need an item
+  without added level requirement: it was removed with Maple Leaves, so it is not counted."
+- Problem (`enhancementProblems`, only what is certain): a gem meld made as another type than the item's own (`as`) on
+  an item without `mapled`: the item was transformed into its own type after that meld, and the transform rows need
+  `item_levelreq` = 0, so that level requirement was removed ("Gem melding as boots: the item was transformed after it,
+  …: tick "Added level requirement removed with Maple Leaves""). Melds of the item's own type and D-stonings (no `as`:
+  the same rows for the three types) can have come after the last transform, so they raise nothing; whether all of the
+  level requirement was removed is the user's choice (`mapled` removes all of it).
 - Tests: `plannerTransform.data.test.ts` (rules, reducer, problems, target, notes, share code), `crafts.test.ts` ("a
   transformed glove, belt or boot"), `plannedItems.data.test.ts` (the build card equals the page for transformed
   Sharkskin Gloves with enhancements of three types: Required Level 73 = 25 + 10 melds and 2 D-stone uses at +4),
   `bundleIntegrity.test.ts` (the pairs), the user-data scan (`planned transform`, a forging's or meld's `as`).
+
+### Maple Leaves
+
+cubemain `[SECRET50]` (ESR 3.3.04 lines 15502–15508), inputs `<type>` + `gem5` (a Perfect Gem) + `map` (Maple Leaf) +
+`50a` (Ancient Scroll 50, given back as `output b`), output `useitem` with `levelreq` −1 or −2 and nothing else, any
+quality: "Lvl Req -1" weapon (`weap`, op 15 `item_levelreq` ≥ 1), "Lvl Req -1" armour / ring / amulet (op 18 = 1), "Lvl
+Req -2" armour / ring / amulet (op 15 ≥ 1, after the = 1 row). So one recipe removes 1 from a weapon and 2 from armour
+(gloves, belts and boots are `armo`), rings and amulets; no row takes a quiver (`misl`, neither weapon nor armour),
+charm or jewel. The only cube rows that add `item_levelreq` are the D-stonings and gem melds (+2 to +4 per use by item type) and
+Tinkering (`[SECRET22]`, +2; not planned); no corruption, anointment or forging outcome and no affix (`levelreq` property, stat 92)
+has it, and no other row lowers it. `PlannedItem.mapled` marks it as removed, all of it (Rules and numbers).
+
+### Second anointment
+
+The Blacksmith perk Sanctimonious ("You can anoint your weapon and armor an additional time.", docs/specializations.htm;
+perk stat `blacksmithing_15`, 960). cubemain (ESR 3.3.04): 1875 "Check if Already Anointed - Sanctimonious" (`any` +
+the orb, `item_anointed` ≥ 2 → void), 1876 "Check if Anointment Pending - Sanctimonious", 1877–1921 "Add Anointment
+Dummy Stat - <type> Socketed - Sanctimonious" (`"<type>,nru,sock"`) and 1922–1966 the same without `sock`, each with the
+condition op 3 `blacksmithing_15` ≥ 1 and the same `anointed_dummy` range as the plain rows (1968–2057), then 1967 "Check
+if Already Anointed" (`item_anointed` = 1 → void) for everyone else. The Sanctimonious rows cover the 33 weapon types,
+body armour, the 4 helmet and 4 shield types, gloves, belts and boots, not rings and amulets (enhance.json `secondPerk`
+on those 45 pools). So: the second anointment rolls the same pool and range as the first; it needs no socket (both
+variants exist; a socketed item rolls one less, so never the pool's last outcome, "Socketed (3)"); it is `nru` like the
+first (every anointment row); nothing stops the same outcome twice, except Socketed (after it the item has sockets).
+In the planner the second `anointment` entry of `crafts` is the second anointment (no new field); see Rules and
+numbers and FEATURE-BUILD-SHARING.md ("Second anointment").
 
 ### Runewords in magic items (`engine/plannerRuneword.ts`, `engine/plannerRunewordList.ts`)
 
@@ -513,7 +568,9 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
   level of class affixes, per-level bonuses inside damage or defence, a quiver's quantity.
 - A magic runeword's title (the magic name is kept) and the jewels of a runeword with jewel sockets (left empty).
 - For a transformed item: what the transform does to the item besides the base (sockets, ethereal, defence, item level)
-  and whether its enhancements could be made in that order (the level requirement condition is only noted).
+  and whether its enhancements could be made in that order (the level requirement condition is noted, and a meld of
+  another type without `mapled` is a problem).
+- A partial Maple Leaves removal (some of the added level requirement removed): `mapled` removes all of it.
 
 ## Game facts not verified
 
@@ -560,6 +617,11 @@ Never stated as fact in the UI; to check in game:
     after a transform (the planner keeps one forging per item, whatever its type).
 21. Whether magic items are left out of the transform on purpose (no magic rows), and whether a set or unique item keeps
     its identity and set bonuses on the other base.
+22. Whether a transformed glove, belt or boot can take its second anointment (Sanctimonious) while it is another type
+    than at its first (the planner offers the three types' pools for the second; the rows do not say otherwise, but the
+    item's anointed markers across a transform are not verified, see 18).
+23. That the Sanctimonious rows' perk condition (`op 3` on the character's `blacksmithing_15`) is checked for the
+    character using the cube, like the other perk rows (assumed).
 
 ## `ItemCrafter` for other screens
 
@@ -673,31 +735,31 @@ Power Overwhelming (`builds/utils/powerOverwhelming.test.ts`).
 
 ## Files
 
-| Path                                                          | What                                                                                                                                                                                                                                        |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/features/item-planner/model/plannedItem.ts`              | `PlannedItem`, `asPlannedItem`, limits                                                                                                                                                                                                      |
-| `src/features/item-planner/engine/plannerReducer.ts`          | `reducePlanner`, `plannerActions`, `newPlannedItem`, `PlannerRules`                                                                                                                                                                         |
-| `src/features/item-planner/engine/plannerLegality.ts`         | `affixStatuses`, `itemProblems`, `affixBlockText`, perk, qualities, ethereal, sockets                                                                                                                                                       |
-| `src/features/item-planner/engine/plannerStats.ts`            | rolls → saved stats, `isRollableMod`, `modRange`; re-exports the affix resolution                                                                                                                                                           |
-| `src/features/item-planner/engine/affixResolve.ts`            | `affixSignature` (with `#n` among alike rows), `resolvePlannedAffix` (no path aliases: the user-data scan imports it)                                                                                                                       |
-| `src/features/item-planner/engine/plannerItemText.ts`         | `plannedToStashItem`, `renderPlannedItem` (`PlannedItemView`), `modRollLines`                                                                                                                                                               |
-| `src/features/item-planner/engine/plannerCode.ts`             | share code and link                                                                                                                                                                                                                         |
-| `src/features/item-planner/engine/plannerAffixList.ts`        | the picker's entries and list (search, order, hidden types, page size), slot rows                                                                                                                                                           |
-| `src/features/item-planner/engine/plannerOptions.ts`          | bases per slot, socket filler options                                                                                                                                                                                                       |
-| `src/features/item-planner/engine/plannerPreview.ts`          | outdated affixes, decode error texts, the base-change message                                                                                                                                                                               |
-| `src/features/item-planner/engine/plannerEnhancementStats.ts` | the enhancements' saved stats (`enhancementSources`), corruption variant by quality, chance rolls, `outcomeMods`                                                                                                                            |
-| `src/features/item-planner/engine/plannerTransform.ts`        | transformed gloves, belts and boots: `rareCounterparts`, `affixBaseOf`, `transformProblem`, options, notes (no path aliases)                                                                                                                |
-| `src/features/item-planner/engine/plannerSockets.ts`          | the planner's socket limit (`plannerSocketCap`, the quiver rule), `isQuiverBase` (no path aliases: the user-data scan imports it)                                                                                                           |
-| `src/features/item-planner/engine/plannerRuneword.ts`         | runewords in magic items: rows, gem recipes, resolution, row reasons, state, rolls and stats                                                                                                                                                |
-| `src/features/item-planner/engine/runewordResolve.ts`         | `resolvePlannedRuneword`, `rowRunes` (no path aliases: the user-data scan imports it)                                                                                                                                                       |
-| `src/features/item-planner/engine/plannerRunewordList.ts`     | the runeword picker's entries (one per recipe variant) and list                                                                                                                                                                             |
-| `src/features/item-planner/engine/plannerEnhancements.ts`     | enhancements by kind: fixed order, labels, the editor's blocks and pickers, entry titles, `setOutcomeRoll` / `setOutcomeChance`                                                                                                             |
-| `src/features/item-planner/store/plannerLibrary.ts`           | the library envelope, its read / write / change, unsaved-work checks                                                                                                                                                                        |
-| `src/features/item-planner/hooks/usePlannerData.ts`           | the game data of the planner                                                                                                                                                                                                                |
-| `src/features/item-planner/hooks/usePlannerLibrary.ts`        | the library in the page: re-read before each write, other tabs' writes followed                                                                                                                                                             |
-| `src/features/item-planner/components/`                       | `ItemCrafter`, `AffixSlotPicker`, `AffixRollInputs`, `SocketEditor`, `RunewordEditor`, `PowerOverwhelmingNote`, `EnhancementsEditor`, `PlannedItemPreview` (on `PlannedItemTooltip`), `PlannedItemSummary`, `PlannerLibrary`, `copyItem.ts` |
-| `src/features/item-planner/screens/ItemPlannerScreen.tsx`     | the page: draft, `?item=` links, layout                                                                                                                                                                                                     |
-| `src/features/game-data/utils/baseOptions.ts`                 | base picker options (shared with the Affixes page)                                                                                                                                                                                          |
+| Path                                                          | What                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/features/item-planner/model/plannedItem.ts`              | `PlannedItem`, `asPlannedItem`, limits                                                                                                                                                                                                                                                   |
+| `src/features/item-planner/engine/plannerReducer.ts`          | `reducePlanner`, `plannerActions`, `newPlannedItem`, `PlannerRules`                                                                                                                                                                                                                      |
+| `src/features/item-planner/engine/plannerLegality.ts`         | `affixStatuses`, `itemProblems`, `affixBlockText`, perk, qualities, ethereal, sockets                                                                                                                                                                                                    |
+| `src/features/item-planner/engine/plannerStats.ts`            | rolls → saved stats, `isRollableMod`, `modRange`; re-exports the affix resolution                                                                                                                                                                                                        |
+| `src/features/item-planner/engine/affixResolve.ts`            | `affixSignature` (with `#n` among alike rows), `resolvePlannedAffix` (no path aliases: the user-data scan imports it)                                                                                                                                                                    |
+| `src/features/item-planner/engine/plannerItemText.ts`         | `plannedToStashItem`, `renderPlannedItem` (`PlannedItemView`), `modRollLines`                                                                                                                                                                                                            |
+| `src/features/item-planner/engine/plannerCode.ts`             | share code and link                                                                                                                                                                                                                                                                      |
+| `src/features/item-planner/engine/plannerAffixList.ts`        | the picker's entries and list (search, order, hidden types, page size), slot rows                                                                                                                                                                                                        |
+| `src/features/item-planner/engine/plannerOptions.ts`          | bases per slot, socket filler options                                                                                                                                                                                                                                                    |
+| `src/features/item-planner/engine/plannerPreview.ts`          | outdated affixes, decode error texts, the base-change message                                                                                                                                                                                                                            |
+| `src/features/item-planner/engine/plannerEnhancementStats.ts` | the enhancements' saved stats (`enhancementSources`), corruption variant by quality, chance rolls, `outcomeMods`                                                                                                                                                                         |
+| `src/features/item-planner/engine/plannerTransform.ts`        | transformed gloves, belts and boots: `rareCounterparts`, `affixBaseOf`, `transformProblem`, options, notes (no path aliases)                                                                                                                                                             |
+| `src/features/item-planner/engine/plannerSockets.ts`          | the planner's socket limit (`plannerSocketCap`, the quiver rule), `isQuiverBase` (no path aliases: the user-data scan imports it)                                                                                                                                                        |
+| `src/features/item-planner/engine/plannerRuneword.ts`         | runewords in magic items: rows, gem recipes, resolution, row reasons, state, rolls and stats                                                                                                                                                                                             |
+| `src/features/item-planner/engine/runewordResolve.ts`         | `resolvePlannedRuneword`, `rowRunes` (no path aliases: the user-data scan imports it)                                                                                                                                                                                                    |
+| `src/features/item-planner/engine/plannerRunewordList.ts`     | the runeword picker's entries (one per recipe variant) and list                                                                                                                                                                                                                          |
+| `src/features/item-planner/engine/plannerEnhancements.ts`     | enhancements by kind: fixed order, labels, the editor's blocks and pickers (the second anointment's, `anointmentReplacePicker`), entry titles, `setOutcomeRoll` / `setOutcomeChance`                                                                                                     |
+| `src/features/item-planner/store/plannerLibrary.ts`           | the library envelope, its read / write / change, unsaved-work checks                                                                                                                                                                                                                     |
+| `src/features/item-planner/hooks/usePlannerData.ts`           | the game data of the planner                                                                                                                                                                                                                                                             |
+| `src/features/item-planner/hooks/usePlannerLibrary.ts`        | the library in the page: re-read before each write, other tabs' writes followed                                                                                                                                                                                                          |
+| `src/features/item-planner/components/`                       | `ItemCrafter`, `AffixSlotPicker`, `AffixRollInputs`, `SocketEditor`, `RunewordEditor`, `PowerOverwhelmingNote`, `EnhancementsEditor`, `PlannedItemPreview` (on `PlannedItemTooltip`), `PlannedItemSummary`, `PlannerLibrary`, `copyItem.ts`, `MapleLeavesSwitch`, `SecondAnointmentNote` |
+| `src/features/item-planner/screens/ItemPlannerScreen.tsx`     | the page: draft, `?item=` links, layout                                                                                                                                                                                                                                                  |
+| `src/features/game-data/utils/baseOptions.ts`                 | base picker options (shared with the Affixes page)                                                                                                                                                                                                                                       |
 
 The data side (per-mod saved-stat ranges in `affixes.json`) is described in
 [GAME-DATA.md](./GAME-DATA.md) ("Saved-stat ranges per mod").
