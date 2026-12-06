@@ -583,6 +583,14 @@ stripped). Shapes, validation, refresh and diff: builds-feature-docs/FEATURE-BUI
 - `MagicModifiersBlock` (a runeword's `magicBase`) lists the magic item's own stat lines with `renderPlannedItem` and
   `PlannedLines` (affixes only: a magic base has no enhancements or fillers of its own) and says the runeword card's base
   numbers do not include them; it claims no damage or defence of its own.
+- **Planned jewels in the sockets of uniques, mythicals, set items and runewords** (`SocketFiller = string |
+PlannedJewel` in the ref's `socketed`, owner decision: jewels everywhere; unique jewels stay names):
+  `PlannedJewelFiller` lists a jewel's name in its quality colour, its own stat lines (`renderPlannedItem` `stats` and
+  `textMods`) and its `itemProblems` (outdated affixes included), on the build page's "Socketed:" box and in the
+  editor's socket rows (with Edit jewel and Remove). Those cards have no totals: the lines are listed, not added up. A
+  runeword's jewel sockets take the jewel base its recipe rows name for each socket (`builds/utils/socketJewels.ts`
+  `runewordJewelBases`, the `baseCodes` of the jewel dialog); a mismatch is listed under the sockets. The filler
+  picker takes a pasted jewel code; "Add a jewel…" and Edit jewel are where `PlannedJewelDialog` plugs in.
 
 The build editor's slot picker (every slot: player, weapon swap, mercenary, alternatives; Full and Compact view) has
 three ways in (FEATURE-BUILD-SHARING.md, "Planned items in the picker"):
@@ -620,9 +628,11 @@ carries an enhancement's marker stat (itemtext names `item_corrupted`, `item_ano
 `item_craftflag2` for forging, `item_meldflag` and the `*_cap` stats for D-stoning and melds) and a rolled stat, the rolls
 are flagged as estimated with the note "This item is corrupted: a rolled value may already include an enhancement's
 bonus, …". The base defence is dropped only for an affix's Enhanced Defense (the planner's max + 1 rule), not an
-enhancement's. A jewel (or other non-filler) in a socket is not imported and the fillers after it move up a socket
-(a planned item's fillers fill the first sockets), as its note says. A saved magic or rare jewel itself converts
-(jewels are planner bases), so the save import can turn a socketed jewel into a planned jewel with the same call. Crafted and tempered items, and items with an affix that `affixes.json` no longer has, stay custom
+enhancement's. A magic or rare jewel in a socket becomes a planned jewel in that socket (the same call on the jewel,
+its notes named "Socket 2, jewel: …"), in a planned item and in the `socketed` of a unique, mythical, set item or
+runeword alike; a unique jewel (or another non-filler) is not imported into a planned item and what follows it moves up
+a socket (a planned item's fillers fill the first sockets), as its note says, while a named item keeps it by its name.
+Crafted and tempered items, and items with an affix that `affixes.json` no longer has, stay custom
 items. The same function rebuilds the real items of the ground-truth test (`plannerItemText.fixture.integration.test.ts`).
 
 A runeword's `magicBase` never carries an `rw` or socket fillers of its own (`asMagicBase` strips them with
@@ -632,8 +642,8 @@ loads `runewords.json`, so such an item renders with its runeword lines. Both sh
 
 `affixSignature` / `resolvePlannedAffix` live in `engine/affixResolve.ts` and `resolvePlannedRuneword` / `rowRunes` in
 `engine/runewordResolve.ts` (no path aliases; `plannerRuneword.ts` re-exports them) so the user-data scan
-(`npm run esr:user-data`) reports planned items in PROD builds whose base, affixes or own runeword (`item.rw`) no longer
-resolve. It also checks the planner's own rules a data change can break, with the planner's logic re-done in
+(`npm run esr:user-data`) reports planned items in PROD builds (planned jewels in their sockets and in the `socketed` of
+unique, mythical, set and runeword refs included) whose base, affixes or own runeword (`item.rw`) no longer resolve. It also checks the planner's own rules a data change can break, with the planner's logic re-done in
 `scripts/lib/userData/resolve.ts` (`itemProblems` itself uses path aliases): socket filler codes itemtext.json no longer
 has (`planned socket filler`), affix and runeword rolls outside the current ranges (`planned affix roll`,
 `planned runeword roll`), a runeword no recipe row of fits the item any more (`planned runeword fit`), a quality the
