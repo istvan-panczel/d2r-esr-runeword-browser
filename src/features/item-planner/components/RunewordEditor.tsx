@@ -10,7 +10,7 @@ import { STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { PlannedItem } from '../model/plannedItem';
 import type { PlannedItemView } from '../engine/plannerItemText';
 import { runewordBlockText } from '../engine/plannerRuneword';
-import { isQuiverBase } from '../engine/plannerSockets';
+import { isQuiverBase, plannerSocketCapByLevel } from '../engine/plannerSockets';
 import {
   RUNEWORD_PICKER_PAGE_SIZE,
   runeRecipe,
@@ -186,8 +186,8 @@ function RunewordPicker({ open, onOpenChange, replacing, source, base, ilvl, onP
         <DialogHeader>
           <DialogTitle>{replacing === undefined ? 'Pick a runeword' : `Replace ${replacing}`}</DialogTitle>
           <DialogDescription>
-            {base.name} can have up to {source.cap} socket{source.cap === 1 ? '' : 's'} at item level {ilvl}. You set the rolls after
-            picking.
+            {base.name} can have up to {source.cap} socket{source.cap === 1 ? '' : 's'}
+            {plannerSocketCapByLevel(base) ? ` at item level ${String(ilvl)}` : ''}. You set the rolls after picking.
           </DialogDescription>
         </DialogHeader>
         {open && <PickerBody source={source} base={base} ilvl={ilvl} onPick={onPick} />}
