@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { AlertTriangle, ChevronsUpDown, ClipboardPaste, Hammer, Pencil, Plus, X } from 'lucide-react';
+import { ListCapNote } from '@/components/ListCapNote';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -35,6 +36,7 @@ import { itemFitsSlot, type PickerSlot } from '../utils/slotFit';
 import { PlannedItemDialog } from './PlannedItemDialog';
 import { mythicalVariantHints, uniqueVariantHints } from '../utils/variantHints';
 
+/** Search results per group; a cut group ends with a "type to narrow" row */
 const MAX_PER_GROUP = 8;
 
 interface EquipmentSlotPickerProps {
@@ -351,6 +353,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
+            <ListCapNote shown={savedItems.length} total={saved.entries.length} />
           </CommandGroup>
         )}
 
@@ -375,6 +378,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
+            <ListCapNote shown={uniques.length} total={fitUniques.length} />
           </CommandGroup>
         )}
 
@@ -394,6 +398,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
+            <ListCapNote shown={mythicals.length} total={fitMythicals.length} />
           </CommandGroup>
         )}
 
@@ -410,6 +415,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 <SetItemOptionLabel name={item.name} setName={set.name} baseItem={item.baseName} />
               </CommandItem>
             ))}
+            <ListCapNote shown={setItemResults.length} total={fitSetItems.length} />
           </CommandGroup>
         )}
 
@@ -429,6 +435,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 )}
               </CommandItem>
             ))}
+            <ListCapNote shown={runewords.length} total={fitRunewords.length} />
           </CommandGroup>
         )}
 
@@ -448,6 +455,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 )}
               </CommandItem>
             ))}
+            <ListCapNote shown={gemwords.length} total={fitGemwords.length} />
           </CommandGroup>
         )}
 
