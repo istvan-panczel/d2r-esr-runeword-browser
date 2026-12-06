@@ -36,6 +36,8 @@ const MAX_BASE_RESULTS = 60;
 interface ItemChoicesEditorProps {
   readonly item: ItemRef;
   readonly slot: EquipmentSlot | WeaponSwapSlot;
+  /** The item's base when known (crafts `itemBase`): a quiver carries one socket filler, not the slot family's cap */
+  readonly base?: BaseItem;
   readonly onChange: (ref: ItemRef) => void;
   readonly disabled?: boolean;
 }
@@ -45,10 +47,10 @@ interface ItemChoicesEditorProps {
  * in (`magicBase`, the Archaeologist perk Power Overwhelming) and the socket fillers (runeword jewel sockets, or up to
  * the slot family's cap for uniques / mythicals / set items). Nothing for gemwords and freetext.
  */
-export function ItemChoicesEditor({ item, slot, onChange, disabled }: ItemChoicesEditorProps) {
+export function ItemChoicesEditor({ item, slot, base, onChange, disabled }: ItemChoicesEditorProps) {
   if (item.type === 'runeword') return <RunewordChoicesEditor item={item} slot={slot} onChange={onChange} disabled={disabled} />;
   if (!supportsSocketed(item)) return null;
-  return <SocketedEditor item={item} cap={slotSocketCap(slot)} onChange={onChange} disabled={disabled} />;
+  return <SocketedEditor item={item} cap={slotSocketCap(slot, base)} onChange={onChange} disabled={disabled} />;
 }
 
 function RunewordChoicesEditor({
