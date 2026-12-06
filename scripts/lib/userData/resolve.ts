@@ -9,7 +9,8 @@
  *   [name, variant], set items by name, the runeword base by bases.json code, skillPoints by skills.json id, crafts by
  *   `slot:roll` / `kind:key` / `kind:material:switchItem` (src/features/builds/utils/crafts.ts), class, ascendancy,
  *   the specialization by specializations.json tree slug and perk stat names, a planned item (`planned` ref, a runeword's
- *   `magicBase`) by its bases.json code and its affixes through the Item Planner's resolvePlannedAffix (affixes.json),
+ *   `magicBase`, and a planned jewel in its sockets, the same checks) by its bases.json code and its affixes through the
+ *   Item Planner's resolvePlannedAffix (affixes.json),
  *   a planned item's own runeword (`item.rw`, a runeword made in a magic item) through resolvePlannedRuneword
  *   (runewords.json), and the planner's own rules a data change can break: socket filler codes (itemtext.json
  *   `socketables`), affix and runeword rolls outside the current ranges, a runeword no recipe row of fits any more, a
@@ -233,6 +234,12 @@ function checkPlannedItem(collector: Collector, label: string, value: unknown, d
       `${label} socket filler ${filler}`,
       data.socketables === null ? undefined : data.socketables.has(filler) ? null : 'not a socket filler of itemtext.json'
     );
+  }
+  // a planned jewel in a socket (an object entry; one level deep: a jewel has no sockets) is checked like the item
+  if (Array.isArray(value.socketed)) {
+    (value.socketed as readonly unknown[]).forEach((entry, socket) => {
+      if (isRecord(entry)) checkPlannedItem(collector, `${label} socket ${String(socket + 1)} jewel`, entry, data);
+    });
   }
   if (Array.isArray(value.affixes)) {
     for (const entry of value.affixes as readonly unknown[]) {

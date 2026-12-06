@@ -526,6 +526,16 @@ describe('checkBuild with planned items', () => {
       ]);
     });
 
+    it('checks a planned jewel in a socket like the item: its base, affixes and rolls, the socket named', () => {
+      const jewel = { v: 1, base: 'jzz', q: 'rare', ilvl: 30, affixes: [affix({ rolls: [12] })] };
+      const build = { items: { ring1: planned({ sockets: 1, socketed: [jewel] }) } };
+      const label = 'items.ring1 planned "Shimmering Ring" socket 1 jewel';
+      expect(checkBuild('Paladin', build, data).problems).toEqual([
+        { kind: 'planned base', ref: `${label} base jzz`, reason: 'not in bases.json' },
+        { kind: 'planned affix roll', ref: `${label} affix p4 "Shimmering"`, reason: 'roll 12 outside 5 to 10 (res-all)' },
+      ]);
+    });
+
     it('passes an item the data still allows, and checks the runeword row and its rolls', () => {
       const ok = planned({ sockets: 1, socketed: ['r01'], affixes: [affix()], rw: { key: 'Runeword651', name: 'Frost', rolls: [15] } });
       const build = { items: { ring1: ok }, itemCrafts: { ring1: [{ kind: 'corruption', slot: 'ring', roll: 3, rolls: [1] }] } };
