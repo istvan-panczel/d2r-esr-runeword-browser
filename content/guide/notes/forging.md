@@ -33,6 +33,8 @@ Targets are equipment of any rarity, white and socketed items included, but not 
 
 ::recipes[rune-forging]
 
+Wands, staves and orbs have their own Rune Forging bonus for most runes; the Mythical Arcane Staff gets the weapon bonus. The Item Planner and the build editor's crafting picker show the bonus for the item's base, and the [Cube Recipes](page:/cube-recipes) page lists those rows under "Rune forging on wands, staves, orbs, …".
+
 ::recipes[aura-forging]
 
 ### Removing it
