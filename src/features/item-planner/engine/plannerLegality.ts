@@ -3,7 +3,14 @@
  * game-data/engine/affixEligibility.ts) plus the item's own picks: one affix per group, the quality's slot limits and
  * the extra-affix perk (Scribe's Blessing / Hidden Potential: one more affix that follows every other rule).
  */
-import { anointmentFits, baseEnhancementTarget, craftUnfitReason, type CraftLookups } from '@/features/builds/utils/crafts';
+import {
+  anointmentFits,
+  baseEnhancementTarget,
+  craftMadeAs,
+  craftUnfitReasonAt,
+  TRANSFORM_FAMILY_LABELS,
+  type CraftLookups,
+} from '@/features/builds/utils/crafts';
 import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
 import type { Affix, BaseItem, ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
@@ -383,8 +390,10 @@ const ENHANCEMENT_KIND_LABELS = {
 };
 
 /**
- * The item's enhancements that do not fit its base (builds `craftUnfitReason`: a corruption for another kind of item, a
- * kind the item cannot take; an anointment of another pool), one sentence each; they add nothing. Empty without the
+ * The item's enhancements that do not fit its base (builds `craftUnfitReasonAt`: a corruption for another kind of item, a
+ * kind the item cannot take, a third anointment or a second one the item cannot have; an anointment of another pool),
+ * one sentence each; they add nothing. On a transformed item whose added level requirement is not marked as removed
+ * (`mapled`), a gem meld made as another type than the item's own (MELD_BEFORE_TRANSFORM). Empty without the
  * enhancement data or for a base without a gear slot (the item's notes say the enhancements are not included then).
  */
 export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
@@ -392,15 +401,26 @@ export function enhancementProblems(item: PlannedItem, base: BaseItem, data: Enh
   if (crafts.length === 0 || data.craftLookups === undefined || data.typeByCode === undefined) return [];
   const target = baseEnhancementTarget(base, data.typeByCode, data.craftLookups, plannedTargetOptions(item));
   if (target === undefined) return [];
-  return crafts.flatMap((craft) => {
+  return crafts.flatMap((craft, index) => {
     const reason =
-      craftUnfitReason(craft, target, data.craftLookups) ??
+      craftUnfitReasonAt(crafts, index, target, data.craftLookups) ??
       (craft.kind === 'anointment' && !anointmentFits(craft, target)
         ? 'Outdated for this item (pick it again), so nothing is added.'
         : undefined);
-    return reason === undefined ? [] : [`${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`];
+    if (reason !== undefined) return [`${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`];
+    // a meld made as another type: the item was transformed into its own type after it, and the transform rows need
+    // item_levelreq 0, so its level requirement was removed (certain; the planner counts it until `mapled` is set)
+    const madeAs = craft.kind === 'meld' && item.mapled !== true ? craftMadeAs(craft, target) : undefined;
+    return madeAs === undefined ? [] : [meldBeforeTransform(TRANSFORM_FAMILY_LABELS[madeAs].toLowerCase())];
   });
 }
+
+/**
+ * A transformed item with a gem meld made as another type and its added level requirement not marked as removed: the
+ * Ancient Scroll rows (`item_levelreq` = 0) mean it was removed before the item became its own type again
+ */
+export const meldBeforeTransform = (type: string) =>
+  `Gem melding as ${type}: the item was transformed after it, and the transform recipes need an item without added level requirement, so it was removed with Maple Leaves (the Required Level shown counts it: tick "Added level requirement removed with Maple Leaves")`;
 
 /**
  * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when

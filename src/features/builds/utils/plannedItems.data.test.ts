@@ -12,12 +12,15 @@ import type {
   TxtRunewordsBundle,
   TypesBundle,
 } from '@/features/game-data/engine/schema';
+import { enhancementLevelReq } from '@/features/item-planner/engine/plannerEnhancementStats';
 import { renderPlannedItem } from '@/features/item-planner/engine/plannerItemText';
+import { itemProblems } from '@/features/item-planner/engine/plannerLegality';
+import { TRANSFORM_MAPLED_NOTE } from '@/features/item-planner/engine/plannerTransform';
 import { affixSignature } from '@/features/item-planner/engine/plannerStats';
 import { plannerDataOf } from '@/features/item-planner/hooks/usePlannerData';
 import type { PlannedAffix, PlannedItem } from '@/features/item-planner/model/plannedItem';
 import type { CraftAnnotation } from '../buildData';
-import { craftLookups, itemEnhancementTarget } from './crafts';
+import { baseEnhancementTarget, craftLookups, itemEnhancementTarget } from './crafts';
 import { plannedCardView, plannerTextDataOf } from './plannedItems';
 
 // The committed bundles: a build's planned item card (plannerTextDataOf + the screen's craft lookups, the slot's crafts
@@ -156,5 +159,68 @@ describe("a build's planned item card and the Item Planner", () => {
       ['Cannot be applied to a quiver.'],
     ]);
     expect(itemEnhancementTarget('shield', { type: 'planned', name: 'Arrows', item: arrows }, lookups).corruptionSlot).toBe('quiver');
+  });
+
+  it('leave the added level requirement out once it was removed with Maple Leaves (mapled)', () => {
+    const anointment = enhance.anointmentOutcomes.find((outcome) => outcome.pool === 'glov')?.roll ?? 0;
+    const crafts: CraftAnnotation[] = [
+      { kind: 'anointment', itemType: 'glov', roll: anointment },
+      { kind: 'meld', material: 'grb', uses: 6 },
+      { kind: 'meld', material: 'grb', uses: 6, as: 'boots' },
+      { kind: 'dstone', material: 'ppp', uses: 2 },
+    ];
+    const gloves: PlannedItem = { v: 1, base: 'xvg', rolledAs: 'zvb', q: 'rare', ilvl: 99, affixes: [], crafts };
+    const sharkskin = bundles.bases.bases.find((base) => base.code === 'xvg');
+    if (sharkskin === undefined) throw new Error('xvg');
+    const check = { craftLookups: lookups, typeByCode: planner.typeByCode, bases: bundles.bases.bases };
+    const problems = (item: PlannedItem) => itemProblems(item, sharkskin, bundles.affixes.affixes, bundles.types.types, undefined, check);
+
+    // not mapled: 25 + 12 × 4 (the meld counter stops at 10), and the boots meld was made before the item became gloves again
+    expect(renderPlannedItem(gloves, planner).base).toContain('Required Level: 73');
+    expect(problems(gloves)).toEqual([expect.stringMatching(/^Gem melding as boots: the item was transformed after it/)]);
+    const target = baseEnhancementTarget(sharkskin, planner.typeByCode, lookups, { transformed: true });
+    if (target === undefined) throw new Error('no target');
+    expect(enhancementLevelReq(crafts, { target, quality: 'rare' }, lookups)).toBe(48);
+
+    // mapled: the base's own 25, the same on a build card, the lines say it was removed
+    const mapled: PlannedItem = { ...gloves, mapled: true };
+    const shown = renderPlannedItem(mapled, planner);
+    expect(shown.base).toContain('Required Level: 25');
+    expect(shown.addedUp.lines.some((line) => line.includes('Level Required'))).toBe(false);
+    expect(shown.enhancements[1]?.lines.some((line) => line.includes('Level Required'))).toBe(false);
+    expect(shown.enhancements[1]?.notAdded).toContain('+24 Level Required: removed with Maple Leaves.');
+    expect(shown.notes).toContain(TRANSFORM_MAPLED_NOTE);
+    expect(problems(mapled)).toEqual([]);
+    const view = plannedCardView({ ...gloves, crafts: undefined, mapled: true }, crafts, plannerTextDataOf(bundles), lookups);
+    expect(renderPlannedItem(view.item, view.data)).toEqual(shown);
+  });
+
+  it('add both anointments of a sword with the second one (Sanctimonious) and title it', () => {
+    const outcomes = enhance.anointmentOutcomes.filter((outcome) => outcome.pool === 'swor');
+    const fury = outcomes.find((outcome) => outcome.label === 'of Fury');
+    const other = outcomes.find((outcome) => outcome !== fury && outcome.mods.some((mod) => mod.stats !== undefined));
+    if (fury === undefined || other === undefined) throw new Error('no sword anointments');
+    const two: CraftAnnotation[] = [
+      { kind: 'anointment', itemType: 'swor', roll: fury.roll },
+      { kind: 'anointment', itemType: 'swor', roll: other.roll },
+    ];
+    const shown = card(two);
+    expect(shown).toEqual(renderPlannedItem({ ...BLADE, crafts: two }, planner));
+    expect(shown.enhancements.map((entry) => entry.title)).toEqual([
+      `Anointment · ${fury.label ?? ''}`,
+      `Second anointment · ${other.label ?? ''}`,
+    ]);
+    expect(shown.enhancements[1]?.note).toBe('A second anointment needs the Blacksmith perk Sanctimonious.');
+    expect(shown.enhancements.every((entry) => entry.lines.length > 0 && !entry.stale)).toBe(true);
+    expect(shown.addedUp.sources).toEqual(expect.arrayContaining([expect.stringMatching(/^Second anointment /)]));
+    // a third adds nothing and says why
+    const three = card([...two, { kind: 'anointment', itemType: 'swor', roll: fury.roll }]);
+    expect(three.enhancements[2]?.notAdded).toEqual(['An item can be anointed twice at most, so nothing is added.']);
+    const blade = bundles.bases.bases.find((base) => base.code === BLADE.base);
+    const check = { craftLookups: lookups, typeByCode: planner.typeByCode };
+    const problems = (crafts: CraftAnnotation[]) =>
+      itemProblems({ ...BLADE, crafts }, blade, bundles.affixes.affixes, bundles.types.types, undefined, check);
+    expect(problems(two)).toEqual([]);
+    expect(problems([...two, ...two.slice(0, 1)])).toEqual(['Anointment: an item can be anointed twice at most, so nothing is added.']);
   });
 });

@@ -74,6 +74,7 @@ export type PlannerAction =
   | { type: 'setFiller'; index: number; code: string }
   | { type: 'clearFiller'; index: number }
   | { type: 'setCrafts'; crafts: readonly CraftAnnotation[] }
+  | { type: 'setMapled'; on: boolean }
   | { type: 'setName'; name: string }
   | { type: 'setRuneword'; key: string; row: number }
   | { type: 'removeRuneword' }
@@ -105,6 +106,8 @@ export const plannerActions = {
   setFiller: (index: number, code: string): PlannerAction => ({ type: 'setFiller', index, code }),
   clearFiller: (index: number): PlannerAction => ({ type: 'clearFiller', index }),
   setCrafts: (crafts: readonly CraftAnnotation[]): PlannerAction => ({ type: 'setCrafts', crafts }),
+  /** The enhancements' added level requirement was removed with Maple Leaves (`mapled`); a base change clears it */
+  setMapled: (on: boolean): PlannerAction => ({ type: 'setMapled', on }),
   /** Rare items only; empty removes the name, longer than 60 characters is cut */
   setName: (name: string): PlannerAction => ({ type: 'setName', name }),
   /** Magic items only: `row` is the index into the runeword's `rows` (the variant picked) */
@@ -294,6 +297,8 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
     }
     case 'setCrafts':
       return patchItem(item, { crafts: action.crafts.length > 0 ? action.crafts : undefined });
+    case 'setMapled':
+      return patchItem(item, { mapled: action.on ? true : undefined });
     case 'setRolledAs': {
       const code = action.code ?? undefined;
       if (code === item.rolledAs) return item;
@@ -373,7 +378,7 @@ function withFittingAffixes(next: PlannedItem, from: readonly PlannedAffix[], ba
  * they apply; the base defence starts at the new base's best. The picked affixes are kept, with their rolls, when the
  * picker would still offer them on the new base (withFittingAffixes); the others (outdated ones included) are dropped.
  * Sockets and fillers are kept up to the new base's limit; the enhancements are cleared (they depend on the slot and
- * item type).
+ * item type), and with them `mapled` (their level requirement removed with Maple Leaves).
  */
 function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules): PlannedItem {
   const fresh = newPlannedItem(base, rules.types);

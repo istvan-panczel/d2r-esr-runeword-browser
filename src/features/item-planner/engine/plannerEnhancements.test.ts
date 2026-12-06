@@ -69,7 +69,7 @@ describe('enhancementBlocks', () => {
     expect(enhancementBlocks(enhancementTarget(armour, 'armor', none), none, [])).toEqual([]);
     const forge: CraftAnnotation = { kind: 'forge', forge: 'rune', key: 'r19' };
     expect(enhancementBlocks(enhancementTarget(armour, 'armor', none), none, [forge])).toEqual([
-      { kind: 'forge', label: 'Forging', entries: [{ craft: forge, index: 0 }], picker: [] },
+      { kind: 'forge', label: 'Forging', entries: [{ craft: forge, index: 0 }], picker: [], second: [] },
     ]);
   });
 });

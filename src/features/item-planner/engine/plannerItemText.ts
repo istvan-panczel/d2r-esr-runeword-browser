@@ -35,7 +35,7 @@
  * Enhanced Defense from the runeword does not set the base defence (only the item's own, as above).
  */
 import type { CraftAnnotationKind } from '@/features/builds/buildData';
-import { baseEnhancementTarget, renderCraft, type CraftLookups } from '@/features/builds/utils/crafts';
+import { baseEnhancementTarget, renderCraft, renderCrafts, type CraftLookups } from '@/features/builds/utils/crafts';
 import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import type {
   Affix,
@@ -59,7 +59,7 @@ import { socketFillerName } from './plannerOptions';
 import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { enhancementSources, type EnhancementSource } from './plannerEnhancementStats';
 import { isQuiverBase } from './plannerSockets';
-import { isTransformedItem, plannedTargetOptions, TRANSFORM_LEVEL_NOTE, transformNote } from './plannerTransform';
+import { isTransformedItem, plannedTargetOptions, TRANSFORM_LEVEL_NOTE, TRANSFORM_MAPLED_NOTE, transformNote } from './plannerTransform';
 import { modStats, plannedStats, resolvePlannedAffix } from './plannerStats';
 
 /** itemstatcost `item_armor_percent` (Enhanced Defense) */
@@ -443,7 +443,7 @@ function notesOf(
   if (transformed !== undefined) notes.push(transformed);
   // the transform rows of cubemain need item_levelreq 0; D-stonings and melds add to it
   if (isTransformedItem(item) && (item.crafts ?? []).some((craft) => craft.kind === 'dstone' || craft.kind === 'meld'))
-    notes.push(TRANSFORM_LEVEL_NOTE);
+    notes.push(item.mapled === true ? TRANSFORM_MAPLED_NOTE : TRANSFORM_LEVEL_NOTE);
   if (base?.staffMods !== undefined) notes.push(`Random ${CLASS_NAMES[base.staffMods]} skills that this base can add are not included.`);
   for (const affix of affixes) {
     if (affix.reqCls !== null)
@@ -487,8 +487,10 @@ function enhancementViews(
 ) {
   const target = targetOf(item, base, data);
   if (target === undefined) return [];
+  // the whole list: a second anointment is titled so
+  const renderedList = renderCrafts(item.crafts ?? [], target, data.craftLookups);
   return sources.map((source): PlannedEnhancementView => {
-    const rendered = renderCraft(source.craft, target, data.craftLookups);
+    const rendered = renderedList.at(source.index) ?? renderCraft(source.craft, target, data.craftLookups);
     return {
       index: source.index,
       kind: source.craft.kind,

@@ -5,7 +5,15 @@
  * (`CraftsEditor`) and display (`CraftsDisplay`) do not use this.
  */
 import type { CraftAnnotation, CraftAnnotationKind } from '@/features/builds/buildData';
-import { craftPickerGroups, type CraftLookups, type CraftPickerGroup, type EnhancementTarget } from '@/features/builds/utils/crafts';
+import {
+  craftPickerGroups,
+  isSecondAnointment,
+  removeCraft,
+  secondAnointmentGroups,
+  type CraftLookups,
+  type CraftPickerGroup,
+  type EnhancementTarget,
+} from '@/features/builds/utils/crafts';
 import type { EnhanceMod } from '@/features/game-data/engine/schema';
 import { defaultOutcomeRolls } from './plannerEnhancementStats';
 import { clampRoll } from './plannerStats';
@@ -65,6 +73,11 @@ export function groupEnhancements(crafts: readonly CraftAnnotation[]): Enhanceme
 export interface EnhancementBlock extends EnhancementGroup {
   /** The picker of this kind: `craftPickerGroups` limited to it (an anointment's item-type step included) */
   readonly picker: readonly CraftPickerGroup[];
+  /**
+   * Anointment: the second anointment's picker (builds `secondAnointmentGroups`, the Blacksmith perk Sanctimonious) when
+   * the item has one anointment that fits and its pool has a second one; [] otherwise and for the other kinds
+   */
+  readonly second: readonly CraftPickerGroup[];
 }
 
 /** The kind a picker group offers: its options' annotation kind (an anointment item-type step has none but a pool) */
@@ -91,8 +104,25 @@ export function enhancementBlocks(
     const picker = groups.filter((group) => groupKind(group) === kind);
     const entries = entriesByKind.get(kind) ?? [];
     if (picker.length === 0 && entries.length === 0) return [];
-    return [{ kind, label: ENHANCEMENT_LABELS[kind], entries, picker }];
+    const second = kind === 'anointment' ? secondAnointmentGroups(target, lookups, crafts) : [];
+    return [{ kind, label: ENHANCEMENT_LABELS[kind], entries, picker, second }];
   });
+}
+
+/**
+ * The picker that replaces the anointment at `index`: the first anointment's (the block's `picker`, every pool of the
+ * item), the second's (secondAnointmentGroups with the other anointment, as when it was added); [] for a third one
+ */
+export function anointmentReplacePicker(
+  block: EnhancementBlock,
+  target: EnhancementTarget,
+  lookups: CraftLookups,
+  crafts: readonly CraftAnnotation[],
+  index: number
+): readonly CraftPickerGroup[] {
+  const before = crafts.slice(0, index).filter((craft) => craft.kind === 'anointment').length;
+  if (before === 0) return block.picker;
+  return isSecondAnointment(crafts, index) ? secondAnointmentGroups(target, lookups, removeCraft(crafts, index)) : [];
 }
 
 type OutcomeMod = Pick<EnhanceMod, 'min' | 'max' | 'stats' | 'chance'>;

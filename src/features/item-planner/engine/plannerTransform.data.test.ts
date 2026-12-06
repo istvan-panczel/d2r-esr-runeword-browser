@@ -7,12 +7,12 @@ import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import { baseEnhancementTarget, craftLookups } from '@/features/builds/utils/crafts';
 import type { AffixesBundle, BaseItem, BasesBundle, CraftingBundle, EnhanceBundle, TypesBundle } from '@/features/game-data/engine/schema';
-import type { PlannedItem } from '../model/plannedItem';
+import { asPlannedItem, type PlannedItem } from '../model/plannedItem';
 import { decodePlannedItem, encodePlannedItem } from './plannerCode';
 import { affixStatuses, canAddAffix, itemProblems, toPlannedAffix } from './plannerLegality';
 import { rolledAsChangeMessage, transformEndedMessage, baseChangeMessage } from './plannerPreview';
 import { plannerActions, reducePlanner, type PlannerRules } from './plannerReducer';
-import { affixBaseOf, rareCounterparts, transformNote, transformOptions, transformProblem } from './plannerTransform';
+import { affixBaseOf, plannedTargetOptions, rareCounterparts, transformNote, transformOptions, transformProblem } from './plannerTransform';
 
 const read = <T>(file: string) => JSON.parse(readFileSync(resolve(process.cwd(), 'public/game-data', file), 'utf8')) as T;
 const { affixes } = read<AffixesBundle>('affixes.json');
@@ -191,5 +191,37 @@ describe('transformed items: enhancement target, preview notes, share code', () 
     const code = encodePlannedItem(planned);
     expect(code.startsWith('ESRI1-')).toBe(true);
     expect(decodePlannedItem(code)).toEqual({ ok: true, item: planned });
+  });
+});
+
+describe('Maple Leaves (mapled): model, reducer, target, share code', () => {
+  const melded = item({ rolledAs: 'atb', crafts: [{ kind: 'meld', material: 'grb', uses: 2, as: 'gloves' }] });
+
+  it('is an optional true flag after the crafts; anything else is malformed', () => {
+    const mapled = { ...melded, mapled: true as const };
+    const result = asPlannedItem(Object.fromEntries(Object.entries(mapled).reverse()));
+    expect(Object.keys(result ?? {})).toEqual(['v', 'base', 'rolledAs', 'q', 'ilvl', 'affixes', 'crafts', 'mapled']);
+    expect(result).toEqual(mapled);
+    expect(asPlannedItem({ ...melded, mapled: false })).toBeUndefined();
+    expect(asPlannedItem({ ...melded, mapled: 1 })).toBeUndefined();
+    expect(asPlannedItem(melded)).not.toHaveProperty('mapled');
+  });
+
+  it('is set and cleared by setMapled; a base change clears it with the enhancements', () => {
+    const on = reducePlanner(melded, plannerActions.setMapled(true), rules);
+    expect(on?.mapled).toBe(true);
+    expect(reducePlanner(on, plannerActions.setMapled(false), rules)).toEqual(melded);
+    expect(reducePlanner(on, plannerActions.setBase('ytg'), rules)).not.toHaveProperty('mapled');
+  });
+
+  it('marks the enhancement target', () => {
+    expect(plannedTargetOptions({ ...melded, mapled: true })).toEqual({ transformed: true, mapled: true });
+    expect(plannedTargetOptions(melded)).toEqual({ transformed: true });
+    expect(baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions({ ...melded, mapled: true }))?.mapled).toBe(true);
+  });
+
+  it('round-trips through the share code', () => {
+    const planned: PlannedItem = { ...melded, mapled: true };
+    expect(decodePlannedItem(encodePlannedItem(planned))).toEqual({ ok: true, item: planned });
   });
 });

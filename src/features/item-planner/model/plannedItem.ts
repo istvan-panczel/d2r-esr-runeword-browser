@@ -68,6 +68,11 @@ export interface PlannedItem {
   readonly socketed?: readonly string[];
   /** Omitted when empty */
   readonly crafts?: readonly CraftAnnotation[];
+  /**
+   * The level requirement the enhancements added (D-stoning, gem melds) was removed with Maple Leaves (cubemain
+   * `[SECRET50]`): all of it; the enhancements' `item_levelreq` is left out of the numbers
+   */
+  readonly mapled?: true;
   /** Rare items only, 1..60 characters */
   readonly name?: string;
   /** Magic items only: a runeword made in the item; `socketed` holds its runes, `sockets` its socket count */
@@ -149,13 +154,13 @@ const flagOk = (value: unknown) => value === undefined || value === true;
  */
 export function asPlannedItem(value: unknown): PlannedItem | undefined {
   if (!isRecord(value)) return undefined;
-  const { v, base, rolledAs, q, ilvl, eth, def, extra, name } = value;
+  const { v, base, rolledAs, q, ilvl, eth, def, extra, mapled, name } = value;
   if (v !== PLANNED_ITEM_VERSION) return undefined;
   if (!isCode(base)) return undefined;
   if (rolledAs !== undefined && !isCode(rolledAs)) return undefined;
   if (q !== 'magic' && q !== 'rare') return undefined;
   if (!isIntIn(ilvl, PLANNED_ILVL_MIN, PLANNED_ILVL_MAX)) return undefined;
-  if (!flagOk(eth) || !flagOk(extra)) return undefined;
+  if (!flagOk(eth) || !flagOk(extra) || !flagOk(mapled)) return undefined;
   if (def !== undefined && !isIntIn(def, 0, PLANNED_DEF_MAX)) return undefined;
 
   const affixes = asAffixList(value.affixes);
@@ -201,6 +206,7 @@ export function asPlannedItem(value: unknown): PlannedItem | undefined {
     ...(sockets > 0 ? { sockets } : {}),
     ...(socketed.length > 0 ? { socketed } : {}),
     ...(crafts.length > 0 ? { crafts } : {}),
+    ...(mapled === true ? { mapled: true as const } : {}),
     ...(name !== undefined ? { name } : {}),
     ...(rw !== undefined ? { rw } : {}),
   };

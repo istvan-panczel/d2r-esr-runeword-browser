@@ -83,6 +83,9 @@ export function transformNote<B extends Pick<BaseItem, 'code' | 'name' | 'ancest
 
 /** Said on a transformed item with D-stonings or gem melds (they add level requirement; the recipes need none) */
 export const TRANSFORM_LEVEL_NOTE = 'The transform recipes need an item without added level requirement (Maple Leaves remove it).';
+/** The same with the item's added level requirement marked as removed (`mapled`) */
+export const TRANSFORM_MAPLED_NOTE =
+  'The transform recipes need an item without added level requirement: it was removed with Maple Leaves, so it is not counted.';
 
 /** "Gloves", "Belt", "Boots": the kind of a glove, belt or boot base as a label; undefined for other bases */
 export function transformKindLabel(base: Pick<BaseItem, 'ancestors'>): string | undefined {
@@ -124,11 +127,16 @@ export function transformOptions(
 
 /**
  * The enhancement target options of a planned item (builds `EnhancementTargetOptions`): `transformed` with `rolledAs`,
- * `runeword: 'magic'` with a runeword (`rw`; a runeword target ignores `transformed`)
+ * `runeword: 'magic'` with a runeword (`rw`; a runeword target ignores `transformed`), `mapled` with `mapled`
  */
-export function plannedTargetOptions(item: { readonly rolledAs?: string; readonly rw?: unknown }): {
+export function plannedTargetOptions(item: { readonly rolledAs?: string; readonly rw?: unknown; readonly mapled?: true }): {
   transformed: boolean;
   runeword?: 'magic';
+  mapled?: true;
 } {
-  return { transformed: isTransformedItem(item), ...(item.rw === undefined ? {} : { runeword: 'magic' as const }) };
+  return {
+    transformed: isTransformedItem(item),
+    ...(item.rw === undefined ? {} : { runeword: 'magic' as const }),
+    ...(item.mapled === true ? { mapled: true as const } : {}),
+  };
 }

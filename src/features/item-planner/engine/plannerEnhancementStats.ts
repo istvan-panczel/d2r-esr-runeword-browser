@@ -13,6 +13,10 @@
  * - **D-stoning / gem melding**: `stackingCraftStats` with the item's type ancestors and tier, in the item's craft
  *   order, each craft starting from the cap / counter state the earlier ones left (shared caps, the one meld counter:
  *   a transformed item's melds of the three types count together); a meld made as another type uses that type's rows.
+ *   On a target whose added level requirement was removed with Maple Leaves (`mapled`) their `item_levelreq` is left
+ *   out (and said in `notAdded`).
+ * - A second anointment (the Blacksmith perk Sanctimonious) adds like the first; a third one, or a second one an item
+ *   cannot have (builds `anointmentOrderReason`), adds nothing.
  *
  * Per craft it also says what was not added and why (`notAdded`): text-only mods (extra sockets), a chance bonus that
  * did not roll, uses past the point where no cube row applies, an annotation the data or the item does not take.
@@ -23,11 +27,14 @@ import {
   anointmentOutcomeOf,
   corruptionOutcomeOf,
   craftFamilyOf,
-  craftUnfitReason,
+  craftUnfitReasonAt,
   FORGING_KIND_LABELS,
   forgingBonus,
   forgingOf,
-  renderCraft,
+  isSecondAnointment,
+  LEVEL_REQ_STAT,
+  MAPLED_TEXT,
+  renderCrafts,
   stackingItemOf,
   stackingOf,
   unusedUsesText,
@@ -117,8 +124,10 @@ function outcomeStats(bonus: EnhanceBonus, rolls: readonly number[] | undefined)
   return { stats, text, notAdded, mods: bonus.mods };
 }
 
-const anointmentName = (label: string | undefined) =>
-  label === undefined ? 'Anointment' : label.startsWith('of ') ? `Anointment ${label}` : `Anointment (${label})`;
+const anointmentName = (label: string | undefined, second: boolean) => {
+  const name = second ? 'Second anointment' : 'Anointment';
+  return label === undefined ? name : label.startsWith('of ') ? `${name} ${label}` : `${name} (${label})`;
+};
 
 /**
  * What each of the item's enhancements adds, in the item's craft order (see the header). Never throws: an annotation
@@ -127,16 +136,17 @@ const anointmentName = (label: string | undefined) =>
 export function enhancementSources(crafts: readonly CraftAnnotation[], item: EnhancementItem, lookups: CraftLookups): EnhancementSource[] {
   let caps: StackingCaps = {};
   const { target } = item;
+  const rendered = renderCrafts(crafts, target, lookups);
   return crafts.map((craft, index): EnhancementSource => {
     const unknown = (reason: string): EnhancementSource => ({
       index,
       craft,
-      name: renderCraft(craft, target, lookups).title,
+      name: rendered[index]?.title ?? craft.kind,
       ...NOTHING,
       notAdded: [reason],
     });
-    // a corruption for another kind of item, a kind the item cannot take (renderCraft says the same)
-    const unfit = craftUnfitReason(craft, target, lookups);
+    // a corruption for another kind of item, a kind the item cannot take, a third anointment (renderCrafts says the same)
+    const unfit = craftUnfitReasonAt(crafts, index, target, lookups);
     if (unfit !== undefined) return unknown(unfit);
     switch (craft.kind) {
       case 'corruption': {
@@ -148,7 +158,12 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
         const outcome = anointmentOutcomeOf(craft, lookups);
         if (!anointmentFits(craft, target)) return unknown('Outdated for this item (pick it again), so nothing is added.');
         if (outcome === undefined) return unknown('Not in the current game data, so nothing is added.');
-        return { index, craft, name: anointmentName(outcome.label), ...outcomeStats(outcome, 'rolls' in craft ? craft.rolls : undefined) };
+        return {
+          index,
+          craft,
+          name: anointmentName(outcome.label, isSecondAnointment(crafts, index)),
+          ...outcomeStats(outcome, 'rolls' in craft ? craft.rolls : undefined),
+        };
       }
       case 'forge': {
         const option = forgingOf(craft, lookups);
@@ -181,12 +196,19 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
         caps = total.caps;
         const switchLabel = option.switchItem === undefined ? '' : ` + ${option.switchItem.label}`;
         const unused = unusedUsesText(total.applied, craft.uses);
-        const notAdded = [...(unused === undefined ? [] : [unused]), ...total.text.map((line) => `${line}: not added to the numbers.`)];
+        // Maple Leaves took the added level requirement off again: left out, and said
+        const levelReq = total.stats.filter(([id]) => id === LEVEL_REQ_STAT).reduce((sum, [, , value]) => sum + value, 0);
+        const mapled = target.mapled === true && levelReq !== 0;
+        const notAdded = [
+          ...(unused === undefined ? [] : [unused]),
+          ...total.text.map((line) => `${line}: not added to the numbers.`),
+          ...(mapled ? [`+${String(levelReq)} Level Required: ${MAPLED_TEXT}.`] : []),
+        ];
         return {
           index,
           craft,
           name: `${option.material.label}${switchLabel} ×${String(craft.uses)}`,
-          stats: total.stats.map(([id, param, value]) => ({ id, param, value })),
+          stats: total.stats.filter(([id]) => !mapled || id !== LEVEL_REQ_STAT).map(([id, param, value]) => ({ id, param, value })),
           text: total.text,
           notAdded,
           mods: [],
@@ -207,4 +229,16 @@ export function outcomeMods(craft: CraftAnnotation, quality: PlannedQuality, loo
   }
   if (craft.kind === 'anointment') return anointmentOutcomeOf(craft, lookups)?.mods ?? [];
   return [];
+}
+
+/**
+ * The level requirement the item's enhancements add (`item_levelreq`: D-stonings and gem melds, as summed by
+ * enhancementSources), counted as if it had not been removed with Maple Leaves: what the Maple Leaves switch removes
+ */
+export function enhancementLevelReq(crafts: readonly CraftAnnotation[], item: EnhancementItem, lookups: CraftLookups): number {
+  const target: EnhancementTarget = { ...item.target, mapled: undefined };
+  return enhancementSources(crafts, { ...item, target }, lookups)
+    .flatMap((source) => source.stats)
+    .filter((stat) => stat.id === LEVEL_REQ_STAT)
+    .reduce((sum, stat) => sum + stat.value, 0);
 }

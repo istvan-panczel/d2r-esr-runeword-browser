@@ -1020,7 +1020,7 @@ describe('second anointment (committed bundles)', () => {
   it('pools of weapons and armour have the Sanctimonious second anointment, rings and amulets none', () => {
     expect(pool.secondPerk).toEqual({ title: 'Sanctimonious', tree: 'Blacksmith' });
     expect(socketed).toBe(pool.rollRange - 1);
-    const ring = itemEnhancementTarget('ring', { type: 'unique', id: 1, snapshot: { baseItem: 'Ring' } } as unknown as ItemRef, lookups);
+    const ring = itemEnhancementTarget('ring1', { type: 'unique', id: 1, snapshot: { baseItem: 'Ring' } } as unknown as ItemRef, lookups);
     expect(ring.anointmentPools[0]?.secondPerk).toBeUndefined();
   });
 
@@ -1078,7 +1078,7 @@ describe('second anointment (committed bundles)', () => {
     expect(anointmentOrderReason(three, 2, target)).toBe(THIRD_ANOINTMENT);
     expect(renderCrafts(three, target, lookups)[2]).toMatchObject({ lines: [], unfit: THIRD_ANOINTMENT });
     expect(craftUnfitReasonAt(three, 2, target, lookups)).toBe(THIRD_ANOINTMENT);
-    const ring = itemEnhancementTarget('ring', { type: 'unique', id: 1, snapshot: { baseItem: 'Ring' } } as unknown as ItemRef, lookups);
+    const ring = itemEnhancementTarget('ring1', { type: 'unique', id: 1, snapshot: { baseItem: 'Ring' } } as unknown as ItemRef, lookups);
     const ringPool = ring.anointmentPools[0]?.slot ?? '';
     expect(anointmentOrderReason([anoint(1, ringPool), anoint(2, ringPool)], 1, ring)).toBe(NO_SECOND_ANOINTMENT);
     const sockets = [anoint(pool.rollRange), anoint(pool.rollRange)];
