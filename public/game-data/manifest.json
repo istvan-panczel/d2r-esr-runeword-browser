@@ -4,7 +4,7 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-12-05T16:39:12.649Z",
+  "generatedAt": "2026-12-06T20:36:03.314Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -67,8 +67,8 @@
       "bytes": 67538
     },
     "crafting": {
-      "hash": "ab0f2dbd8da74a84678fdbbbe99a5eeda119647152c6d5ae27df4915cb4ea256",
-      "bytes": 121072
+      "hash": "692d6b395e64c47a2ece45de5c27a600081b2e8481da7d302d133486c30056e9",
+      "bytes": 141012
     },
     "tiers": {
       "hash": "bbff23c87b9b225f261e06d02970b951299e06ae85e5a8761f4848ec7f979b31",
@@ -300,8 +300,8 @@
     "skillIcons": 331,
     "craftingForgings": 84,
     "craftingStacking": 32,
-    "craftingRowsUsed": 756,
-    "craftingRowsSkipped": 414,
+    "craftingRowsUsed": 936,
+    "craftingRowsSkipped": 279,
     "tierCodes": 1067,
     "tierCodesNormal": 321,
     "tierCodesExceptional": 331,

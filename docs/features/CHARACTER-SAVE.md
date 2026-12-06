@@ -448,7 +448,9 @@ ids are also unique ids, and a ref's `id` is the local table's). Crafted and tem
 their base ("Havoc Finger (Ring)"); magic names already hold it. An equipped quest item (unique id null) is a custom item.
 
 **Magic and rare items become planned items** (Item Planner, `engine/plannedFromSave.ts` `plannedFromSave(item, data)`):
-base, quality, item level, ethereal, sockets, the rare's in-game name, and the prefixes / suffixes / automod (save id − 1 in
+base, quality, item level, ethereal, sockets, the rare's in-game name (a socketed quiver, saved as "Magic Arrows (soc)"
+`aq0` / "Magic Bolts (soc)" `cq0`, which bases.json does not have, is planned on Arrows `aq2` / Bolts `cq2` with its one
+socket: `SOCKETED_QUIVER_BASES` in the planner's `plannerSockets.ts`), and the prefixes / suffixes / automod (save id − 1 in
 `affixes.json`) with the rolls read back from the item's real stat values. A stat one mod rolls gives its roll directly
 (fixed entries of other mods subtracted first); a stat several mods roll into is split in affix order, each up to its range,
 and marked **estimated** (the summed lines are right, the single rolls may not be). A value outside what the affixes can

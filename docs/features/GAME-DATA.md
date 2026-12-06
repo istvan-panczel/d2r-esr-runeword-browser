@@ -87,7 +87,7 @@ misread. Schema 2 came with ESR 3.3 (`WeaponMastery.property` replaced `value`; 
 | `skills.json`          | ESR 3.3: 31 KB / 4 KB                                                                                                              |
 | `skilldetails.json`    | ESR 3.3.04: 559,042 bytes / 83,056 bytes gzip (+ `icons/skills/`: 331 WebP files, 451,184 bytes)                                   |
 | `skillcalc.json`       | ESR 3.3: 388 KB / 53 KB (skills + lines 188 KB, rows 149 KB, texts 33 KB, missiles 9 KB)                                           |
-| `crafting.json`        | ESR 3.3: 63 KB / 7 KB (55 KB / 6 KB before the caps)                                                                               |
+| `crafting.json`        | ESR 3.3.04: 141 KB with forging `subtypes` (121 KB before; ESR 3.3: 63 KB / 7 KB, 55 KB / 6 KB before the caps)                    |
 | `tiers.json`           | ESR 3.3: 23 KB / 3 KB                                                                                                              |
 | `areas.json`           | ESR 3.3: 52 KB / 7 KB (map bosses: 12 KB raw)                                                                                      |
 | `stash.json`           | ESR 3.3: 145 KB / 21 KB (437 KB / 71 KB while it carried the names; 88 KB / 14 KB before the coupon recipes)                       |
@@ -1279,8 +1279,8 @@ never text the UI has to parse. Corruption and anointment outcomes are in enhanc
 picker and the guide's `::dstone-caps` table read it.
 
 - **Rows**: the guide's cube families decide which rows count (their `match` patterns, `build/cube/cubeFamilies.ts` and
-  `cubeCatalog.ts`): `skill-forging`, `all-skill-forging`, `stat-forging`, `rune-forging` + `rune-forging-slots`,
-  `aura-forging`, `dstoning` and `gem-meld`.
+  `cubeCatalog.ts`): `skill-forging`, `all-skill-forging`, `stat-forging`, `rune-forging` + `rune-forging-slots` +
+  `rune-forging-mythical-staff`, `aura-forging`, `dstoning` and `gem-meld`.
 - **Slot families** (`CraftingSlot`: weapon, shield, helmet, armor, gloves, boots, belt, amulet, ring; ring 1/2 and the
   weapon swap share one): from the first input's item type. `weap`, `shld`, `helm`, `tors`, `glov`, `boot`, `belt`,
   `amul`, `ring` are one slot each, `armo` is the six armour slots, `any` every slot. Like the game (first matching row
@@ -1295,6 +1295,21 @@ picker and the guide's `::dstone-caps` table read it.
   family's rows: the chipped gem, the rune, the aura stone; label from the item name). `bySlot` lists the lines per
   slot; a slot without a row is left out (the forging cannot go there). Skill forgings sort by class order, runes by
   code, the others by file order.
+- **Forging subtypes** (`ForgingOption.subtypes`, `ForgingSubtype`): forging rows for a narrower item than a slot
+  family that come before the family's row, in file order: `{ slot, type, lines, stats, text? }` for an item type
+  (`wand`, `staf`, `orb`: every base whose `ancestors` include it) or `{ slot, code, lines, stats, text? }` for one base
+  code (`m11`, the Mythical Arcane Staff). Assumption, standard cube behaviour and the reason the "Trap Quiver" blockers
+  work: the cube takes the first row in file order whose inputs match, so an item takes the first subtype that matches
+  it, else the slot's `bySlot` row; the planner and the builds' lines read it through `forgingBonus` (crafts.ts). A
+  subtype row after the family's row, or after an earlier row for the same items, can never be reached and is warned
+  and skipped. In ESR 3.3.04 only rune forging has such rows (skill, all skills, stat and aura forging use `weap`,
+  `armo`, `any`, `ring`, `amul` and the quality qualifiers only): 45 runes each for `wand` (cubemain 11761-11805), `m11`
+  (11806-11850), `staf` (11851-11895) and `orb` (11896-11940), all before the 60 `weap` rows (11941-12000). The wand,
+  staff and orb rows are the same and give 39 runes another, mostly defensive bonus (I Rune: +30 Defense instead of
+  +15% Enhanced Damage); Me, Nu, Metal, Sun, Heaven and God give the weapon bonus there too. The `m11` rows repeat the
+  `weap` bonuses, so the Mythical Arcane Staff (type `staf`) keeps the weapon bonus. Shi, Chi, Yu, Ke, E, Ko, Ra, Ru,
+  Ma, Hi, Mo, No, Te, Ro and Wo have no subtype row and fall through to `weap`. The Cube page lists these rows as their
+  own families ("Rune forging on wands, staves, orbs, …", "Rune forging on the Mythical Arcane Staff").
 - **Stacking crafts** (`StackingCraftOption`): one option per (material, switch item) for D-stoning and per perfect
   gem for melding. D-stoning rows with the same item type, ingredients and bonus stats are one group: `lines` and
   `levelReq` come from its first row, `steps` are the amounts of its rows in file order (the `op 16` cap condition picks
@@ -1320,9 +1335,9 @@ picker and the guide's `::dstone-caps` table read it.
   difference; the known disagreements (ESR 3.3.03) are listed there: weapon Forging Hammer (no cap condition, page 500%; the mod
   author confirmed 500% is the absolute cap, set by save bits, and the guide's `::dstone-caps` table prints it) and Holy
   Symbol on armor, helmet and shield (100 all resists, page 150).
-- **Skipped** (`craftingRowsSkipped`; not warned unless said): jewel and charm rows (not equipment slots); rows for a
-  weapon subtype, which the builds slot cannot tell apart from other weapons: the wand and staff rune forging rows, the
-  wand / staff / orb gem meld rows and the two-handed (`2hsw`) D-stoning rows; tiered D-stoning variants (`weap,exc`,
+- **Skipped** (`craftingRowsSkipped`; not warned unless said): jewel and charm rows (not equipment slots); stacking
+  rows for a weapon subtype as steps of their own (the wand / staff / orb gem meld rows and the two-handed (`2hsw`)
+  D-stoning rows; the option's `rows` hold them, see "Saved stats"); tiered D-stoning variants (`weap,exc`,
   `weap,eli`, `2hsw,eli`: the untiered row is used for the slot); blocker rows (`void` output); a D-stoning group whose
   (material, switch, slot) an earlier group already took (warned). An item type that maps to no slot and is not a known
   subtype, jewel or charm is a warning.

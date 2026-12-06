@@ -29,6 +29,8 @@ interface SocketEditorProps {
   readonly cap: number;
   /** The base's limit at any item level (plannerMaxSockets): 0 says the base never takes sockets */
   readonly maxCap: number;
+  /** Whether the limit changes with the item level (plannerSocketCapByLevel); the note leaves the level out when not */
+  readonly capByLevel: boolean;
   /** A muted note under the count (a quiver: how its socket is added) */
   readonly note?: string;
   /** The count a Socketed affix sets (the count buttons are disabled); null without one */
@@ -63,7 +65,22 @@ interface JewelTarget {
  * read-only and its jewel sockets (after the runes) take planned jewels of the kinds its recipe asks for.
  */
 export function SocketEditor(props: SocketEditorProps) {
-  const { sockets, cap, maxCap, note, fromAffix, socketed, socketViews, fillers, data, idPrefix, onSockets, onFiller, onJewel } = props;
+  const {
+    sockets,
+    cap,
+    maxCap,
+    capByLevel,
+    note,
+    fromAffix,
+    socketed,
+    socketViews,
+    fillers,
+    data,
+    idPrefix,
+    onSockets,
+    onFiller,
+    onJewel,
+  } = props;
   const { onClearFiller, lock } = props;
   const [jewelTarget, setJewelTarget] = useState<JewelTarget | null>(null);
   const addId = (index: number) => `${idPrefix}-socket-${String(index)}-add-jewel`;
@@ -160,7 +177,9 @@ export function SocketEditor(props: SocketEditorProps) {
               ? 'This base takes no sockets.'
               : cap === 0
                 ? 'This base takes no sockets at this item level.'
-                : `Up to the base's limit at this item level (${String(cap)}).`}
+                : capByLevel
+                  ? `Up to the base's limit at this item level (${String(cap)}).`
+                  : `Up to the base's limit (${String(cap)}).`}
         </p>
         {note !== undefined && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>

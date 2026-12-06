@@ -1,5 +1,6 @@
 import type { Runeword } from '@/core/db';
-import type { TxtRunewordRow } from '@/features/game-data/engine/schema';
+import type { BaseItem, TxtRunewordRow } from '@/features/game-data/engine/schema';
+import { isQuiverBase, plannerMaxSockets } from '@/features/item-planner/engine/plannerSockets';
 import { SOCKETED_MAX_ENTRIES, type EquipmentSlot, type WeaponSwapSlot } from '../buildData';
 
 /**
@@ -23,8 +24,13 @@ export const SLOT_SOCKET_CAPS: Readonly<Record<EquipmentSlot | WeaponSwapSlot, n
   ring2: 1,
 };
 
-export function slotSocketCap(slot: EquipmentSlot | WeaponSwapSlot): number {
-  return Math.min(SLOT_SOCKET_CAPS[slot], SOCKETED_MAX_ENTRIES);
+/**
+ * The fillers an item in the slot can carry: the slot family's cap, or for a quiver (its base, when known) the Item
+ * Planner's rule, the one socket the cube adds (plannerMaxSockets)
+ */
+export function slotSocketCap(slot: EquipmentSlot | WeaponSwapSlot, base?: Pick<BaseItem, 'socketCaps' | 'ancestors'>): number {
+  const cap = base !== undefined && isQuiverBase(base) ? plannerMaxSockets(base) : SLOT_SOCKET_CAPS[slot];
+  return Math.min(cap, SOCKETED_MAX_ENTRIES);
 }
 
 /** "(2) Jewels" → 2, "(0-3) Jewels" → 3, "(1) Jewel" → 1; 0 when absent or unreadable. */

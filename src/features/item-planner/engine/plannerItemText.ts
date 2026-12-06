@@ -334,9 +334,9 @@ export function storedStats(
  * What the base's enhancements are chosen and summed by (builds `baseEnhancementTarget`); undefined without the type or
  * enhancement data, or for a base no gear slot takes
  */
-function targetOf(base: BaseItem | undefined, data: PlannerTextData) {
+function targetOf(base: BaseItem | undefined, data: PlannerTextData, item: PlannedItem) {
   if (base === undefined || data.typeByCode === undefined || data.craftLookups === undefined) return undefined;
-  return plannerEnhancementTarget(base, data.typeByCode, data.craftLookups);
+  return plannerEnhancementTarget(base, data.typeByCode, data.craftLookups, item);
 }
 
 interface Composed {
@@ -389,7 +389,7 @@ function composeItem(item: PlannedItem, data: PlannerTextData): Composed {
     return { stash: { ...jewel.stash, mode: 6, x: socket }, hits: jewel.hits.own };
   });
   const rwState = runewordOf(item, base, data);
-  const target = targetOf(base, data);
+  const target = targetOf(base, data, item);
   const crafts = item.crafts ?? [];
   const sources =
     crafts.length === 0 || target === undefined || data.craftLookups === undefined
@@ -485,7 +485,8 @@ function notesOf(
   if ((item.crafts?.length ?? 0) > 0) {
     if (data.craftLookups === undefined || data.typeByCode === undefined)
       notes.push('The enhancement data is not loaded here: the enhancements are not included in these numbers.');
-    else if (targetOf(base, data) === undefined) notes.push('This base takes no enhancements: they are not included in these numbers.');
+    else if (targetOf(base, data, item) === undefined)
+      notes.push('This base takes no enhancements: they are not included in these numbers.');
   }
   if (item.rw !== undefined && data.runewords === undefined) notes.push("The runeword's stats are not loaded here.");
   return notes;
@@ -504,8 +505,14 @@ function displayName(item: PlannedItem, stash: StashItem, baseName: string, bund
 }
 
 /** The enhancements as the "By source" view shows them (renderCraft's title, hints and note; the lines at the rolls) */
-function enhancementViews(sources: readonly EnhancementSource[], base: BaseItem | undefined, data: PlannerTextData, text: TextData) {
-  const target = targetOf(base, data);
+function enhancementViews(
+  sources: readonly EnhancementSource[],
+  base: BaseItem | undefined,
+  data: PlannerTextData,
+  text: TextData,
+  item: PlannedItem
+) {
+  const target = targetOf(base, data, item);
   if (target === undefined) return [];
   return sources.map((source): PlannedEnhancementView => {
     const rendered = renderCraft(source.craft, target, data.craftLookups);
@@ -602,7 +609,7 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     })),
   ];
   const jewelText = socketed.flatMap((entry) => entry.jewel?.textMods ?? []);
-  const enhancements = enhancementViews(sources, base, data, text);
+  const enhancements = enhancementViews(sources, base, data, text, item);
   const baseLines = baseText(stash, text);
   const runewordText = runeword?.status === 'ok' ? runeword.lines.slice(statLines(stash.runewordStats, text).length) : [];
   const addedUp: PlannedAddedUpView = {

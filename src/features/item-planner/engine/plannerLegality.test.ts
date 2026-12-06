@@ -421,5 +421,20 @@ describe('with the real game data', () => {
     expect(enhancementProblems(swordCrafts, sword, { craftLookups: lookups, typeByCode })).toEqual([
       'Anointment: outdated for this item (pick it again), so nothing is added.',
     ]);
+    // a D-stoning with no row for weapons (Holy Symbol + Stamina Potion): cannot be applied, listed with the others
+    const swordStack = planned({ base: 'crs', crafts: [{ kind: 'dstone', material: 'hly', switchItem: 'vps', uses: 1 }] });
+    const stackProblem = ['D-stoning: cannot be applied to a weapon.'];
+    expect(enhancementProblems(swordStack, sword, { craftLookups: lookups, typeByCode })).toEqual(stackProblem);
+    expect(itemProblems(swordStack, sword, affixes, types, undefined, { craftLookups: lookups, typeByCode })).toEqual(stackProblem);
+    // a magic item with a runeword: rune forging has nru on every weapon row
+    const swordRuneword = planned({
+      base: 'crs',
+      q: 'magic',
+      rw: { key: 'x', name: 'X', rolls: [] },
+      crafts: [{ kind: 'forge', forge: 'rune', key: 'r19' }],
+    });
+    expect(enhancementProblems(swordRuneword, sword, { craftLookups: lookups, typeByCode })).toEqual([
+      'Forging: cannot be applied to a runeword.',
+    ]);
   });
 });

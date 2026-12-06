@@ -12,7 +12,7 @@ import { StatInput } from '@/features/game-data/components/CharacterForm';
 import { ComboPicker } from '@/features/game-data/components/ComboPicker';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
 import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
-import { isQuiverBase, plannerMaxSockets, plannerSocketCap } from '../engine/plannerSockets';
+import { isQuiverBase, plannerMaxSockets, plannerSocketCap, plannerSocketCapByLevel } from '../engine/plannerSockets';
 import { formatAffixLevel } from '@/features/game-data/utils/filterAffixes';
 import { PLANNED_ILVL_MAX, PLANNED_ILVL_MIN, PLANNED_NAME_MAX_LENGTH, type PlannedItem, type PlannedQuality } from '../model/plannedItem';
 import { affixPickerSource, affixTitle, kindSlots, type SlotRow } from '../engine/plannerAffixList';
@@ -234,7 +234,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const hasAutomodPool = statuses.automods.some((status) => !status.reasons.includes('automod-pool'));
   const jewel = isJewelBase(base);
   // the planner's enhancement target (plannerEnhancementTarget): undefined for a jewel until jewel Sanctification
-  const enhancementTarget = plannerEnhancementTarget(base, data.typeByCode, data.craftData.lookups);
+  const enhancementTarget = plannerEnhancementTarget(base, data.typeByCode, data.craftData.lookups, item);
   const pickerSource = picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types);
   const replacedStatus = picker?.replaceIndex === undefined ? undefined : statuses.picked.at(picker.replaceIndex);
   const replacing =
@@ -387,6 +387,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           sockets={view.sockets}
           cap={plannerSocketCap(base, item.ilvl, thresholds)}
           maxCap={plannerMaxSockets(base)}
+          capByLevel={plannerSocketCapByLevel(base)}
           {...(isQuiverBase(base) ? { note: QUIVER_SOCKET_NOTE } : {})}
           fromAffix={affixSocketCount(item, base, data.affixes, thresholds)}
           socketed={item.socketed ?? []}

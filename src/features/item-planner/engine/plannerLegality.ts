@@ -430,14 +430,17 @@ export interface EnhancementCheckData {
  * the problems): builds `baseEnhancementTarget`; undefined when the planner has none for the base: a base without a
  * gear slot, which includes the jewels. THE SEAM for jewel Sanctification: return the jewels' target here (and add the
  * kind to the model's JEWEL_CRAFT_KINDS); the crafter shows the Enhancements section for a jewel once this is defined.
+ * The item's runeword (`rw`, a magic runeword) limits the target (builds: forgings cubemain marks `nru`); this is the
+ * planner's one call of `baseEnhancementTarget`.
  */
 export function plannerEnhancementTarget(
   base: BaseItem,
   typeByCode: ReadonlyMap<string, SlotTypeInfo>,
-  lookups: CraftLookups | undefined
+  lookups: CraftLookups | undefined,
+  item: Pick<PlannedItem, 'rw'>
 ): EnhancementTarget | undefined {
   if (isJewelBase(base)) return undefined;
-  return baseEnhancementTarget(base, typeByCode, lookups);
+  return baseEnhancementTarget(base, typeByCode, lookups, item.rw === undefined ? undefined : 'magic');
 }
 
 const ENHANCEMENT_KIND_LABELS = {
@@ -456,11 +459,11 @@ const ENHANCEMENT_KIND_LABELS = {
 export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
   const crafts = item.crafts ?? [];
   if (crafts.length === 0 || data.craftLookups === undefined || data.typeByCode === undefined) return [];
-  const target = plannerEnhancementTarget(base, data.typeByCode, data.craftLookups);
+  const target = plannerEnhancementTarget(base, data.typeByCode, data.craftLookups, item);
   if (target === undefined) return [];
   return crafts.flatMap((craft) => {
     const reason =
-      craftUnfitReason(craft, target) ??
+      craftUnfitReason(craft, target, data.craftLookups) ??
       (craft.kind === 'anointment' && !anointmentFits(craft, target)
         ? 'Outdated for this item (pick it again), so nothing is added.'
         : undefined);

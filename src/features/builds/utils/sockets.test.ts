@@ -20,6 +20,15 @@ describe('slotSocketCap', () => {
     expect(slotSocketCap('helmet')).toBe(4);
     expect(slotSocketCap('ring2')).toBe(1);
   });
+
+  it('gives a quiver the one socket the cube adds, in either off-hand slot', () => {
+    const arrows = { socketCaps: [0, 0, 0] as [number, number, number], ancestors: ['aq2', 'bowq', 'misl'] };
+    const kite = { socketCaps: [3, 4, 4] as [number, number, number], ancestors: ['shie', 'shld', 'armo'] };
+    expect(slotSocketCap('shield', arrows)).toBe(1);
+    expect(slotSocketCap('shield2', arrows)).toBe(1);
+    // any other base keeps the slot family's cap
+    expect(slotSocketCap('shield', kite)).toBe(6);
+  });
 });
 
 describe('parseJewelInfo', () => {

@@ -278,7 +278,7 @@ describe('buildCraftingBundle: forgings', () => {
     expect(warnings).toContain('crafting: stat forging "Chipped Amethyst" on weapon: cubemain line 11 differs from an earlier weap row');
   });
 
-  it('lets the glove rune forging row beat the armo row, sorts runes by code and skips wands and jewels', () => {
+  it('lets the glove rune forging row beat the armo row, sorts runes by code and skips jewels', () => {
     expect(bundle.forgings.filter((option) => option.kind === 'rune').map((option) => option.key)).toEqual(['r01', 'r02', 'r84']);
     expect(forging('rune', 'r01')?.bySlot).toEqual({
       weapon: ['dmgpct 15'],
@@ -292,6 +292,11 @@ describe('buildCraftingBundle: forgings', () => {
     expect(forging('rune', 'r84')?.bySlot.weapon).toEqual(['allskills 1', 'extra-mag2 15']);
   });
 
+  it('keeps the wand row before the weap row as a subtype of the weapon slot', () => {
+    expect(forging('rune', 'r01')?.subtypes).toEqual([{ slot: 'weapon', type: 'wand', lines: ['ac 30'] }]);
+    expect(forging('rune', 'r84')?.subtypes).toBeUndefined();
+  });
+
   it('renders aura forgings with the aura param, amulet only', () => {
     expect(forging('aura', 'an3')).toEqual({ kind: 'aura', key: 'an3', label: 'Green Aura Stone', bySlot: { amulet: ['aura[529] 10'] } });
   });
@@ -301,9 +306,50 @@ describe('buildCraftingBundle: forgings', () => {
     expect(warnings).toContain('crafting: cubemain line 22 "Weapon Skill Forging Odd": cannot tell which skill forging it is');
     expect(warnings).toContain('crafting: cubemain line 23 "Armor Skill Forging Odd": item type "zzzz" maps to no slot');
     expect(warnings).toHaveLength(4);
-    // Jewel (2), charm, wand, unknown class, unknown type skipped; the removal row is not a forging
-    expect(rowsSkipped).toBe(6);
-    expect(rowsUsed).toBe(16);
+    // Jewel (2), charm, unknown class, unknown type skipped; the removal row is not a forging
+    expect(rowsSkipped).toBe(5);
+    expect(rowsUsed).toBe(17);
+  });
+});
+
+describe('buildCraftingBundle: forging subtypes', () => {
+  const rune = (description: string, item: string, mod: Mod) => row(description, [item, 'r01,qty=2', 'gem0'], [['craftflag', 129], mod]);
+  const cube = numbered([
+    rune('Rune Forging wand', 'wand,nru', ['ac', 30]),
+    rune('Rune Forging Mythical Arcane Staff', 'm11,nru', ['dmgpct', 15]),
+    rune('Rune Forging staf', 'staf,nru', ['ac', 30]),
+    rune('Rune Forging staf', 'staf,nru', ['ac', 99]),
+    rune('Rune Forging weap', 'weap,nru', ['dmgpct', 15]),
+    rune('Rune Forging orb', 'orb,nru', ['ac', 30]),
+    row('Rune Forging weap', ['weap,nru', 'r02,qty=2', 'gem0'], [['dmg-min', 5]]),
+  ]);
+  const bases = [
+    ...BASES,
+    { code: 'm11', ancestors: ['staf', 'rod', 'blun', 'mele', 'weap'] },
+    { code: 'ob1', ancestors: ['orb', 'weap'] },
+  ];
+  const savedMods: CraftingInput['savedMods'] = (mod) => ({ stats: [[mod.code === 'ac' ? 31 : 17, 0, mod.min, mod.max]] });
+  // r02 has only the weap row: no subtypes
+  const { bundle, warnings, rowsUsed, rowsSkipped } = buildCraftingBundle({ ...input(cube), bases, savedMods });
+  const option = bundle.forgings.find((entry) => entry.key === 'r01');
+
+  it('lists the rows of item types and base codes before the weap row in file order, with their saved stats', () => {
+    expect(option?.bySlot).toEqual({ weapon: ['dmgpct 15'] });
+    expect(option?.subtypes).toEqual([
+      { slot: 'weapon', type: 'wand', lines: ['ac 30'], stats: [[31, 0, 30, 30]] },
+      { slot: 'weapon', code: 'm11', lines: ['dmgpct 15'], stats: [[17, 0, 15, 15]] },
+      { slot: 'weapon', type: 'staf', lines: ['ac 30'], stats: [[31, 0, 30, 30]] },
+    ]);
+    expect(bundle.forgings.find((entry) => entry.key === 'r02')?.subtypes).toBeUndefined();
+  });
+
+  it('warns about subtype rows that come after the weap row or another row for the same items', () => {
+    expect(warnings).toEqual([
+      'crafting: rune forging "I Rune": cubemain line 4 (staf) comes after a staf row, never used',
+      'crafting: rune forging "I Rune": cubemain line 6 (orb) comes after the weapon row, never used',
+    ]);
+    expect(rowsUsed).toBe(5);
+    expect(rowsSkipped).toBe(2);
   });
 });
 

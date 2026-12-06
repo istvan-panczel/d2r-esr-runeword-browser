@@ -17,6 +17,13 @@ type SocketBase = Pick<BaseItem, 'socketCaps' | 'ancestors'>;
 /** The sockets the cube adds to a magic or rare quiver */
 export const QUIVER_SOCKETS = 1;
 
+/**
+ * The planner base of a socketed quiver in a save: the cube turns Arrows `aq2` / Bolts `cq2` into "Magic Arrows (soc)"
+ * `aq0` / "Magic Bolts (soc)" `cq0` (weapons.txt: same type and name string), which bases.json does not have; the
+ * planner keeps `aq2` / `cq2` with QUIVER_SOCKETS sockets
+ */
+export const SOCKETED_QUIVER_BASES: Readonly<Partial<Record<string, string>>> = { aq0: 'aq2', cq0: 'cq2' };
+
 /** Arrows and Bolts: a base whose types include Bow Quiver or Crossbow Quiver */
 export function isQuiverBase(base: Pick<BaseItem, 'ancestors'>): boolean {
   return base.ancestors.includes('bowq') || base.ancestors.includes('xboq');
@@ -32,4 +39,9 @@ export function plannerSocketCap(base: SocketBase, ilvl: number, thresholds: Thr
 export function plannerMaxSockets(base: SocketBase): number {
   const cap = Math.max(...base.socketCaps);
   return isQuiverBase(base) ? Math.max(cap, QUIVER_SOCKETS) : cap;
+}
+
+/** Whether the base's socket limit changes with the item level (a quiver's does not; nor does a base with one limit) */
+export function plannerSocketCapByLevel(base: SocketBase): boolean {
+  return !isQuiverBase(base) && Math.min(...base.socketCaps) !== Math.max(...base.socketCaps);
 }

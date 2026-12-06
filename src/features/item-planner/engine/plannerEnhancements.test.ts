@@ -49,6 +49,12 @@ describe('enhancementBlocks', () => {
     }
   });
 
+  it('puts every forging kind group in the Forging block', () => {
+    const forging = enhancementBlocks(target, lookups, []).find((block) => block.kind === 'forge');
+    expect(forging?.picker.map((group) => group.heading)).toEqual(['Skill Forging', 'All Skills Forging', 'Stat Forging', 'Rune Forging']);
+    expect(forging?.picker.find((group) => group.heading === 'Rune Forging')?.options).toHaveLength(60);
+  });
+
   it('keeps offering a one-choice kind that is set (a pick replaces it) and lists the entries in their block', () => {
     const corruption = lookups.corruptionBySlot.get('body')?.[0];
     if (corruption === undefined) throw new Error('no body corruption in the data');

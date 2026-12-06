@@ -7,7 +7,8 @@
  *   its roll entry is not 0. A corruption outcome with quality `variants` uses the variant of the item's quality
  *   (magic `mag`, rare `rar`; ESR 3.3.04: the variants are Superior / Normal / Low Quality only, so a planned item
  *   always gets the main outcome, the one renderCraft shows).
- * - **Forging**: the option's `statsBySlot` for the item's family (its enhancement target; fixed values).
+ * - **Forging**: the bonus on the item (builds `forgingBonus`: a wand / staff / orb / Mythical Arcane Staff subtype row
+ *   of a known base, else `statsBySlot` of the item's family; its enhancement target; fixed values).
  * - **D-stoning / gem melding**: `stackingCraftStats` with the item's type ancestors and tier, in the item's craft
  *   order, each craft starting from the cap / counter state the earlier ones left (shared caps, the one meld counter).
  *
@@ -21,6 +22,7 @@ import {
   corruptionOutcomeOf,
   craftUnfitReason,
   FORGING_KIND_LABELS,
+  forgingBonus,
   forgingOf,
   renderCraft,
   stackingOf,
@@ -133,7 +135,7 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
       notAdded: [reason],
     });
     // a corruption for another kind of item, a kind the item cannot take (renderCraft says the same)
-    const unfit = craftUnfitReason(craft, target);
+    const unfit = craftUnfitReason(craft, target, lookups);
     if (unfit !== undefined) return unknown(unfit);
     switch (craft.kind) {
       case 'corruption': {
@@ -149,10 +151,10 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
       }
       case 'forge': {
         const option = forgingOf(craft, lookups);
-        if (option === undefined || family === undefined || option.bySlot[family] === undefined)
-          return unknown('Not in the current game data for this item, so nothing is added.');
-        const stats = option.statsBySlot?.[family];
-        const text = option.textBySlot?.[family] ?? [];
+        const bonus = option === undefined ? undefined : forgingBonus(option, target);
+        if (option === undefined || bonus === undefined) return unknown('Not in the current game data for this item, so nothing is added.');
+        const stats = bonus.stats;
+        const text = [...bonus.text];
         return {
           index,
           craft,
