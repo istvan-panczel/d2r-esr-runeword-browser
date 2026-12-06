@@ -556,6 +556,45 @@ describe('checkBuild with planned items', () => {
     });
   });
 
+  it("reads a planned runeword's row by its planned jewels, as the planner does (runewordRowFor)", () => {
+    // a Jewel row before a Mythical Jewel row of the same runes; only the Mythical Jewel row's range takes roll 25
+    const GLOW = {
+      key: 'Runeword652',
+      name: 'Glow',
+      rows: ['jew', 'mjw'].map((jewel, i) => ({
+        codes: [jewel, 'r01'],
+        sockets: 2,
+        itypes: ['ring'],
+        etypes: [],
+        mods: [{ prop: 'res-cold', min: 10, max: i === 0 ? 20 : 30, stats: [[43, 0, 10, i === 0 ? 20 : 30]] }],
+      })),
+    };
+    const data = buildCurrentData(
+      {
+        ...BUNDLES,
+        bases: { bases: [{ code: 'rin', type: 'ring', ancestors: ['ring', 'misc'], socketCaps: [2, 2, 2] }] },
+        types: { types: [{ code: 'ring', ancestors: ['ring', 'misc'], thresholds: [25, 40], rare: true, normal: false }], classes: [] },
+        affixes: { affixes: [AFFIX] },
+        runewords: { runewords: [GLOW] },
+        socketables: ['r01'],
+      } as unknown as GameDataBundles,
+      HTM
+    );
+    const item = (jewel: string | null) =>
+      planned({
+        sockets: 2,
+        socketed: ['r01', ...(jewel === null ? [] : [{ v: 1, base: jewel, q: 'magic', ilvl: 30, affixes: [] }])],
+        affixes: [affix()],
+        rw: { key: 'Runeword652', name: 'Glow', rolls: [25] },
+      });
+    const rollProblems = (jewel: string | null) =>
+      checkBuild('Paladin', { items: { ring1: item(jewel) } }, data).problems.filter((problem) => problem.kind === 'planned runeword roll');
+    expect(rollProblems('mjw')).toEqual([]);
+    // a Jewel or no jewel: the first row (10 to 20)
+    expect(rollProblems('jew').map((problem) => problem.reason)).toEqual(['roll 25 outside 10 to 20 (res-cold)']);
+    expect(rollProblems(null).map((problem) => problem.reason)).toEqual(['roll 25 outside 10 to 20 (res-cold)']);
+  });
+
   it('counts the affixes as unchecked without affixes.json', () => {
     const result = checkBuild('Paladin', { items: { ring1: planned({ affixes: [affix(), affix({ k: 's' })] }) } }, DATA);
     // the class and the base checked, the two affixes not

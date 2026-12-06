@@ -28,7 +28,13 @@ import { validateLootFilter } from '../../../src/features/loot-filter/engine/val
 import type { Affix, AffixMod, TxtRunewordRow } from '../../../src/features/game-data/engine/schema.ts';
 import { fitsItemTypes } from '../../../src/features/game-data/engine/bestBase.ts';
 import { resolvePlannedAffix, type StoredAffixKey } from '../../../src/features/item-planner/engine/affixResolve.ts';
-import { isJewelCode, resolvePlannedRuneword, rowRunes, sameRunes } from '../../../src/features/item-planner/engine/runewordResolve.ts';
+import {
+  isJewelCode,
+  resolvePlannedRuneword,
+  rowForJewels,
+  rowRunes,
+  sameRunes,
+} from '../../../src/features/item-planner/engine/runewordResolve.ts';
 import { plannerSocketCap } from '../../../src/features/item-planner/engine/plannerSockets.ts';
 import { forgeKey, recipeKey, rollKey, stackingKey, type CurrentData, type HtmLookups, type HtmRecipe } from './currentData.ts';
 
@@ -293,8 +299,9 @@ function checkPlannedBaseRules(
 
 /**
  * A planned item's runeword (`rw`: key + name), resolved with the item's socket fillers as its runes; once resolved,
- * the row that applies (plannerRuneword.ts `runewordRowFor`: the first without gems that fits the base with the
- * item's sockets and runes) and the rolls against its ranges.
+ * the row that applies (plannerRuneword.ts `runewordRowFor`: of the rows without gems that fit the base with the
+ * item's sockets and runes, the first whose jewel codes take the planned jewels in its sockets in order, else the first)
+ * and the rolls against its ranges.
  */
 function checkPlannedRuneword(
   collector: Collector,
@@ -323,13 +330,19 @@ function checkPlannedRuneword(
   const ancestors = base.ancestors;
   const sockets = asNumber(item.sockets) ?? 0;
   const isGemRow = (row: TxtRunewordRow) => row.codes.some((code) => !isJewelCode(code) && !/^r\d\d$/.test(code));
-  const row = found.rows.find(
+  const rows = found.rows.filter(
     (entry) =>
       !isGemRow(entry) &&
       entry.sockets === sockets &&
       fitsItemTypes({ ancestors: [...ancestors] }, entry) &&
       sameRunes(rowRunes(entry), runes)
   );
+  // the planned jewels' bases in socket order (object entries; the fillers are the runes)
+  const jewels = (Array.isArray(item.socketed) ? (item.socketed as readonly unknown[]) : []).flatMap((entry) => {
+    const code = isRecord(entry) ? asString(entry.base) : undefined;
+    return code === undefined ? [] : [code];
+  });
+  const row = rowForJewels(rows, jewels);
   if (row === undefined) {
     collector.add('planned runeword fit', rwLabel, "no recipe row of it fits the item's base, sockets and runes any more");
     return;
