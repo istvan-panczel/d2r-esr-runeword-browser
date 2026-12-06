@@ -33,6 +33,7 @@ import { describeStashItem, type StashItemDescription, type StashItemKind } from
 import { itemDisplayName } from '@/features/stash/engine/items/itemNames';
 import { renderItemText, type ItemTextContext } from '@/features/stash/engine/items/itemText';
 import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
+import { SOCKETED_QUIVER_BASES } from '@/features/item-planner/engine/plannerSockets';
 import type { CharacterItem } from '../parser/types';
 import { plannedFromSave, type PlannedFromSave } from './plannedFromSave';
 
@@ -242,7 +243,8 @@ function matchRuneword(
   const chosen = pool.at(0);
   if (chosen === undefined) return null;
   const jewels = item.socketed.filter((child) => describeStashItem(child, data.catalog).category === 'jewel');
-  const base = asRunewordBaseChoice({ code: item.code, name: described.baseName });
+  // a socketed quiver (aq0 / cq0) is made on Arrows / Bolts (aq2 / cq2), as plannedFromSave plans it
+  const base = asRunewordBaseChoice({ code: SOCKETED_QUIVER_BASES[item.code] ?? item.code, name: described.baseName });
   const socketed = fillerNames(jewels, data);
   // A runeword in a magic item (the Archaeologist perk): the magic item is its base; the runes are the runeword's
   const magic =
