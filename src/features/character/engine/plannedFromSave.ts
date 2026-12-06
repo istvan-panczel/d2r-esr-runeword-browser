@@ -34,6 +34,7 @@ import { affixSignature, affixStats, isRollableMod } from '@/features/item-plann
 import { statLines } from '@/features/stash/engine/items/itemText';
 import { createTextData, foldSecondary, type TextData } from '@/features/stash/engine/items/textData';
 import type { StashItem, StashStat } from '@/features/stash/parser/types';
+import { rolledAsFromSave } from './rolledAsFromSave';
 
 export interface PlannedFromSave {
   readonly item: PlannedItem;
@@ -345,6 +346,10 @@ export function plannedFromSave(
     ...(name !== undefined ? { name } : {}),
   });
   if (result === undefined) return null;
-  notes.push(...itemProblems(result, base, data.affixes, data.types));
-  return { item: result, estimated, notes };
+  // A rare glove, belt or boot whose affixes only fit one counterpart: read as transformed (inferred, see the module)
+  const transform = rolledAsFromSave(result, base, data);
+  const imported = transform.rolledAs === undefined ? result : { ...result, rolledAs: transform.rolledAs };
+  if (transform.note !== undefined) notes.push(transform.note);
+  notes.push(...itemProblems(imported, base, data.affixes, data.types, undefined, data));
+  return { item: imported, estimated, notes };
 }
