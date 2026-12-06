@@ -3,6 +3,7 @@ import type {
   AnointmentSlot,
   BaseItem,
   CorruptionOutcome,
+  CorruptionSlot,
   CraftingBundle,
   CraftingSlot,
   EnhanceBundle,
@@ -16,7 +17,7 @@ import type {
 import { stackingCraftStats, type StackingCaps } from '@/features/game-data/engine/stackingCraft';
 import { enhanceSkillHints } from '@/features/game-data/utils/skillHints';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type ItemRef } from '../buildData';
-import { slotGroup, type PickerSlot } from './slotFit';
+import { baseSlot, slotGroup, type PickerSlot, type SlotTypeInfo } from './slotFit';
 
 // Structured crafting annotations (BuildData *Crafts): rendering from the game-data bundles,
 // the picker's option groups and the list edits the form applies. Everything here is pure.
@@ -84,6 +85,8 @@ export interface CraftLookups {
   readonly stackingRows: readonly StackingCraftRow[];
   readonly corruptionBySlot: ReadonlyMap<string, readonly CorruptionOutcome[]>;
   readonly anointmentByPool: ReadonlyMap<string, readonly AnointmentOutcome[]>;
+  /** enhance.json corruption slots (one per item type it rolls on), in bundle order: an item's is enhancementTarget's */
+  readonly corruptionSlots: readonly CorruptionSlot[];
   /** enhance.json anointment pools (one per item type), in bundle order: an item rolls the first its type is */
   readonly anointmentSlots: readonly AnointmentSlot[];
   /** bases.json bases by code and by name (the item's base, which picks its anointment pool) */
@@ -157,6 +160,7 @@ export function craftLookups(
     stackingRows: crafting?.stackingRows ?? [],
     corruptionBySlot: groupBy(corruptionOutcomes, (outcome) => outcome.slot),
     anointmentByPool: groupBy(anointmentOutcomes, (outcome) => outcome.pool),
+    corruptionSlots: enhance?.corruptionSlots ?? [],
     anointmentSlots: enhance?.anointmentSlots ?? [],
     baseByCode: new Map(bases.map((base) => [base.code, base])),
     baseByName: new Map([...bases].reverse().map((base) => [base.name.toLowerCase(), base])),
@@ -184,30 +188,162 @@ export function itemBase(item: ItemRef | null | undefined, lookups: CraftLookups
   }
 }
 
+// --- Enhancement target -------------------------------------------------------------------------------------------
+
 /**
- * The anointment pools an item with this base may roll (ESR 3.3: one pool per item type). A known base: the first pool
- * (bundle order, class types first) its type or type2 is or descends from. Unknown (freetext, gemword, a runeword
- * without a base: itemBase gives undefined; or a base no pool matches): every pool of the slot's equipment group (Axe …
- * Hand to Hand 2 for weapons, Helm / Circlet / Pelt / Primal Helm for helmets …), for the player to choose, so there is
- * always something to pick.
+ * enhance.json corruption slots that are no enhancement target here: the Unique Charm table (charms are not gear)
  */
-export function anointmentPoolsFor(base: BaseItem | undefined, family: CraftingSlot, lookups: CraftLookups): readonly AnointmentSlot[] {
-  const pool = base === undefined ? undefined : lookups.anointmentSlots.find((slot) => base.ancestors.includes(slot.typeCode));
-  if (pool !== undefined) return [pool];
-  return lookups.anointmentSlots.filter((slot) => slot.group === ANOINTMENT_GROUP_BY_FAMILY[family]);
+const NOT_TARGET_CORRUPTION_SLOTS: ReadonlySet<string> = new Set(['charm']);
+
+/** Item kinds with their own corruption table and no crafting family (the messages' names) */
+const OWN_KIND_NAMES: Readonly<Partial<Record<string, { readonly one: string; readonly many: string }>>> = {
+  quiver: { one: 'a quiver', many: 'Quivers' },
+};
+
+/**
+ * What an item's enhancements are chosen and summed by: its corruption table, the crafting families whose forging,
+ * D-stoning and gem meld rows apply, and the anointment pools it may roll. From the base when it is known (a quiver
+ * in the off-hand slot is a quiver, a sword there a weapon), else from the slot family. Build one with
+ * enhancementTarget, slotEnhancementTarget, itemEnhancementTarget (a build slot's item) or baseEnhancementTarget (a
+ * planner base).
+ */
+export interface EnhancementTarget {
+  /** The item's base; undefined when unknown (freetext, a gemword, a runeword without a chosen base) */
+  readonly base: BaseItem | undefined;
+  /** The enhance.json corruption slot whose outcomes the item rolls (`quiver` for Arrows and Bolts) */
+  readonly corruptionSlot: string;
+  /**
+   * The crafting families (crafting.json `bySlot` keys) whose forging, D-stoning and gem meld rows apply: the item's
+   * one family, or none (a quiver: no such recipe takes it). A list, so an item that is several kinds at once can name
+   * them all.
+   */
+  readonly families: readonly CraftingSlot[];
+  /**
+   * The anointment pools the item may roll: a known base's (the first its type is, none when no pool takes it); for an
+   * unknown base every pool of the slot family's equipment group, for the player to choose.
+   */
+  readonly anointmentPools: readonly AnointmentSlot[];
 }
 
 /**
- * Whether an anointment fits an item with this base: an ESR 3.3 one whose pool is among the base's (anointmentPoolsFor).
- * Not an ESR 3.2 one (per-slot pool), nor one left from another item (an axe anointment on a sword).
+ * The corruption slot of a base: the one whose item type is the base's most specific type (first in its ancestors,
+ * the type itself first) among the slots; undefined when none is (or without the enhance data).
  */
-export function anointmentFits(
-  craft: Extract<CraftAnnotation, { kind: 'anointment' }>,
-  base: BaseItem | undefined,
-  family: CraftingSlot,
-  lookups: CraftLookups
-): boolean {
-  return 'itemType' in craft && anointmentPoolsFor(base, family, lookups).some((pool) => pool.slot === craft.itemType);
+function corruptionSlotOf(base: BaseItem, lookups: CraftLookups | undefined): CorruptionSlot | undefined {
+  let best: CorruptionSlot | undefined;
+  let bestIndex = Infinity;
+  for (const slot of lookups?.corruptionSlots ?? []) {
+    if (NOT_TARGET_CORRUPTION_SLOTS.has(slot.slot)) continue;
+    const index = base.ancestors.indexOf(slot.typeCode);
+    if (index >= 0 && index < bestIndex) {
+      best = slot;
+      bestIndex = index;
+    }
+  }
+  return best;
+}
+
+/** The crafting family whose corruption slot this is (the inverse of ENHANCE_SLOT_BY_FAMILY); undefined for `quiver` */
+function familyOfCorruptionSlot(slot: string): CraftingSlot | undefined {
+  return (Object.keys(ENHANCE_SLOT_BY_FAMILY) as CraftingSlot[]).find((family) => ENHANCE_SLOT_BY_FAMILY[family] === slot);
+}
+
+/**
+ * The enhancement target of an item with this base in a slot of this family. A known base: its corruption slot
+ * (corruptionSlotOf; the family's when no slot matches its types), the crafting family of that slot (none for a quiver)
+ * and the first anointment pool (bundle order, class types first) its type is or descends from (none when no pool
+ * does). An unknown base: the family's corruption slot, the family, and every anointment pool of the family's
+ * equipment group (Axe … Hand to Hand 2 for weapons, Helm / Circlet / Pelt / Primal Helm for helmets …).
+ */
+export function enhancementTarget(base: BaseItem | undefined, family: CraftingSlot, lookups: CraftLookups | undefined): EnhancementTarget {
+  const anointmentSlots = lookups?.anointmentSlots ?? [];
+  if (base === undefined) {
+    return {
+      base,
+      corruptionSlot: ENHANCE_SLOT_BY_FAMILY[family],
+      families: [family],
+      anointmentPools: anointmentSlots.filter((slot) => slot.group === ANOINTMENT_GROUP_BY_FAMILY[family]),
+    };
+  }
+  const corruptionSlot = corruptionSlotOf(base, lookups)?.slot ?? ENHANCE_SLOT_BY_FAMILY[family];
+  const ownFamily = familyOfCorruptionSlot(corruptionSlot);
+  const pool = anointmentSlots.find((slot) => base.ancestors.includes(slot.typeCode));
+  return {
+    base,
+    corruptionSlot,
+    families: ownFamily === undefined ? [] : [ownFamily],
+    anointmentPools: pool === undefined ? [] : [pool],
+  };
+}
+
+/** The enhancement target of an item with this base (undefined when unknown) in a build slot */
+export function slotEnhancementTarget(slot: PickerSlot, base: BaseItem | undefined, lookups: CraftLookups | undefined): EnhancementTarget {
+  return enhancementTarget(base, slotGroup(slot), lookups);
+}
+
+/** The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown) */
+export function itemEnhancementTarget(
+  slot: PickerSlot,
+  item: ItemRef | null | undefined,
+  lookups: CraftLookups | undefined
+): EnhancementTarget {
+  return slotEnhancementTarget(slot, itemBase(item, lookups), lookups);
+}
+
+/**
+ * The enhancement target of a planner base (a known base: the slot family is only the fallback); undefined for a base
+ * no gear slot takes (baseSlot).
+ */
+export function baseEnhancementTarget(
+  base: BaseItem,
+  typeByCode: ReadonlyMap<string, SlotTypeInfo>,
+  lookups: CraftLookups | undefined
+): EnhancementTarget | undefined {
+  const slot = baseSlot(base, typeByCode);
+  return slot === undefined ? undefined : slotEnhancementTarget(slot, base, lookups);
+}
+
+/** The family whose rows a forging, D-stoning or meld uses on the target: its only family; undefined when it has none */
+function craftFamily(target: EnhancementTarget): CraftingSlot | undefined {
+  return target.families.at(0);
+}
+
+/** "Quivers can only be corrupted.": for a target with a corruption table and nothing else; undefined otherwise */
+export function onlyCorruptionText(target: EnhancementTarget): string | undefined {
+  const names = OWN_KIND_NAMES[target.corruptionSlot];
+  if (names === undefined || target.families.length > 0 || target.anointmentPools.length > 0) return undefined;
+  return `${names.many} can only be corrupted.`;
+}
+
+/** Said of a corruption made for another item kind (a shield corruption on a quiver, a weapon one on a helm) */
+export const OTHER_KIND_CORRUPTION = 'Made for another kind of item, so nothing is added.';
+
+/**
+ * Why an annotation does not fit the target, in a plain sentence; undefined when it does (or when the problem is
+ * another one: unknown ids are stale, an anointment of another pool is outdated, see anointmentFits). A corruption of
+ * another table (OTHER_KIND_CORRUPTION); a kind the item cannot take: an anointment on a known base no pool takes, a
+ * forging, D-stoning or meld on an item without a crafting family ("Cannot be applied to a quiver.").
+ */
+export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget): string | undefined {
+  const cannot = `Cannot be applied to ${OWN_KIND_NAMES[target.corruptionSlot]?.one ?? 'this item'}.`;
+  switch (craft.kind) {
+    case 'corruption':
+      return craft.slot === target.corruptionSlot ? undefined : OTHER_KIND_CORRUPTION;
+    case 'anointment':
+      return target.base !== undefined && target.anointmentPools.length === 0 ? cannot : undefined;
+    case 'forge':
+    case 'dstone':
+    case 'meld':
+      return craftFamily(target) === undefined ? cannot : undefined;
+  }
+}
+
+/**
+ * Whether an anointment fits the target: an ESR 3.3 one whose pool is among the target's. Not an ESR 3.2 one (per-slot
+ * pool), nor one left from another item (an axe anointment on a sword).
+ */
+export function anointmentFits(craft: Extract<CraftAnnotation, { kind: 'anointment' }>, target: EnhancementTarget): boolean {
+  return 'itemType' in craft && target.anointmentPools.some((pool) => pool.slot === craft.itemType);
 }
 
 /**
@@ -230,6 +366,11 @@ export interface RenderedCraft {
   readonly unused?: string;
   /** The ids no longer resolve in the current bundles (or the bundles are unavailable): title from the ids, no lines */
   readonly stale: boolean;
+  /**
+   * Why the annotation does not fit the item (craftUnfitReason: a corruption for another kind of item, a kind the item
+   * cannot take): no lines, it adds nothing; it stays listed so it can be removed
+   */
+  readonly unfit?: string;
 }
 
 const stale = (title: string): RenderedCraft => ({ title, lines: [], stale: true });
@@ -243,11 +384,6 @@ const levelLine = (levelReq: number) => `+${String(levelReq)} Level Required`;
 
 /** itemstatcost `item_levelreq`: the level requirement a stacking craft's rows add */
 const LEVEL_REQ_STAT = 92;
-
-/** The item an annotation is rendered on: its base (undefined when unknown, see itemBase) */
-export interface CraftItem {
-  readonly base: BaseItem | undefined;
-}
 
 /** The plain sentence for uses that add nothing (the Item Planner's enhancement notes say the same) */
 export function unusedUsesText(applied: number, uses: number): string | undefined {
@@ -264,16 +400,12 @@ interface RenderedWithCaps {
 }
 
 /**
- * Title and lines of an annotation on a slot family, from the bundles; never throws. With the `item` (even one whose
- * base is unknown), an anointment the item cannot roll (anointmentFits) is outdated; without it that is not checked.
+ * Title and lines of an annotation on an item (its enhancement target), from the bundles; never throws. An annotation
+ * that does not fit the target (craftUnfitReason) has its title, no lines and the reason (`unfit`); an anointment of
+ * another pool (anointmentFits) is outdated.
  */
-export function renderCraft(
-  craft: CraftAnnotation,
-  family: CraftingSlot,
-  lookups: CraftLookups | undefined,
-  item?: CraftItem
-): RenderedCraft {
-  return renderWithCaps(craft, family, lookups, item, {}).rendered;
+export function renderCraft(craft: CraftAnnotation, target: EnhancementTarget, lookups: CraftLookups | undefined): RenderedCraft {
+  return renderWithCaps(craft, target, lookups, {}).rendered;
 }
 
 /**
@@ -283,13 +415,12 @@ export function renderCraft(
  */
 export function renderCrafts(
   crafts: readonly CraftAnnotation[],
-  family: CraftingSlot,
-  lookups: CraftLookups | undefined,
-  item?: CraftItem
+  target: EnhancementTarget,
+  lookups: CraftLookups | undefined
 ): RenderedCraft[] {
   let caps: StackingCaps = {};
   return crafts.map((craft) => {
-    const next = renderWithCaps(craft, family, lookups, item, caps);
+    const next = renderWithCaps(craft, target, lookups, caps);
     caps = next.caps;
     return next.rendered;
   });
@@ -297,13 +428,38 @@ export function renderCrafts(
 
 function renderWithCaps(
   craft: CraftAnnotation,
-  family: CraftingSlot,
+  target: EnhancementTarget,
   lookups: CraftLookups | undefined,
-  item: CraftItem | undefined,
   caps: StackingCaps
 ): RenderedWithCaps {
-  if (craft.kind === 'dstone' || craft.kind === 'meld') return renderStacking(craft, family, lookups, item, caps);
-  return { rendered: renderOther(craft, family, lookups, item), caps };
+  // without the bundles every annotation is stale (no target data to judge the fit by)
+  const unfit = lookups === undefined ? undefined : craftUnfitReason(craft, target);
+  if (unfit !== undefined) return { rendered: { title: unfitTitle(craft, lookups), lines: [], stale: false, unfit }, caps };
+  if (craft.kind === 'dstone' || craft.kind === 'meld') return renderStacking(craft, target, lookups, caps);
+  return { rendered: renderOther(craft, target, lookups), caps };
+}
+
+/** The title of an annotation that does not fit the item: its kind and, where the bundles know it, its choice */
+function unfitTitle(craft: CraftAnnotation, lookups: CraftLookups | undefined): string {
+  switch (craft.kind) {
+    case 'corruption':
+      return 'Corruption';
+    case 'anointment': {
+      const label = lookups === undefined ? undefined : anointmentOutcomeOf(craft, lookups)?.label;
+      return label === undefined ? 'Anointment' : `Anointment · ${label}`;
+    }
+    case 'forge': {
+      const option = lookups?.forgings.get(forgeId(craft.forge, craft.key));
+      return option === undefined ? 'Forging' : `${FORGING_KIND_LABELS[option.kind]} · ${option.label}`;
+    }
+    case 'dstone':
+    case 'meld': {
+      const option = lookups?.stacking.get(stackingId(craft.kind, craft.material, craft.kind === 'dstone' ? craft.switchItem : undefined));
+      const kindLabel = craft.kind === 'dstone' ? 'D-stoning' : 'Gem melding';
+      const switchLabel = option?.switchItem !== undefined ? ` + ${option.switchItem.label}` : '';
+      return `${kindLabel} · ${option?.material.label ?? craft.material}${switchLabel} ×${String(craft.uses)}`;
+    }
+  }
 }
 
 /**
@@ -316,14 +472,14 @@ function renderWithCaps(
  */
 function renderStacking(
   craft: Extract<CraftAnnotation, { kind: 'dstone' | 'meld' }>,
-  family: CraftingSlot,
+  target: EnhancementTarget,
   lookups: CraftLookups | undefined,
-  item: CraftItem | undefined,
   caps: StackingCaps
 ): RenderedWithCaps {
   const switchItem = craft.kind === 'dstone' ? craft.switchItem : undefined;
   const option = lookups?.stacking.get(stackingId(craft.kind, craft.material, switchItem));
-  const step = option?.bySlot[family];
+  const family = craftFamily(target);
+  const step = family === undefined ? undefined : option?.bySlot[family];
   const uses = ` ×${String(craft.uses)}`;
   const kindLabel = craft.kind === 'dstone' ? 'D-stoning' : 'Gem melding';
   if (lookups === undefined || option === undefined || step === undefined) {
@@ -337,7 +493,7 @@ function renderStacking(
     ...(step.capLines !== undefined ? [`cap: ${step.capLines.join(', ')}`] : []),
   ].join(' · ');
   const title = `${kindLabel} · ${option.material.label}${switchLabel}${uses}`;
-  const base = item?.base;
+  const base = target.base;
   const rows = step.rows === undefined || lookups.stackingRows.length === 0 ? null : lookups.stackingRows;
   const options = { ...(base === undefined ? {} : { item: { ancestors: base.ancestors, tier: base.tier } }), caps };
   const total = rows === null ? null : stackingCraftStats(step, rows, craft.uses, options);
@@ -363,9 +519,8 @@ function renderStacking(
 
 function renderOther(
   craft: Exclude<CraftAnnotation, { kind: 'dstone' | 'meld' }>,
-  family: CraftingSlot,
-  lookups: CraftLookups | undefined,
-  item: CraftItem | undefined
+  target: EnhancementTarget,
+  lookups: CraftLookups | undefined
 ): RenderedCraft {
   switch (craft.kind) {
     case 'corruption': {
@@ -382,8 +537,7 @@ function renderOther(
     }
     case 'anointment': {
       if (!('itemType' in craft)) return stale(OUTDATED_ANOINTMENT);
-      if (item !== undefined && lookups !== undefined && !anointmentFits(craft, item.base, family, lookups))
-        return stale(OUTDATED_ANOINTMENT);
+      if (lookups !== undefined && !anointmentFits(craft, target)) return stale(OUTDATED_ANOINTMENT);
       const outcome = lookups?.anointment.get(rollId(craft.itemType, craft.roll));
       if (outcome === undefined) return stale(`Anointment (roll ${String(craft.roll)})`);
       return {
@@ -395,7 +549,8 @@ function renderOther(
     }
     case 'forge': {
       const option = lookups?.forgings.get(forgeId(craft.forge, craft.key));
-      const lines = option?.bySlot[family];
+      const family = craftFamily(target);
+      const lines = family === undefined ? undefined : option?.bySlot[family];
       if (option === undefined || lines === undefined) return stale(`Forging (${craft.forge} ${craft.key})`);
       return { title: `${FORGING_KIND_LABELS[option.kind]} · ${option.label}`, lines, stale: false };
     }
@@ -493,24 +648,25 @@ const option = (id: string, label: string, lines: readonly string[], craft: Craf
 };
 
 /**
- * The picker groups for a slot: Corruption (the slot's enhance outcomes), Anointment (the pool of the item's base type,
- * headed with its name; with an unknown base and several pools first a choice of the item type, then `chosenPool`'s
- * outcomes), Forging, D-stoning and Gem melding (options with a row for the slot family). Corruption, Anointment and
- * Forging are left out once the slot has one (an anointment the item cannot roll does not count: a new pick replaces
- * it); empty groups are dropped.
+ * The picker groups for an item (its enhancement target): Corruption (the target's corruption outcomes), Anointment
+ * (the pool of the item's base type, headed with its name; with an unknown base and several pools first a choice of the
+ * item type, then `chosenPool`'s outcomes), Forging, D-stoning and Gem melding (options with a row for the target's
+ * family; none for a target without one, a quiver). Corruption, Anointment and Forging are left out once the item has
+ * one that fits (an anointment the item cannot roll or a corruption for another kind of item does not count: a new pick
+ * replaces it); empty groups are dropped.
  */
 export function craftPickerGroups(
-  slot: PickerSlot,
+  target: EnhancementTarget,
   lookups: CraftLookups,
   existing: readonly CraftAnnotation[],
-  base?: BaseItem,
   chosenPool?: string
 ): readonly CraftPickerGroup[] {
-  const family = slotGroup(slot);
-  const enhanceSlot = ENHANCE_SLOT_BY_FAMILY[family];
-  const has = (kind: CraftAnnotation['kind']) =>
-    existing.some((craft) => craft.kind === kind && (craft.kind !== 'anointment' || anointmentFits(craft, base, family, lookups)));
-  const pools = anointmentPoolsFor(base, family, lookups);
+  const family = craftFamily(target);
+  const enhanceSlot = target.corruptionSlot;
+  const fits = (craft: CraftAnnotation) =>
+    craftUnfitReason(craft, target) === undefined && (craft.kind !== 'anointment' || anointmentFits(craft, target));
+  const has = (kind: CraftAnnotation['kind']) => existing.some((craft) => craft.kind === kind && fits(craft));
+  const pools = target.anointmentPools;
   const pool = pools.length === 1 ? pools[0] : pools.find((entry) => entry.slot === chosenPool);
 
   const corruption = has('corruption')
@@ -539,23 +695,24 @@ export function craftPickerGroups(
             { kind: 'anointment', itemType: pool.slot, roll: outcome.roll }
           )
         );
-  const forging = has('forge')
-    ? []
-    : lookups.forgingList.flatMap((forge) => {
-        const lines = forge.bySlot[family];
-        return lines === undefined
-          ? []
-          : [
-              option(`forge:${forge.kind}:${forge.key}`, `${FORGING_KIND_LABELS[forge.kind]} · ${forge.label}`, lines, {
-                kind: 'forge',
-                forge: forge.kind,
-                key: forge.key,
-              }),
-            ];
-      });
+  const forging =
+    has('forge') || family === undefined
+      ? []
+      : lookups.forgingList.flatMap((forge) => {
+          const lines = forge.bySlot[family];
+          return lines === undefined
+            ? []
+            : [
+                option(`forge:${forge.kind}:${forge.key}`, `${FORGING_KIND_LABELS[forge.kind]} · ${forge.label}`, lines, {
+                  kind: 'forge',
+                  forge: forge.kind,
+                  key: forge.key,
+                }),
+              ];
+        });
   const stacking = (kind: 'dstone' | 'meld') =>
     lookups.stackingList.flatMap((stack) => {
-      const step = stack.bySlot[family];
+      const step = family === undefined ? undefined : stack.bySlot[family];
       if (stack.kind !== kind || step === undefined) return [];
       const switchItem = stack.switchItem;
       const label = `${stack.material.label}${switchItem !== undefined ? ` + ${switchItem.label}` : ''}`;

@@ -2,13 +2,23 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { eligibleAffixes } from '@/features/game-data/engine/affixEligibility';
-import type { Affix, AffixesBundle, BaseItem, BasesBundle, TypesBundle } from '@/features/game-data/engine/schema';
+import { craftLookups } from '@/features/builds/utils/crafts';
+import type {
+  Affix,
+  AffixesBundle,
+  BaseItem,
+  BasesBundle,
+  CraftingBundle,
+  EnhanceBundle,
+  TypesBundle,
+} from '@/features/game-data/engine/schema';
 import {
   affixBlockText,
   affixStatuses,
   extraAffixPerk,
   baseQualities,
   defaultQuality,
+  enhancementProblems,
   isPlannerBase,
   itemProblems,
   type AffixStatus,
@@ -366,5 +376,46 @@ describe('with the real game data', () => {
     }
     expect(item.affixes).toHaveLength(6);
     expect(itemProblems(item, b, affixes, types)).toEqual([]);
+  });
+
+  it('lists the enhancements that do not fit the base (a quiver: corruptions of its own only), with the enhancement data', () => {
+    const lookups = craftLookups(read<CraftingBundle>('crafting.json'), read<EnhanceBundle>('enhance.json'), bases);
+    const typeByCode = new Map(types.map((type) => [type.code, type]));
+    const arrows = byCode('aq2');
+    const quiver = planned({
+      base: 'aq2',
+      crafts: [
+        { kind: 'corruption', slot: 'quiver', roll: 1 },
+        { kind: 'corruption', slot: 'shield', roll: 1 },
+        { kind: 'anointment', itemType: 'shie', roll: 1 },
+        { kind: 'forge', forge: 'rune', key: 'r09' },
+        { kind: 'dstone', material: 'hh2', uses: 2 },
+        { kind: 'meld', material: 'grb', uses: 1 },
+      ],
+    });
+    const expected = [
+      'Corruption: made for another kind of item, so nothing is added.',
+      'Anointment: cannot be applied to a quiver.',
+      'Forging: cannot be applied to a quiver.',
+      'D-stoning: cannot be applied to a quiver.',
+      'Gem melding: cannot be applied to a quiver.',
+    ];
+    expect(enhancementProblems(quiver, arrows, { craftLookups: lookups, typeByCode })).toEqual(expected);
+    expect(itemProblems(quiver, arrows, affixes, types, undefined, { craftLookups: lookups, typeByCode })).toEqual(expected);
+    // without the enhancement data nothing is checked
+    expect(itemProblems(quiver, arrows, affixes, types)).toEqual([]);
+    // a sword with an axe anointment: outdated; its own corruption and anointment fit
+    const sword = byCode('crs');
+    const swordCrafts = planned({
+      base: 'crs',
+      crafts: [
+        { kind: 'corruption', slot: 'weapon', roll: 1 },
+        { kind: 'anointment', itemType: 'swor', roll: 1 },
+        { kind: 'anointment', itemType: 'axe', roll: 1 },
+      ],
+    });
+    expect(enhancementProblems(swordCrafts, sword, { craftLookups: lookups, typeByCode })).toEqual([
+      'Anointment: outdated for this item (pick it again), so nothing is added.',
+    ]);
   });
 });

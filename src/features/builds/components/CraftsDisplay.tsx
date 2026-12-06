@@ -1,28 +1,24 @@
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
-import type { BaseItem } from '@/features/game-data/engine/schema';
 import { cn } from '@/lib/utils';
-import type { CraftAnnotation, EquipmentSlot, WeaponSwapSlot } from '../buildData';
+import type { CraftAnnotation } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
-import { craftIdentity, renderCrafts } from '../utils/crafts';
-import { slotGroup } from '../utils/slotFit';
+import { craftIdentity, renderCrafts, type EnhancementTarget } from '../utils/crafts';
 
 interface CraftsDisplayProps {
-  readonly slot: EquipmentSlot | WeaponSwapSlot;
   /**
-   * The item's base (a build item: `itemBase(item, craftData.lookups)`; undefined when unknown): an anointment the
-   * item cannot roll reads as outdated
+   * What the slot's item takes (`itemEnhancementTarget(slot, item, craftData.lookups)`): an anointment the item cannot
+   * roll reads as outdated, an annotation it cannot take says why
    */
-  readonly base: BaseItem | undefined;
+  readonly target: EnhancementTarget;
   readonly crafts: readonly CraftAnnotation[];
   readonly craftData: CraftDataState;
 }
 
 /** Read-only crafting annotations under an item card: each title with its bonus lines from the current bundles. */
-export function CraftsDisplay({ slot, base, crafts, craftData }: CraftsDisplayProps) {
+export function CraftsDisplay({ target, crafts, craftData }: CraftsDisplayProps) {
   if (crafts.length === 0) return null;
-  const family = slotGroup(slot);
   // In the slot's order: a D-stoning or meld starts from the caps / meld count the earlier ones left
-  const renderedList = renderCrafts(crafts, family, craftData.lookups, { base });
+  const renderedList = renderCrafts(crafts, target, craftData.lookups);
   return (
     <div className="space-y-1 rounded-md border bg-muted/30 px-3 py-2 text-sm">
       <p className="text-xs font-medium text-muted-foreground">
@@ -34,7 +30,14 @@ export function CraftsDisplay({ slot, base, crafts, craftData }: CraftsDisplayPr
           const rendered = renderedList[index];
           return (
             <li key={`${String(index)}:${craftIdentity(craft)}`}>
-              <span className={cn(rendered.stale && craftData.status === 'ready' && 'text-muted-foreground')}>{rendered.title}</span>
+              <span
+                className={cn(
+                  ((rendered.stale && craftData.status === 'ready') || rendered.unfit !== undefined) && 'text-muted-foreground'
+                )}
+              >
+                {rendered.title}
+              </span>
+              {rendered.unfit !== undefined && <span className="block text-xs text-muted-foreground italic">{rendered.unfit}</span>}
               {rendered.stale && craftData.status === 'ready' && (
                 <span className="block text-xs text-muted-foreground italic">Not in the current game data</span>
               )}

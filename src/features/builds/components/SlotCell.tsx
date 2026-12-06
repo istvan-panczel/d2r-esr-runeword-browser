@@ -7,7 +7,7 @@ import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '..
 import type { CraftDataState } from '../hooks/useCraftData';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
 import type { ItemDiff } from '../utils/itemDiff';
-import { itemBase } from '../utils/crafts';
+import { itemEnhancementTarget } from '../utils/crafts';
 import { socketedOf } from '../utils/itemChoices';
 import { itemRefKey } from '../utils/resolveItem';
 import { BuildItemCard } from './BuildItemCard';
@@ -97,8 +97,7 @@ export function SlotCell({
         {item !== null && <BuildItemCard item={item} slot={slot} setPieces={setPieces} showChoices={false} crafts={crafts} />}
         {item !== null && onCraftsChange !== undefined && (
           <CraftsEditor
-            slot={slot}
-            base={itemBase(item, craftData.lookups)}
+            target={itemEnhancementTarget(slot, item, craftData.lookups)}
             crafts={crafts}
             craftData={craftData}
             disabled={disabled}
@@ -192,7 +191,7 @@ export function SlotCell({
 
       {/* A planned item's card lists its enhancements (By source) once its data is in: not repeated here */}
       {item !== null && !(item.type === 'planned' && plannedReady) && (
-        <CraftsDisplay slot={slot} base={itemBase(item, craftData.lookups)} crafts={crafts} craftData={craftData} />
+        <CraftsDisplay target={itemEnhancementTarget(slot, item, craftData.lookups)} crafts={crafts} craftData={craftData} />
       )}
 
       {item !== null && noteText !== undefined && noteText.length > 0 && (

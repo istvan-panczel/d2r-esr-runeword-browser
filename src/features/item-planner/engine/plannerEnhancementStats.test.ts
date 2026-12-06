@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import type { CraftAnnotation } from '@/features/builds/buildData';
-import { craftLookups } from '@/features/builds/utils/crafts';
+import { craftLookups, enhancementTarget } from '@/features/builds/utils/crafts';
 import type { BaseItem, BasesBundle, CraftingBundle, EnhanceBundle } from '@/features/game-data/engine/schema';
 import type { StashStat } from '@/features/stash/parser/types';
 import {
@@ -30,8 +30,10 @@ const baseOf = (code: string): BaseItem => {
 };
 
 /** A magic Dimensional Blade (exceptional one-handed sword), the owner's example */
-const SWORD: EnhancementItem = { family: 'weapon', base: baseOf('9cr'), quality: 'magic' };
-const HELM: EnhancementItem = { family: 'helmet', base: baseOf('hlm'), quality: 'rare' };
+const SWORD: EnhancementItem = { target: enhancementTarget(baseOf('9cr'), 'weapon', lookups), quality: 'magic' };
+const HELM: EnhancementItem = { target: enhancementTarget(baseOf('hlm'), 'helmet', lookups), quality: 'rare' };
+/** A magic quiver (Arrows): its slot family is the shield's, its enhancements are its own corruptions only */
+const ARROWS: EnhancementItem = { target: enhancementTarget(baseOf('aq2'), 'shield', lookups), quality: 'magic' };
 
 const sumOf = (stats: readonly StashStat[], id: number) =>
   stats.filter((stat) => stat.id === id).reduce((sum, stat) => sum + stat.value, 0);
@@ -154,6 +156,40 @@ describe('enhancementSources (committed enhance.json / crafting.json)', () => {
       [0, ['Outdated for this item (pick it again), so nothing is added.']],
       [0, ['Not in the current game data for this item, so nothing is added.']],
       [0, ['Not in the current game data for this item, so nothing is added.']],
+    ]);
+  });
+
+  it('adds a quiver corruption to a quiver and nothing of the kinds a quiver cannot take', () => {
+    const quiverOutcome = enhance.corruptionOutcomes.find((outcome) => outcome.slot === 'quiver' && outcome.mods.some((mod) => mod.stats));
+    if (quiverOutcome === undefined) throw new Error('no quiver corruption with stats');
+    const sources = enhancementSources(
+      [
+        { kind: 'corruption', slot: 'quiver', roll: quiverOutcome.roll },
+        { kind: 'corruption', slot: 'shield', roll: 1 },
+        { kind: 'anointment', itemType: 'shie', roll: 1 },
+        { kind: 'forge', forge: 'rune', key: 'r09' },
+        { kind: 'dstone', material: 'hh2', uses: 2 },
+        { kind: 'meld', material: 'grb', uses: 1 },
+      ],
+      ARROWS,
+      lookups
+    );
+    expect(sources[0]?.stats.length).toBeGreaterThan(0);
+    expect(sources[0]?.notAdded).toEqual([]);
+    expect(sources.slice(1).map((source) => [source.stats.length, source.notAdded])).toEqual([
+      [0, ['Made for another kind of item, so nothing is added.']],
+      [0, ['Cannot be applied to a quiver.']],
+      [0, ['Cannot be applied to a quiver.']],
+      [0, ['Cannot be applied to a quiver.']],
+      [0, ['Cannot be applied to a quiver.']],
+    ]);
+    expect(sources.map((source) => source.name)).toEqual([
+      'Corruption',
+      'Corruption',
+      expect.stringMatching(/^Anointment/),
+      'Rune Forging · Ri Rune',
+      'D-stoning · Forging Hammer ×2',
+      'Gem melding · Perfect Ruby ×1',
     ]);
   });
 

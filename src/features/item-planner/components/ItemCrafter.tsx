@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
-import { baseSlot, type PickerSlot } from '@/features/builds/utils/slotFit';
+import { baseEnhancementTarget } from '@/features/builds/utils/crafts';
+import type { PickerSlot } from '@/features/builds/utils/slotFit';
 import { StatInput } from '@/features/game-data/components/CharacterForm';
 import { ComboPicker } from '@/features/game-data/components/ComboPicker';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
@@ -188,7 +189,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const suffixes = kindSlots(item, base, statuses.picked, 's');
   const automodRows = statuses.picked.filter((status) => status.planned.k === 'a');
   const hasAutomodPool = statuses.automods.some((status) => !status.reasons.includes('automod-pool'));
-  const craftSlot = baseSlot(base, data.typeByCode);
+  const enhancementTarget = baseEnhancementTarget(base, data.typeByCode, data.craftData.lookups);
   const pickerSource = picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types);
   const replacedStatus = picker?.replaceIndex === undefined ? undefined : statuses.picked.at(picker.replaceIndex);
   const replacing =
@@ -377,7 +378,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
 
       {!hideEnhancements && (
         <Section title="Enhancements">
-          {craftSlot === undefined ? (
+          {enhancementTarget === undefined ? (
             <p className="text-sm text-muted-foreground">The planner has no enhancements for this base.</p>
           ) : (
             <>
@@ -386,8 +387,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
                 rolled.
               </p>
               <EnhancementsEditor
-                slot={craftSlot}
-                base={base}
+                target={enhancementTarget}
                 item={{ quality: item.q, itemText: data.itemText }}
                 crafts={item.crafts ?? []}
                 craftData={data.craftData}

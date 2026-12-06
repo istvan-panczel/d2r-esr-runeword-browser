@@ -46,7 +46,7 @@ export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, class
   const mode = statsView ?? stored;
   const view = renderPlannedItem(item, data);
   const base = data.bases.find((entry) => entry.code === item.base);
-  const problems = itemProblems(item, base, data.affixes, data.types, data.runewords);
+  const problems = itemProblems(item, base, data.affixes, data.types, data.runewords, data);
   const outdated = outdatedAffixes(item, data.affixes);
   const facts = [item.q === 'magic' ? 'Magic' : 'Rare', `Item level ${String(item.ilvl)}`];
 

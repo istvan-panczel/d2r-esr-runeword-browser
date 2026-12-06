@@ -5,9 +5,8 @@
  * (`CraftsEditor`) and display (`CraftsDisplay`) do not use this.
  */
 import type { CraftAnnotation, CraftAnnotationKind } from '@/features/builds/buildData';
-import { craftPickerGroups, type CraftLookups, type CraftPickerGroup } from '@/features/builds/utils/crafts';
-import type { PickerSlot } from '@/features/builds/utils/slotFit';
-import type { BaseItem, EnhanceMod } from '@/features/game-data/engine/schema';
+import { craftPickerGroups, type CraftLookups, type CraftPickerGroup, type EnhancementTarget } from '@/features/builds/utils/crafts';
+import type { EnhanceMod } from '@/features/game-data/engine/schema';
 import { defaultOutcomeRolls } from './plannerEnhancementStats';
 import { clampRoll } from './plannerStats';
 
@@ -76,18 +75,17 @@ function groupKind(group: CraftPickerGroup): CraftAnnotationKind | undefined {
 }
 
 /**
- * The editor's blocks for an item: per kind in the fixed order, its entries and its picker. The pickers list every
- * option of the kind (a pick of a one-choice kind replaces the current one: builds' `addCraft`). A kind that offers
- * nothing for the base and has no entry is left out.
+ * The editor's blocks for an item (its enhancement target): per kind in the fixed order, its entries and its picker.
+ * The pickers list every option of the kind (a pick of a one-choice kind replaces the current one: builds'
+ * `addCraft`). A kind that offers nothing for the target and has no entry is left out (a quiver: Corruption only).
  */
 export function enhancementBlocks(
-  slot: PickerSlot,
+  target: EnhancementTarget,
   lookups: CraftLookups,
   crafts: readonly CraftAnnotation[],
-  base: BaseItem | undefined,
   chosenPool?: string
 ): EnhancementBlock[] {
-  const groups = craftPickerGroups(slot, lookups, [], base, chosenPool);
+  const groups = craftPickerGroups(target, lookups, [], chosenPool);
   const entriesByKind = new Map(groupEnhancements(crafts).map((group) => [group.kind, group.entries]));
   return ENHANCEMENT_KINDS.flatMap((kind) => {
     const picker = groups.filter((group) => groupKind(group) === kind);

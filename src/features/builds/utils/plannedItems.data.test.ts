@@ -17,7 +17,7 @@ import { affixSignature } from '@/features/item-planner/engine/plannerStats';
 import { plannerDataOf } from '@/features/item-planner/hooks/usePlannerData';
 import type { PlannedAffix, PlannedItem } from '@/features/item-planner/model/plannedItem';
 import type { CraftAnnotation } from '../buildData';
-import { craftLookups } from './crafts';
+import { craftLookups, itemEnhancementTarget } from './crafts';
 import { plannedCardView, plannerTextDataOf } from './plannedItems';
 
 // The committed bundles: a build's planned item card (plannerTextDataOf + the screen's craft lookups, the slot's crafts
@@ -101,5 +101,27 @@ describe("a build's planned item card and the Item Planner", () => {
     const shown = renderPlannedItem(view.item, view.data);
     expect(shown.enhancements).toEqual([]);
     expect(shown.notes).toContain('The enhancement data is not loaded here: the enhancements are not included in these numbers.');
+  });
+
+  it("judge a quiver's slot crafts by the quiver (its own corruptions only), not by the off-hand slot's shield lists", () => {
+    const quiverRoll = enhance.corruptionOutcomes.find(
+      (outcome) => outcome.slot === 'quiver' && outcome.mods.some((mod) => mod.stats)
+    )?.roll;
+    if (quiverRoll === undefined) throw new Error('no quiver corruption with stats');
+    const arrows: PlannedItem = { v: 1, base: 'aq2', q: 'magic', ilvl: 99, affixes: [], sockets: 1, socketed: ['r01'] };
+    const crafts: CraftAnnotation[] = [
+      { kind: 'corruption', slot: 'quiver', roll: quiverRoll },
+      { kind: 'corruption', slot: 'shield', roll: 1 },
+      { kind: 'dstone', material: 'ppp', uses: 2 },
+    ];
+    const view = plannedCardView(arrows, crafts, plannerTextDataOf(bundles), lookups);
+    const shown = renderPlannedItem(view.item, view.data);
+    expect(shown).toEqual(renderPlannedItem({ ...arrows, crafts }, planner));
+    expect(shown.enhancements.map((entry) => entry.notAdded)).toEqual([
+      [],
+      ['Made for another kind of item, so nothing is added.'],
+      ['Cannot be applied to a quiver.'],
+    ]);
+    expect(itemEnhancementTarget('shield', { type: 'planned', name: 'Arrows', item: arrows }, lookups).corruptionSlot).toBe('quiver');
   });
 });

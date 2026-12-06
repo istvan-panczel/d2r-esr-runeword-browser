@@ -6,18 +6,28 @@ import {
   type BaseItem,
   type BasesBundle,
   type CraftingBundle,
+  type CraftingSlot,
   type EnhanceBundle,
+  type TypesBundle,
 } from '@/features/game-data/engine/schema';
+import { plannerBases } from '@/features/item-planner/engine/plannerOptions';
 import { CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type ItemRef } from '../buildData';
 import {
   ENHANCE_SLOT_BY_FAMILY,
+  OTHER_KIND_CORRUPTION,
   OUTDATED_ANOINTMENT,
   addCraft,
-  anointmentPoolsFor,
+  baseEnhancementTarget,
+  craftUnfitReason,
+  itemEnhancementTarget,
+  onlyCorruptionText,
   compactCrafts,
   craftLookups,
   craftPickerGroups,
   enhanceSlotFor,
+  enhancementTarget,
+  slotEnhancementTarget,
+  type CraftLookups,
   itemBase,
   removeCraft,
   renderCraft,
@@ -30,6 +40,8 @@ const crafting = gameData<CraftingBundle>('crafting.json');
 const enhance = gameData<EnhanceBundle>('enhance.json');
 const bases = gameData<BasesBundle>('bases.json').bases;
 const lookups = craftLookups(crafting, enhance, bases);
+const types = gameData<TypesBundle>('types.json').types;
+const typeByCode = new Map(types.map((type) => [type.code, type]));
 
 // Small hand-made bundles so the rendering tests do not depend on ESR balance values.
 const fakeCrafting: CraftingBundle = {
@@ -84,6 +96,8 @@ const fakeBases = [
 const fake = craftLookups(fakeCrafting, fakeEnhance, fakeBases);
 const maidenJavelin = { type: 'unique', id: 1, snapshot: { name: 'Titan', baseItem: 'Maiden Javelin' } } as unknown as ItemRef;
 const maidenJavelinBase = itemBase(maidenJavelin, fake);
+/** The enhancement target of an item of this family (with this base; unknown when omitted) */
+const on = (family: CraftingSlot, from: CraftLookups | undefined = fake, base?: BaseItem) => enhancementTarget(base, family, from);
 
 describe('itemBase', () => {
   it("finds a unique's base by name and a runeword's by code; else undefined", () => {
@@ -111,19 +125,20 @@ describe('enhance slot mapping', () => {
   });
 
   it('picks the anointment pool from the base type (class types first), else offers the pools of the slot group', () => {
-    const slots = (item: ItemRef | null, family: Parameters<typeof anointmentPoolsFor>[1], from = fake) =>
-      anointmentPoolsFor(itemBase(item, from), family, from).map((pool) => pool.slot);
+    const slots = (item: ItemRef | null, family: CraftingSlot, from = fake) =>
+      enhancementTarget(itemBase(item, from), family, from).anointmentPools.map((pool) => pool.slot);
     expect(slots(maidenJavelin, 'weapon')).toEqual(['ajav']);
     expect(slots(null, 'weapon')).toEqual(['ajav', 'jave']);
     expect(slots(null, 'helmet')).toEqual(['helm']);
-    // A known base no pool matches: the group's pools too, so there is always something to pick
+    // A known base no pool matches: none (it cannot be anointed); the group's pools only when the base is unknown
     const oddStick = { type: 'runeword', id: 1, base: { code: 'xyz' } } as unknown as ItemRef;
-    expect(slots(oddStick, 'weapon')).toEqual(['ajav', 'jave']);
+    expect(slots(oddStick, 'weapon')).toEqual([]);
     // Committed bundles: a circlet rolls the circlet pool; an unknown helmet offers the 4 helm group pools
     const tiara = { type: 'unique', id: 1, snapshot: { baseItem: 'Tiara' } } as unknown as ItemRef;
     expect(slots(tiara, 'helmet', lookups)).toEqual(['circ']);
     expect(slots(null, 'helmet', lookups)).toEqual(['phlm', 'pelt', 'circ', 'helm']);
-    for (const family of CRAFTING_SLOTS) expect(anointmentPoolsFor(undefined, family, lookups).length, family).toBeGreaterThan(0);
+    for (const family of CRAFTING_SLOTS)
+      expect(enhancementTarget(undefined, family, lookups).anointmentPools.length, family).toBeGreaterThan(0);
   });
 
   it('maps the families to slots of the same item type', () => {
@@ -154,13 +169,13 @@ describe('enhance slot mapping', () => {
 
 describe('renderCraft', () => {
   it('renders a corruption with its lines and mentions quality variants', () => {
-    expect(renderCraft({ kind: 'corruption', slot: 'body', roll: 15 }, 'armor', fake)).toEqual({
+    expect(renderCraft({ kind: 'corruption', slot: 'body', roll: 15 }, on('armor', fake), fake)).toEqual({
       title: 'Corruption',
       lines: ['Magic Resist +(15 to 20)%'],
       note: 'Other values on Superior / Normal / Low Quality items',
       stale: false,
     });
-    expect(renderCraft({ kind: 'corruption', slot: 'weapon', roll: 1 }, 'weapon', fake)).toEqual({
+    expect(renderCraft({ kind: 'corruption', slot: 'weapon', roll: 1 }, on('weapon', fake), fake)).toEqual({
       title: 'Corruption',
       lines: ['+(150 to 200)% Enhanced Damage'],
       stale: false,
@@ -168,46 +183,47 @@ describe('renderCraft', () => {
   });
 
   it('renders an anointment with its label; an ESR 3.2 per-slot anointment is outdated', () => {
-    expect(renderCraft({ kind: 'anointment', itemType: 'ajav', roll: 1 }, 'weapon', fake)).toEqual({
+    expect(renderCraft({ kind: 'anointment', itemType: 'ajav', roll: 1 }, on('weapon', fake), fake)).toEqual({
       title: 'Anointment · of Abyss',
       lines: ['20% Chance to Cast Level 60 Abyss on Melee Attack'],
       stale: false,
     });
-    expect(renderCraft({ kind: 'anointment', itemType: 'charm', roll: 2 }, 'weapon', fake).title).toBe('Anointment');
+    // a pool the item cannot roll (the unique charm pool on a weapon): outdated
+    expect(renderCraft({ kind: 'anointment', itemType: 'charm', roll: 2 }, on('weapon', fake), fake).title).toBe(OUTDATED_ANOINTMENT);
     // Even when the old pool id is also a 3.3 type code (helm, ring): the rolls mean other outcomes now
-    expect(renderCraft({ kind: 'anointment', pool: 'helm', roll: 1 }, 'helmet', fake)).toEqual({
+    expect(renderCraft({ kind: 'anointment', pool: 'helm', roll: 1 }, on('helmet', fake), fake)).toEqual({
       title: OUTDATED_ANOINTMENT,
       lines: [],
       stale: true,
     });
-    // An anointment of another item type (the slot's item changed): outdated; without the item it is not checked
+    // An anointment of another item type (the slot's item changed): outdated; with an unknown base any pool of the group fits
     const javelin = { kind: 'anointment', itemType: 'jave', roll: 1 } as const;
-    expect(renderCraft(javelin, 'weapon', fake, { base: maidenJavelinBase })).toEqual({
+    expect(renderCraft(javelin, on('weapon', fake, maidenJavelinBase), fake)).toEqual({
       title: OUTDATED_ANOINTMENT,
       lines: [],
       stale: true,
     });
-    expect(renderCraft(javelin, 'weapon', fake, { base: undefined }).stale).toBe(false);
-    expect(renderCraft(javelin, 'weapon', fake).stale).toBe(false);
+    expect(renderCraft(javelin, on('weapon', fake, undefined), fake).stale).toBe(false);
+    expect(renderCraft(javelin, on('weapon', fake), fake).stale).toBe(false);
   });
 
   it('renders a forging with the slot family line', () => {
-    expect(renderCraft({ kind: 'forge', forge: 'rune', key: 'r19' }, 'weapon', fake)).toEqual({
+    expect(renderCraft({ kind: 'forge', forge: 'rune', key: 'r19' }, on('weapon', fake), fake)).toEqual({
       title: 'Rune Forging · Ko Rune',
       lines: ['+50 to Strength'],
       stale: false,
     });
-    expect(renderCraft({ kind: 'forge', forge: 'aura', key: 'au1' }, 'amulet', fake).title).toBe('Aura Forging · Might Stone');
+    expect(renderCraft({ kind: 'forge', forge: 'aura', key: 'au1' }, on('amulet', fake), fake).title).toBe('Aura Forging · Might Stone');
   });
 
   it('renders D-stoning with the level requirement times uses, the per-use steps and the cap, never a summed total', () => {
-    expect(renderCraft({ kind: 'dstone', material: 'ppp', uses: 3 }, 'weapon', fake)).toEqual({
+    expect(renderCraft({ kind: 'dstone', material: 'ppp', uses: 3 }, on('weapon', fake), fake)).toEqual({
       title: 'D-stoning · Dragon Stone ×3',
       lines: ['+5% IAS', '+6 Level Required'],
       note: 'per use: 5, 4, 3, 2, 1 · cap: +121% IAS',
       stale: false,
     });
-    expect(renderCraft({ kind: 'dstone', material: 'ppp', switchItem: 'key', uses: 1 }, 'weapon', fake)).toEqual({
+    expect(renderCraft({ kind: 'dstone', material: 'ppp', switchItem: 'key', uses: 1 }, on('weapon', fake), fake)).toEqual({
       title: 'D-stoning · Dragon Stone + Key ×1',
       lines: ['+2% to Fire Spell Damage', '+2 Level Required'],
       stale: false,
@@ -281,7 +297,7 @@ describe('renderCraft', () => {
       ],
     };
     const withRows = craftLookups(rowsBundle, undefined);
-    const dstone = (uses: number) => renderCraft({ kind: 'dstone', material: 'ppp', uses }, 'weapon', withRows);
+    const dstone = (uses: number) => renderCraft({ kind: 'dstone', material: 'ppp', uses }, on('weapon', withRows), withRows);
     // within the cap: as without the rows
     expect(dstone(2)).toEqual({
       title: 'D-stoning · Dragon Stone ×2',
@@ -297,7 +313,7 @@ describe('renderCraft', () => {
     });
     // a known elite base takes its tier's rows (the untiered ones without an item)
     const elite = { ...bases[0], tier: 'elite' as const };
-    expect(renderCraft({ kind: 'dstone', material: 'ppp', uses: 2 }, 'weapon', withRows, { base: elite }).lines).toEqual([
+    expect(renderCraft({ kind: 'dstone', material: 'ppp', uses: 2 }, on('weapon', withRows, elite), withRows).lines).toEqual([
       '+5% IAS',
       '+5 Level Required',
     ]);
@@ -307,7 +323,7 @@ describe('renderCraft', () => {
         { kind: 'meld', material: 'grb', uses: 2 },
         { kind: 'meld', material: 'gbb', uses: 1 },
       ],
-      'weapon',
+      on('weapon', withRows),
       withRows
     );
     expect(melds.map((entry) => [entry.lines, entry.unused])).toEqual([
@@ -317,7 +333,7 @@ describe('renderCraft', () => {
   });
 
   it('renders gem melding', () => {
-    expect(renderCraft({ kind: 'meld', material: 'grb', uses: 2 }, 'helmet', fake)).toEqual({
+    expect(renderCraft({ kind: 'meld', material: 'grb', uses: 2 }, on('helmet', fake), fake)).toEqual({
       title: 'Gem melding · Perfect Ruby ×2',
       lines: ['+10 Life', '+6 Level Required'],
       stale: false,
@@ -326,30 +342,36 @@ describe('renderCraft', () => {
 
   it('marks unknown ids, a slot family without a row and missing bundles as stale, titled from the ids', () => {
     const cases: [CraftAnnotation, string][] = [
-      [{ kind: 'corruption', slot: 'body', roll: 7 }, 'Corruption (roll 7)'],
-      [{ kind: 'anointment', itemType: 'helm', roll: 4 }, 'Anointment (roll 4)'],
+      [{ kind: 'corruption', slot: 'weapon', roll: 7 }, 'Corruption (roll 7)'],
+      [{ kind: 'anointment', itemType: 'jave', roll: 4 }, 'Anointment (roll 4)'],
       [{ kind: 'forge', forge: 'rune', key: 'r99' }, 'Forging (rune r99)'],
       [{ kind: 'forge', forge: 'aura', key: 'au1' }, 'Forging (aura au1)'],
       [{ kind: 'dstone', material: 'ppp', switchItem: 'vps', uses: 2 }, 'D-stoning (ppp + vps) ×2'],
       [{ kind: 'meld', material: 'grb', uses: 1 }, 'Gem melding (grb) ×1'],
     ];
     for (const [craft, title] of cases) {
-      expect(renderCraft(craft, 'weapon', fake)).toEqual({ title, lines: [], stale: true });
+      expect(renderCraft(craft, on('weapon', fake), fake)).toEqual({ title, lines: [], stale: true });
     }
-    expect(renderCraft({ kind: 'forge', forge: 'rune', key: 'r19' }, 'weapon', undefined)).toEqual({
+    expect(renderCraft({ kind: 'forge', forge: 'rune', key: 'r19' }, on('weapon', undefined), undefined)).toEqual({
       title: 'Forging (rune r19)',
       lines: [],
       stale: true,
     });
-    expect(renderCraft({ kind: 'forge', forge: 'rune', key: 'r19' }, 'weapon', craftLookups(undefined, undefined)).stale).toBe(true);
+    expect(
+      renderCraft(
+        { kind: 'forge', forge: 'rune', key: 'r19' },
+        on('weapon', craftLookups(undefined, undefined)),
+        craftLookups(undefined, undefined)
+      ).stale
+    ).toBe(true);
   });
 
   it('resolves the spec example against the committed bundles', () => {
-    expect(renderCraft({ kind: 'forge', forge: 'rune', key: 'r19' }, 'weapon', lookups)).toMatchObject({
+    expect(renderCraft({ kind: 'forge', forge: 'rune', key: 'r19' }, on('weapon', lookups), lookups)).toMatchObject({
       title: 'Rune Forging · Ko Rune',
       stale: false,
     });
-    const dstone = renderCraft({ kind: 'dstone', material: 'ppp', uses: 3 }, 'weapon', lookups);
+    const dstone = renderCraft({ kind: 'dstone', material: 'ppp', uses: 3 }, on('weapon', lookups), lookups);
     expect(dstone.stale).toBe(false);
     expect(dstone.title).toBe('D-stoning · Dragon Stone ×3');
   });
@@ -412,17 +434,17 @@ describe('crafting list edits', () => {
 
 describe('craftPickerGroups', () => {
   it('lists the options for the slot family and hides the single-use groups once set', () => {
-    const groups = craftPickerGroups('weapon', fake, [], maidenJavelinBase);
+    const groups = craftPickerGroups(on('weapon', fake, maidenJavelinBase), fake, []);
     expect(groups.map((group) => group.heading)).toEqual(['Corruption', 'Anointment · Amazon Javelin', 'Forging', 'D-stoning']);
     expect(groups[1]?.options.map((option) => option.craft)).toEqual([{ kind: 'anointment', itemType: 'ajav', roll: 1 }]);
     // Without a known base: first the item type, then its outcomes
-    const choose = craftPickerGroups('weapon', fake, []);
+    const choose = craftPickerGroups(on('weapon'), fake, []);
     expect(choose.map((group) => group.heading)).toEqual(['Corruption', 'Anointment: pick the item type', 'Forging', 'D-stoning']);
     expect(choose[1]?.options.map((option) => [option.label, option.pool, option.craft])).toEqual([
       ['Amazon Javelin', 'ajav', null],
       ['Javelin', 'jave', null],
     ]);
-    expect(craftPickerGroups('weapon', fake, [], undefined, 'jave')[1]?.options.map((option) => option.craft)).toEqual([
+    expect(craftPickerGroups(on('weapon'), fake, [], 'jave')[1]?.options.map((option) => option.craft)).toEqual([
       { kind: 'anointment', itemType: 'jave', roll: 1 },
     ]);
     expect(groups.find((group) => group.heading === 'Forging')?.options.map((option) => option.label)).toEqual(['Rune Forging · Ko Rune']);
@@ -434,20 +456,15 @@ describe('craftPickerGroups', () => {
       '+5% IAS, cap +121% IAS',
       '+2% to Fire Spell Damage',
     ]);
-    const withSingles = craftPickerGroups(
-      'weapon',
-      fake,
-      [
-        { kind: 'forge', forge: 'rune', key: 'r19' },
-        { kind: 'corruption', slot: 'weapon', roll: 1 },
-        { kind: 'anointment', itemType: 'ajav', roll: 1 },
-      ],
-      maidenJavelinBase
-    );
+    const withSingles = craftPickerGroups(on('weapon', fake, maidenJavelinBase), fake, [
+      { kind: 'forge', forge: 'rune', key: 'r19' },
+      { kind: 'corruption', slot: 'weapon', roll: 1 },
+      { kind: 'anointment', itemType: 'ajav', roll: 1 },
+    ]);
     expect(withSingles.map((group) => group.heading)).toEqual(['D-stoning']);
     // An outdated anointment does not hide the group: a new pick replaces it
     const outdated: CraftAnnotation = { kind: 'anointment', pool: 'weapon', roll: 1 };
-    expect(craftPickerGroups('weapon', fake, [outdated], maidenJavelinBase).map((group) => group.heading)).toContain(
+    expect(craftPickerGroups(on('weapon', fake, maidenJavelinBase), fake, [outdated]).map((group) => group.heading)).toContain(
       'Anointment · Amazon Javelin'
     );
     expect(addCraft([outdated], { kind: 'anointment', itemType: 'ajav', roll: 1 })).toEqual([
@@ -455,22 +472,24 @@ describe('craftPickerGroups', () => {
     ]);
     // Nor does one of another item type (the slot's item changed)
     const otherType: CraftAnnotation = { kind: 'anointment', itemType: 'jave', roll: 1 };
-    expect(craftPickerGroups('weapon', fake, [otherType], maidenJavelinBase).map((group) => group.heading)).toContain(
+    expect(craftPickerGroups(on('weapon', fake, maidenJavelinBase), fake, [otherType]).map((group) => group.heading)).toContain(
       'Anointment · Amazon Javelin'
     );
   });
 
   it('uses the enhance slot of the family and the outcome lines for search', () => {
-    const armor = craftPickerGroups('armor', fake, []);
+    const armor = craftPickerGroups(on('armor'), fake, []);
     const corruption = armor.find((group) => group.heading === 'Corruption');
     expect(corruption?.options.map((option) => option.craft)).toEqual([{ kind: 'corruption', slot: 'body', roll: 15 }]);
     expect(corruption?.options[0]?.search).toContain('magic resist');
-    expect(craftPickerGroups('helmet', fake, []).map((group) => group.heading)).toEqual(['Anointment · Helm', 'Gem melding']);
+    expect(craftPickerGroups(on('helmet'), fake, []).map((group) => group.heading)).toEqual(['Anointment · Helm', 'Gem melding']);
   });
 
   it('offers options for every slot family from the committed bundles', () => {
     for (const slot of ['helmet', 'armor', 'weapon', 'shield', 'gloves', 'boots', 'belt', 'amulet', 'ring1'] as const) {
-      const headings = craftPickerGroups(slot, lookups, []).map((group) => group.heading.replace(/ · .*$/, ''));
+      const headings = craftPickerGroups(slotEnhancementTarget(slot, undefined, lookups), lookups, []).map((group) =>
+        group.heading.replace(/ · .*$/, '')
+      );
       // Without a base: the slot's pools to choose from (a single pool: its outcomes directly)
       expect(headings, slot).toEqual(expect.arrayContaining(['Corruption', 'Forging', 'D-stoning']));
       expect(
@@ -478,5 +497,91 @@ describe('craftPickerGroups', () => {
         slot
       ).toBe(true);
     }
+  });
+});
+
+describe('enhancement target (committed bundles)', () => {
+  const base = (code: string) => {
+    const found = bases.find((entry) => entry.code === code);
+    if (found === undefined) throw new Error(code);
+    return found;
+  };
+  const arrows = baseEnhancementTarget(base('aq2'), typeByCode, lookups);
+  const bolts = baseEnhancementTarget(base('cq2'), typeByCode, lookups);
+
+  it('gives quivers their own corruption table and nothing else', () => {
+    for (const target of [arrows, bolts]) {
+      expect(target).toMatchObject({ corruptionSlot: 'quiver', families: [], anointmentPools: [] });
+    }
+    if (arrows === undefined) throw new Error('no target');
+    const groups = craftPickerGroups(arrows, lookups, []);
+    expect(groups.map((group) => group.heading)).toEqual(['Corruption']);
+    expect(groups[0]?.options).toHaveLength(30);
+    expect(groups[0]?.options.every((option) => option.craft?.kind === 'corruption' && option.craft.slot === 'quiver')).toBe(true);
+    expect(onlyCorruptionText(arrows)).toBe('Quivers can only be corrupted.');
+  });
+
+  it('judges every planner base by its own types: the corruption slot is one of its types, the family the slot family', () => {
+    const planner = plannerBases(bases, types);
+    expect(planner.length).toBeGreaterThan(600);
+    for (const entry of planner) {
+      const target = baseEnhancementTarget(entry, typeByCode, lookups);
+      if (target === undefined) continue;
+      const slot = enhance.corruptionSlots.find((corruption) => corruption.slot === target.corruptionSlot);
+      expect(slot !== undefined && entry.ancestors.includes(slot.typeCode), `${entry.code} ${target.corruptionSlot}`).toBe(true);
+      const quiver = entry.code === 'aq2' || entry.code === 'cq2';
+      expect(target.families.length, entry.code).toBe(quiver ? 0 : 1);
+      if (!quiver) {
+        const family = target.families[0];
+        expect(target.corruptionSlot, entry.code).toBe(ENHANCE_SLOT_BY_FAMILY[family]);
+      }
+      // a known base: at most its one pool, never the group's choice
+      expect(target.anointmentPools.length, entry.code).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("takes a build slot's item by its base: a quiver or a sword in the off hand, else the slot family", () => {
+    const quiver = { type: 'unique', id: 1, snapshot: { baseItem: 'Arrows' } } as unknown as ItemRef;
+    expect(itemEnhancementTarget('shield', quiver, lookups)).toMatchObject({ corruptionSlot: 'quiver', families: [] });
+    const sword = { type: 'unique', id: 1, snapshot: { baseItem: 'Crystal Sword' } } as unknown as ItemRef;
+    expect(itemEnhancementTarget('shield2', sword, lookups)).toMatchObject({ corruptionSlot: 'weapon', families: ['weapon'] });
+    const freetext = { type: 'freetext', name: 'Something' } as unknown as ItemRef;
+    const unknown = itemEnhancementTarget('shield', freetext, lookups);
+    expect(unknown).toMatchObject({ corruptionSlot: 'shield', families: ['shield'] });
+    expect(unknown.anointmentPools.length).toBeGreaterThan(1);
+  });
+
+  it('keeps crafts that do not fit a quiver visible, without lines, and says why', () => {
+    if (arrows === undefined) throw new Error('no target');
+    const shieldCorruption: CraftAnnotation = { kind: 'corruption', slot: 'shield', roll: 1 };
+    const quiverCorruption: CraftAnnotation = { kind: 'corruption', slot: 'quiver', roll: 1 };
+    const anointment: CraftAnnotation = { kind: 'anointment', itemType: 'shie', roll: 1 };
+    const forge: CraftAnnotation = { kind: 'forge', forge: 'rune', key: 'r19' };
+    const dstone: CraftAnnotation = { kind: 'dstone', material: 'ppp', uses: 2 };
+    expect(craftUnfitReason(shieldCorruption, arrows)).toBe(OTHER_KIND_CORRUPTION);
+    expect(craftUnfitReason(quiverCorruption, arrows)).toBeUndefined();
+    for (const craft of [anointment, forge, dstone]) expect(craftUnfitReason(craft, arrows)).toBe('Cannot be applied to a quiver.');
+    expect(renderCraft(shieldCorruption, arrows, lookups)).toEqual({
+      title: 'Corruption',
+      lines: [],
+      stale: false,
+      unfit: OTHER_KIND_CORRUPTION,
+    });
+    expect(renderCraft(forge, arrows, lookups)).toEqual({
+      title: 'Rune Forging · Ko Rune',
+      lines: [],
+      stale: false,
+      unfit: 'Cannot be applied to a quiver.',
+    });
+    expect(renderCraft(dstone, arrows, lookups)).toMatchObject({ title: 'D-stoning · Dragon Stone ×2', lines: [] });
+    const quiverLines = renderCraft(quiverCorruption, arrows, lookups);
+    expect(quiverLines.unfit).toBeUndefined();
+    expect(quiverLines.lines.length).toBeGreaterThan(0);
+    // an unfit corruption does not hide the group: a new pick replaces it
+    expect(craftPickerGroups(arrows, lookups, [shieldCorruption]).map((group) => group.heading)).toEqual(['Corruption']);
+    expect(craftPickerGroups(arrows, lookups, [quiverCorruption])).toEqual([]);
+    // the general sentence for a known base no anointment pool takes
+    const oddStick = enhancementTarget(fakeBases[2], 'weapon', fake);
+    expect(craftUnfitReason({ kind: 'anointment', itemType: 'jave', roll: 1 }, oddStick)).toBe('Cannot be applied to this item.');
   });
 });
