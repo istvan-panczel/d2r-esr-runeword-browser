@@ -45,6 +45,7 @@ import {
 } from './plannerLegality';
 import { isGemRow, plannedRunewordFor, rowRunes, runewordRowReasons, runewordState } from './plannerRuneword';
 import { clampRoll, isRollableMod, resolvePlannedAffix } from './plannerStats';
+import { affixBaseOf, canBeTransformed, rareCounterparts } from './plannerTransform';
 
 export interface PlannerRules {
   bases: readonly BaseItem[];
@@ -59,6 +60,7 @@ export type PlannerState = PlannedItem | null;
 
 export type PlannerAction =
   | { type: 'setBase'; code: string }
+  | { type: 'setRolledAs'; code: string | null }
   | { type: 'setQuality'; quality: PlannedQuality }
   | { type: 'setItemLevel'; ilvl: number }
   | { type: 'toggleEthereal' }
@@ -81,6 +83,12 @@ export type PlannerAction =
 
 export const plannerActions = {
   setBase: (code: string): PlannerAction => ({ type: 'setBase', code }),
+  /**
+   * A transformed rare glove, belt or boot: the base its affixes were rolled on (a rare counterpart of the base, or the
+   * base itself for an item turned back); null: not transformed. Keeps the affixes that still fit, like a base change,
+   * and the enhancements.
+   */
+  setRolledAs: (code: string | null): PlannerAction => ({ type: 'setRolledAs', code }),
   setQuality: (quality: PlannedQuality): PlannerAction => ({ type: 'setQuality', quality }),
   setItemLevel: (ilvl: number): PlannerAction => ({ type: 'setItemLevel', ilvl }),
   toggleEthereal: (): PlannerAction => ({ type: 'toggleEthereal' }),
@@ -204,7 +212,11 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       const extra =
         allowedOverflow(item, base) > 0 ? item.affixes.findIndex((affix, i) => affix.k !== 'a' && i !== firstP && i !== firstS) : -1;
       const affixes = item.affixes.filter((affix, i) => affix.k === 'a' || i === firstP || i === firstS || i === extra);
-      return syncSockets(patchItem(item, { q: 'magic', name: undefined, affixes }), base, rules);
+      const magic = patchItem(item, { q: 'magic', name: undefined, affixes });
+      // magic items cannot be transformed: the affixes are judged on the item's own base again (those that fit stay)
+      if (item.rolledAs !== undefined)
+        return syncSockets(withFittingAffixes(patchItem(magic, { rolledAs: undefined }), affixes, base, rules), base, rules);
+      return syncSockets(magic, base, rules);
     }
     case 'setItemLevel': {
       if (!Number.isFinite(action.ilvl)) return item;
@@ -282,6 +294,16 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
     }
     case 'setCrafts':
       return patchItem(item, { crafts: action.crafts.length > 0 ? action.crafts : undefined });
+    case 'setRolledAs': {
+      const code = action.code ?? undefined;
+      if (code === item.rolledAs) return item;
+      if (code !== undefined) {
+        if (item.q !== 'rare' || !canBeTransformed(base) || findBase(rules, code) === undefined) return item;
+        if (code !== base.code && !rareCounterparts(base).includes(code)) return item;
+      }
+      const next = withFittingAffixes(patchItem(item, { rolledAs: code }), item.affixes, base, rules);
+      return syncSockets(next, base, rules);
+    }
     case 'setName': {
       if (item.q !== 'rare') return item;
       const name = action.name.slice(0, PLANNED_NAME_MAX_LENGTH);
@@ -330,11 +352,28 @@ function setRuneword(item: PlannedItem, base: BaseItem, key: string, rowIndex: n
 }
 
 /**
- * A new base: the item level, the quality where the base allows it (else magic, nameless), Ethereal, the perk and the
- * rare name are kept where they apply; the base defence starts at the new base's best. The picked affixes are kept, with
- * their rolls, when the picker would still offer them on the new base (canAddAffix, judged in pick order, so the result
- * has no slot or group problem); the others (outdated ones included) are dropped. Sockets and fillers are kept up to the
- * new base's limit; the enhancements are cleared (they depend on the slot and item type).
+ * `next` with those of `from` (in pick order, their rolls kept) that the picker would offer on it (canAddAffix on its
+ * base and its affix base, plannerTransform `affixBaseOf`: judged one after the other, so the result has no slot or
+ * group problem); the others (outdated ones included) are dropped. The one path of a base and a rolled-as change.
+ */
+function withFittingAffixes(next: PlannedItem, from: readonly PlannedAffix[], base: BaseItem, rules: PlannerRules): PlannedItem {
+  const affixBase = affixBaseOf(next, base, rules.bases);
+  let result = patchItem(next, { affixes: [] });
+  for (const planned of from) {
+    const affix = resolvePlannedAffix(planned, rules.affixes);
+    if (affix === undefined || !canAddAffix(result, base, rules.affixes, affix, rules.types, affixBase)) continue;
+    result = patchItem(result, { affixes: [...result.affixes, { ...planned, id: affix.id }] });
+  }
+  return result;
+}
+
+/**
+ * A new base: the item level, the quality where the base allows it (else magic, nameless), Ethereal, the perk, the
+ * rare name and a transformed item's `rolledAs` (when it is the new base or a rare counterpart of it) are kept where
+ * they apply; the base defence starts at the new base's best. The picked affixes are kept, with their rolls, when the
+ * picker would still offer them on the new base (withFittingAffixes); the others (outdated ones included) are dropped.
+ * Sockets and fillers are kept up to the new base's limit; the enhancements are cleared (they depend on the slot and
+ * item type).
  */
 function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules): PlannedItem {
   const fresh = newPlannedItem(base, rules.types);
@@ -349,11 +388,10 @@ function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules):
     ...(item.extra === true && extraAffixPerk(base) !== null ? { extra: true as const } : {}),
     ...(item.name !== undefined && q === 'rare' ? { name: item.name } : {}),
   };
-  for (const planned of item.affixes) {
-    const affix = resolvePlannedAffix(planned, rules.affixes);
-    if (affix === undefined || !canAddAffix(next, base, rules.affixes, affix, rules.types)) continue;
-    next = patchItem(next, { affixes: [...next.affixes, { ...planned, id: affix.id }] });
-  }
+  const rolledAs = item.rolledAs;
+  if (rolledAs !== undefined && q === 'rare' && (rolledAs === base.code || rareCounterparts(base).includes(rolledAs)))
+    next = { ...next, rolledAs };
+  next = withFittingAffixes(next, item.affixes, base, rules);
   next = syncSockets(patchItem(next, { sockets: item.sockets, socketed: item.socketed }), base, rules);
   if (item.rw === undefined) return next;
   // the runeword stays when it is magic still and a row of it fits the new base; else the sockets are emptied

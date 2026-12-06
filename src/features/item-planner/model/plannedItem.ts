@@ -44,6 +44,14 @@ export interface PlannedItem {
   readonly v: 1;
   /** bases.json code */
   readonly base: string;
+  /**
+   * A transformed glove, belt or boot (cubemain Ancient Scrolls 31–36 turn rare, set, crafted and unique ones into each
+   * other keeping their modifiers): the bases.json code of the base the affixes were rolled on, a rare counterpart of
+   * `base` (`BaseItem.transforms`), or `base` itself for an item that is back on its own type but carries enhancements
+   * made as another type. Absent = not transformed. Rare items only (plannerLegality `itemProblems` reports the rest;
+   * this only checks the shape).
+   */
+  readonly rolledAs?: string;
   readonly q: PlannedQuality;
   /** 1..99 */
   readonly ilvl: number;
@@ -141,9 +149,10 @@ const flagOk = (value: unknown) => value === undefined || value === true;
  */
 export function asPlannedItem(value: unknown): PlannedItem | undefined {
   if (!isRecord(value)) return undefined;
-  const { v, base, q, ilvl, eth, def, extra, name } = value;
+  const { v, base, rolledAs, q, ilvl, eth, def, extra, name } = value;
   if (v !== PLANNED_ITEM_VERSION) return undefined;
   if (!isCode(base)) return undefined;
+  if (rolledAs !== undefined && !isCode(rolledAs)) return undefined;
   if (q !== 'magic' && q !== 'rare') return undefined;
   if (!isIntIn(ilvl, PLANNED_ILVL_MIN, PLANNED_ILVL_MAX)) return undefined;
   if (!flagOk(eth) || !flagOk(extra)) return undefined;
@@ -182,6 +191,7 @@ export function asPlannedItem(value: unknown): PlannedItem | undefined {
   return {
     v: PLANNED_ITEM_VERSION,
     base,
+    ...(rolledAs !== undefined ? { rolledAs } : {}),
     q,
     ilvl,
     ...(eth === true ? { eth: true as const } : {}),

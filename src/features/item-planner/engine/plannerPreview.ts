@@ -1,7 +1,8 @@
 /** Small view helpers of the planned item preview (the numbers themselves are plannerItemText.ts). */
-import type { Affix } from '@/features/game-data/engine/schema';
+import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import type { PlannedItem } from '../model/plannedItem';
 import { resolvePlannedAffix } from './plannerStats';
+import { transformKindWord } from './plannerTransform';
 
 /** The picked affixes that no longer resolve, with their index in `item.affixes` (for a remove button). */
 export function outdatedAffixes(item: Pick<PlannedItem, 'affixes'>, affixes: readonly Affix[]): { index: number; name: string }[] {
@@ -26,7 +27,8 @@ const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 
 
 /**
  * What a base change removed (the reducer's setBase keeps what still fits): the affixes that cannot roll on the new base,
- * socket fillers past its limit, a lower socket count, the enhancements. Null when nothing was removed.
+ * socket fillers past its limit, a lower socket count, a transform it does not take, the enhancements. Null when nothing
+ * was removed.
  */
 export function baseChangeMessage(before: PlannedItem, after: PlannedItem, baseName: string): string | null {
   const parts: string[] = [];
@@ -39,6 +41,8 @@ export function baseChangeMessage(before: PlannedItem, after: PlannedItem, baseN
     const lost = fillers > 0 ? ` with ${count(fillers, 'socket filler', 'socket fillers')}` : '';
     parts.push(`${count(sockets - newSockets, 'socket', 'sockets')} past its limit${lost}`);
   }
+  if (before.rolledAs !== undefined && after.rolledAs === undefined)
+    parts.push('the transform (the affixes were rolled on a base it cannot be turned into)');
   if ((before.crafts?.length ?? 0) > 0 && (after.crafts?.length ?? 0) === 0) parts.push('the enhancements (they depend on the item type)');
   if (before.rw !== undefined && after.rw === undefined)
     parts.push(`the runeword ${before.rw.name} (it cannot be made in it; the sockets are empty now)`);
@@ -58,4 +62,27 @@ export function runewordRemovedMessage(before: PlannedItem, after: PlannedItem):
   if (after.ilvl !== before.ilvl)
     return `Removed the runeword ${name}: the base cannot have its ${count(before.sockets ?? 0, 'socket', 'sockets')} at item level ${String(after.ilvl)}. The sockets are empty now.`;
   return `Removed the runeword ${name}. The sockets are empty now.`;
+}
+
+/**
+ * What a change of "affixes rolled as" (the reducer's setRolledAs, a transformed item) removed: the affixes that cannot
+ * roll on the new affix base ("Affixes rolled as a belt: removed 2 affixes that cannot roll on a belt."); null when it
+ * kept them all.
+ */
+export function rolledAsChangeMessage(
+  before: PlannedItem,
+  after: PlannedItem,
+  affixBase: Pick<BaseItem, 'ancestors' | 'name'>
+): string | null {
+  const removed = before.affixes.length - after.affixes.length;
+  if (removed <= 0) return null;
+  const word = transformKindWord(affixBase) ?? affixBase.name;
+  const head = after.rolledAs === undefined ? 'Not transformed' : `Affixes rolled as ${word}`;
+  return `${head}: removed ${count(removed, 'affix', 'affixes')} that cannot roll on ${word}.`;
+}
+
+/** Said when a switch to magic ended a transform (magic items cannot be transformed); null otherwise */
+export function transformEndedMessage(before: PlannedItem, after: PlannedItem): string | null {
+  if (before.rolledAs === undefined || after.rolledAs !== undefined || after.q !== 'magic') return null;
+  return "Magic items cannot be transformed: the affixes are judged on the item's own base again.";
 }

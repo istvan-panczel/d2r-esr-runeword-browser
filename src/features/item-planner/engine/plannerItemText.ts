@@ -59,6 +59,7 @@ import { socketFillerName } from './plannerOptions';
 import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { enhancementSources, type EnhancementSource } from './plannerEnhancementStats';
 import { isQuiverBase } from './plannerSockets';
+import { isTransformedItem, TRANSFORM_LEVEL_NOTE, transformNote } from './plannerTransform';
 import { modStats, plannedStats, resolvePlannedAffix } from './plannerStats';
 
 /** itemstatcost `item_armor_percent` (Enhanced Defense) */
@@ -313,12 +314,12 @@ export function storedStats(
 }
 
 /**
- * What the base's enhancements are chosen and summed by (builds `baseEnhancementTarget`); undefined without the type or
- * enhancement data, or for a base no gear slot takes
+ * What the item's enhancements are chosen and summed by (builds `baseEnhancementTarget`; a transformed item's holds
+ * the three types); undefined without the type or enhancement data, or for a base no gear slot takes
  */
-function targetOf(base: BaseItem | undefined, data: PlannerTextData) {
+function targetOf(item: PlannedItem, base: BaseItem | undefined, data: PlannerTextData) {
   if (base === undefined || data.typeByCode === undefined || data.craftLookups === undefined) return undefined;
-  return baseEnhancementTarget(base, data.typeByCode, data.craftLookups);
+  return baseEnhancementTarget(base, data.typeByCode, data.craftLookups, isTransformedItem(item));
 }
 
 interface Composed {
@@ -359,7 +360,7 @@ function composeItem(item: PlannedItem, data: PlannerTextData): Composed {
   const sockets = socketCount(item, base, data);
   const fillers = (item.socketed ?? []).slice(0, sockets);
   const rwState = runewordOf(item, base, data);
-  const target = targetOf(base, data);
+  const target = targetOf(item, base, data);
   const crafts = item.crafts ?? [];
   const sources =
     crafts.length === 0 || target === undefined || data.craftLookups === undefined
@@ -438,6 +439,11 @@ function notesOf(
   data: PlannerTextData
 ): string[] {
   const notes: string[] = [];
+  const transformed = base === undefined ? undefined : transformNote(item, base, data.bases);
+  if (transformed !== undefined) notes.push(transformed);
+  // the transform rows of cubemain need item_levelreq 0; D-stonings and melds add to it
+  if (isTransformedItem(item) && (item.crafts ?? []).some((craft) => craft.kind === 'dstone' || craft.kind === 'meld'))
+    notes.push(TRANSFORM_LEVEL_NOTE);
   if (base?.staffMods !== undefined) notes.push(`Random ${CLASS_NAMES[base.staffMods]} skills that this base can add are not included.`);
   for (const affix of affixes) {
     if (affix.reqCls !== null)
@@ -452,7 +458,8 @@ function notesOf(
   if ((item.crafts?.length ?? 0) > 0) {
     if (data.craftLookups === undefined || data.typeByCode === undefined)
       notes.push('The enhancement data is not loaded here: the enhancements are not included in these numbers.');
-    else if (targetOf(base, data) === undefined) notes.push('This base takes no enhancements: they are not included in these numbers.');
+    else if (targetOf(item, base, data) === undefined)
+      notes.push('This base takes no enhancements: they are not included in these numbers.');
   }
   if (item.rw !== undefined && data.runewords === undefined) notes.push("The runeword's stats are not loaded here.");
   return notes;
@@ -471,8 +478,14 @@ function displayName(item: PlannedItem, stash: StashItem, baseName: string, bund
 }
 
 /** The enhancements as the "By source" view shows them (renderCraft's title, hints and note; the lines at the rolls) */
-function enhancementViews(sources: readonly EnhancementSource[], base: BaseItem | undefined, data: PlannerTextData, text: TextData) {
-  const target = targetOf(base, data);
+function enhancementViews(
+  item: PlannedItem,
+  sources: readonly EnhancementSource[],
+  base: BaseItem | undefined,
+  data: PlannerTextData,
+  text: TextData
+) {
+  const target = targetOf(item, base, data);
   if (target === undefined) return [];
   return sources.map((source): PlannedEnhancementView => {
     const rendered = renderCraft(source.craft, target, data.craftLookups);
@@ -549,7 +562,7 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     name: fillerName(child.code),
     lines: statLines(socketStats(child, stash, text), text),
   }));
-  const enhancements = enhancementViews(sources, base, data, text);
+  const enhancements = enhancementViews(item, sources, base, data, text);
   const baseLines = baseText(stash, text);
   const runewordText = runeword?.status === 'ok' ? runeword.lines.slice(statLines(stash.runewordStats, text).length) : [];
   const addedUp: PlannedAddedUpView = {

@@ -1,0 +1,195 @@
+/**
+ * Transformed gloves, belts and boots (plannerTransform.ts) on the committed bundles: the affix rules follow `rolledAs`,
+ * the reducer keeps what fits, the problems, the enhancement target and the share code.
+ */
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { describe, expect, it } from 'vitest';
+import { baseEnhancementTarget, craftLookups } from '@/features/builds/utils/crafts';
+import type { AffixesBundle, BaseItem, BasesBundle, CraftingBundle, EnhanceBundle, TypesBundle } from '@/features/game-data/engine/schema';
+import type { PlannedItem } from '../model/plannedItem';
+import { decodePlannedItem, encodePlannedItem } from './plannerCode';
+import { affixStatuses, canAddAffix, itemProblems, toPlannedAffix } from './plannerLegality';
+import { rolledAsChangeMessage, transformEndedMessage, baseChangeMessage } from './plannerPreview';
+import { plannerActions, reducePlanner, type PlannerRules } from './plannerReducer';
+import { affixBaseOf, rareCounterparts, transformNote, transformOptions, transformProblem } from './plannerTransform';
+
+const read = <T>(file: string) => JSON.parse(readFileSync(resolve(process.cwd(), 'public/game-data', file), 'utf8')) as T;
+const { affixes } = read<AffixesBundle>('affixes.json');
+const { bases } = read<BasesBundle>('bases.json');
+const { types } = read<TypesBundle>('types.json');
+const lookups = craftLookups(read<CraftingBundle>('crafting.json'), read<EnhanceBundle>('enhance.json'), bases);
+const typeByCode = new Map(types.map((type) => [type.code, type]));
+const rules: PlannerRules = { bases, affixes, types, runewords: [] };
+const data = { bases, craftLookups: lookups, typeByCode };
+
+const byCode = (code: string): BaseItem => {
+  const found = bases.find((entry) => entry.code === code);
+  if (found === undefined) throw new Error(`no base ${code}`);
+  return found;
+};
+const affix = (kind: 'p' | 's' | 'a', id: number) => {
+  const found = affixes.find((entry) => entry.kind === kind && entry.id === id);
+  if (found === undefined) throw new Error(`no affix ${kind}${String(id)}`);
+  return found;
+};
+const item = (over: Partial<PlannedItem>): PlannedItem => ({ v: 1, base: 'ytb', q: 'rare', ilvl: 99, affixes: [], ...over });
+
+// Gladiator Boots (ytb) and their belt counterpart Military Belt (atb), both qlvl 70
+const boots = byCode('ytb');
+const belt = byCode('atb');
+// "of Shielding" (s589): helms, body armour, shields, belts, staves and wands; not boots
+const shielding = affix('s', 589);
+// a rare suffix boots roll and belts do not
+const bootsOnly = affixes.find(
+  (entry) =>
+    entry.kind === 's' &&
+    entry.rare &&
+    entry.freq > 0 &&
+    entry.text.length > 0 &&
+    entry.lvl <= 99 &&
+    entry.maxLvl === 0 &&
+    entry.itypes.includes('boot') &&
+    !entry.itypes.some((code) => ['armo', 'belt'].includes(code))
+);
+
+describe('transformed items: the data', () => {
+  it('lists the rare counterparts and the crafter choices (own base first)', () => {
+    expect(rareCounterparts(boots).sort()).toEqual(['atb', 'ytg']);
+    expect(transformOptions(boots, bases)).toEqual([
+      { code: 'ytb', kind: 'Boots', name: 'Gladiator Boots', own: true },
+      { code: 'ytg', kind: 'Gloves', name: 'Gladiator Gauntlets', own: false },
+      { code: 'atb', kind: 'Belt', name: 'Military Belt', own: false },
+    ]);
+    expect(transformOptions(byCode('cap'), bases)).toEqual([]);
+    expect(transformOptions(byCode('m10'), bases)).toEqual([]);
+  });
+});
+
+describe('transformed items: the affix rules follow the rolled-as base', () => {
+  it('a belt-only suffix is legal on boots rolled as a belt, a boots-only suffix then is not', () => {
+    expect(bootsOnly).toBeDefined();
+    if (bootsOnly === undefined) return;
+    const asBelt = item({ rolledAs: 'atb' });
+    expect(affixBaseOf(asBelt, boots, bases)).toBe(belt);
+    const statuses = affixStatuses(asBelt, boots, affixes, types, belt);
+    const status = (id: number) => statuses.suffixes.find((entry) => entry.affix.id === id);
+    expect(status(shielding.id)?.ok).toBe(true);
+    expect(status(bootsOnly.id)?.reasons).toContain('type');
+    // the item's own rules without rolledAs
+    const own = affixStatuses(item({}), boots, affixes, types);
+    expect(own.suffixes.find((entry) => entry.affix.id === shielding.id)?.reasons).toContain('type');
+    expect(own.suffixes.find((entry) => entry.affix.id === bootsOnly.id)?.ok).toBe(true);
+  });
+
+  it('the Muscle Wrap automod pool (group 307) on Iron Guards rolled as a Muscle Wrap', () => {
+    const guards = byCode('irg');
+    const wrap = byCode('msb');
+    const empowering = affix('a', 43);
+    expect([guards.autoGroup, wrap.autoGroup]).toEqual([320, 307]);
+    const asWrap = item({ base: 'irg', rolledAs: 'msb' });
+    expect(canAddAffix(asWrap, guards, affixes, empowering, types, wrap)).toBe(true);
+    expect(canAddAffix(item({ base: 'irg' }), guards, affixes, empowering, types)).toBe(false);
+  });
+
+  it('itemProblems judges the affixes on the rolled-as base and reports a bad rolledAs', () => {
+    const withShielding = item({ rolledAs: 'atb', affixes: [toPlannedAffix(shielding, affixes)] });
+    expect(itemProblems(withShielding, boots, affixes, types, [], data)).toEqual([]);
+    expect(itemProblems({ ...withShielding, rolledAs: undefined }, boots, affixes, types, [], data)).toEqual([
+      'Suffix "of Shielding": Cannot roll on this item type',
+    ]);
+    // Heavy Boots (vbt) are no counterpart of Sash (lbl)
+    expect(transformProblem({ rolledAs: 'lbl', q: 'rare' }, byCode('vbt'), bases)).toBe('Sash cannot be transformed into Heavy Boots');
+    expect(itemProblems(item({ base: 'vbt', rolledAs: 'lbl' }), byCode('vbt'), affixes, types, [], data)).toEqual([
+      'Sash cannot be transformed into Heavy Boots',
+    ]);
+    expect(itemProblems(item({ q: 'magic', rolledAs: 'atb' }), boots, affixes, types, [], data)[0]).toBe(
+      'Only rare items can be transformed (affixes rolled as another item type)'
+    );
+    expect(transformProblem({ rolledAs: 'zzz', q: 'rare' }, boots, bases)).toBe(
+      'Affixes rolled as "zzz": that base is not in the current game data'
+    );
+    expect(transformProblem({ rolledAs: 'cap', q: 'rare' }, byCode('cap'), bases)).toBe('Cap cannot be transformed');
+    expect(transformProblem({ rolledAs: 'ytb', q: 'rare' }, boots, bases)).toBeUndefined();
+  });
+});
+
+describe('transformed items: the reducer', () => {
+  const reduce = (state: PlannedItem, action: Parameters<typeof plannerActions.setRolledAs>[0]) =>
+    reducePlanner(state, plannerActions.setRolledAs(action), rules);
+
+  it('sets, changes and clears rolledAs, keeping the affixes that still fit and the enhancements', () => {
+    if (bootsOnly === undefined) return;
+    const crafts = [{ kind: 'meld', material: 'grb', uses: 1, as: 'gloves' } as const];
+    const start = item({ affixes: [toPlannedAffix(bootsOnly, affixes)], crafts });
+    const asBelt = reduce(start, 'atb');
+    expect(asBelt).toMatchObject({ rolledAs: 'atb', affixes: [], crafts });
+    expect(asBelt === null ? null : rolledAsChangeMessage(start, asBelt, belt)).toBe(
+      'Affixes rolled as a belt: removed 1 affix that cannot roll on a belt.'
+    );
+    const withShielding = reducePlanner(asBelt, plannerActions.addAffix('s', shielding.id), rules);
+    expect(withShielding?.affixes.map((entry) => entry.id)).toEqual([shielding.id]);
+    // rolled as itself (turned back): "of Shielding" cannot roll on boots
+    const back = withShielding === null ? null : reduce(withShielding, 'ytb');
+    expect(back).toMatchObject({ rolledAs: 'ytb', affixes: [], crafts });
+    const cleared = back === null ? null : reduce(back, null);
+    expect(cleared).not.toHaveProperty('rolledAs');
+    // a code that is no counterpart, and a magic item: nothing changes
+    expect(reduce(start, 'lbl')).toBe(start);
+    const magic = item({ q: 'magic' });
+    expect(reduce(magic, 'atb')).toBe(magic);
+  });
+
+  it('a switch to magic ends the transform (with its message); a base change keeps a counterpart', () => {
+    const asBelt = item({ rolledAs: 'atb', affixes: [toPlannedAffix(shielding, affixes)] });
+    const magic = reducePlanner(asBelt, plannerActions.setQuality('magic'), rules);
+    expect(magic).toMatchObject({ q: 'magic', affixes: [] });
+    expect(magic).not.toHaveProperty('rolledAs');
+    expect(magic === null ? null : transformEndedMessage(asBelt, magic)).toBe(
+      "Magic items cannot be transformed: the affixes are judged on the item's own base again."
+    );
+    // to the gloves of the tier: Military Belt is their counterpart too, the belt affix stays
+    const gloves = reducePlanner(asBelt, plannerActions.setBase('ytg'), rules);
+    expect(gloves).toMatchObject({ base: 'ytg', rolledAs: 'atb', affixes: [{ id: shielding.id }] });
+    // to the belt itself: rolled as itself now
+    expect(reducePlanner(asBelt, plannerActions.setBase('atb'), rules)).toMatchObject({ base: 'atb', rolledAs: 'atb' });
+    // to boots of another tier: not a counterpart, the transform and the belt affix go
+    const other = reducePlanner(asBelt, plannerActions.setBase('xtb'), rules);
+    expect(other).not.toHaveProperty('rolledAs');
+    expect(other?.affixes).toEqual([]);
+    expect(other === null ? null : baseChangeMessage(asBelt, other, 'Battle Boots')).toBe(
+      'Changed the base to Battle Boots: removed 1 affix that cannot roll on it and the transform (the affixes were rolled on a base it cannot be turned into).'
+    );
+  });
+});
+
+describe('transformed items: enhancement target, preview notes, share code', () => {
+  it('the planner target of a transformed item holds the three types', () => {
+    const target = baseEnhancementTarget(boots, typeByCode, lookups, true);
+    expect(target?.families).toEqual(['boots', 'gloves', 'belt']);
+    expect(baseEnhancementTarget(boots, typeByCode, lookups)?.families).toEqual(['boots']);
+  });
+
+  it('says how the item was rolled', () => {
+    expect(transformNote(item({ rolledAs: 'atb' }), boots, bases)).toBe('Transformed: affixes rolled as a belt (Military Belt).');
+    expect(transformNote(item({ rolledAs: 'ytb' }), boots, bases)).toBe(
+      'Transformed and turned back: affixes rolled as boots (Gladiator Boots), enhancements of gloves, belts and boots.'
+    );
+    expect(transformNote(item({}), boots, bases)).toBeUndefined();
+  });
+
+  it('round-trips through the share code', () => {
+    const planned = item({
+      rolledAs: 'atb',
+      affixes: [toPlannedAffix(shielding, affixes)],
+      crafts: [
+        { kind: 'corruption', slot: 'gloves', roll: 1 },
+        { kind: 'forge', forge: 'rune', key: 'r19', as: 'belt' },
+        { kind: 'meld', material: 'grb', uses: 2, as: 'gloves' },
+      ],
+    });
+    const code = encodePlannedItem(planned);
+    expect(code.startsWith('ESRI1-')).toBe(true);
+    expect(decodePlannedItem(code)).toEqual({ ok: true, item: planned });
+  });
+});

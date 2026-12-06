@@ -31,7 +31,8 @@ export interface AffixPickerSource {
 /**
  * The picker's entries for adding an affix of `kind`, or for replacing `item.affixes[replaceIndex]` (then the statuses
  * are those of the item without that affix: its own group and slot do not block the alternatives). `types` (socket
- * thresholds) matter for an item with a runeword: a Socketed affix must keep its socket count.
+ * thresholds) matter for an item with a runeword: a Socketed affix must keep its socket count. `affixBase`: the base a
+ * transformed item's affixes were rolled on (plannerTransform `affixBaseOf`).
  */
 export function affixPickerSource(
   item: PlannedItem,
@@ -39,11 +40,12 @@ export function affixPickerSource(
   affixes: readonly Affix[],
   kind: Affix['kind'],
   replaceIndex?: number,
-  types: readonly PlannerType[] = []
+  types: readonly PlannerType[] = [],
+  affixBase: BaseItem = base
 ): AffixPickerSource {
   const replaced = replaceIndex === undefined ? undefined : item.affixes[replaceIndex];
   const rest = replaced === undefined ? item : { ...item, affixes: item.affixes.filter((_, i) => i !== replaceIndex) };
-  const statuses = affixStatuses(rest, base, affixes, types);
+  const statuses = affixStatuses(rest, base, affixes, types, affixBase);
   const list = kind === 'p' ? statuses.prefixes : kind === 's' ? statuses.suffixes : statuses.automods;
   // compared by the affix a pick resolves to (a stored id an ESR update moved still counts)
   const onItem = new Set(statuses.picked.flatMap((status) => (status.affix === null ? [] : [status.affix])));

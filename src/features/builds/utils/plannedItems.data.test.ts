@@ -103,6 +103,39 @@ describe("a build's planned item card and the Item Planner", () => {
     expect(shown.notes).toContain('The enhancement data is not loaded here: the enhancements are not included in these numbers.');
   });
 
+  it('show the same numbers for a transformed glove with enhancements made as the three types', () => {
+    // Sharkskin Gloves rolled as a Sharkskin Belt: a corruption as boots, an anointment as gloves, a belt forging, melds
+    // as gloves and as boots (one meld counter) and D-stones
+    const gloves: PlannedItem = { v: 1, base: 'xvg', rolledAs: 'zvb', q: 'rare', ilvl: 99, affixes: [] };
+    const anointment = enhance.anointmentOutcomes.find((outcome) => outcome.pool === 'glov')?.roll ?? 0;
+    const crafts: CraftAnnotation[] = [
+      { kind: 'corruption', slot: 'boots', roll: 1 },
+      { kind: 'anointment', itemType: 'glov', roll: anointment },
+      { kind: 'forge', forge: 'rune', key: 'r19', as: 'belt' },
+      { kind: 'meld', material: 'grb', uses: 6 },
+      { kind: 'meld', material: 'grb', uses: 6, as: 'boots' },
+      { kind: 'dstone', material: 'ppp', uses: 2 },
+    ];
+    const view = plannedCardView(gloves, crafts, plannerTextDataOf(bundles), lookups);
+    const shown = renderPlannedItem(view.item, view.data);
+    expect(shown).toEqual(renderPlannedItem({ ...gloves, crafts }, planner));
+    expect(shown.enhancements.map((entry) => entry.title)).toEqual([
+      'Corruption · as Boots',
+      expect.stringMatching(/^Anointment · .+$/),
+      'Rune Forging · Ko Rune · as Belt',
+      'Gem melding · Perfect Ruby ×6',
+      'Gem melding · Perfect Ruby ×6 · as Boots',
+      'D-stoning · Dragon Stone ×2',
+    ]);
+    expect(shown.enhancements.every((entry) => !entry.stale)).toBe(true);
+    // 6 + 4 melds reach the counter (10 on a non-weapon); +4 level requirement per meld and D-stone use
+    expect(shown.enhancements[4]?.notAdded).toContain('Only 4 of the 6 uses add anything: after that no cube recipe applies to this item.');
+    expect(shown.notes).toContain('Transformed: affixes rolled as a belt (Sharkskin Belt).');
+    expect(shown.notes).toContain('The transform recipes need an item without added level requirement (Maple Leaves remove it).');
+    // Pinned to ESR 3.3.04: Sharkskin Gloves 25 + 10 melds and 2 D-stone uses at +4 each
+    expect(shown.base).toContain('Required Level: 73');
+  });
+
   it("judge a quiver's slot crafts by the quiver (its own corruptions only), not by the off-hand slot's shield lists", () => {
     const quiverRoll = enhance.corruptionOutcomes.find(
       (outcome) => outcome.slot === 'quiver' && outcome.mods.some((mod) => mod.stats)

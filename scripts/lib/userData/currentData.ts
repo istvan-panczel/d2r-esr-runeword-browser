@@ -85,7 +85,7 @@ export interface CurrentData {
    * bases.json bases by code, for a planned item's quality and socket checks (bases without `type` / `socketCaps`,
    * as in hand-written test bundles, skip those checks)
    */
-  readonly baseByCode: ReadonlyMap<string, Partial<Pick<BaseItem, 'type' | 'ancestors' | 'socketCaps'>>>;
+  readonly baseByCode: ReadonlyMap<string, Partial<Pick<BaseItem, 'type' | 'ancestors' | 'socketCaps' | 'transforms'>>>;
   /** types.json types by code: a base's quality flags and socket thresholds */
   readonly typeByCode: ReadonlyMap<string, Partial<Pick<TypesBundle['types'][number], 'thresholds' | 'rare' | 'normal'>>>;
   /** itemtext.json socket filler codes, null when not read */
@@ -97,6 +97,11 @@ export interface CurrentData {
   /** Craft annotation keys, built like the builds' craftLookups (src/features/builds/utils/crafts.ts) */
   readonly forgings: ReadonlySet<string>;
   readonly stacking: ReadonlySet<string>;
+  /**
+   * forgeKey / stackingKey → the crafting families (`bySlot` keys) the option has rows for: a forging or meld made as
+   * another type of a transformed item (`as`) needs one for that type; absent (hand-written test data): unchecked
+   */
+  readonly craftFamilies?: ReadonlyMap<string, ReadonlySet<string>>;
   readonly corruption: ReadonlySet<string>;
   readonly anointment: ReadonlySet<string>;
   /**
@@ -150,6 +155,11 @@ function modCounts(
   return [[key, new Set([outcome.mods.length, ...(outcome.variants ?? []).map((variant) => variant.mods.length)])]];
 }
 
+/** An option's crafting families (its `bySlot` keys) under `key`; none when the bundle has no `bySlot` (test data) */
+function familiesOf(key: string, bySlot: unknown): [string, ReadonlySet<string>][] {
+  return typeof bySlot === 'object' && bySlot !== null ? [[key, new Set(Object.keys(bySlot))]] : [];
+}
+
 export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null): CurrentData {
   return {
     htm: htm === null ? null : buildHtmLookups(htm),
@@ -164,6 +174,12 @@ export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null)
     runewords: bundles.runewords?.runewords ?? null,
     forgings: new Set(bundles.crafting.forgings.map((option) => forgeKey(option.kind, option.key))),
     stacking: new Set(bundles.crafting.stacking.map((option) => stackingKey(option.kind, option.material.code, option.switchItem?.code))),
+    craftFamilies: new Map([
+      ...bundles.crafting.forgings.flatMap((option) => familiesOf(forgeKey(option.kind, option.key), option.bySlot)),
+      ...bundles.crafting.stacking.flatMap((option) =>
+        familiesOf(stackingKey(option.kind, option.material.code, option.switchItem?.code), option.bySlot)
+      ),
+    ]),
     corruption: new Set(bundles.enhance.corruptionOutcomes.map((outcome) => rollKey(outcome.slot, outcome.roll))),
     anointment: new Set(bundles.enhance.anointmentOutcomes.map((outcome) => rollKey(outcome.pool, outcome.roll))),
     outcomeModCounts: new Map([

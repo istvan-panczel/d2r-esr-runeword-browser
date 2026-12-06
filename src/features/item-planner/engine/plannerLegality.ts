@@ -13,6 +13,7 @@ import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/planned
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
 import { plural, runewordRollProblems, runewordState } from './plannerRuneword';
 import { affixSignature, clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
+import { affixBaseOf, isTransformedItem, transformProblem } from './plannerTransform';
 
 export type AffixBlock =
   'type' | 'alvl-low' | 'alvl-high' | 'group' | 'not-rare' | 'class' | 'slots-full' | 'automod-pool' | 'runeword-sockets' | 'outdated';
@@ -208,10 +209,20 @@ function conflictsWithRuneword(affix: Affix, item: PlannedItem, cap: number): bo
   return sock !== undefined && Math.min(clampRoll(sock, sock.max), cap) !== (item.sockets ?? 0);
 }
 
-/** The candidate check of {@link affixStatuses} for one item: the item's affix level, its resolved picks and `candidate`. */
-function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly Affix[], types: readonly PlannerType[] = []) {
-  const alvl = affixLevel(item.ilvl, base.qlvl, base.magicLvl);
-  const ctx: BaseContext = { alvl, ancestors: new Set(base.ancestors), base, quality: item.q };
+/**
+ * The candidate check of {@link affixStatuses} for one item: the item's affix level, its resolved picks and `candidate`.
+ * `affixBase`: the base the affixes were rolled on (a transformed item's `rolledAs`, plannerTransform `affixBaseOf`):
+ * its item types, level and automod pool decide; slots and sockets stay the item's own base's.
+ */
+function candidateContext(
+  item: PlannedItem,
+  base: BaseItem,
+  affixes: readonly Affix[],
+  types: readonly PlannerType[] = [],
+  affixBase: BaseItem = base
+) {
+  const alvl = affixLevel(item.ilvl, affixBase.qlvl, affixBase.magicLvl);
+  const ctx: BaseContext = { alvl, ancestors: new Set(affixBase.ancestors), base: affixBase, quality: item.q };
   const resolved = item.affixes.map((planned) => resolvePlannedAffix(planned, affixes) ?? null);
 
   // Groups of the picked prefixes and suffixes (automods have their own pool), by index
@@ -236,27 +247,33 @@ function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly A
 
 /**
  * Whether the picker would offer `affix` for the item: legal where it is (type, level, class, rare flag, automod pool,
- * group, free slot) and not already on the item. Used to keep the affixes that still fit when the base changes.
+ * group, free slot) and not already on the item. Used to keep the affixes that still fit when the base or the
+ * rolled-as base changes. `affixBase`: as in affixStatuses.
  */
 export function canAddAffix(
   item: PlannedItem,
   base: BaseItem,
   affixes: readonly Affix[],
   affix: Affix,
-  types: readonly PlannerType[] = []
+  types: readonly PlannerType[] = [],
+  affixBase: BaseItem = base
 ): boolean {
-  const { candidate, isPicked } = candidateContext(item, base, affixes, types);
+  const { candidate, isPicked } = candidateContext(item, base, affixes, types, affixBase);
   return !isPicked(affix) && candidate(affix).ok;
 }
 
-/** `types` (socket thresholds) only matter for an item with a runeword: a Socketed affix must keep its socket count. */
+/**
+ * `types` (socket thresholds) only matter for an item with a runeword: a Socketed affix must keep its socket count.
+ * `affixBase`: the base the affixes were rolled on (a transformed item: plannerTransform `affixBaseOf`; default `base`).
+ */
 export function affixStatuses(
   item: PlannedItem,
   base: BaseItem,
   affixes: readonly Affix[],
-  types: readonly PlannerType[] = []
+  types: readonly PlannerType[] = [],
+  affixBase: BaseItem = base
 ): AffixStatuses {
-  const { alvl, ctx, resolved, pickedGroups, candidate } = candidateContext(item, base, affixes, types);
+  const { alvl, ctx, resolved, pickedGroups, candidate } = candidateContext(item, base, affixes, types, affixBase);
 
   const statusesOf = (kind: AffixKind) => affixes.filter((affix) => affix.kind === kind && isPlannableAffix(affix)).map(candidate);
 
@@ -346,10 +363,15 @@ export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: r
   }
 }
 
-/** The data the enhancement checks need (a PlannerTextData has both once the enhancement data is loaded) */
+/**
+ * The data the enhancement and transform checks need (a PlannerTextData has them all once the enhancement data is
+ * loaded). `bases`: a transformed item's rolled-as base (without it a transformed item's affixes are judged on its own
+ * base and its `rolledAs` is not checked).
+ */
 export interface EnhancementCheckData {
   readonly craftLookups?: CraftLookups;
   readonly typeByCode?: ReadonlyMap<string, SlotTypeInfo>;
+  readonly bases?: readonly BaseItem[];
 }
 
 const ENHANCEMENT_KIND_LABELS = {
@@ -368,7 +390,7 @@ const ENHANCEMENT_KIND_LABELS = {
 export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
   const crafts = item.crafts ?? [];
   if (crafts.length === 0 || data.craftLookups === undefined || data.typeByCode === undefined) return [];
-  const target = baseEnhancementTarget(base, data.typeByCode, data.craftLookups);
+  const target = baseEnhancementTarget(base, data.typeByCode, data.craftLookups, isTransformedItem(item));
   if (target === undefined) return [];
   return crafts.flatMap((craft) => {
     const reason =
@@ -383,7 +405,8 @@ export function enhancementProblems(item: PlannedItem, base: BaseItem, data: Enh
 /**
  * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when
  * the item's base code is not in the data. Without `runewords` (not loaded) a runeword is not checked; without the
- * enhancement data (`enhancements`, a PlannerTextData) the enhancements are not.
+ * enhancement data (`enhancements`, a PlannerTextData) the enhancements are not, and without its `bases` a transformed
+ * item (`rolledAs`) is judged on its own base.
  */
 export function itemProblems(
   item: PlannedItem,
@@ -424,7 +447,13 @@ export function itemProblems(
     if (suffixes > limit) problems.push(`Too many suffixes: ${String(suffixes)} (${quality}${plus})`);
   }
 
-  const statuses = affixStatuses(item, base, affixes);
+  // a transformed item: the affixes are judged on the base they were rolled on
+  const bases = enhancements?.bases;
+  if (bases !== undefined) {
+    const problem = transformProblem(item, base, bases);
+    if (problem !== undefined) problems.push(problem);
+  }
+  const statuses = affixStatuses(item, base, affixes, [], affixBaseOf(item, base, bases ?? []));
   const label = (status: PickedAffixStatus) => `${KIND_WORD[status.planned.k]} "${status.planned.name}"`;
 
   // One problem per pair of affixes of the same group

@@ -160,3 +160,31 @@ describe('asPlannedItem: a runeword in a magic item (rw)', () => {
     expect(asPlannedItem(value)).toBeUndefined();
   });
 });
+
+describe('asPlannedItem: a transformed item (rolledAs)', () => {
+  const boots: PlannedItem = {
+    v: 1,
+    base: 'lbt',
+    rolledAs: 'lbl',
+    q: 'rare',
+    ilvl: 99,
+    affixes: [],
+    crafts: [
+      { kind: 'meld', material: 'grb', uses: 2, as: 'gloves' },
+      { kind: 'forge', forge: 'rune', key: 'r19', as: 'belt' },
+    ],
+  };
+
+  it('keeps it right after the base and round-trips the JSON, `as` on the crafts included', () => {
+    const result = asPlannedItem(Object.fromEntries(Object.entries(boots).reverse()));
+    expect(Object.keys(result ?? {})).toEqual(['v', 'base', 'rolledAs', 'q', 'ilvl', 'affixes', 'crafts']);
+    expect(JSON.stringify(result)).toBe(JSON.stringify(boots));
+  });
+
+  it('checks only the shape: a code; the quality and the counterpart are itemProblems', () => {
+    expect(asPlannedItem({ ...boots, rolledAs: '' })).toBeUndefined();
+    expect(asPlannedItem({ ...boots, rolledAs: 3 })).toBeUndefined();
+    expect(asPlannedItem({ ...boots, q: 'magic' })?.rolledAs).toBe('lbl');
+    expect(asPlannedItem({ ...boots, rolledAs: 'lbt' })?.rolledAs).toBe('lbt');
+  });
+});

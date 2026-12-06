@@ -24,11 +24,12 @@ import { decodeSkillLevelLayer, statLayerKind } from '../../../src/features/game
 import { parseLootFilter } from '../../../src/features/loot-filter/engine/parse.ts';
 import type { LootFilter, StatCheck } from '../../../src/features/loot-filter/engine/types.ts';
 import { validateLootFilter } from '../../../src/features/loot-filter/engine/validate.ts';
-import type { Affix, AffixMod, TxtRunewordRow } from '../../../src/features/game-data/engine/schema.ts';
+import type { Affix, AffixMod, BaseItem, TxtRunewordRow } from '../../../src/features/game-data/engine/schema.ts';
 import { fitsItemTypes } from '../../../src/features/game-data/engine/bestBase.ts';
 import { resolvePlannedAffix, type StoredAffixKey } from '../../../src/features/item-planner/engine/affixResolve.ts';
 import { isJewelCode, resolvePlannedRuneword, rowRunes, sameRunes } from '../../../src/features/item-planner/engine/runewordResolve.ts';
 import { plannerSocketCap } from '../../../src/features/item-planner/engine/plannerSockets.ts';
+import { transformProblem } from '../../../src/features/item-planner/engine/plannerTransform.ts';
 import { forgeKey, recipeKey, rollKey, stackingKey, type CurrentData, type HtmLookups, type HtmRecipe } from './currentData.ts';
 
 /** One reference that no longer resolves */
@@ -227,6 +228,13 @@ function checkPlannedItem(collector: Collector, label: string, value: unknown, d
   if (code !== undefined) collector.add('planned base', `${label} base ${code}`, data.baseCodes.has(code) ? null : 'not in bases.json');
   const base = code === undefined ? undefined : data.baseByCode.get(code);
   checkPlannedBaseRules(collector, label, value, base, data);
+  // a transformed glove / belt / boot: the base its affixes were rolled on is the base or a rare counterpart of it
+  const rolledAs = asString(value.rolledAs);
+  if (rolledAs !== undefined && code !== undefined && base !== undefined) {
+    const named = (entry: [string, { readonly transforms?: BaseItem['transforms'] }]) => ({ code: entry[0], name: entry[0], ...entry[1] });
+    const problem = transformProblem({ rolledAs, q: asString(value.q) ?? '' }, named([code, base]), [...data.baseByCode].map(named));
+    collector.add('planned transform', `${label} rolled as ${rolledAs}`, problem ?? null);
+  }
   for (const filler of asStrings(value.socketed)) {
     collector.add(
       'planned socket filler',
@@ -377,6 +385,18 @@ function checkItemRef(collector: Collector, ref: string, value: unknown, data: C
   }
 }
 
+/** " as belt" for a forging or meld made as another type of a transformed item (`as`); '' without one */
+const asLabel = (craft: UnknownRecord): string => (craft.as === undefined ? '' : ` as ${asString(craft.as) ?? JSON.stringify(craft.as)}`);
+
+/** A forging or meld's `as`: a family the option has rows for (unchecked without the families) */
+function asReason(craft: UnknownRecord, key: string, data: CurrentData): string | null {
+  if (craft.as === undefined) return null;
+  const as = asString(craft.as);
+  if (as === undefined || !['gloves', 'belt', 'boots'].includes(as)) return 'made as an unknown item type';
+  const families = data.craftFamilies?.get(key);
+  return families === undefined || families.has(as) ? null : `crafting.json has no ${as} row for it`;
+}
+
 function craftReason(craft: UnknownRecord, data: CurrentData): { label: string; reason: string | null } | undefined {
   const kind = asString(craft.kind);
   switch (kind) {
@@ -400,9 +420,10 @@ function craftReason(craft: UnknownRecord, data: CurrentData): { label: string; 
       const forge = asString(craft.forge);
       const key = asString(craft.key);
       if (forge === undefined || key === undefined) return undefined;
+      const known = data.forgings.has(forgeKey(forge, key));
       return {
-        label: `forge ${forgeKey(forge, key)}`,
-        reason: data.forgings.has(forgeKey(forge, key)) ? null : 'not in crafting.json forgings',
+        label: `forge ${forgeKey(forge, key)}${asLabel(craft)}`,
+        reason: known ? asReason(craft, forgeKey(forge, key), data) : 'not in crafting.json forgings',
       };
     }
     case 'dstone':
@@ -410,7 +431,9 @@ function craftReason(craft: UnknownRecord, data: CurrentData): { label: string; 
       const material = asString(craft.material);
       if (material === undefined) return undefined;
       const key = stackingKey(kind, material, kind === 'dstone' ? asString(craft.switchItem) : undefined);
-      return { label: key, reason: data.stacking.has(key) ? null : 'not in crafting.json stacking' };
+      const label = `${key}${kind === 'meld' ? asLabel(craft) : ''}`;
+      if (!data.stacking.has(key)) return { label, reason: 'not in crafting.json stacking' };
+      return { label, reason: kind === 'meld' ? asReason(craft, key, data) : null };
     }
     default:
       return undefined;

@@ -546,6 +546,71 @@ describe('checkBuild with planned items', () => {
     });
   });
 
+  describe('a transformed glove, belt or boot (rolledAs, `as`)', () => {
+    const transforms = (...codes: string[]) => codes.map((to) => ({ to, qualities: ['uni', 'set', 'rar', 'crf'] }));
+    const data = buildCurrentData(
+      {
+        ...BUNDLES,
+        bases: {
+          bases: [
+            { code: 'lgl', type: 'glov', ancestors: ['glov', 'armo'], transforms: transforms('lbl', 'lbt') },
+            { code: 'lbl', type: 'belt', ancestors: ['belt', 'armo'], transforms: transforms('lgl', 'lbt') },
+            { code: 'vbt', type: 'boot', ancestors: ['boot', 'armo'], transforms: transforms('vgl', 'vbl') },
+          ],
+        },
+        crafting: {
+          forgings: [{ kind: 'rune', key: 'r19', bySlot: { gloves: [], belt: [], boots: [] } }],
+          stacking: [{ kind: 'meld', material: { code: 'gpv' }, bySlot: { gloves: [], boots: [] } }],
+        },
+      } as unknown as GameDataBundles,
+      HTM
+    );
+    const gloves = (over: object) => ({
+      type: 'planned',
+      name: 'Grim Grip',
+      item: { v: 1, base: 'lgl', q: 'rare', ilvl: 99, affixes: [], ...over },
+    });
+
+    it('passes a counterpart, the base itself and crafts made as a type with rows', () => {
+      const build = {
+        items: {
+          gloves: gloves({ rolledAs: 'lbl' }),
+          // turned back to its own type
+          belt: gloves({ rolledAs: 'lgl' }),
+        },
+        itemCrafts: {
+          gloves: [
+            { kind: 'forge', forge: 'rune', key: 'r19', as: 'belt' },
+            { kind: 'meld', material: 'gpv', uses: 1, as: 'boots' },
+          ],
+        },
+      };
+      expect(checkBuild('Paladin', build, data).problems).toEqual([]);
+    });
+
+    it('reports a base that is no counterpart any more, a magic item and a type without rows', () => {
+      const build = {
+        items: { gloves: gloves({ rolledAs: 'vbt' }), boots: gloves({ q: 'magic', rolledAs: 'lbl' }) },
+        itemCrafts: {
+          gloves: [
+            { kind: 'meld', material: 'gpv', uses: 1, as: 'belt' },
+            { kind: 'forge', forge: 'rune', key: 'r19', as: 'helm' },
+          ],
+        },
+      };
+      expect(checkBuild('Paladin', build, data).problems).toEqual([
+        { kind: 'planned transform', ref: 'items.gloves planned "Grim Grip" rolled as vbt', reason: 'vbt cannot be transformed into lgl' },
+        {
+          kind: 'planned transform',
+          ref: 'items.boots planned "Grim Grip" rolled as lbl',
+          reason: 'Only rare items can be transformed (affixes rolled as another item type)',
+        },
+        { kind: 'craft', ref: 'itemCrafts.gloves meld:gpv: as belt', reason: 'crafting.json has no belt row for it' },
+        { kind: 'craft', ref: 'itemCrafts.gloves forge rune:r19 as helm', reason: 'made as an unknown item type' },
+      ]);
+    });
+  });
+
   it('counts the affixes as unchecked without affixes.json', () => {
     const result = checkBuild('Paladin', { items: { ring1: planned({ affixes: [affix(), affix({ k: 's' })] }) } }, DATA);
     // the class and the base checked, the two affixes not
