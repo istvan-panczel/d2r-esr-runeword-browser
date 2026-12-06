@@ -8,12 +8,15 @@ import { resolve } from 'path';
 import {
   asBuildData,
   isItemRef,
+  supportsSocketed,
   type ItemRef,
   type RunewordItemRef,
   type SetItemRef,
   type UniqueItemRef,
 } from '@/features/builds/buildData';
 import { plannerTextDataOf } from '@/features/builds/utils/plannedItems';
+import { isJewelCode } from '@/features/item-planner/engine/plannerJewels';
+import { jewelsFitRow } from '@/features/item-planner/engine/runewordResolve';
 import { isPlannerBase } from '@/features/item-planner/engine/plannerLegality';
 import { CHARM_MAX_LENGTH } from '@/features/builds/constants';
 import type {
@@ -65,6 +68,8 @@ const SAVES = [
   'Mefi',
   'cheat',
 ];
+/** The magic and rare jewels in the sockets of the saves' equipped uniques, set items and runewords (no equipped magic or rare item has one) */
+const JEWELS_IN_NAMED_ITEMS = 3;
 const READY = existsSync(resolve(CHAR_DIR, 'SpinToWin.d2s')) && existsSync(resolve(HTM_DIR, 'unique_weapons.htm'));
 
 describe.skipIf(!READY)('build draft from the real saves', () => {
@@ -251,7 +256,8 @@ describe.skipIf(!READY)('build draft from the real saves', () => {
       row: DraftReviewRow | undefined;
       item: CharacterItem;
     }
-    const rows: Row[] = [...files].flatMap(([save, file]) => {
+    /** Every equipped item of every save with its ref (`rows`: the magic and rare ones) */
+    const equippedRows: Row[] = [...files].flatMap(([save, file]) => {
       const draft = plannedDrafts.get(save) as BuildDraft;
       const variant = draft.values.variants[0];
       const equipped: [string, string, CharacterItem | null][] = [
@@ -283,13 +289,14 @@ describe.skipIf(!READY)('build draft from the real saves', () => {
         Partial<Record<string, ItemRef>> | undefined
       >;
       return equipped.flatMap(([section, slot, item]) => {
-        if (item === null || (item.quality !== 'magic' && item.quality !== 'rare')) return [];
+        if (item === null) return [];
         const ref = sectionItems[section]?.[slot];
         if (ref === undefined) return [];
         const row = draft.report.rows.find((candidate) => candidate.id === `${section}:${slot}`);
-        return [{ save, slot: `${section}:${slot}`, quality: item.quality, ref, row, item }];
+        return [{ save, slot: `${section}:${slot}`, quality: String(item.quality), ref, row, item }];
       });
     });
+    const rows = equippedRows.filter((row) => row.quality === 'magic' || row.quality === 'rare');
 
     const outcomeOf = (row: Row): string => {
       if (row.ref.type === 'planned') return 'planned';
@@ -338,8 +345,45 @@ describe.skipIf(!READY)('build draft from the real saves', () => {
       expect(other?.row?.message).toContain('other bonuses that were not imported');
     });
 
+    it('puts the magic and rare jewels in the sockets of named items in place as planned jewels', () => {
+      const isPlannedJewel = (child: CharacterItem) => isJewelCode(child.code) && (child.quality === 'magic' || child.quality === 'rare');
+      const found: string[] = [];
+      for (const { save, slot, ref, item, row } of equippedRows) {
+        if (!supportsSocketed(ref) || !item.socketed.some(isPlannedJewel)) continue;
+        // a runeword's `socketed` holds its jewels only; the others every socket
+        const children = ref.type === 'runeword' ? item.socketed.filter((child) => isJewelCode(child.code)) : item.socketed;
+        const socketed = ref.socketed ?? [];
+        expect(socketed).toHaveLength(children.length);
+        children.forEach((child, index) => {
+          const entry = socketed[index];
+          if (isPlannedJewel(child)) {
+            expect(typeof entry, `${save} ${slot} socket ${String(index + 1)}`).toBe('object');
+            if (typeof entry === 'object') expect(entry).toMatchObject({ base: child.code, q: child.quality });
+            found.push(`${save} ${slot} ${ref.type} socket ${String(index + 1)}`);
+          } else expect(typeof entry).toBe('string');
+        });
+        // a runeword: the save has its jewels in the first sockets (the recipe's order), and the ref's jewel sockets keep
+        // that order: some recipe row of the item's socket count takes them socket by socket (the planner's jewelsFitRow)
+        if (ref.type === 'runeword') {
+          expect(item.socketed.slice(0, children.length).every((child) => isJewelCode(child.code))).toBe(true);
+          const rows = data.txtRunewords.runewords
+            .filter((runeword) => runeword.name === ref.name)
+            .flatMap((runeword) => runeword.rows.filter((entry) => entry.sockets === item.sockets));
+          const fills = socketed.map((entry) => (typeof entry === 'string' ? null : entry.base));
+          expect(
+            rows.some((entry) => jewelsFitRow(entry, fills)),
+            `${save} ${slot} ${ref.name}`
+          ).toBe(true);
+        }
+        // the real jewels convert without a note: the row needs no look for them
+        expect(row?.message ?? '').not.toContain('jewel:');
+      }
+      console.log(`Planned jewels in named items: ${String(found.length)}\n  ${found.join('\n  ')}`);
+      expect(found.length).toBe(JEWELS_IN_NAMED_ITEMS);
+    });
+
     it('gives refs that pass the build validator, and a draft that survives the stored round trip', () => {
-      for (const row of rows) expect(isItemRef(row.ref)).toBe(true);
+      for (const row of equippedRows) expect(isItemRef(row.ref)).toBe(true);
       for (const draft of plannedDrafts.values()) {
         const variant = draft.values.variants[0];
         const stored = asBuildData(JSON.parse(JSON.stringify(variant)));

@@ -326,6 +326,18 @@ describe('createBuildDraft: runewords and gemwords', () => {
     expect(ref.socketed).toEqual(['Shimmering Jewel']);
   });
 
+  it("keeps a runeword's jewels in the save's socket order (the recipe lists the jewels first)", () => {
+    // a save holds a jewel recipe's jewels in its first sockets; the ref's jewel sockets keep their order
+    const item = character('hax', equipped('rightHand', 1), { runewordId: 100, sockets: 3 }, [
+      child('jew', { quality: 'magic', prefixIds: [1], suffixIds: [0] }),
+      child('jew', { quality: 'magic', prefixIds: [0], suffixIds: [0] }),
+      child('r01', { compact: true, quality: null }),
+    ]);
+    const ref = variantOf(save([item])).items?.weapon as RunewordItemRef;
+    expect(ref.socketed?.slice(0, 1)).toEqual(['Shimmering Jewel']);
+    expect(ref.socketed).toHaveLength(2);
+  });
+
   it('narrows variants by the socket count', () => {
     const item = character('hax', equipped('rightHand', 1), { runewordId: 100, sockets: 3 });
     const runewords = [runeword({ variant: 1, sockets: 2 }), runeword({ variant: 2, sockets: 3 })];

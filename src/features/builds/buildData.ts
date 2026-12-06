@@ -3,7 +3,7 @@
 // See builds-feature-docs/FEATURE-BUILD-SHARING.md.
 
 import type { ForgingKind } from '@/features/game-data/engine/schema';
-import { asPlannedItem, type PlannedItem } from '@/features/item-planner/model/plannedItem';
+import { asPlannedItem, asPlannedJewel, type PlannedItem, type PlannedJewel } from '@/features/item-planner/model/plannedItem';
 import { asBuildStats, type BuildStats } from './buildStats';
 import {
   ALTERNATIVES_MAX_PER_SLOT,
@@ -86,6 +86,14 @@ export interface RunewordBaseChoice {
   readonly name: string;
 }
 
+/**
+ * One socket filler of a unique, mythical, set or runeword ref: a name (rune / gem / crystal / unique jewel name from the
+ * local data, or free text) or a magic or rare jewel planned in the Item Planner, stored whole (`asPlannedJewel`: a
+ * planned item on a jewel base, its own `crafts` kept, they belong to the jewel), so every viewer sees it without local
+ * data.
+ */
+export type SocketFiller = string | PlannedJewel;
+
 // `base`, `socketed` and `magicBase` are AUTHOR CHOICES, not snapshots: the version diff ignores them,
 // and a snapshot refresh (resolveCurrentRef / refreshBuildData) carries them over unchanged.
 
@@ -93,16 +101,16 @@ export interface UniqueItemRef {
   readonly type: 'unique';
   readonly id: number;
   readonly snapshot: UniqueSnapshot;
-  /** Author-chosen socket fillers (rune / gem / crystal / jewel names, free text allowed), in socket order */
-  readonly socketed?: readonly string[];
+  /** Author-chosen socket fillers (names, free text allowed, or planned jewels), in socket order */
+  readonly socketed?: readonly SocketFiller[];
 }
 
 export interface MythicalItemRef {
   readonly type: 'mythical';
   readonly id: number;
   readonly snapshot: UniqueSnapshot;
-  /** Author-chosen socket fillers (rune / gem / crystal / jewel names, free text allowed), in socket order */
-  readonly socketed?: readonly string[];
+  /** Author-chosen socket fillers (names, free text allowed, or planned jewels), in socket order */
+  readonly socketed?: readonly SocketFiller[];
 }
 
 export interface RunewordItemRef {
@@ -111,8 +119,8 @@ export interface RunewordItemRef {
   readonly variant: number;
   readonly snapshot: RunewordSnapshot;
   readonly base?: RunewordBaseChoice;
-  /** Author-chosen fillers for the runeword's free (jewel) sockets, in socket order */
-  readonly socketed?: readonly string[];
+  /** Author-chosen fillers for the runeword's free (jewel) sockets, in socket order: names or planned jewels */
+  readonly socketed?: readonly SocketFiller[];
   /**
    * The runeword is made in this planned MAGIC item (the Archaeologist perk Power Overwhelming): it keeps its magic
    * stats and gains the runeword's. Only with `base`, and `magicBase.base === base.code`; never has `crafts` (the slot's
@@ -133,8 +141,8 @@ export interface SetItemRef {
   readonly type: 'set';
   readonly name: string;
   readonly snapshot: SetItemSnapshot;
-  /** Author-chosen socket fillers (rune / gem / crystal / jewel names, free text allowed), in socket order */
-  readonly socketed?: readonly string[];
+  /** Author-chosen socket fillers (names, free text allowed, or planned jewels), in socket order */
+  readonly socketed?: readonly SocketFiller[];
 }
 
 export interface FreetextItemRef {
@@ -167,13 +175,23 @@ export const SOCKETED_MAX_ENTRIES = 6;
 /** Longest filler name / base code / base name accepted. */
 export const ITEM_CHOICE_MAX_LENGTH = 100;
 
-/** Whether a ref holds a planned item: a `planned` ref, or a runeword made in a planned magic item (`magicBase`). */
-export function refHasPlannedItem(ref: ItemRef | null | undefined): boolean {
-  return ref?.type === 'planned' || (ref?.type === 'runeword' && ref.magicBase !== undefined);
-}
-
 export function supportsSocketed(ref: ItemRef): ref is SocketableItemRef {
   return ref.type === 'unique' || ref.type === 'mythical' || ref.type === 'runeword' || ref.type === 'set';
+}
+
+/** A socket filler that is a planned jewel (an object), not a name */
+export function isPlannedJewelFiller(filler: SocketFiller): filler is PlannedJewel {
+  return typeof filler !== 'string';
+}
+
+/**
+ * Whether a ref holds a planned item: a `planned` ref, a runeword made in a planned magic item (`magicBase`), or a
+ * planned jewel among the socket fillers of a unique, mythical, set or runeword ref.
+ */
+export function refHasPlannedItem(ref: ItemRef | null | undefined): boolean {
+  if (ref === null || ref === undefined) return false;
+  if (ref.type === 'planned' || (ref.type === 'runeword' && ref.magicBase !== undefined)) return true;
+  return supportsSocketed(ref) && (ref.socketed ?? []).some(isPlannedJewelFiller);
 }
 
 export type EquipmentSlot = 'helmet' | 'armor' | 'weapon' | 'shield' | 'gloves' | 'boots' | 'belt' | 'amulet' | 'ring1' | 'ring2';
@@ -431,15 +449,33 @@ export function asRunewordBaseChoice(value: unknown): RunewordBaseChoice | undef
   return { code: value.code.trim(), name: value.name.trim() };
 }
 
+/** A stored socket filler: a name trimmed, a planned jewel rebuilt by asPlannedJewel; undefined when malformed. */
+function asSocketFiller(value: unknown): SocketFiller | undefined {
+  if (typeof value === 'string') return isChoiceText(value) ? value.trim() : undefined;
+  return asPlannedJewel(value);
+}
+
 /**
- * Stored socket fillers, cleaned: trimmed, blank / non-string / over-long entries dropped, at most
- * SOCKETED_MAX_ENTRIES kept. Undefined when absent, not an array, or nothing valid is left.
+ * What a malformed planned jewel (an object entry) in a runeword's jewel sockets becomes: the name of its jewel kind,
+ * else "Jewel"; undefined for anything else (a blank name, a number), which is dropped as everywhere
  */
-export function asSocketed(value: unknown): readonly string[] | undefined {
+function jewelPlaceholder(value: unknown): string | undefined {
+  if (!isRecord(value)) return undefined;
+  return value.base === 'mjw' ? 'Mythical Jewel' : 'Jewel';
+}
+
+/**
+ * Stored socket fillers, cleaned: names trimmed, planned jewels rebuilt (asPlannedJewel: fixed key order, their own
+ * crafts kept); blank / over-long names, malformed jewels and anything else dropped (the later fillers move up), at
+ * most SOCKETED_MAX_ENTRIES kept. Undefined when absent, not an array, or nothing valid is left. With `keepPlaces` (a
+ * runeword's fillers: its jewel sockets, whose place says which jewel the recipe takes there) a malformed planned jewel
+ * keeps its socket as the name of its jewel kind ("Jewel", "Mythical Jewel"), so the later jewels stay in their sockets.
+ */
+export function asSocketed(value: unknown, keepPlaces = false): readonly SocketFiller[] | undefined {
   if (!Array.isArray(value)) return undefined;
-  const fillers = value
-    .filter(isChoiceText)
-    .map((entry) => entry.trim())
+  const fillers = (value as readonly unknown[])
+    .map((entry) => asSocketFiller(entry) ?? (keepPlaces ? jewelPlaceholder(entry) : undefined))
+    .filter((entry): entry is SocketFiller => entry !== undefined)
     .slice(0, SOCKETED_MAX_ENTRIES);
   return fillers.length > 0 ? fillers : undefined;
 }
@@ -473,7 +509,7 @@ export function sanitizeItemRef(ref: ItemRef): ItemRef {
   if (!choiceKeys.some((key) => key in raw)) return ref;
   const rest = Object.fromEntries(Object.entries(raw).filter(([key]) => !choiceKeys.includes(key)));
   const base = ref.type === 'runeword' ? asRunewordBaseChoice(raw.base) : undefined;
-  const socketed = asSocketed(raw.socketed);
+  const socketed = asSocketed(raw.socketed, ref.type === 'runeword');
   const magicBase = ref.type === 'runeword' ? asMagicBase(raw.magicBase, base) : undefined;
   return {
     ...rest,

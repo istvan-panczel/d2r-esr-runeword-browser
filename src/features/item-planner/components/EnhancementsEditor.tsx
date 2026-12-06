@@ -42,6 +42,8 @@ import { SecondAnointmentNote } from './SecondAnointmentNote';
 export interface EnhancementsItem {
   readonly quality: PlannedQuality;
   readonly itemText: ItemTextBundle;
+  /** The prefix of the roll inputs' element ids (the crafter's `idPrefix`, so a nested crafter has its own) */
+  readonly idPrefix?: string;
 }
 
 interface EnhancementsEditorProps {
@@ -302,7 +304,7 @@ interface OutcomeRollsProps {
  */
 function OutcomeRolls({ craft, index, mods, item, crafts, onChange }: OutcomeRollsProps) {
   const rolls = craft.kind === 'corruption' || (craft.kind === 'anointment' && 'itemType' in craft) ? craft.rolls : undefined;
-  const idPrefix = `enhancement-${String(index)}`;
+  const idPrefix = `${item.idPrefix ?? 'planner'}-enhancement-${String(index)}`;
   return (
     <ul className="mt-1 space-y-1.5 text-xs">
       {mods.map((mod, modIndex) => {

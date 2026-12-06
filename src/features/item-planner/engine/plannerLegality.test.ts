@@ -233,12 +233,14 @@ describe('itemProblems', () => {
   });
 
   it('reports a base the planner does not cover, ethereal and defence problems', () => {
-    expect(problems(planned({ base: 'cm1' }), CHARM)).toContain('CM1 cannot be planned: only weapons, armour, rings, amulets and quivers');
+    expect(problems(planned({ base: 'cm1' }), CHARM)).toContain(
+      'CM1 cannot be planned: only weapons, armour, rings, amulets, quivers and jewels'
+    );
     expect(problems(planned({ base: 'rin', eth: true }), RING)).toContain(
-      'Only weapons and armour can be ethereal (not quivers, rings or amulets)'
+      'Only weapons and armour can be ethereal (not quivers, rings, amulets or jewels)'
     );
     expect(problems(planned({ base: 'aq2', eth: true }), QUIVER)).toContain(
-      'Only weapons and armour can be ethereal (not quivers, rings or amulets)'
+      'Only weapons and armour can be ethereal (not quivers, rings, amulets or jewels)'
     );
     expect(problems(planned({ def: 5 }))).toContain('SWD has no defence');
     expect(problems(planned({ base: 'arm', def: 121 }), ARMOR)).toContain("Base defence 121 is outside the base's range (100-120)");

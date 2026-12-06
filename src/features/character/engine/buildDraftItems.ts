@@ -6,7 +6,14 @@
  * item itself, because an ESR cube recipe can leave a unique on another base (SpinToWin's Death's Grip on a belt).
  */
 import type { Gemword, HtmUniqueItem, MythicalUnique, Runeword } from '@/core/db';
-import { asRunewordBaseChoice, asSocketed, type EquipmentSlot, type ItemRef, type WeaponSwapSlot } from '@/features/builds/buildData';
+import {
+  asRunewordBaseChoice,
+  asSocketed,
+  type EquipmentSlot,
+  type ItemRef,
+  type SocketFiller,
+  type WeaponSwapSlot,
+} from '@/features/builds/buildData';
 import {
   freetextRef,
   gemwordToRef,
@@ -33,6 +40,8 @@ import { describeStashItem, type StashItemDescription, type StashItemKind } from
 import { itemDisplayName } from '@/features/stash/engine/items/itemNames';
 import { renderItemText, type ItemTextContext } from '@/features/stash/engine/items/itemText';
 import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
+import { isJewelCode } from '@/features/item-planner/engine/plannerJewels';
+import { asPlannedJewel } from '@/features/item-planner/model/plannedItem';
 import { SOCKETED_QUIVER_BASES } from '@/features/item-planner/engine/plannerSockets';
 import type { CharacterItem } from '../parser/types';
 import { plannedFromSave, type PlannedFromSave } from './plannedFromSave';
@@ -135,12 +144,38 @@ function customMatch(item: CharacterItem, described: StashItemDescription, kind:
   return { ref: freetextRef(customName(item, described, kind, data)), kind, outcome: 'custom', note: null, message: null };
 }
 
-/** The names of what sits in the sockets, cleaned for the ref's `socketed` (undefined when none). */
-function fillerNames(children: readonly CharacterItem[], data: BuildDraftData): readonly string[] | undefined {
-  return asSocketed(children.map((child) => itemDisplayName(child, data.catalog, data.text)));
+interface DraftFillers {
+  /** The ref's `socketed`, cleaned (undefined when none) */
+  readonly socketed: readonly SocketFiller[] | undefined;
+  /** The planned jewels' review messages (estimated rolls, notes), each naming its socket */
+  readonly messages: readonly string[];
 }
 
-const withSocketed = <T extends object>(ref: T, socketed: readonly string[] | undefined): T =>
+/**
+ * What sits in the sockets, in socket order, for the ref's `socketed`: a magic or rare jewel as a planned jewel (the
+ * same conversion as a planned item, plannedFromSave, when the planner bundles loaded), anything else by its name (a
+ * unique jewel, a rune, a gem; a jewel that does not convert). `socketLabel` names a socket in the messages.
+ */
+function draftFillers(children: readonly CharacterItem[], data: BuildDraftData, socketLabel: (index: number) => string): DraftFillers {
+  const messages: string[] = [];
+  const entries: SocketFiller[] = [];
+  for (const child of children) {
+    const converted = data.planner !== undefined && isJewelCode(child.code) ? plannedFromSave(child, data.planner) : null;
+    const jewel = converted === null ? undefined : asPlannedJewel(converted.item);
+    const entry = converted === null || jewel === undefined ? itemDisplayName(child, data.catalog, data.text) : jewel;
+    // what the validation drops (a blank or over-long name) takes no socket: the messages name the stored position
+    if (asSocketed([entry]) === undefined) continue;
+    const message = converted === null || jewel === undefined ? null : plannedMessage(converted);
+    if (message !== null) messages.push(`${socketLabel(entries.length)}: ${message}`);
+    entries.push(entry);
+  }
+  return { socketed: asSocketed(entries), messages };
+}
+
+const socketLabel = (index: number) => `Socket ${String(index + 1)}, jewel`;
+const jewelSocketLabel = (index: number) => `Jewel socket ${String(index + 1)}`;
+
+const withSocketed = <T extends object>(ref: T, socketed: readonly SocketFiller[] | undefined): T =>
   socketed === undefined ? ref : { ...ref, socketed };
 
 /** The item's name and stats lines, for telling same-name variants apart. */
@@ -192,14 +227,14 @@ function matchUnique(
   });
   if (chosen === null) return null;
 
-  const socketed = fillerNames(item.socketed, data);
+  const fillers = draftFillers(item.socketed, data, socketLabel);
   const isMythical = !('baseItemCode' in chosen);
   const ref = isMythical ? mythicalToRef(chosen) : uniqueToRef(chosen);
   if (ref === null) return null;
   const conversion = conversionOf(item, described, info.code, rowBase);
-  const messages = [conversion.message, pool.length > 1 ? CHECK_MESSAGE : null].filter((message) => message !== null);
+  const messages = [conversion.message, pool.length > 1 ? CHECK_MESSAGE : null, ...fillers.messages].filter((message) => message !== null);
   return {
-    ref: withSocketed(ref, socketed),
+    ref: withSocketed(ref, fillers.socketed),
     kind: isMythical ? 'mythical' : 'unique',
     outcome: messages.length > 0 ? 'check' : 'matched',
     note: conversion.note,
@@ -216,12 +251,14 @@ function matchSetItem(
   const found = findSetItem(data.sets, info.name);
   if (found === null) return null;
   const conversion = conversionOf(item, described, info.code, data.catalog.base(info.code)?.name ?? info.code);
+  const fillers = draftFillers(item.socketed, data, socketLabel);
+  const messages = [conversion.message, ...fillers.messages].filter((message) => message !== null);
   return {
-    ref: withSocketed(setItemToRef(found.item, found.set), fillerNames(item.socketed, data)),
+    ref: withSocketed(setItemToRef(found.item, found.set), fillers.socketed),
     kind: 'set',
-    outcome: conversion.message === null ? 'matched' : 'check',
+    outcome: messages.length > 0 ? 'check' : 'matched',
     note: conversion.note,
-    message: conversion.message,
+    message: messages.length > 0 ? messages.join('. ') : null,
   };
 }
 
@@ -245,21 +282,23 @@ function matchRuneword(
   const jewels = item.socketed.filter((child) => describeStashItem(child, data.catalog).category === 'jewel');
   // a socketed quiver (aq0 / cq0) is made on Arrows / Bolts (aq2 / cq2), as plannedFromSave plans it
   const base = asRunewordBaseChoice({ code: SOCKETED_QUIVER_BASES[item.code] ?? item.code, name: described.baseName });
-  const socketed = fillerNames(jewels, data);
+  const fillers = draftFillers(jewels, data, jewelSocketLabel);
   // A runeword in a magic item (the Archaeologist perk): the magic item is its base; the runes are the runeword's
   const magic =
     item.quality === 'magic' && base !== undefined && data.planner !== undefined
       ? plannedFromSave({ ...item, socketed: [] }, data.planner)
       : null;
   const magicBase = magic !== null && magic.item.q === 'magic' && magic.item.base === base?.code ? magic : null;
-  const messages = [pool.length > 1 ? CHECK_MESSAGE : null, magicBase === null ? null : plannedMessage(magicBase)].filter(
-    (message) => message !== null
-  );
+  const messages = [
+    pool.length > 1 ? CHECK_MESSAGE : null,
+    magicBase === null ? null : plannedMessage(magicBase),
+    ...fillers.messages,
+  ].filter((message) => message !== null);
   return {
     ref: {
       ...runewordToRef(chosen),
       ...(base === undefined ? {} : { base }),
-      ...(socketed === undefined ? {} : { socketed }),
+      ...(fillers.socketed === undefined ? {} : { socketed: fillers.socketed }),
       ...(magicBase === null ? {} : { magicBase: magicBase.item }),
     },
     kind: 'runeword',

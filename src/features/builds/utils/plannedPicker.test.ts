@@ -9,6 +9,7 @@ import {
   looksLikeItemCode,
   pastedOffer,
   plannedFitsSlot,
+  JEWEL_CODE_TEXT,
   plannedPlacement,
   quickPlannedName,
   type PlannedSlotData,
@@ -40,6 +41,7 @@ const DATA: PlannedSlotData = {
 
 const PLATE: PlannedItem = { v: 1, base: 'plt', q: 'rare', ilvl: 80, affixes: [], name: 'Grim Shell' };
 const RING: PlannedItem = { v: 1, base: 'rin', q: 'magic', ilvl: 50, affixes: [] };
+const JEWEL: PlannedItem = { v: 1, base: 'jew', q: 'rare', ilvl: 50, affixes: [], name: 'Gloom Eye' };
 
 const entry = (id: string, label: string, item: PlannedItem): PlannerLibraryEntry => ({ id, label, createdAt: 1, updatedAt: 1, item });
 const LIBRARY = [entry('a', 'My sword', MAGIC_BLADE), entry('b', 'Chest piece', PLATE), entry('c', 'Spare ring', RING)];
@@ -53,6 +55,11 @@ describe('plannedFitsSlot', () => {
     expect(plannedFitsSlot(MAGIC_BLADE, 'armor', DATA)).toBe(false);
     expect(plannedFitsSlot(RING, 'ring2', DATA)).toBe(true);
     expect(plannedFitsSlot(RING, 'amulet', DATA)).toBe(false);
+  });
+
+  it('never fits a planned jewel: it goes in a socket', () => {
+    expect(plannedFitsSlot(JEWEL, 'ring1', DATA)).toBe(false);
+    expect(plannedFitsSlot({ base: 'mjw' }, 'weapon', DATA)).toBe(false);
   });
 
   it('an unknown base or a type without slots fits everywhere', () => {
@@ -75,6 +82,16 @@ describe('quickPlannedName', () => {
 });
 
 describe('libraryMatches', () => {
+  it('never lists a jewel, not even with show all', () => {
+    const withJewel = [...LIBRARY, entry('j', 'My jewel', JEWEL)];
+    expect(libraryMatches(withJewel, '', 'ring1', true, DATA).entries.map((e) => e.id)).toEqual(['a', 'b', 'c']);
+    expect(libraryMatches(withJewel, 'jewel', 'ring1', false, DATA)).toEqual({ entries: [], hidden: 0 });
+  });
+
+  it('says a pasted jewel code goes in a socket', () => {
+    expect(pastedOffer(encodePlannedItem(JEWEL), 'ring1', DATA)).toEqual({ kind: 'error', text: JEWEL_CODE_TEXT });
+  });
+
   it('lists the entries that fit the slot and counts the hidden ones (empty query: all)', () => {
     const result = libraryMatches(LIBRARY, '', 'armor', false, DATA);
     expect(result.entries.map((e) => e.id)).toEqual(['b']);

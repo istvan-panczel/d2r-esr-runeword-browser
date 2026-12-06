@@ -12,6 +12,7 @@ import {
   canBeEthereal,
   extraAffixPerk,
   isPlannerBase,
+  slotLimits,
 } from './plannerLegality';
 import { plannerActions as act, plannerReducerFor, reducePlanner, type PlannerAction, type PlannerState } from './plannerReducer';
 import {
@@ -359,7 +360,7 @@ describe('plannerReducer', () => {
       const found: string[] = [];
       const counts = { p: 0, s: 0 };
       for (const affix of item.affixes) if (affix.k !== 'a') counts[affix.k] += 1;
-      if (affixOverflow(counts.p, counts.s, item.q) > allowedOverflow(item, base)) found.push('slot limit');
+      if (affixOverflow(counts.p, counts.s, slotLimits(item.q, base)) > allowedOverflow(item, base)) found.push('slot limit');
       for (const status of affixStatuses(item, base, AFFIXES).picked) {
         const bad = status.reasons.filter((reason) => !['alvl-low', 'alvl-high', 'not-rare'].includes(reason));
         if (bad.length > 0) found.push(`${status.planned.name}: ${bad.join(', ')}`);

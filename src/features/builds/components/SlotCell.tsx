@@ -164,18 +164,22 @@ export function SlotCell({
           )}
         </p>
         {labelExtra}
-        {status === 'changed' && diff?.stored.type === 'planned' && (
-          // A planned item has no saved snapshot to compare with: the card itself lists the outdated affixes and says
-          // when its runeword no longer resolves or fits
+        {status === 'changed' && (diff?.stored.type === 'planned' || diff?.outdatedJewels === true) && (
+          // A planned item (or a planned jewel in the sockets) has no saved snapshot to compare with: the card itself
+          // lists the outdated affixes and says when its runeword no longer resolves or fits
           <span
             className="inline-flex items-center gap-1 rounded border border-amber-500/60 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400"
-            title="An affix or the runeword of this item no longer matches the current game data"
+            title={
+              diff.stored.type === 'planned'
+                ? 'An affix or the runeword of this item no longer matches the current game data'
+                : 'A planned jewel in its sockets no longer matches the current game data'
+            }
           >
             <TriangleAlert className="size-3" />
             Outdated
           </span>
         )}
-        {status === 'changed' && diff?.stored.type !== 'planned' && (
+        {status === 'changed' && diff?.stored.type !== 'planned' && diff?.outdatedJewels !== true && (
           <button
             type="button"
             onClick={() => {
