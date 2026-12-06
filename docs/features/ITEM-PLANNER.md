@@ -649,6 +649,13 @@ enhancement's. A jewel (or other non-filler) in a socket is not imported and the
 (a planned item's fillers fill the first sockets), as its note says. Crafted and tempered items, and items with an affix that `affixes.json` no longer has, stay custom
 items. The same function rebuilds the real items of the ground-truth test (`plannerItemText.fixture.integration.test.ts`).
 
+A saved rare glove, belt or boot whose affixes only fit one of its rare counterparts (boots with a belt-only "of
+Shielding", Iron Guards with Muscle Wrap's Strength automod) is imported as transformed: `rolledAs` = that counterpart,
+with the note "Read as a transformed item: its affixes are a belt's (Sash). The save does not record this; it is inferred
+from the affixes." (`src/features/character/engine/rolledAsFromSave.ts`). Several fitting counterparts give a note naming
+them and no `rolledAs`; affixes that fit the item's own base are never read as a transform (a turned-back item cannot be
+detected). The import passes the planner data to `itemProblems`, so the item is judged on the inferred base.
+
 A runeword's `magicBase` never carries an `rw` or socket fillers of its own (`asMagicBase` strips them with
 `magicBaseForBuild`: the ref is the runeword and its runes; the socket count stays), the same shape the save import
 stores. A `planned` ref's item may carry one (planned in the crafter's Runeword section); the builds' planner data
