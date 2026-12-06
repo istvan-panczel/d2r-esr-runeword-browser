@@ -163,7 +163,11 @@ function SourceStats({ view }: { readonly view: PlannedItemView }) {
         <div className="space-y-1 border-t pt-2">
           <p className="text-xs text-muted-foreground">Socketed with</p>
           <ul className="space-y-1">
-            {view.socketed.map((filler, index) => (
+            {/* a runeword's sockets in its recipe's order: the jewel sockets first, then the runes (stored runes first) */}
+            {(view.runeword === null
+              ? view.socketed
+              : [...view.socketed.filter((entry) => entry.kind === 'jewel'), ...view.socketed.filter((entry) => entry.kind !== 'jewel')]
+            ).map((filler, index) => (
               <li key={`${String(index)}:${filler.code}`}>
                 <span className={cn('font-medium', filler.jewel !== null && KIND_NAME_CLASS[filler.jewel.quality])}>{filler.name}</span>
                 {/* a rare jewel's own name does not say which jewel it is */}

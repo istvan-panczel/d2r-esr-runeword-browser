@@ -11,7 +11,7 @@ import { ConfirmDeleteDialog } from '@/features/loot-filter/components/ConfirmDe
 import { KIND_NAME_CLASS } from '@/features/stash/components/items/itemClasses';
 import { asPlannedJewel, type PlannedItem, type PlannedJewel } from '../model/plannedItem';
 import { renderPlannedItem } from '../engine/plannerItemText';
-import { JEWEL_BASE_CODES, isJewelCode, jewelBaseName } from '../engine/plannerJewels';
+import { JEWEL_BASE_CODES, isJewelCode, jewelBaseName, jewelKindLabel } from '../engine/plannerJewels';
 import { jewelKindsText, jewelLibraryMatches, pastedJewel } from '../engine/plannerJewelPicker';
 import { itemProblems } from '../engine/plannerLegality';
 import { newPlannedItem, plannerActions, reducePlanner } from '../engine/plannerReducer';
@@ -35,6 +35,11 @@ export interface PlannedJewelDialogProps {
    * (runewordJewelChoices); default both (`JEWEL_BASE_CODES`)
    */
   readonly baseCodes?: readonly string[];
+  /**
+   * The socket is a runeword's jewel socket: the description then says that whether a jewel's stats count there is not
+   * verified (the socket lists say so too)
+   */
+  readonly runewordSocket?: boolean;
   /** usePlannerData() */
   readonly data: PlannerData;
   /** The control focus returns to on close (the button that opened the dialog may be gone by then) */
@@ -58,7 +63,15 @@ export function PlannedJewelDialog(props: PlannedJewelDialogProps) {
 const json = (item: PlannedItem | null) => JSON.stringify(item);
 const PREVIEW_ID = 'planned-jewel-dialog-preview';
 
-function JewelDialog({ onOpenChange, onPick, initial, baseCodes = JEWEL_BASE_CODES, data, returnFocus }: PlannedJewelDialogProps) {
+function JewelDialog({
+  onOpenChange,
+  onPick,
+  initial,
+  baseCodes = JEWEL_BASE_CODES,
+  runewordSocket = false,
+  data,
+  returnFocus,
+}: PlannedJewelDialogProps) {
   const allowed = baseCodes.filter(isJewelCode);
   const editing = initial !== undefined;
   // the crafter's draft (null: choosing a way in); an edited jewel starts with its stored affix ids made current
@@ -129,7 +142,9 @@ function JewelDialog({ onOpenChange, onPick, initial, baseCodes = JEWEL_BASE_COD
           <DialogDescription>
             {draft === null
               ? `This socket takes ${kinds}: craft one, pick one of your saved items or paste a jewel's code or link.`
-              : 'A magic or rare jewel, as in the Item Planner. Its stats and required level count in the item.'}
+              : runewordSocket
+                ? "A magic or rare jewel, as in the Item Planner. The planner adds its stats and required level to the item; whether they count in a runeword's jewel socket is not verified."
+                : 'A magic or rare jewel, as in the Item Planner. The planner adds its stats and required level to the item.'}
           </DialogDescription>
         </DialogHeader>
         {draft === null ? (
@@ -297,9 +312,7 @@ function Chooser({
                     </span>
                     <span className="truncate text-xs">
                       {name !== entry.label && <span className={cn('mr-1', KIND_NAME_CLASS[entry.item.q])}>{name}</span>}
-                      <span className="text-muted-foreground">
-                        {entry.item.q === 'magic' ? 'Magic' : 'Rare'} · {jewelBaseName(entry.item.base)}
-                      </span>
+                      <span className="text-muted-foreground">{jewelKindLabel(entry.item)}</span>
                     </span>
                   </div>
                 </CommandItem>

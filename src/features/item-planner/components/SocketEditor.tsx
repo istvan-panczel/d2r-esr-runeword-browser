@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { KIND_NAME_CLASS, STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { PlannedJewel, PlannedSocketEntry } from '../model/plannedItem';
 import type { PlannedSocketView } from '../engine/plannerItemText';
-import { isJewelEntry, JEWEL_BASE_CODES } from '../engine/plannerJewels';
+import { isJewelEntry, JEWEL_BASE_CODES, jewelKindLabel } from '../engine/plannerJewels';
 import { jewelKindsText } from '../engine/plannerJewelPicker';
 import type { RunewordJewelSockets } from '../engine/plannerRuneword';
 import { fillerName } from '../engine/plannerOptions';
@@ -59,6 +59,9 @@ interface JewelTarget {
   readonly baseCodes: readonly string[];
 }
 
+/** "socket 2" → "Socket 2" */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * Socket count (0 to the base's limit at the item level) and what each socket holds, filled in socket order: a filler
  * (the picker) or a planned jewel ("Add a jewel…": PlannedJewelDialog). With a runeword the count and its runes are
@@ -85,10 +88,11 @@ export function SocketEditor(props: SocketEditorProps) {
   const [jewelTarget, setJewelTarget] = useState<JewelTarget | null>(null);
   const addId = (index: number) => `${idPrefix}-socket-${String(index)}-add-jewel`;
   const editId = (index: number) => `${idPrefix}-socket-${String(index)}-edit-jewel`;
-  const jewelRow = (index: number, entry: PlannedJewel, baseCodes: readonly string[] | null) => (
+  const jewelRow = (index: number, entry: PlannedJewel, baseCodes: readonly string[] | null, place: string) => (
     <JewelRow
       key={index}
-      index={index}
+      place={place}
+      wide={lock != null}
       entry={entry}
       view={socketViews.at(index)}
       editId={editId(index)}
@@ -129,6 +133,7 @@ export function SocketEditor(props: SocketEditorProps) {
       }}
       {...(jewelTarget?.initial === undefined ? {} : { initial: jewelTarget.initial })}
       baseCodes={jewelTarget?.baseCodes ?? JEWEL_BASE_CODES}
+      runewordSocket={lock != null}
       data={data}
       // the socket's jewel row once it holds one (Add became Edit), else the button that opened it
       returnFocus={() =>
@@ -187,11 +192,11 @@ export function SocketEditor(props: SocketEditorProps) {
         <ol className="space-y-1.5">
           {Array.from({ length: pickers }, (_, index) => {
             const entry = socketed.at(index);
-            if (entry !== undefined && isJewelEntry(entry)) return jewelRow(index, entry, JEWEL_BASE_CODES);
+            if (entry !== undefined && isJewelEntry(entry)) return jewelRow(index, entry, JEWEL_BASE_CODES, `socket ${String(index + 1)}`);
             const code = entry;
             return (
               <li key={index} className="flex flex-wrap items-center gap-2">
-                <SocketLabel index={index} />
+                <SocketLabel label={`Socket ${String(index + 1)}`} />
                 {code !== undefined && <ItemIcon item={{ kind: 'item', code }} size={24} />}
                 <ComboPicker
                   id={`${idPrefix}-socket-${String(index)}`}
@@ -229,20 +234,26 @@ export function SocketEditor(props: SocketEditorProps) {
   );
 }
 
-function SocketLabel({ index }: { readonly index: number }) {
-  return <span className="w-16 shrink-0 text-xs text-muted-foreground">Socket {index + 1}</span>;
+/** A socket row's label ("Socket 2"); `wide` for a runeword's list ("Jewel socket 2", "Rune") */
+function SocketLabel({ label, wide = false }: { readonly label: string; readonly wide?: boolean }) {
+  return <span className={cn('shrink-0 text-xs text-muted-foreground', wide ? 'w-24' : 'w-16')}>{label}</span>;
 }
 
-/** A socket holding a planned jewel: its icon, name in its quality colour, a summary of its lines, its problems, Edit, Remove */
+/**
+ * A socket holding a planned jewel: its icon, name in its quality colour with the quality in words ("Rare · Jewel"), a
+ * summary of its lines, its problems, Edit, Remove. `place` names the socket ("socket 2", "jewel socket 1").
+ */
 function JewelRow({
-  index,
+  place,
+  wide,
   entry,
   view,
   editId,
   onEdit,
   onRemove,
 }: {
-  readonly index: number;
+  readonly place: string;
+  readonly wide: boolean;
   readonly entry: PlannedJewel;
   readonly view: PlannedSocketView | undefined;
   readonly editId: string;
@@ -256,22 +267,26 @@ function JewelRow({
   return (
     <li className={cn('space-y-1 rounded-md border px-2 py-1.5', problems.length > 0 && 'border-amber-500/50')}>
       <div className="flex items-center gap-2">
-        <SocketLabel index={index} />
+        <SocketLabel label={sentence(place)} wide={wide} />
         <ItemIcon item={{ kind: 'base', code: entry.base }} size={24} />
-        <span className={cn('min-w-0 flex-1 truncate text-sm font-medium', KIND_NAME_CLASS[entry.q])}>{name}</span>
+        <span className="min-w-0 flex-1 truncate text-sm">
+          <span className={cn('font-medium', KIND_NAME_CLASS[entry.q])}>{name}</span>
+          <span className="ml-1.5 text-xs text-muted-foreground">{jewelKindLabel(entry)}</span>
+        </span>
         {onEdit !== undefined && (
-          <Button id={editId} variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onEdit}>
+          <Button
+            id={editId}
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            aria-label={`Edit the jewel in ${place}`}
+            onClick={onEdit}
+          >
             <Pencil className="size-3.5" />
             Edit
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          aria-label={`Remove ${name} from socket ${String(index + 1)}`}
-          onClick={onRemove}
-        >
+        <Button variant="ghost" size="icon" className="size-7" aria-label={`Remove ${name} from ${place}`} onClick={onRemove}>
           <X className="size-4" />
         </Button>
       </div>
@@ -286,8 +301,9 @@ function JewelRow({
 }
 
 /**
- * The sockets of a runeword: its count and runes read-only (the Runeword section changes them), its jewel sockets
- * (the sockets after the runes) with their planned jewels: Add, Edit, Remove.
+ * The sockets of a runeword in its recipe's order: its jewel sockets first ("Jewel socket 1", "Jewel socket 2": the
+ * planned jewels, Add / Edit / Remove), then its runes by name, read-only (the Runeword section changes them). The
+ * stored list holds the runes first and the jewels after them; no row claims a socket number of the item.
  */
 function LockedSockets({
   sockets,
@@ -301,13 +317,17 @@ function LockedSockets({
   readonly lock: SocketLock;
   readonly socketed: readonly PlannedSocketEntry[];
   readonly fillers: readonly ComboOption[];
-  readonly jewelRow: (index: number, entry: PlannedJewel, baseCodes: readonly string[] | null) => ReactNode;
+  readonly jewelRow: (index: number, entry: PlannedJewel, baseCodes: readonly string[] | null, place: string) => ReactNode;
   readonly addJewel: (index: number, baseCodes: readonly string[]) => ReactNode;
 }) {
   const jewels = lock.jewels;
-  /** A socket's place among the recipe's jewel sockets: the planned jewels before it */
-  const jewelPosition = (index: number) => socketed.slice(0, index).filter(isJewelEntry).length;
   const choicesAt = (position: number) => jewels?.choices.at(position) ?? null;
+  const planned = socketed.flatMap((entry, index) => (isJewelEntry(entry) ? [{ entry, index }] : []));
+  const runes = socketed.flatMap((entry, index) => (isJewelEntry(entry) ? [] : [{ code: entry, index }]));
+  // the recipe's jewel sockets (a runeword that does not apply: the planned jewels it holds)
+  const jewelSockets = Math.max(jewels?.count ?? 0, planned.length);
+  // sockets that are neither (a runeword that does not apply, a loaded item)
+  const others = Math.max(0, sockets - socketed.length - (jewelSockets - planned.length));
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
@@ -319,42 +339,43 @@ function LockedSockets({
           }.`}
       </p>
       <ol className="space-y-1.5">
-        {Array.from({ length: sockets }, (_, index) => {
-          const entry = socketed.at(index);
-          if (entry !== undefined && isJewelEntry(entry)) return jewelRow(index, entry, choicesAt(jewelPosition(index)));
-          if (entry !== undefined)
-            return (
-              <li key={index} className="flex items-center gap-2 text-sm">
-                <SocketLabel index={index} />
-                <ItemIcon item={{ kind: 'item', code: entry }} size={24} />
-                <span>{lock.runeNames?.get(entry) ?? fillerName(entry, fillers)}</span>
-              </li>
-            );
-          // an empty socket after the runes: a jewel socket of the recipe (filled in order: the first empty one takes a jewel)
-          const position = jewelPosition(index) + (index - socketed.length);
-          const choices = index === socketed.length ? choicesAt(position) : null;
+        {Array.from({ length: jewelSockets }, (_, position) => {
+          const place = `jewel socket ${String(position + 1)}`;
+          const held = planned.at(position);
+          if (held !== undefined) return jewelRow(held.index, held.entry, choicesAt(position), place);
+          // filled in order: the first empty jewel socket takes a jewel, at the end of the stored list
+          const first = position === planned.length;
+          const choices = first ? choicesAt(position) : null;
           return (
-            <li key={index} className="flex flex-wrap items-center gap-2 text-sm">
-              <SocketLabel index={index} />
+            <li key={`jewel-${String(position)}`} className="flex flex-wrap items-center gap-2 text-sm">
+              <SocketLabel label={sentence(place)} wide />
               <span className="min-w-0 flex-1 text-muted-foreground">
-                {jewels !== null && position < jewels.count ? 'Jewel socket: empty' : 'Empty'}
+                Empty
                 {choices !== null && choices.length > 0 && ` (${jewelKindsText(choices)})`}
               </span>
-              {choices !== null && choices.length > 0 && addJewel(index, choices)}
+              {choices !== null && choices.length > 0 && addJewel(socketed.length, choices)}
             </li>
           );
         })}
+        {runes.map(({ code, index }) => (
+          <li key={index} className="flex items-center gap-2 text-sm">
+            <SocketLabel label="Rune" wide />
+            <ItemIcon item={{ kind: 'item', code }} size={24} />
+            <span>{lock.runeNames?.get(code) ?? fillerName(code, fillers)}</span>
+          </li>
+        ))}
+        {Array.from({ length: others }, (_, i) => (
+          <li key={`empty-${String(i)}`} className="flex items-center gap-2 text-sm">
+            <SocketLabel label="Socket" wide />
+            <span className="text-muted-foreground">Empty</span>
+          </li>
+        ))}
       </ol>
       {jewels !== null && (
-        <>
-          <p className="text-xs text-muted-foreground">
-            The planner lists the runes first, then the jewel sockets; the recipe lists its jewels first.
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Whether a magic or rare jewel&apos;s own stats count in a runeword&apos;s jewel socket (also in a magic runeword) is not
-            verified: the planner adds them like a socketed jewel&apos;s.
-          </p>
-        </>
+        <p className="text-xs text-muted-foreground">
+          Whether a magic or rare jewel&apos;s own stats count in a runeword&apos;s jewel socket (also in a magic runeword) is not verified:
+          the planner adds them like a socketed jewel&apos;s.
+        </p>
       )}
     </div>
   );
