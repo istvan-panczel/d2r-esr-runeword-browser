@@ -24,7 +24,6 @@ import {
   compactCrafts,
   craftLookups,
   craftPickerGroups,
-  enhanceSlotFor,
   filterPickerGroups,
   forgingBonus,
   enhancementTarget,
@@ -158,14 +157,6 @@ describe('enhance slot mapping', () => {
     for (const family of CRAFTING_SLOTS) {
       expect(enhance.corruptionSlots.find((slot) => slot.slot === ENHANCE_SLOT_BY_FAMILY[family])?.typeCode).toBe(typeCodes[family]);
     }
-  });
-
-  it('resolves ring 1/2 and the weapon swap through the slot family', () => {
-    expect(enhanceSlotFor('armor')).toBe('body');
-    expect(enhanceSlotFor('helmet')).toBe('helm');
-    expect(enhanceSlotFor('ring2')).toBe('ring');
-    expect(enhanceSlotFor('weapon2')).toBe('weapon');
-    expect(enhanceSlotFor('shield2')).toBe('shield');
   });
 });
 
@@ -342,18 +333,27 @@ describe('renderCraft', () => {
     });
   });
 
-  it('marks unknown ids, a slot family without a row and missing bundles as stale, titled from the ids', () => {
+  it('marks unknown ids and missing bundles as stale, titled from the ids; a known option without a row for the family is unfit', () => {
     const cases: [CraftAnnotation, string][] = [
       [{ kind: 'corruption', slot: 'weapon', roll: 7 }, 'Corruption (roll 7)'],
       [{ kind: 'anointment', itemType: 'jave', roll: 4 }, 'Anointment (roll 4)'],
       [{ kind: 'forge', forge: 'rune', key: 'r99' }, 'Forging (rune r99)'],
-      [{ kind: 'forge', forge: 'aura', key: 'au1' }, 'Forging (aura au1)'],
       [{ kind: 'dstone', material: 'ppp', switchItem: 'vps', uses: 2 }, 'D-stoning (ppp + vps) ×2'],
-      [{ kind: 'meld', material: 'grb', uses: 1 }, 'Gem melding (grb) ×1'],
+      [{ kind: 'meld', material: 'zzz', uses: 1 }, 'Gem melding (zzz) ×1'],
     ];
     for (const [craft, title] of cases) {
       expect(renderCraft(craft, on('weapon', fake), fake)).toEqual({ title, lines: [], stale: true });
     }
+    expect(renderCraft({ kind: 'forge', forge: 'aura', key: 'au1' }, on('weapon', fake), fake)).toEqual({
+      title: 'Aura Forging · Might Stone',
+      lines: [],
+      stale: false,
+      unfit: 'Cannot be applied to a weapon.',
+    });
+    expect(renderCraft({ kind: 'meld', material: 'grb', uses: 1 }, on('weapon', fake), fake)).toMatchObject({
+      title: 'Gem melding · Perfect Ruby ×1',
+      unfit: 'Cannot be applied to a weapon.',
+    });
     expect(renderCraft({ kind: 'forge', forge: 'rune', key: 'r19' }, on('weapon', undefined), undefined)).toEqual({
       title: 'Forging (rune r19)',
       lines: [],
@@ -587,6 +587,23 @@ describe('enhancement target (committed bundles)', () => {
     // the general sentence for a known base no anointment pool takes
     const oddStick = enhancementTarget(fakeBases[2], 'weapon', fake);
     expect(craftUnfitReason({ kind: 'anointment', itemType: 'jave', roll: 1 }, oddStick)).toBe('Cannot be applied to this item.');
+  });
+
+  it('says an option with no row for the item family cannot be applied to it, and lists it as unfit', () => {
+    const sword = { type: 'unique', id: 1, snapshot: { baseItem: 'Crystal Sword' } } as unknown as ItemRef;
+    const target = itemEnhancementTarget('shield', sword, lookups);
+    const holyStamina: CraftAnnotation = { kind: 'dstone', material: 'hly', switchItem: 'vps', uses: 1 };
+    expect(craftUnfitReason(holyStamina, target, lookups)).toBe('Cannot be applied to a weapon.');
+    // without the lookups only the family decides
+    expect(craftUnfitReason(holyStamina, target)).toBeUndefined();
+    expect(renderCraft(holyStamina, target, lookups)).toMatchObject({ lines: [], stale: false, unfit: 'Cannot be applied to a weapon.' });
+    // an amulet-only aura forging on a weapon
+    const aura: CraftAnnotation = { kind: 'forge', forge: 'aura', key: 'an3' };
+    expect(craftUnfitReason(aura, target, lookups)).toBe('Cannot be applied to a weapon.');
+    // on a shield the same D-stoning fits; an unknown option stays stale, not unfit
+    const shield = itemEnhancementTarget('shield', { type: 'freetext', name: 'Shield' } as unknown as ItemRef, lookups);
+    expect(craftUnfitReason(holyStamina, shield, lookups)).toBeUndefined();
+    expect(craftUnfitReason({ kind: 'dstone', material: 'zzz', uses: 1 }, target, lookups)).toBeUndefined();
   });
 });
 

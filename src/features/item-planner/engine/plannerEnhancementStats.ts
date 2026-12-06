@@ -135,7 +135,7 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
       notAdded: [reason],
     });
     // a corruption for another kind of item, a kind the item cannot take (renderCraft says the same)
-    const unfit = craftUnfitReason(craft, target);
+    const unfit = craftUnfitReason(craft, target, lookups);
     if (unfit !== undefined) return unknown(unfit);
     switch (craft.kind) {
       case 'corruption': {

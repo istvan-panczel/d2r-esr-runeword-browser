@@ -372,7 +372,7 @@ export function enhancementProblems(item: PlannedItem, base: BaseItem, data: Enh
   if (target === undefined) return [];
   return crafts.flatMap((craft) => {
     const reason =
-      craftUnfitReason(craft, target) ??
+      craftUnfitReason(craft, target, data.craftLookups) ??
       (craft.kind === 'anointment' && !anointmentFits(craft, target)
         ? 'Outdated for this item (pick it again), so nothing is added.'
         : undefined);

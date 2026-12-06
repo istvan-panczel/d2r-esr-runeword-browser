@@ -50,11 +50,6 @@ const ANOINTMENT_GROUP_BY_FAMILY: Readonly<Record<CraftingSlot, string>> = {
   ring: 'ring',
 };
 
-/** The enhance.json corruption slot id of a builds slot. */
-export function enhanceSlotFor(slot: PickerSlot): string {
-  return ENHANCE_SLOT_BY_FAMILY[slotGroup(slot)];
-}
-
 export const FORGING_KIND_LABELS: Readonly<Record<ForgingKind, string>> = {
   skill: 'Skill Forging',
   all: 'All Skills Forging',
@@ -379,23 +374,48 @@ export function onlyCorruptionText(target: EnhancementTarget): string | undefine
 /** Said of a corruption made for another item kind (a shield corruption on a quiver, a weapon one on a helm) */
 export const OTHER_KIND_CORRUPTION = 'Made for another kind of item, so nothing is added.';
 
+/** The crafting families' names for "Cannot be applied to a weapon." */
+const FAMILY_NAMES: Readonly<Record<CraftingSlot, string>> = {
+  weapon: 'a weapon',
+  shield: 'a shield',
+  helmet: 'a helmet',
+  armor: 'body armor',
+  gloves: 'gloves',
+  boots: 'boots',
+  belt: 'a belt',
+  amulet: 'an amulet',
+  ring: 'a ring',
+};
+
 /**
  * Why an annotation does not fit the target, in a plain sentence; undefined when it does (or when the problem is
  * another one: unknown ids are stale, an anointment of another pool is outdated, see anointmentFits). A corruption of
  * another table (OTHER_KIND_CORRUPTION); a kind the item cannot take: an anointment on a known base no pool takes, a
- * forging, D-stoning or meld on an item without a crafting family ("Cannot be applied to a quiver.").
+ * forging, D-stoning or meld on an item without a crafting family ("Cannot be applied to a quiver."). With `lookups`
+ * also a known forging, D-stoning or meld option that has no row for the item's family (Holy Symbol + Stamina Potion
+ * on a weapon: "Cannot be applied to a weapon.").
  */
-export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget): string | undefined {
+export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget, lookups?: CraftLookups): string | undefined {
   const cannot = `Cannot be applied to ${OWN_KIND_NAMES[target.corruptionSlot]?.one ?? 'this item'}.`;
+  const family = craftFamily(target);
   switch (craft.kind) {
     case 'corruption':
       return craft.slot === target.corruptionSlot ? undefined : OTHER_KIND_CORRUPTION;
     case 'anointment':
       return target.base !== undefined && target.anointmentPools.length === 0 ? cannot : undefined;
-    case 'forge':
+    case 'forge': {
+      if (family === undefined) return cannot;
+      const option = lookups === undefined ? undefined : forgingOf(craft, lookups);
+      return option !== undefined && forgingBonus(option, target) === undefined
+        ? `Cannot be applied to ${FAMILY_NAMES[family]}.`
+        : undefined;
+    }
     case 'dstone':
-    case 'meld':
-      return craftFamily(target) === undefined ? cannot : undefined;
+    case 'meld': {
+      if (family === undefined) return cannot;
+      const option = lookups === undefined ? undefined : stackingOf(craft, lookups);
+      return option !== undefined && option.bySlot[family] === undefined ? `Cannot be applied to ${FAMILY_NAMES[family]}.` : undefined;
+    }
   }
 }
 
@@ -494,7 +514,7 @@ function renderWithCaps(
   caps: StackingCaps
 ): RenderedWithCaps {
   // without the bundles every annotation is stale (no target data to judge the fit by)
-  const unfit = lookups === undefined ? undefined : craftUnfitReason(craft, target);
+  const unfit = lookups === undefined ? undefined : craftUnfitReason(craft, target, lookups);
   if (unfit !== undefined) return { rendered: { title: unfitTitle(craft, lookups), lines: [], stale: false, unfit }, caps };
   if (craft.kind === 'dstone' || craft.kind === 'meld') return renderStacking(craft, target, lookups, caps);
   return { rendered: renderOther(craft, target, lookups), caps };
@@ -749,7 +769,7 @@ export function craftPickerGroups(
   const family = craftFamily(target);
   const enhanceSlot = target.corruptionSlot;
   const fits = (craft: CraftAnnotation) =>
-    craftUnfitReason(craft, target) === undefined && (craft.kind !== 'anointment' || anointmentFits(craft, target));
+    craftUnfitReason(craft, target, lookups) === undefined && (craft.kind !== 'anointment' || anointmentFits(craft, target));
   const has = (kind: CraftAnnotation['kind']) => existing.some((craft) => craft.kind === kind && fits(craft));
   const pools = target.anointmentPools;
   const pool = pools.length === 1 ? pools[0] : pools.find((entry) => entry.slot === chosenPool);
