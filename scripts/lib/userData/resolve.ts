@@ -9,7 +9,8 @@
  *   [name, variant], set items by name, the runeword base by bases.json code, skillPoints by skills.json id, crafts by
  *   `slot:roll` / `kind:key` / `kind:material:switchItem` (src/features/builds/utils/crafts.ts), class, ascendancy,
  *   the specialization by specializations.json tree slug and perk stat names, a planned item (`planned` ref, a runeword's
- *   `magicBase`, and a planned jewel in its sockets, the same checks) by its bases.json code and its affixes through the
+ *   `magicBase`, a planned jewel in its sockets or in the `socketed` of a unique / mythical / set / runeword ref, the
+ *   same checks) by its bases.json code and its affixes through the
  *   Item Planner's resolvePlannedAffix (affixes.json),
  *   a planned item's own runeword (`item.rw`, a runeword made in a magic item) through resolvePlannedRuneword
  *   (runewords.json), and the planner's own rules a data change can break: socket filler codes (itemtext.json
@@ -338,11 +339,23 @@ function checkPlannedRuneword(
   collector.add('planned runeword roll', rwLabel, outside.length === 0 ? null : outside.join('; '));
 }
 
+/**
+ * The planned jewels among a unique, mythical, set or runeword ref's socket fillers (object entries of `socketed`; the
+ * names are free text and not checked): each like a planned item, the socket named.
+ */
+function checkSocketedJewels(collector: Collector, ref: string, value: UnknownRecord, data: CurrentData): void {
+  if (!Array.isArray(value.socketed)) return;
+  (value.socketed as readonly unknown[]).forEach((entry, socket) => {
+    if (isRecord(entry)) checkPlannedItem(collector, `${ref} socket ${String(socket + 1)} jewel`, entry, data);
+  });
+}
+
 function checkItemRef(collector: Collector, ref: string, value: unknown, data: CurrentData): void {
   if (!isRecord(value)) return;
   const snapshot = isRecord(value.snapshot) ? value.snapshot : {};
   const type = asString(value.type);
   const htm = data.htm;
+  if (type === 'unique' || type === 'mythical' || type === 'set' || type === 'runeword') checkSocketedJewels(collector, ref, value, data);
   switch (type) {
     case 'unique':
     case 'mythical': {
