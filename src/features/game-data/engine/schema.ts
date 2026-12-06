@@ -225,6 +225,20 @@ export interface BaseItem {
   staffMods?: ClassCode;
   cls: ClassCode | null;
   inv: [number, number];
+  /**
+   * The bases a cube recipe turns this one into, keeping its modifiers (cubemain `[SECRET31]`–`[SECRET36]`, the Ancient
+   * Scrolls 31–36: gloves, belts and boots into each other, output `"<code>,mod"`), in cubemain order; omitted when none.
+   * Only pairs whose two bases are in this bundle.
+   */
+  transforms?: BaseTransform[];
+}
+
+/** One counterpart of a base (BaseItem.transforms) */
+export interface BaseTransform {
+  /** The counterpart's base code */
+  to: string;
+  /** The item qualities the recipe takes (the `input 1` qualifier: `lbl,rar`), in ENHANCE_QUALITIES order */
+  qualities: EnhanceQuality[];
 }
 
 // Phase 2

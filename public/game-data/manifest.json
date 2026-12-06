@@ -4,15 +4,15 @@
   "esrTag": "3.3.04",
   "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
   "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-12-06T20:36:03.314Z",
+  "generatedAt": "2026-12-06T20:55:37.648Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
       "bytes": 45724
     },
     "bases": {
-      "hash": "da4be7db576f5b069c4763dd250ae88b6a48debec461fbcb70a147c245e93309",
-      "bytes": 363587
+      "hash": "54f74fa9b6d24bfcbe0ab8194c4b6019dd192e46ae42935f58d6b8c21c5817da",
+      "bytes": 369905
     },
     "runewords": {
       "hash": "4a37a5444e177c0b591db64b4fd51ac767d344bd9a5470675230c1ede44e4a0a",

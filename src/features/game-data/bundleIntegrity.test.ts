@@ -439,6 +439,28 @@ describe('committed game-data bundles', () => {
     expect(chance('ci0', 28)).toBeUndefined();
   });
 
+  it('list mutual glove / belt / boot counterparts of one tier and level (Ancient Scrolls 31-36)', () => {
+    const byCode = new Map(bases.map((base) => [base.code, base]));
+    const kind = (code: string) => ['glov', 'belt', 'boot'].find((type) => byCode.get(code)?.ancestors.includes(type));
+    const withTransforms = bases.filter((base) => base.transforms !== undefined);
+    // 18 tiers of gloves, belts and boots (5 normal, 5 exceptional, 5 elite, and the Guards / Crystal Boots / Wraps)
+    expect(withTransforms).toHaveLength(54);
+    for (const base of withTransforms) {
+      const counterparts = base.transforms ?? [];
+      expect(counterparts.map((entry) => kind(entry.to)).sort(), base.code).toEqual(
+        ['glov', 'belt', 'boot'].filter((type) => type !== kind(base.code)).sort()
+      );
+      for (const { to, qualities } of counterparts) {
+        const other = byCode.get(to);
+        expect(other?.transforms?.find((entry) => entry.to === base.code)?.qualities, `${base.code} ${to}`).toEqual(qualities);
+        expect([other?.qlvl, other?.tier, other?.magicLvl], `${base.code} ${to}`).toEqual([base.qlvl, base.tier, base.magicLvl]);
+        // rare, set, crafted and unique items; no magic or white rows
+        expect(qualities, `${base.code} ${to}`).toEqual(['uni', 'set', 'rar', 'crf']);
+      }
+    }
+    expect(byCode.get('msb')?.transforms?.map((entry) => entry.to)).toEqual(['irg', 'dbt']);
+  });
+
   it('only reference family codes that exist among the bases or are reported as warnings', () => {
     const codes = new Set(bases.map((base) => base.code));
     const missing = bases.flatMap((base) => base.family.filter((code) => code !== '' && !codes.has(code)));

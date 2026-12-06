@@ -263,6 +263,16 @@ describe('planner.bases', () => {
     expect(caps.status).toBe('info');
     expect(caps.details).toContain('cap (Cap): socketCaps [2,2,2] → [2,3,3]');
   });
+
+  it('reports a base that lost or gained a rare counterpart (transformed items)', () => {
+    const sash = { ...cap, code: 'lbl', name: 'Sash', transforms: [{ to: 'lgl', qualities: ['uni', 'set', 'rar', 'crf'] }] };
+    const lost = plannerBaseCheck(side([sash]), side([{ ...sash, transforms: [{ to: 'lgl', qualities: ['uni'] }] }]), rules);
+    expect(lost.status).toBe('finding');
+    expect(lost.details.some((line) => line.startsWith('lbl (Sash): a rare one no longer turns into lgl'))).toBe(true);
+    const gained = plannerBaseCheck(side([{ ...sash, transforms: undefined }]), side([sash]), rules);
+    expect(gained.status).toBe('info');
+    expect(gained.details).toContain('lbl (Sash): a rare one now also turns into lgl');
+  });
 });
 
 describe('planner.perks', () => {
