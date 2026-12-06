@@ -131,10 +131,12 @@ describe('renderPlannedItem', () => {
     expect(view.base).toContain('One-Hand Damage: 13 to 26');
     expect(view.base).toContain('Required Level: 11');
     expect(view.textMods).toEqual([]);
+    const el = { kind: 'filler', code: 'r01', name: 'El Rune', lines: ['+15% Enhanced Damage'], jewel: null, problems: [] };
     expect(view.socketed).toEqual([
-      { code: 'r01', name: 'El Rune', lines: ['+15% Enhanced Damage'] },
-      { code: 'r01', name: 'El Rune', lines: ['+15% Enhanced Damage'] },
+      { index: 0, ...el },
+      { index: 1, ...el },
     ]);
+    expect(view.socketSlots).toEqual([...view.socketed, { index: 2, kind: 'empty' }]);
     expect(render({ base: 'plt', sockets: 1, socketed: ['zzz'] }).notes).toContain('No stats are known for the socket filler "zzz".');
     // armour takes the filler's shield column (gem apply type 2)
     expect(render({ base: 'plt', sockets: 2, socketed: ['r01'] }).socketed[0]?.lines).toEqual(['+30 Defense']);

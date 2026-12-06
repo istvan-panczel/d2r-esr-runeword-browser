@@ -18,6 +18,11 @@
  *    stats show enhancements ("hand of Justice": Dragon Stone ×6) is rebuilt with them (`ENHANCED`) and compared the
  *    same way plus its added-up lines, without the stats no known enhancement explains.
  *
+ * 4. Every real magic and rare jewel (loose ones and those in the sockets of any item): rebuilt by the save import under
+ *    the planner's real rules (no `anyBase`), it has no problem (`itemProblems` with the jewels' rules: at most 4 affixes
+ *    on a rare one, 3 of a kind) and renders like the stash engine (name, stat lines, required level); a socketed one
+ *    gives its host the same stat lines and required level as the real one.
+ *
  * Known differences are pinned by name below; a new kind of difference fails the test.
  */
 import { existsSync, readdirSync, readFileSync } from 'fs';
@@ -43,7 +48,7 @@ import { stashCatalog, withNames } from '@/features/stash/engine/catalog';
 import { buildItemTypeIndex } from '@/features/stash/engine/itemTypes';
 import type { CraftAnnotation } from '@/features/builds/buildData';
 import { craftLookups } from '@/features/builds/utils/crafts';
-import { totalStats } from '@/features/stash/engine/items/baseLines';
+import { requiredLevel, socketStats, totalStats } from '@/features/stash/engine/items/baseLines';
 import { createItemTextContext, renderItemText, statLines } from '@/features/stash/engine/items/itemText';
 import { createTextData } from '@/features/stash/engine/items/textData';
 import { itemDisplayName } from '@/features/stash/engine/items/itemNames';
@@ -54,6 +59,7 @@ import type { StashItem } from '@/features/stash/parser/types';
 import { plannedFromSave } from '@/features/character/engine/plannedFromSave';
 import type { PlannedItem } from '../model/plannedItem';
 import { isPlannerBase, itemProblems } from './plannerLegality';
+import { isJewelCode } from './plannerJewels';
 import { runewordRowFor } from './plannerRuneword';
 import { plannedToStashItem, renderPlannedItem, type PlannerTextData } from './plannerItemText';
 
@@ -312,7 +318,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
 
     for (const { file, item, resolved, predicted, real, classes } of checked) {
       const base = baseByCode.get(item.code);
-      // jewels and charms are no planner bases, but they render the same way (and carry the cold damage pairs); a
+      // charms are no planner bases, but they render the same way (and, like jewels, carry the cold damage pairs); a
       // technical automod's stats are the only extras allowed (the line comparison shows whether they are visible)
       if (base === undefined || classes.size > 0) continue;
       if (!resolved.technicalAutomod && [...real.keys()].some((key) => !predicted.has(key))) continue;
@@ -491,8 +497,77 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
   });
 
   /**
+   * The jewels: every magic or rare jewel of the saves, loose or in a socket (with its host). Under the real rules
+   * (no `anyBase`): each converts, has no problem and renders like the stash engine; a socketed one gives its host the
+   * same lines and required level as the real one. Known: 34 jewels carry the throw damage stats 159 / 160 beside their
+   * min / max damage (a save's copy of the damage for thrown weapons): the save import leaves them out as "other
+   * bonuses" and the stash engine shows no line for them, so the lines still match.
+   */
+  it('rebuilds every real magic and rare jewel under the jewel rules, loose and socketed', () => {
+    const jewels: { file: string; item: StashItem; host: StashItem | null }[] = [];
+    for (const { file, item } of items) {
+      if (isJewelCode(item.code) && (item.quality === 'magic' || item.quality === 'rare')) jewels.push({ file, item, host: null });
+      for (const child of item.socketed)
+        if (isJewelCode(child.code) && (child.quality === 'magic' || child.quality === 'rare'))
+          jewels.push({ file, item: child, host: item });
+    }
+    const counts = { jewels: jewels.length, rare: 0, socketed: 0, matched: 0, throwDamage: 0 };
+    const mismatches: string[] = [];
+    const shapes = new Map<string, number>();
+    for (const { file, item, host } of jewels) {
+      const label = `${file} ${item.code} ${String(item.quality)}${host === null ? '' : ` in ${host.code}`}`;
+      const converted = plannedFromSave(item, data);
+      if (converted === null) {
+        mismatches.push(`${label}: not converted`);
+        continue;
+      }
+      const planned = converted.item;
+      const base = baseByCode.get(item.code);
+      if (item.quality === 'rare') {
+        counts.rare++;
+        const p = planned.affixes.filter((affix) => affix.k === 'p').length;
+        const s = planned.affixes.filter((affix) => affix.k === 's').length;
+        shapes.set(`${String(p)}+${String(s)}`, (shapes.get(`${String(p)}+${String(s)}`) ?? 0) + 1);
+      }
+      if (item.stats.some((stat) => stat.id === 159 || stat.id === 160)) counts.throwDamage++;
+      const problems = itemProblems(planned, base, data.affixes, types, runewords, fullData);
+      const view = renderPlannedItem(planned, data);
+      const text = renderItemText(item, ctx);
+      const compare = (what: string, mine: unknown, real: unknown) => {
+        if (JSON.stringify(mine) !== JSON.stringify(real))
+          mismatches.push(`${label} ${what}:\n      planned ${JSON.stringify(mine)}\n      real    ${JSON.stringify(real)}`);
+      };
+      const before = mismatches.length;
+      compare('problems', problems, []);
+      compare('stat lines', view.stats, text.stats);
+      compare('required level', view.requiredLevel, requiredLevel(item, textData));
+      if (item.quality === 'magic') compare('name', view.name, itemDisplayName(item, catalog, ctx));
+      if (host !== null) {
+        counts.socketed++;
+        // what it gives its host: its own stats (a jewel is no gems.txt filler) and its required level
+        const child = plannedToStashItem(planned, data);
+        compare(
+          'lines in its host',
+          statLines(socketStats(child, host, textData), textData),
+          statLines(socketStats(item, host, textData), textData)
+        );
+        compare('required level in its host', requiredLevel(child, textData), requiredLevel(item, textData));
+      }
+      if (mismatches.length === before) counts.matched++;
+    }
+    console.log(
+      `Planner ground truth (jewels): ${String(counts.jewels)} magic / rare jewels (${String(counts.rare)} rare, ${String(counts.socketed)} socketed), ` +
+        `${String(counts.matched)} rebuilt without a problem and rendered exactly; ${String(counts.throwDamage)} with throw damage stats; ` +
+        `rare prefix + suffix counts: ${[...shapes].map(([shape, n]) => `${shape} ×${String(n)}`).join(', ')}\n  ${mismatches.join('\n  ')}`
+    );
+    expect(counts.jewels).toBeGreaterThan(100);
+    expect(counts.socketed).toBeGreaterThan(0);
+    expect(mismatches).toEqual([]);
+  });
+
+  /**
    * The planned item of a real one, through the save import's `plannedFromSave` (rolls read off the real values; any
-   * base, so jewels and charms too). `defenseClass`: the saved defence is not one the planner can reproduce.
+   * base, so charms too). `defenseClass`: the saved defence is not one the planner can reproduce.
    */
   function toPlanned(item: StashItem, base: BaseItem) {
     const converted = plannedFromSave(item, data, { anyBase: true });

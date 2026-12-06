@@ -15,9 +15,10 @@ describe('plannerBases', () => {
     expect(codes.has('amu')).toBe(true);
     expect(codes.has('aq2')).toBe(true);
     expect(codes.has('lsd')).toBe(true);
-    // charms, jewels and throwing potions are left out
+    // jewels are planner bases (no gear slot); charms and throwing potions are left out
+    expect(codes.has('jew')).toBe(true);
+    expect(codes.has('mjw')).toBe(true);
     expect(codes.has('cm1')).toBe(false);
-    expect(codes.has('jew')).toBe(false);
     expect(codes.has('gps')).toBe(false);
   });
 
@@ -28,6 +29,30 @@ describe('plannerBases', () => {
     const helmets = plannerBases(bases, types, 'helmet').map((base) => base.code);
     expect(helmets).toContain('cap');
     expect(helmets).not.toContain('lsd');
+  });
+
+  it('offers the two jewel bases by "jewel" without a slot, and no jewel for any gear slot', () => {
+    const jewels = plannerBaseOptions(bases, types).filter((option) => option.search.includes('jewel'));
+    expect(jewels.map((option) => option.id)).toEqual(expect.arrayContaining(['jew', 'mjw']));
+    const slots = [
+      'helmet',
+      'armor',
+      'weapon',
+      'shield',
+      'gloves',
+      'boots',
+      'belt',
+      'amulet',
+      'ring1',
+      'ring2',
+      'weapon2',
+      'shield2',
+    ] as const;
+    for (const slot of slots)
+      expect(
+        plannerBases(bases, types, slot).filter((base) => base.ancestors.includes('jewl')),
+        slot
+      ).toEqual([]);
   });
 
   it('builds sorted combo options', () => {
