@@ -48,7 +48,8 @@ charms or jewels.
      way), the perk note "Making a runeword in a magic item needs the Archaeologist perk Power Overwhelming" with the
      perk linked to `/specializations?tree=archaeologist&perk=power-overwhelming` (`specializationHref`; the link opens a
      new tab everywhere, so it never drops the build editor dialog's draft), on a quiver the muted line "Whether a magic
-     quiver can hold a runeword this way is not verified (the perk names magic weapons and armor).", then "Pick a
+     quiver can hold a runeword this way is not verified: the perk lets you create runewords in magic items, but its
+     socketing line names magic weapons and armor, and a quiver's socket comes from the cube.", then "Pick a
      runeword" or the picked one: name, recipe ("Ko + O + Ri"), socket count, Replace, Remove, one line per mod with a
      roll input and slider for each rollable mod (`AffixRollInputs` on the row's `mods`), the jewel note for a jewel
      recipe; an outdated or unfitting runeword says its stats are left out. The picker (a dialog, the affix picker's
@@ -444,9 +445,10 @@ Never stated as fact in the UI; to check in game:
     Enhanced Damage) or wraps around, and whether the in-game tooltip shows the held value before the item is saved.
 15. That every D-stoning and meld applies its rows as `stackingCraftStats` does (checked on one real item: Dragon
     Stone ×6).
-16. Whether a socketed magic quiver can hold Boar, Hare or Death through Power Overwhelming (the perk text says magic
-    weapons and armor; the crafter offers them and says it is not verified), and whether a socketed quiver keeps its
-    affixes (cubemain outputs `"aq0,mod"`).
+16. Whether a socketed magic quiver can hold Boar, Hare or Death through Power Overwhelming (the perk text says "You
+    can create runewords in magic items. You can socket magic weapons and armor as if they were of normal rarity.": a
+    quiver is not a weapon or armour item type and its socket comes from the cube; the crafter offers them and says it
+    is not verified), and whether a socketed quiver keeps its affixes (cubemain outputs `"aq0,mod"`).
 17. That quivers cannot be anointed, forged, D-stoned or gem-melded on purpose (no cubemain recipe takes one; the
     planner offers only their corruptions).
 

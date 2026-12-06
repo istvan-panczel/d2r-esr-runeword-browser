@@ -61,7 +61,8 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
       <PowerOverwhelmingNote />
       {isQuiverBase(base) && (
         <p className="text-xs text-muted-foreground">
-          Whether a magic quiver can hold a runeword this way is not verified (the perk names magic weapons and armor).
+          Whether a magic quiver can hold a runeword this way is not verified: the perk lets you create runewords in magic items, but its
+          socketing line names magic weapons and armor, and a quiver&apos;s socket comes from the cube.
         </p>
       )}
       {runeword === null ? (
