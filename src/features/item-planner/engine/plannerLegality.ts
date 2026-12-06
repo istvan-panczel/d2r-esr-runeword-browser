@@ -7,7 +7,7 @@ import { anointmentFits, baseEnhancementTarget, craftUnfitReason, type CraftLook
 import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
 import type { Affix, BaseItem, ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
-import { socketCapAt } from '@/features/game-data/engine/sockets';
+import { plannerSocketCap } from './plannerSockets';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
@@ -160,7 +160,7 @@ export function affixSocketCount(item: PlannedItem, base: BaseItem, affixes: rea
       if (mod.prop === 'sock') count = Math.max(count ?? 0, clampRoll(mod, planned.rolls[i] ?? mod.max));
     }
   }
-  return count === null ? null : Math.min(count, socketCapAt(base, item.ilvl, thresholds));
+  return count === null ? null : Math.min(count, plannerSocketCap(base, item.ilvl, thresholds));
 }
 
 interface BaseContext {
@@ -227,7 +227,7 @@ function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly A
       if (clash) reasons.push('group');
     }
     if (!isPicked(affix) && !hasFreeSlot(item, base, affix.kind)) reasons.push('slots-full');
-    if (!isPicked(affix) && conflictsWithRuneword(affix, item, socketCapAt(base, item.ilvl, baseThresholds(base, types))))
+    if (!isPicked(affix) && conflictsWithRuneword(affix, item, plannerSocketCap(base, item.ilvl, baseThresholds(base, types))))
       reasons.push('runeword-sockets');
     return { affix, ok: reasons.length === 0, reasons: sorted(reasons) };
   };
@@ -460,7 +460,7 @@ export function itemProblems(
   }
 
   // Sockets
-  const cap = socketCapAt(base, item.ilvl, thresholds);
+  const cap = plannerSocketCap(base, item.ilvl, thresholds);
   const sockets = item.sockets ?? 0;
   if (sockets > cap)
     problems.push(`${String(sockets)} sockets: ${base.name} allows up to ${String(cap)} at item level ${String(item.ilvl)}`);

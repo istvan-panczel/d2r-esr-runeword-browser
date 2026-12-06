@@ -10,6 +10,7 @@ import { STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { PlannedItem } from '../model/plannedItem';
 import type { PlannedItemView } from '../engine/plannerItemText';
 import { runewordBlockText } from '../engine/plannerRuneword';
+import { isQuiverBase } from '../engine/plannerSockets';
 import {
   RUNEWORD_PICKER_PAGE_SIZE,
   runeRecipe,
@@ -58,6 +59,11 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
         and fills them with its runes. Gem recipes (gemwords) cannot be made this way.
       </p>
       <PowerOverwhelmingNote />
+      {isQuiverBase(base) && (
+        <p className="text-xs text-muted-foreground">
+          Whether a magic quiver can hold a runeword this way is not verified (the perk names magic weapons and armor).
+        </p>
+      )}
       {runeword === null ? (
         <Button
           ref={pickRef}

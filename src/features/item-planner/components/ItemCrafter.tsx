@@ -13,7 +13,7 @@ import { StatInput } from '@/features/game-data/components/CharacterForm';
 import { ComboPicker } from '@/features/game-data/components/ComboPicker';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
 import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
-import { socketCapAt } from '@/features/game-data/engine/sockets';
+import { isQuiverBase, plannerMaxSockets, plannerSocketCap } from '../engine/plannerSockets';
 import { formatAffixLevel } from '@/features/game-data/utils/filterAffixes';
 import { PLANNED_ILVL_MAX, PLANNED_ILVL_MIN, PLANNED_NAME_MAX_LENGTH, type PlannedItem, type PlannedQuality } from '../model/plannedItem';
 import { affixPickerSource, affixTitle, kindSlots, type SlotRow } from '../engine/plannerAffixList';
@@ -61,6 +61,11 @@ export interface ItemCrafterProps {
   readonly hideSockets?: boolean;
   readonly hideRuneword?: boolean;
 }
+
+/** The quiver's socket (plannerSockets.ts; the cube recipes page says the quantity is not shown) */
+const QUIVER_SOCKET_NOTE =
+  "A quiver gets its socket in the cube: a Blemished Gem and a Socket Donut for a magic quiver, Lucion's Essence for a rare one. " +
+  'Gems and runes in it give their weapon bonuses. A socketed quiver does not show its quantity.';
 
 const perkLabel = (perk: ExtraAffixPerk) => `${EXTRA_AFFIX_PERKS[perk].title} (${EXTRA_AFFIX_PERKS[perk].treeName}): one more affix`;
 
@@ -339,7 +344,9 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
       <Section title="Sockets" hidden={hideSockets}>
         <SocketEditor
           sockets={view.sockets}
-          cap={socketCapAt(base, item.ilvl, thresholds)}
+          cap={plannerSocketCap(base, item.ilvl, thresholds)}
+          maxCap={plannerMaxSockets(base)}
+          {...(isQuiverBase(base) ? { note: QUIVER_SOCKET_NOTE } : {})}
           fromAffix={affixSocketCount(item, base, data.affixes, thresholds)}
           socketed={item.socketed ?? []}
           fillers={data.fillers}

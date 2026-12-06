@@ -17,7 +17,7 @@
  */
 import type { CraftAnnotation } from '@/features/builds/buildData';
 import type { Affix, BaseItem, TxtRuneword } from '@/features/game-data/engine/schema';
-import { socketCapAt } from '@/features/game-data/engine/sockets';
+import { plannerSocketCap } from './plannerSockets';
 import {
   asPlannedItem,
   PLANNED_ILVL_MAX,
@@ -139,7 +139,7 @@ function patchItem(item: PlannedItem, patch: Partial<Record<keyof PlannedItem, u
 function syncSockets(item: PlannedItem, base: BaseItem, rules: PlannerRules, chosen = item.sockets ?? 0): PlannedItem {
   const thresholds = baseThresholds(base, rules.types);
   const fromAffix = affixSocketCount(item, base, rules.affixes, thresholds); // capped already
-  const sockets = fromAffix ?? Math.min(socketCapAt(base, item.ilvl, thresholds), Math.max(0, chosen));
+  const sockets = fromAffix ?? Math.min(plannerSocketCap(base, item.ilvl, thresholds), Math.max(0, chosen));
   const socketed = (item.socketed ?? []).slice(0, sockets);
   return patchItem(item, { sockets: sockets > 0 ? sockets : undefined, socketed: socketed.length > 0 ? socketed : undefined });
 }
@@ -318,7 +318,7 @@ function setRuneword(item: PlannedItem, base: BaseItem, key: string, rowIndex: n
   if (runeword === undefined || row === undefined || isGemRow(row)) return item;
   const thresholds = baseThresholds(base, rules.types);
   const reasons = runewordRowReasons(base, row, {
-    cap: socketCapAt(base, item.ilvl, thresholds),
+    cap: plannerSocketCap(base, item.ilvl, thresholds),
     fromAffix: affixSocketCount(item, base, rules.affixes, thresholds),
   });
   if (reasons.length > 0) return item;

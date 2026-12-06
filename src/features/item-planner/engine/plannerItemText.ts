@@ -58,6 +58,7 @@ import { affixSocketCount, baseThresholds, type PlannerType } from './plannerLeg
 import { socketFillerName } from './plannerOptions';
 import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { enhancementSources, type EnhancementSource } from './plannerEnhancementStats';
+import { isQuiverBase } from './plannerSockets';
 import { modStats, plannedStats, resolvePlannedAffix } from './plannerStats';
 
 /** itemstatcost `item_armor_percent` (Enhanced Defense) */
@@ -447,8 +448,7 @@ function notesOf(
   for (const code of stash.socketed.map((child) => child.code)) {
     if (!Object.hasOwn(text.bundle.socketables, code)) notes.push(`No stats are known for the socket filler "${code}".`);
   }
-  if (base !== undefined && (base.ancestors.includes('bowq') || base.ancestors.includes('xboq')))
-    notes.push("The quiver's quantity is not shown.");
+  if (base !== undefined && isQuiverBase(base)) notes.push("The quiver's quantity is not shown.");
   if ((item.crafts?.length ?? 0) > 0) {
     if (data.craftLookups === undefined || data.typeByCode === undefined)
       notes.push('The enhancement data is not loaded here: the enhancements are not included in these numbers.');

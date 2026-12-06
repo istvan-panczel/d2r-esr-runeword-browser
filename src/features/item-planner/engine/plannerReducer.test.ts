@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asPlannedItem, type PlannedItem } from '../model/plannedItem';
-import { socketCapAt } from '@/features/game-data/engine/sockets';
+import { plannerSocketCap } from './plannerSockets';
 import { affixPickerSource } from './plannerAffixList';
 import {
   affixOverflow,
@@ -73,7 +73,7 @@ describe('plannerReducer', () => {
       socketed: ['r01'],
       name: 'Bane',
     });
-    // a ring cannot be ethereal and allows one socket; a quiver has no extra-affix perk and no sockets
+    // a ring cannot be ethereal and allows one socket; a quiver has no extra-affix perk and one socket (the cube adds it)
     expect(run(start, act.setBase('rin'))).toEqual({
       v: 1,
       base: 'rin',
@@ -85,7 +85,16 @@ describe('plannerReducer', () => {
       socketed: ['r01'],
       name: 'Bane',
     });
-    expect(run(start, act.setBase('aq2'))).toEqual({ v: 1, base: 'aq2', q: 'rare', ilvl: 50, affixes: [pick(P_JEWEL, [7])], name: 'Bane' });
+    expect(run(start, act.setBase('aq2'))).toEqual({
+      v: 1,
+      base: 'aq2',
+      q: 'rare',
+      ilvl: 50,
+      affixes: [pick(P_JEWEL, [7])],
+      sockets: 1,
+      socketed: ['r01'],
+      name: 'Bane',
+    });
   });
 
   it('changing the base keeps affixes in pick order within the new slots, and drops outdated ones', () => {
@@ -326,7 +335,7 @@ describe('plannerReducer', () => {
           return extraAffixPerk(base) === null ? null : act.toggleExtra();
         case 10:
           return affixSocketCount(item, base, AFFIXES, thresholds) === null
-            ? act.setSockets(int(socketCapAt(base, item.ilvl, thresholds) + 1))
+            ? act.setSockets(int(plannerSocketCap(base, item.ilvl, thresholds) + 1))
             : null;
         case 11: {
           const fillers = item.socketed?.length ?? 0;
@@ -357,7 +366,7 @@ describe('plannerReducer', () => {
       }
       const thresholds = baseThresholds(base, TYPES);
       const sockets = item.sockets ?? 0;
-      if (sockets > socketCapAt(base, item.ilvl, thresholds)) found.push('sockets over the cap');
+      if (sockets > plannerSocketCap(base, item.ilvl, thresholds)) found.push('sockets over the cap');
       const fromAffix = affixSocketCount(item, base, AFFIXES, thresholds);
       if (fromAffix !== null && fromAffix !== sockets) found.push('sockets differ from the Socketed affix');
       if ((item.socketed?.length ?? 0) > sockets) found.push('more fillers than sockets');

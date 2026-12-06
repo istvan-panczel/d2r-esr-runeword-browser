@@ -15,8 +15,12 @@ export interface SocketLock {
 
 interface SocketEditorProps {
   readonly sockets: number;
-  /** The base's limit at the item level */
+  /** The base's limit at the item level (plannerSocketCap) */
   readonly cap: number;
+  /** The base's limit at any item level (plannerMaxSockets): 0 says the base never takes sockets */
+  readonly maxCap: number;
+  /** A muted note under the count (a quiver: how its socket is added) */
+  readonly note?: string;
   /** The count a Socketed affix sets (the count buttons are disabled); null without one */
   readonly fromAffix: number | null;
   readonly socketed: readonly string[];
@@ -29,7 +33,19 @@ interface SocketEditorProps {
 }
 
 /** Socket count (0 to the base's limit at the item level) and a filler per socket, filled in socket order. */
-export function SocketEditor({ sockets, cap, fromAffix, socketed, fillers, onSockets, onFiller, onClearFiller, lock }: SocketEditorProps) {
+export function SocketEditor({
+  sockets,
+  cap,
+  maxCap,
+  note,
+  fromAffix,
+  socketed,
+  fillers,
+  onSockets,
+  onFiller,
+  onClearFiller,
+  lock,
+}: SocketEditorProps) {
   if (lock != null) return <LockedSockets sockets={sockets} lock={lock} fillers={fillers} />;
   const counts = Array.from({ length: cap + 1 }, (_, count) => count);
   // A filler can go into the first empty socket only (fillers are kept in socket order)
@@ -57,10 +73,13 @@ export function SocketEditor({ sockets, cap, fromAffix, socketed, fillers, onSoc
         <p className="text-xs text-muted-foreground">
           {fromAffix !== null
             ? `The Socketed affix sets ${String(fromAffix)} socket${fromAffix === 1 ? '' : 's'}.`
-            : cap === 0
-              ? 'This base takes no sockets at this item level.'
-              : `Up to the base's limit at this item level (${String(cap)}).`}
+            : maxCap === 0
+              ? 'This base takes no sockets.'
+              : cap === 0
+                ? 'This base takes no sockets at this item level.'
+                : `Up to the base's limit at this item level (${String(cap)}).`}
         </p>
+        {note !== undefined && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>
       {pickers > 0 && (
         <ol className="space-y-1.5">

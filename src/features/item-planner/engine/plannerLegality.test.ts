@@ -297,7 +297,9 @@ describe('itemProblems', () => {
   it('checks sockets against the base limit at the item level and the fillers', () => {
     expect(problems(planned({ ilvl: 25, sockets: 3 }))).toEqual(['3 sockets: SWD allows up to 2 at item level 25']);
     expect(problems(planned({ ilvl: 26, sockets: 3 }))).toEqual([]);
-    expect(problems(planned({ base: 'aq2', sockets: 1 }), QUIVER)).toContain('1 sockets: AQ2 allows up to 0 at item level 99');
+    // a quiver: 1 socket at any item level (the cube adds it; its socketCaps are 0)
+    expect(problems(planned({ base: 'aq2', ilvl: 1, sockets: 1 }), QUIVER)).toEqual([]);
+    expect(problems(planned({ base: 'aq2', sockets: 2 }), QUIVER)).toContain('2 sockets: AQ2 allows up to 1 at item level 99');
     expect(problems(planned({ sockets: 1, socketed: ['a', 'b'] }))).toContain('2 socket fillers in 1 sockets');
   });
 
