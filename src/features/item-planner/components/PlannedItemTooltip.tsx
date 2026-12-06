@@ -202,8 +202,8 @@ function EnhancementLines({ view }: { readonly view: PlannedItemView }) {
                     </span>
                   ))}
                   {entry.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{entry.note}</span>}
-                  {entry.notAdded.map((reason) => (
-                    <span key={reason} className="block text-[11px] text-muted-foreground italic">
+                  {entry.notAdded.map((reason, index) => (
+                    <span key={`${String(index)}:${reason}`} className="block text-[11px] text-muted-foreground italic">
                       {reason}
                     </span>
                   ))}
@@ -235,8 +235,9 @@ function AddedUpStats({ view }: { readonly view: PlannedItemView }) {
           {addedUp.sources.length > 0 && <p>Includes: {addedUp.sources.join(' · ')}</p>}
           {addedUp.notAdded.length > 0 && (
             <ul className="space-y-0.5 italic">
-              {addedUp.notAdded.map((reason) => (
-                <li key={reason}>{reason}</li>
+              {/* two unfit enhancements of one kind give the same sentence: the index keeps the keys apart */}
+              {addedUp.notAdded.map((reason, index) => (
+                <li key={`${String(index)}:${reason}`}>{reason}</li>
               ))}
             </ul>
           )}
