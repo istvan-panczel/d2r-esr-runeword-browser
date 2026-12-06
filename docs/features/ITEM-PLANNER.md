@@ -52,8 +52,8 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      socket."), then each socket as stored: the runes with their icons and names (the recipe's names), then the jewel
      sockets: a planned jewel's row (Edit offers only the kinds that socket takes), "Jewel socket: empty (a Jewel or a
      Mythical Jewel)" with **Add a jewel…** on the first empty one, the later ones "Jewel socket: empty". Under them two
-     muted lines: "The recipe lists its jewels first, and a real Tourbillion has its jewels in sockets 1 and 2; the
-     planner lists the jewel sockets after the runes." and "Whether a magic or rare jewel's own stats count in a
+     muted lines: "The planner lists the runes first, then the jewel sockets; the recipe lists its jewels first." (only
+     what the recipe data shows: one real save is evidence, not a rule) and "Whether a magic or rare jewel's own stats count in a
      runeword's jewel socket (also in a magic runeword) is not verified: the planner adds them like a socketed
      jewel's." A runeword that does not apply (outdated, unfit) shows the stored sockets; its jewels can be removed, not
      edited or added.
@@ -470,8 +470,20 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
   the row's jewel codes, not the stats.
   - Layout: `socketed` holds the runes from socket 1 on (`setRuneword`), then the planned jewels of the recipe's jewel
     sockets (the last sockets), filled in order, no gaps: stored items (runes first, jewel sockets empty) need no
-    change. The game's order is the recipe's: the real Tourbillion of the fixture saves has its two rare jewels in
-    sockets 1 and 2 (part 5 below); the planner's socket view lists them after the runes and says so.
+    change. The recipe (runes.txt) lists the jewels first, and the real Tourbillion of the fixture saves has its two
+    rare jewels in sockets 1 and 2 (part 5 below): evidence that the game's order is the recipe's, not checked in
+    game. The planner's socket view lists them after the runes and says so.
+  - **Positions per representation** (each hand-over keeps its own order, all of them tested):
+    - a save: the recipe's order, the jewels first (`plannerItemText.fixture.integration.test.ts` part 5, the fixture
+      Tourbillion);
+    - a planned item with `rw` (this page, a build's `planned` ref made in the dialogs): the runes first, then the
+      planned jewels in the recipe's jewel order (`plannerJewels.test.ts` "runeword jewel sockets"); the save import
+      never makes one (a magic runeword becomes a runeword ref with a `magicBase`), so nothing reorders a save into it;
+    - a build's runeword ref (normal, or magic with `magicBase`, which holds no fillers): `socketed` is its jewel
+      sockets only, in the recipe's jewel order (the save's order of its jewels: `buildDraft.test.ts` "keeps a
+      runeword's jewels in the save's socket order", `buildDraft.fixture.integration.test.ts` checks a fitting row with
+      `jewelsFitRow`); the build page heads them "Jewel sockets, in recipe order:" and the editor numbers them "jewel
+      socket N". Both builds and the planner judge them with the same functions (`rowJewelChoices`, `jewelsFitRow`).
   - Which kinds a jewel socket takes (`runewordJewelChoices`, `runewordJewelSockets` for the editor): the n-th jewel
     codes of the fitting rows whose other jewel sockets take the item's other planned jewels; both kinds wherever the
     data has both rows (all 14 today). The dialog's `baseCodes` is that list.
@@ -601,9 +613,9 @@ Never stated as fact in the UI; to check in game:
 11. That the runeword's row is the first matching row in runes.txt order (rows of one key with the same runes and
     socket count but other item types and mods: Grief, Unlawful, Plague).
 12. Whether a magic or rare jewel's own stats count in a runeword's jewel socket, also in a magic runeword made with
-    Power Overwhelming (the planner adds them, owner decision; the socket editor says it is not verified). The socket
-    order is the recipe's in the game (one real Tourbillion: jewels in sockets 1 and 2); the planner stores and lists
-    the jewel sockets after the runes.
+    Power Overwhelming (the planner adds them, owner decision; the socket editor says it is not verified). Whether the
+    game wants the jewels in the recipe's order (jewels first, as runes.txt lists them; one real Tourbillion has them
+    in sockets 1 and 2); the planner stores and lists the jewel sockets after the runes.
 13. That the cube writes corruption, anointment and forging stats into the item's own stat list like the D-stoning
     stats of the fixture item (assumed for all kinds), and that an enhancement's Enhanced Defense leaves the base
     defence alone.
@@ -779,10 +791,10 @@ Power Overwhelming (`builds/utils/powerOverwhelming.test.ts`).
 | `src/features/item-planner/engine/plannerPreview.ts`          | outdated affixes, decode error texts, the base-change message                                                                                                                                                                                                     |
 | `src/features/item-planner/engine/plannerEnhancementStats.ts` | the enhancements' saved stats (`enhancementSources`), corruption variant by quality, chance rolls, `outcomeMods`                                                                                                                                                  |
 | `src/features/item-planner/engine/plannerJewels.ts`           | jewel bases (`JEWEL_BASE_CODES`, `JEWEL_BASE_NAMES`, `isJewelCode`, `isJewelBase`), socket entries (`isJewelEntry`, `socketedFillers`, `socketedJewelBases`, `socketEntryCode`); no imports                                                                       |
-| `src/features/item-planner/engine/plannerJewelPicker.ts`      | the jewel dialog's saved jewels (`jewelLibraryMatches`) and pasted code (`pastedJewel`), `jewelKindsText`                                                                                                                                                         |
+| `src/features/item-planner/engine/plannerJewelPicker.ts`      | the jewel dialog's saved jewels (`jewelLibraryMatches`) and pasted code (`pastedJewel`, also the build editor's filler search), `jewelKindsText`                                                                                                                  |
 | `src/features/item-planner/engine/plannerSockets.ts`          | the planner's socket limit (`plannerSocketCap`, the quiver rule), `isQuiverBase` (no path aliases: the user-data scan imports it)                                                                                                                                 |
 | `src/features/item-planner/engine/plannerRuneword.ts`         | runewords in magic items: rows, gem recipes, resolution, row reasons, state, rolls and stats                                                                                                                                                                      |
-| `src/features/item-planner/engine/runewordResolve.ts`         | `resolvePlannedRuneword`, `rowRunes`, `rowJewels`, `jewelsFitRow`, `rowForJewels` (no path aliases: the user-data scan imports it)                                                                                                                                |
+| `src/features/item-planner/engine/runewordResolve.ts`         | `resolvePlannedRuneword`, `rowRunes`, `rowJewels`, `jewelsFitRow`, `rowJewelChoices`, `rowForJewels` (the builds' runeword jewel sockets use them too) (no path aliases: the user-data scan imports it)                                                           |
 | `src/features/item-planner/engine/plannerRunewordList.ts`     | the runeword picker's entries (one per recipe variant) and list                                                                                                                                                                                                   |
 | `src/features/item-planner/engine/plannerEnhancements.ts`     | enhancements by kind: fixed order, labels, the editor's blocks and pickers, entry titles, `setOutcomeRoll` / `setOutcomeChance`                                                                                                                                   |
 | `src/features/item-planner/store/plannerLibrary.ts`           | the library envelope, its read / write / change, unsaved-work checks                                                                                                                                                                                              |

@@ -348,8 +348,7 @@ function LockedSockets({
       {jewels !== null && (
         <>
           <p className="text-xs text-muted-foreground">
-            The recipe lists its jewels first, and a real Tourbillion has its jewels in sockets 1 and 2; the planner lists the jewel sockets
-            after the runes.
+            The planner lists the runes first, then the jewel sockets; the recipe lists its jewels first.
           </p>
           <p className="text-xs text-muted-foreground">
             Whether a magic or rare jewel&apos;s own stats count in a runeword&apos;s jewel socket (also in a magic runeword) is not
