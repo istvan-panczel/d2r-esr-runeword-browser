@@ -590,17 +590,13 @@ describe('checkBuild with planned items', () => {
         mods: [{ prop: 'res-cold', min: 10, max: i === 0 ? 20 : 30, stats: [[43, 0, 10, i === 0 ? 20 : 30]] }],
       })),
     };
-    const data = buildCurrentData(
-      {
-        ...BUNDLES,
-        bases: { bases: [{ code: 'rin', type: 'ring', ancestors: ['ring', 'misc'], socketCaps: [2, 2, 2] }] },
-        types: { types: [{ code: 'ring', ancestors: ['ring', 'misc'], thresholds: [25, 40], rare: true, normal: false }], classes: [] },
-        affixes: { affixes: [AFFIX] },
-        runewords: { runewords: [GLOW] },
-        socketables: ['r01'],
-      } as unknown as GameDataBundles,
-      HTM
-    );
+    const bundles = {
+      bases: { bases: [{ code: 'rin', type: 'ring', ancestors: ['ring', 'misc'], socketCaps: [2, 2, 2] }] },
+      types: { types: [{ code: 'ring', ancestors: ['ring', 'misc'], thresholds: [25, 40], rare: true, normal: false }], classes: [] },
+      affixes: { affixes: [AFFIX] },
+      socketables: ['r01'],
+    } as unknown as Partial<GameDataBundles>;
+    const data = buildCurrentData({ ...BUNDLES, ...bundles, runewords: { runewords: [GLOW] } } as unknown as GameDataBundles, HTM);
     const item = (jewel: string | null) =>
       planned({
         sockets: 2,
@@ -614,6 +610,37 @@ describe('checkBuild with planned items', () => {
     // a Jewel or no jewel: the first row (10 to 20)
     expect(rollProblems('jew').map((problem) => problem.reason)).toEqual(['roll 25 outside 10 to 20 (res-cold)']);
     expect(rollProblems(null).map((problem) => problem.reason)).toEqual(['roll 25 outside 10 to 20 (res-cold)']);
+    const jewelProblems = (rows: typeof GLOW.rows, build: unknown) =>
+      checkBuild(
+        'Paladin',
+        build,
+        buildCurrentData({ ...BUNDLES, ...bundles, runewords: { runewords: [{ ...GLOW, rows }] } } as unknown as GameDataBundles, HTM)
+      ).problems.filter((problem) => problem.kind.endsWith('jewels'));
+    // no row takes a Mythical Jewel any more: the planned item is reported, not read on the first row silently
+    const jewOnly = GLOW.rows.slice(0, 1);
+    expect(jewelProblems(jewOnly, { items: { ring1: item('mjw') } })).toEqual([
+      {
+        kind: 'planned runeword jewels',
+        ref: 'items.ring1 planned "Shimmering Ring" runeword Runeword652 "Glow"',
+        reason: 'no recipe row takes its planned jewels (mjw) socket by socket',
+      },
+    ]);
+    expect(jewelProblems(GLOW.rows, { items: { ring1: item('mjw') } })).toEqual([]);
+    // a build's runeword ref: its fillers are its jewel sockets; a named filler fits any
+    const ref = (socketed: unknown[]) => ({
+      items: { ring1: { type: 'runeword', name: 'Glow', variant: 1, base: { code: 'rin', name: 'Ring' }, snapshot: {}, socketed } },
+    });
+    const mythical = { v: 1, base: 'mjw', q: 'magic', ilvl: 30, affixes: [] };
+    expect(jewelProblems(jewOnly, ref([mythical]))).toEqual([
+      {
+        kind: 'runeword jewels',
+        ref: 'items.ring1 runeword:Glow:1 jewel sockets',
+        reason: 'no recipe row takes its jewels (mjw) socket by socket',
+      },
+    ]);
+    expect(jewelProblems(GLOW.rows, ref([mythical]))).toEqual([]);
+    expect(jewelProblems(jewOnly, ref(['Rainbow Facet']))).toEqual([]);
+    expect(jewelProblems(jewOnly, ref([mythical, mythical]))).toHaveLength(1);
   });
 
   it('counts the affixes as unchecked without affixes.json', () => {

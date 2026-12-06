@@ -31,6 +31,7 @@ import { fitsItemTypes } from '../../../src/features/game-data/engine/bestBase.t
 import { resolvePlannedAffix, type StoredAffixKey } from '../../../src/features/item-planner/engine/affixResolve.ts';
 import {
   isJewelCode,
+  jewelsFitRow,
   resolvePlannedRuneword,
   rowForJewels,
   rowRunes,
@@ -348,6 +349,13 @@ function checkPlannedRuneword(
     collector.add('planned runeword fit', rwLabel, "no recipe row of it fits the item's base, sockets and runes any more");
     return;
   }
+  // rowForJewels falls back to the first row when none takes the jewels: the app reports a jewel of the wrong kind
+  if (jewels.length > 0)
+    collector.add(
+      'planned runeword jewels',
+      rwLabel,
+      jewelsFitRow(row, jewels) ? null : `no recipe row takes its planned jewels (${jewels.join(', ')}) socket by socket`
+    );
   const outside = rollsOutside(row.mods ?? [], asRolls(item.rw.rolls));
   collector.add('planned runeword roll', rwLabel, outside.length === 0 ? null : outside.join('; '));
 }
@@ -361,6 +369,46 @@ function checkSocketedJewels(collector: Collector, ref: string, value: UnknownRe
   (value.socketed as readonly unknown[]).forEach((entry, socket) => {
     if (isRecord(entry)) checkPlannedItem(collector, `${ref} socket ${String(socket + 1)} jewel`, entry, data);
   });
+}
+
+/**
+ * A build's runeword ref with planned jewels among its fillers (its jewel sockets, in the recipe's jewel order): some
+ * row of the runeword (runewords.json, by name; narrowed to the chosen base's item types and the recipe's socket range
+ * when they leave any) must take them socket by socket (the app's `runewordJewelProblem`, `jewelsFitRow`; a named
+ * filler fits any jewel socket). Unchecked without runewords.json or a runeword of that name in it.
+ */
+function checkRunewordJewelSockets(
+  collector: Collector,
+  label: string,
+  value: UnknownRecord,
+  name: string,
+  snapshot: UnknownRecord,
+  data: CurrentData
+): void {
+  const socketed = Array.isArray(value.socketed) ? (value.socketed as readonly unknown[]) : [];
+  if (!socketed.some(isRecord)) return;
+  const fills = socketed.map((entry) => (isRecord(entry) ? (asString(entry.base) ?? null) : null));
+  const all = (data.runewords ?? []).filter((runeword) => runeword.name === name).flatMap((runeword) => runeword.rows);
+  if (data.runewords === null || all.length === 0) {
+    collector.add('runeword jewels', `${label} jewel sockets`, undefined);
+    return;
+  }
+  const narrow = (rows: readonly TxtRunewordRow[], keep: (row: TxtRunewordRow) => boolean) => {
+    const kept = rows.filter(keep);
+    return kept.length > 0 ? kept : rows;
+  };
+  const baseCode = isRecord(value.base) ? asString(value.base.code) : undefined;
+  const ancestors = baseCode === undefined ? undefined : data.baseByCode.get(baseCode)?.ancestors;
+  const sockets = asNumber(snapshot.sockets);
+  const socketsMax = asNumber(snapshot.socketsMax) ?? sockets;
+  let rows = narrow(all, (row) => ancestors === undefined || fitsItemTypes({ ancestors: [...ancestors] }, row));
+  rows = narrow(rows, (row) => sockets === undefined || socketsMax === undefined || (row.sockets >= sockets && row.sockets <= socketsMax));
+  const codes = fills.map((code) => code ?? 'a named filler').join(', ');
+  collector.add(
+    'runeword jewels',
+    `${label} jewel sockets`,
+    rows.some((row) => jewelsFitRow(row, fills)) ? null : `no recipe row takes its jewels (${codes}) socket by socket`
+  );
 }
 
 function checkItemRef(collector: Collector, ref: string, value: unknown, data: CurrentData): void {
@@ -392,6 +440,7 @@ function checkItemRef(collector: Collector, ref: string, value: unknown, data: C
         if (code !== undefined) collector.add('base', `${ref} base ${code}`, data.baseCodes.has(code) ? null : 'not in bases.json');
       }
       if (type === 'runeword' && value.magicBase !== undefined) checkPlannedItem(collector, `${ref} magicBase`, value.magicBase, data);
+      if (type === 'runeword') checkRunewordJewelSockets(collector, label, value, name, snapshot, data);
       return;
     }
     case 'planned': {
