@@ -34,7 +34,9 @@ charms or jewels.
   5. Sockets: 0 to the planner's limit at the item level (`plannerSocketCap`, see Rules and numbers: the base's
      `socketCaps`, and 1 for a quiver at any item level); disabled with a note when a Socketed affix sets the count. The
      note under the count says "This base takes no sockets." for a base that never takes any (`plannerMaxSockets` 0) and
-     "This base takes no sockets at this item level." when only the item level keeps them out. A quiver gets one more
+     "This base takes no sockets at this item level." when only the item level keeps them out; otherwise "Up to the
+     base's limit at this item level (N)." or, when the limit does not change with the level (a quiver, a base with one
+     limit: `plannerSocketCapByLevel`), "Up to the base's limit (N)." A quiver gets one more
      muted note: "A quiver gets its socket in the cube: a Blemished Gem and a Socket Donut for a magic quiver, Lucion's
      Essence for a rare one. Gems and runes in it give their weapon bonuses. A socketed quiver does not show its
      quantity." (cubemain "Adds Socket(1)" rows; the cube recipes page says "Gem type is Weapon. Socketed quivers don't
@@ -273,7 +275,9 @@ makes the stored value unreadable, which is backed up instead of being overwritt
   planner keeps the base `aq2` / `cq2` (same types; `aq0` / `cq0` are not in bases.json), and its fillers give their
   weapon column (the stash engine's default for a base without a gem apply type). The reducer, the socket count
   buttons, the runeword rules (`runewordRowReasons`), `affixSocketCount`, `itemProblems` and the user-data scan's
-  `planned sockets` all read it. So lowering the item level lowers
+  `planned sockets` all read it, and the build editor uses the same rule (`plannerMaxSockets`: a runeword's base list
+  and base line, a unique quiver's socket fillers). The save import plans a socketed `aq0` / `cq0` on `aq2` / `cq2` with
+  its one socket (`SOCKETED_QUIVER_BASES`). So lowering the item level lowers
   a chosen count too (Ancient Armor with 5 sockets at item level 1: 3), and raising it again does not bring the cut
   sockets or fillers back. An item level change never removes an affix: an affix the new level does not allow stays and
   is reported ("Item level too low / high"). Magic keeps the first prefix, the first suffix, the automod and, with the
@@ -321,8 +325,9 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
     behaviour the data relies on, not checked in game for these rows. An unknown base (a custom item in a build slot)
     gets the family's bonus, and its line says "Wands, staves and orbs get another bonus." when they do.
   - An enhancement that does not fit the target (`craftUnfitReason`: a corruption for another kind of item, a kind the
-    base cannot take) adds nothing and says why ("Made for another kind of item, so nothing is added.", "Cannot be
-    applied to a quiver."); `itemProblems`, given the enhancement data (its `enhancements` argument: the page's, the
+    base cannot take, a known forging, D-stoning or meld option without a row for the base's family) adds nothing and
+    says why ("Made for another kind of item, so nothing is added.", "Cannot be applied to a quiver.", "Cannot be
+    applied to a weapon."); `itemProblems`, given the enhancement data (its `enhancements` argument: the page's, the
     build card's and the build dialog's `PlannerTextData`), lists each such enhancement and an anointment of another
     pool as a problem ("Corruption: made for another kind of item, so nothing is added."). Stored items keep loading as
     they are (`asPlannedItem` unchanged).
@@ -363,7 +368,8 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
 - Gem recipes are left out: a row with an ingredient that is neither a rune (`r01`…`r99`) nor a jewel (`isGemRow`):
   the gemwords and the mixed rune + gem helm recipes (16 rows of runewords.json in ESR 3.3.04).
 - A row can be made when it fits the base's item types (`fitsItemTypes`: itypes / etypes against the base's
-  ancestors), its socket count is at most the base's limit at the item level (`socketCapAt`; the perk's "as if of
+  ancestors), its socket count is at most the planner's limit at the item level (`plannerSocketCap`: the base's
+  `socketCaps` at the item level, 1 for a quiver at any level; the perk's "as if of
   normal rarity" is the planner's socket rule already), and a Socketed affix, if any, sets that same count
   (`runewordRowReasons`: `type`, `sockets`, `socketed-affix`).
 - `setRuneword(key, row)`: the socket count becomes the row's, the sockets hold its runes (a jewel recipe's jewel
