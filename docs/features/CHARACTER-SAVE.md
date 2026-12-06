@@ -468,6 +468,18 @@ forging, Dragon Stones, melds, a class base's random skills) are left out, never
 them so the user can add them as enhancements on the slot. `itemProblems` runs on the result and its sentences join the notes
 (the real items break none so far). A planned item with notes or estimated rolls gets an amber review row with them.
 
+**Transformed gloves, belts and boots** (`engine/rolledAsFromSave.ts` `rolledAsFromSave(item, base, data)`): the Ancient
+Scroll recipes turn a rare glove, belt or boot into a counterpart and keep its modifiers, and the save does not record the
+type the affixes were rolled on. So for a rare one whose affixes do not all fit its own base (item types, automod pool,
+class, affix level, as `affixStatuses` judges them), each rare counterpart is tried as the affix base; when exactly one
+makes every affix legal the planned item gets `rolledAs` = that base and the note "Read as a transformed item: its affixes
+are a belt's (Sash). The save does not record this; it is inferred from the affixes." When several fit, a note names them
+and `rolledAs` stays unset; when none fits, the usual problem notes stay. An item whose affixes fit its own base is left
+alone (one turned back to its own type cannot be told apart), and magic items never get one. `itemProblems` gets the
+planner data, so the item is judged on the inferred base. The fixture saves hold 23 rare gloves / belts / boots (29 saves,
+many of them snapshots of the same characters): all fit their own base, so none is inferred
+(`rolledAsFromSave.data.test.ts` covers the cases on the committed bundles with synthetic items).
+
 What stays a custom item: crafted / tempered items, items on bases the planner does not cover (jewels, charms), and items
 with an affix `affixes.json` does not have (an old, no-longer-spawnable row: a planned item silently missing an affix would
 be wrong). A **magic runeword** (the Archaeologist perk) stays a runeword ref and gets `magicBase`, the planned magic item
