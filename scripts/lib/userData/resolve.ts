@@ -14,7 +14,10 @@
  *   (runewords.json), and the planner's own rules a data change can break: socket filler codes (itemtext.json
  *   `socketables`), affix and runeword rolls outside the current ranges, a runeword no recipe row of fits any more, a
  *   quality the base can no longer have and a socket count above the base's cap (types.json); a corruption or
- *   anointment's optional `rolls` whose count no longer matches its outcome's mods (enhance.json);
+ *   anointment's optional `rolls` whose count no longer matches its outcome's mods (enhance.json); a unique or set
+ *   glove, belt or boot worn as another kind whose base (bases.json by name) lost that counterpart, a forging or meld made
+ *   `as` a type on a slot item that is not transformed (slot flags `itemFlags` …, a planned item's `rolledAs`) and a
+ *   craft a runeword cannot take (cubemain `nru`), as the app judges them;
  *   in every build variant (the top level is variant 1, `variants[i]` the others, one level deep) and for the
  *   alternative items of each slot (`itemAlternatives` / `weaponSwapAlternatives` / `mercenaryAlternatives`: ref + crafts);
  * - loot filters: the filter file, through the loot filter validator (item codes and types, stat names and ids, area
@@ -157,6 +160,7 @@ export function checkFavorite(itemId: string, data: CurrentData): RowCheck {
 
 const SLOT_MAPS = ['items', 'weaponSwap', 'mercenary'] as const;
 const CRAFT_MAPS = ['itemCrafts', 'weaponSwapCrafts', 'mercenaryCrafts'] as const;
+const FLAG_MAPS = ['itemFlags', 'weaponSwapFlags', 'mercenaryFlags'] as const;
 const ALT_MAPS = ['itemAlternatives', 'weaponSwapAlternatives', 'mercenaryAlternatives'] as const;
 
 /**
@@ -171,16 +175,16 @@ function forEachVariant(buildData: UnknownRecord, visit: (variant: UnknownRecord
   });
 }
 
-/** Every alternative entry of one variant: `{ path: 'itemAlternatives.ring1[2]', alt }`; malformed entries skipped. */
-function alternatives(variant: UnknownRecord): { path: string; alt: UnknownRecord }[] {
-  const entries: { path: string; alt: UnknownRecord }[] = [];
+/** Every alternative entry of one variant: `{ path: 'itemAlternatives.ring1[2]', slot: 'ring1', alt }`; malformed entries skipped. */
+function alternatives(variant: UnknownRecord): { path: string; slot: string; alt: UnknownRecord }[] {
+  const entries: { path: string; slot: string; alt: UnknownRecord }[] = [];
   for (const map of ALT_MAPS) {
     const slots = variant[map];
     if (!isRecord(slots)) continue;
     for (const [slot, list] of Object.entries(slots)) {
       if (!Array.isArray(list)) continue;
       list.forEach((alt: unknown, index) => {
-        if (isRecord(alt)) entries.push({ path: `${map}.${slot}[${String(index)}]`, alt });
+        if (isRecord(alt)) entries.push({ path: `${map}.${slot}[${String(index)}]`, slot, alt });
       });
     }
   }
@@ -460,6 +464,91 @@ function checkCrafts(collector: Collector, path: string, list: unknown, data: Cu
   }
 }
 
+/** The glove / belt / boot kinds the transform recipes (cubemain `[SECRET31]`–`[SECRET36]`) turn into each other: item type code */
+const TRANSFORM_KIND_TYPES: Readonly<Partial<Record<string, string>>> = { gloves: 'glov', belt: 'belt', boots: 'boot' };
+/** A unique / set item category's transform kind ("Gloves" → gloves; builds `transformKindOfCategory`) */
+const CATEGORY_KINDS: Readonly<Partial<Record<string, string>>> = { gloves: 'gloves', belt: 'belt', boots: 'boots' };
+
+/**
+ * One slot's transform and the crafts that depend on it, as the app judges them (builds utils/slotFlags.ts and
+ * crafts.ts): a unique or set glove, belt or boot in another kind's slot is transformed, and its base (bases.json by
+ * the snapshot's `baseItem`) must still have a counterpart of the slot's kind for its quality (`transform`; unchecked
+ * for a base bases.json does not have, the unique-only bases); one in its own slot is transformed with its flag
+ * `transformed`, a planned item with `rolledAs`. A forging or meld made `as` a type on an item that is not transformed
+ * adds nothing (`craft as`); a runeword takes no corruption, no anointment and not every forging (`craft runeword`,
+ * runewordBlocks).
+ */
+function checkSlotTransform(
+  collector: Collector,
+  path: string,
+  craftsPath: string,
+  slot: string,
+  ref: unknown,
+  flags: unknown,
+  crafts: unknown,
+  data: CurrentData
+): void {
+  if (!isRecord(ref)) return;
+  const type = asString(ref.type);
+  const snapshot = isRecord(ref.snapshot) ? ref.snapshot : {};
+  const kind = type === 'unique' || type === 'set' ? CATEGORY_KINDS[(asString(snapshot.category) ?? '').toLowerCase()] : undefined;
+  const slotType = TRANSFORM_KIND_TYPES[slot];
+  const placed = kind !== undefined && slotType !== undefined && kind !== slot;
+  if (placed) {
+    const baseName = asString(snapshot.baseItem) ?? '';
+    const code = data.baseCodeByName?.get(baseName.toLowerCase());
+    const base = code === undefined ? undefined : data.baseByCode.get(code);
+    const quality = type === 'set' ? 'set' : 'uni';
+    const fits = (base?.transforms ?? []).some(
+      (entry) => entry.qualities.includes(quality) && data.baseByCode.get(entry.to)?.ancestors?.includes(slotType) === true
+    );
+    const name = asString(snapshot.name) ?? asString(ref.name) ?? '';
+    collector.add(
+      'transform',
+      `${path} "${name}" as ${slot}`,
+      base === undefined ? undefined : fits ? null : `${baseName} cannot be transformed into ${slot}`
+    );
+  }
+  const item = isRecord(ref.item) ? ref.item : {};
+  const transformed =
+    placed || (type === 'planned' && item.rolledAs !== undefined) || (kind === slot && isRecord(flags) && flags.transformed === true);
+  // a runeword ref (magic with a magicBase), or a planned item with its own runeword (always magic)
+  const runeword =
+    type === 'runeword'
+      ? ref.magicBase === undefined
+        ? 'normal'
+        : 'magic'
+      : type === 'planned' && item.rw !== undefined
+        ? 'magic'
+        : undefined;
+  if (!Array.isArray(crafts)) return;
+  for (const craft of crafts as readonly unknown[]) {
+    if (!isRecord(craft)) continue;
+    const craftKind = asString(craft.kind);
+    if ((craftKind === 'forge' || craftKind === 'meld') && craft.as !== undefined) {
+      const as = asString(craft.as) ?? '';
+      collector.add(
+        'craft as',
+        `${craftsPath} ${craftKind} as ${as}`,
+        transformed ? null : `made as ${as}, and the item is not transformed`
+      );
+    }
+    if (runeword !== undefined && runewordBlocks(craft, runeword))
+      collector.add('craft runeword', `${craftsPath} ${craftKind ?? ''}`, `a runeword cannot take it (cubemain nru)`);
+  }
+}
+
+/**
+ * Whether cubemain keeps a craft off a runeword (`nru` on every row that could take it; builds `craftUnfitReason`): any
+ * corruption or anointment; Rune and Skill Forging; All Skills and Stat Forging on a normal runeword (their magic rows
+ * have no `nru`).
+ */
+function runewordBlocks(craft: UnknownRecord, runeword: 'normal' | 'magic'): boolean {
+  if (craft.kind === 'corruption' || craft.kind === 'anointment') return true;
+  if (craft.kind !== 'forge') return false;
+  return craft.forge === 'rune' || craft.forge === 'skill' || ((craft.forge === 'all' || craft.forge === 'stat') && runeword === 'normal');
+}
+
 /** The ref of a variant-level reference (skill id, ascendancy): bare on the top level, `variants[i] <ref>` otherwise. */
 const variantRef = (prefix: string, ref: string): string => (prefix === '' ? ref : `${prefix.slice(0, -1)} ${ref}`);
 
@@ -469,15 +558,34 @@ function checkVariant(collector: Collector, variant: UnknownRecord, prefix: stri
     if (!isRecord(slots)) continue;
     for (const [slot, value] of Object.entries(slots)) checkItemRef(collector, `${prefix}${map}.${slot}`, value, data);
   }
-  for (const { path, alt } of alternatives(variant)) {
+  for (const { path, slot, alt } of alternatives(variant)) {
     checkItemRef(collector, `${prefix}${path}`, alt.ref, data);
     checkCrafts(collector, `${prefix}${path}`, alt.crafts, data);
+    checkSlotTransform(collector, `${prefix}${path}`, `${prefix}${path}`, slot, alt.ref, alt.flags, alt.crafts, data);
   }
   for (const map of CRAFT_MAPS) {
     const slots = variant[map];
     if (!isRecord(slots)) continue;
     for (const [slot, list] of Object.entries(slots)) checkCrafts(collector, `${prefix}${map}.${slot}`, list, data);
   }
+  SLOT_MAPS.forEach((map, index) => {
+    const slots = variant[map];
+    if (!isRecord(slots)) return;
+    const flags = variant[FLAG_MAPS[index]];
+    const crafts = variant[CRAFT_MAPS[index]];
+    for (const [slot, ref] of Object.entries(slots)) {
+      checkSlotTransform(
+        collector,
+        `${prefix}${map}.${slot}`,
+        `${prefix}${CRAFT_MAPS[index]}.${slot}`,
+        slot,
+        ref,
+        isRecord(flags) ? flags[slot] : undefined,
+        isRecord(crafts) ? crafts[slot] : undefined,
+        data
+      );
+    }
+  });
   if (isRecord(variant.skillPoints)) {
     for (const id of Object.keys(variant.skillPoints))
       collector.add('skill', variantRef(prefix, id), data.skillIds.has(id) ? null : 'not a skills.json skill id');

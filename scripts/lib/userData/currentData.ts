@@ -86,6 +86,11 @@ export interface CurrentData {
    * as in hand-written test bundles, skip those checks)
    */
   readonly baseByCode: ReadonlyMap<string, Partial<Pick<BaseItem, 'type' | 'ancestors' | 'socketCaps' | 'transforms'>>>;
+  /**
+   * bases.json codes by lower-cased name (the first base of a name, as the app's `baseByName`): a unique or set item's
+   * base (its snapshot `baseItem`) for the transform check; absent in hand-written test data
+   */
+  readonly baseCodeByName?: ReadonlyMap<string, string>;
   /** types.json types by code: a base's quality flags and socket thresholds */
   readonly typeByCode: ReadonlyMap<string, Partial<Pick<TypesBundle['types'][number], 'thresholds' | 'rare' | 'normal'>>>;
   /** itemtext.json socket filler codes, null when not read */
@@ -168,6 +173,11 @@ export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null)
     classes: new Set(bundles.skills.classes.map((cls) => cls.name)),
     baseCodes: new Set(bundles.bases.bases.map((base) => base.code)),
     baseByCode: new Map(bundles.bases.bases.map((base) => [base.code, base])),
+    baseCodeByName: new Map(
+      [...bundles.bases.bases]
+        .reverse()
+        .flatMap((base) => (typeof base.name === 'string' ? [[base.name.toLowerCase(), base.code] as const] : []))
+    ),
     typeByCode: new Map(bundles.types.types.map((type) => [type.code, type])),
     socketables: bundles.socketables === undefined ? null : new Set(bundles.socketables),
     affixes: bundles.affixes?.affixes ?? null,

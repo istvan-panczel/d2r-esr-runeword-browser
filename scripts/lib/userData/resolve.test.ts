@@ -93,7 +93,7 @@ describe('checkBuild', () => {
     },
     mercenary: { helmet: { type: 'set', name: "Tal Rasha's Lidless Eye", snapshot: {} } },
     itemCrafts: {
-      weapon: [
+      amulet: [
         { kind: 'forge', forge: 'rune', key: 'r19' },
         { kind: 'corruption', slot: 'weapon', roll: 1 },
         { kind: 'dstone', material: 'sss', switchItem: 'cap', uses: 2 },
@@ -121,7 +121,7 @@ describe('checkBuild', () => {
       },
       weaponSwap: { shield2: { type: 'set', name: 'Gone Set Item', snapshot: {} } },
       itemCrafts: {
-        weapon: [
+        amulet: [
           { kind: 'forge', forge: 'rune', key: 'r99' },
           { kind: 'corruption', slot: 'weapon', roll: 7 },
         ],
@@ -138,8 +138,8 @@ describe('checkBuild', () => {
       'unique: items.ring1 "Gone Ring"',
       'mythical: items.ring2 "Gone Myth"',
       'set item: weaponSwap.shield2 "Gone Set Item"',
-      'craft: itemCrafts.weapon forge rune:r99',
-      'craft: itemCrafts.weapon corruption weapon:7',
+      'craft: itemCrafts.amulet forge rune:r99',
+      'craft: itemCrafts.amulet corruption weapon:7',
       'skill: Old Skill',
       'ascendancy: Gone',
       'perk: blacksmith blacksmithing_99',
@@ -523,12 +523,17 @@ describe('checkBuild with planned items', () => {
           reason: "no recipe row of it fits the item's base, sockets and runes any more",
         },
         { kind: 'craft rolls', ref: 'itemCrafts.ring1 corruption ring:3', reason: '3 rolls for an outcome with 2 or 1 mods' },
+        // the item holds a runeword (Power Overwhelming): no corruption (every cubemain corruption row has nru)
+        { kind: 'craft runeword', ref: 'itemCrafts.ring1 corruption', reason: 'a runeword cannot take it (cubemain nru)' },
       ]);
     });
 
     it('passes an item the data still allows, and checks the runeword row and its rolls', () => {
       const ok = planned({ sockets: 1, socketed: ['r01'], affixes: [affix()], rw: { key: 'Runeword651', name: 'Frost', rolls: [15] } });
-      const build = { items: { ring1: ok }, itemCrafts: { ring1: [{ kind: 'corruption', slot: 'ring', roll: 3, rolls: [1] }] } };
+      const build = {
+        items: { ring1: ok, ring2: planned({ affixes: [affix()] }) },
+        itemCrafts: { ring2: [{ kind: 'corruption', slot: 'ring', roll: 3, rolls: [1] }] },
+      };
       expect(checkBuild('Paladin', build, data).problems).toEqual([]);
       const tooHigh = planned({
         sockets: 1,
@@ -586,6 +591,48 @@ describe('checkBuild with planned items', () => {
         },
       };
       expect(checkBuild('Paladin', build, data).problems).toEqual([]);
+    });
+
+    it('judges the slot: a unique or set item worn as another kind needs a counterpart, `as` needs a transformed item', () => {
+      const unique = (name: string, baseItem: string, category: string) => ({
+        type: 'unique',
+        id: 1,
+        snapshot: { name, baseItem, category },
+      });
+      const named = buildCurrentData(
+        {
+          ...BUNDLES,
+          bases: {
+            bases: [
+              { code: 'lgl', name: 'Leather Gloves', ancestors: ['glov', 'armo'], transforms: transforms('lbl', 'lbt') },
+              { code: 'lbl', name: 'Sash', ancestors: ['belt', 'armo'], transforms: transforms('lgl') },
+              { code: 'lbt', name: 'Boots', ancestors: ['boot', 'armo'], transforms: [] },
+            ],
+          },
+        } as unknown as GameDataBundles,
+        HTM
+      );
+      const asBelt = { kind: 'meld', material: 'gpv', uses: 1, as: 'belt' };
+      const build = {
+        items: {
+          // worn as a belt: Leather Gloves have a belt counterpart
+          belt: unique('Magefist', 'Leather Gloves', 'Gloves'),
+          // worn as boots: Sash has no boots counterpart any more
+          boots: unique('Goldwrap', 'Sash', 'Belt'),
+          // a unique-only base bases.json does not have: unchecked
+          gloves: unique('Arachnid Mesh', 'Spiderweb Sash', 'Belt'),
+        },
+        mercenary: { gloves: unique('Magefist', 'Leather Gloves', 'Gloves'), belt: unique('Goldwrap', 'Sash', 'Belt') },
+        mercenaryFlags: { gloves: { transformed: true } },
+        mercenaryCrafts: { gloves: [asBelt], belt: [asBelt] },
+        itemAlternatives: { gloves: [{ ref: unique('Goldwrap', 'Sash', 'Belt'), crafts: [{ ...asBelt, as: 'boots' }] }] },
+      };
+      // (the unique names are not on the test's HTM pages: those problems are left out here)
+      const problems = checkBuild('Paladin', build, named).problems.filter((problem) => problem.kind !== 'unique');
+      expect(problems).toEqual([
+        { kind: 'transform', ref: 'items.boots "Goldwrap" as boots', reason: 'Sash cannot be transformed into boots' },
+        { kind: 'craft as', ref: 'mercenaryCrafts.belt meld as belt', reason: 'made as belt, and the item is not transformed' },
+      ]);
     });
 
     it('reports a base that is no counterpart any more, a magic item and a type without rows', () => {
