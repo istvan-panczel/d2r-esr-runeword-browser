@@ -237,9 +237,12 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
   const pastedShown = pasted.kind === 'item' && (showAll || pasted.fits);
   const baseName = (item: PlannedItem) => plannedData?.baseByCode.get(item.base)?.name;
 
-  const fitUniques = uniqueMatches.filter((i) => showAll || itemFitsSlot(slot, { type: 'unique', category: i.category }));
+  // Only rows that can be picked (uniqueToRef / mythicalToRef need an id), so the cap note counts what is listed
+  const fitUniques = uniqueMatches.filter(
+    (i) => uniqueToRef(i) !== null && (showAll || itemFitsSlot(slot, { type: 'unique', category: i.category }))
+  );
   const fitMythicals = mythicalMatches.filter(
-    (i) => showAll || itemFitsSlot(slot, { type: 'mythical', category: i.category, baseItem: i.baseItem })
+    (i) => mythicalToRef(i) !== null && (showAll || itemFitsSlot(slot, { type: 'mythical', category: i.category, baseItem: i.baseItem }))
   );
   const fitSetItems = setMatches.filter((entry) => showAll || itemFitsSlot(slot, { type: 'set', category: entry.item.category }));
   const fitRunewords = runewordMatches.filter((i) => showAll || itemFitsSlot(slot, { type: 'runeword', allowedItems: i.allowedItems }));

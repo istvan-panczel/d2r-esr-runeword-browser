@@ -1,8 +1,8 @@
 import type { Runeword } from '@/core/db';
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
 import { htmRunewordId, matchRunewords, rowsForSockets } from '@/features/game-data/engine/matchRunewords';
-import { maxSockets } from '@/features/game-data/utils/filterBases';
 import type { BaseItem, BasesBundle, TxtRunewordRow, TxtRunewordsBundle, TypesBundle } from '@/features/game-data/engine/schema';
+import { plannerMaxSockets } from '@/features/item-planner/engine/plannerSockets';
 import { slotGroup, typeSlots, type PickerSlot } from './slotFit';
 
 export interface RunewordBaseBundles {
@@ -80,14 +80,20 @@ export function basesForSlot(candidates: readonly BaseItem[], slot: PickerSlot, 
   return candidates.filter((base) => baseFitsSlot(base, slot, typeNames));
 }
 
-/** The rows a chosen base can hold (item types fit and the base can have the row's socket count). */
+/**
+ * The rows a chosen base can hold (item types fit and the base can have the row's socket count: the Item Planner's
+ * plannerMaxSockets, so a quiver has the one socket the cube adds).
+ */
 export function rowsForBase(rows: readonly TxtRunewordRow[], base: BaseItem): TxtRunewordRow[] {
-  return rows.filter((row) => fitsItemTypes(base, row) && maxSockets(base) >= row.sockets);
+  return rows.filter((row) => fitsItemTypes(base, row) && plannerMaxSockets(base) >= row.sockets);
 }
 
-/** "Monarch · Shield · 4 sockets · Req Str 156 · Req Lvl 54" (max sockets of the base; zero requirements left out). */
+/**
+ * "Monarch · Shield · 4 sockets · Req Str 156 · Req Lvl 54" (max sockets of the base, plannerMaxSockets: 1 for a
+ * quiver; zero requirements left out).
+ */
 export function baseSummary(base: BaseItem, typeNames: ReadonlyMap<string, string>): string {
-  const sockets = maxSockets(base);
+  const sockets = plannerMaxSockets(base);
   return [
     base.name,
     typeNames.get(base.type) ?? base.type,

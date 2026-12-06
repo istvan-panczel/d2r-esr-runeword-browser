@@ -121,3 +121,14 @@ export function transformOptions(
   counterparts.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   return [{ code: base.code, kind: ownKind, name: base.name, own: true }, ...counterparts];
 }
+
+/**
+ * The enhancement target options of a planned item (builds `EnhancementTargetOptions`): `transformed` with `rolledAs`,
+ * `runeword: 'magic'` with a runeword (`rw`; a runeword target ignores `transformed`)
+ */
+export function plannedTargetOptions(item: { readonly rolledAs?: string; readonly rw?: unknown }): {
+  transformed: boolean;
+  runeword?: 'magic';
+} {
+  return { transformed: isTransformedItem(item), ...(item.rw === undefined ? {} : { runeword: 'magic' as const }) };
+}

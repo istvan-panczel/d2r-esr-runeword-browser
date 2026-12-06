@@ -7,7 +7,7 @@ import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '..
 import type { CraftDataState } from '../hooks/useCraftData';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
 import type { ItemDiff } from '../utils/itemDiff';
-import { itemEnhancementTarget } from '../utils/crafts';
+import { itemBase, itemEnhancementTarget } from '../utils/crafts';
 import { socketedOf } from '../utils/itemChoices';
 import { itemRefKey } from '../utils/resolveItem';
 import { BuildItemCard } from './BuildItemCard';
@@ -93,7 +93,9 @@ export function SlotCell({
             if (ref !== null && placedCrafts !== undefined) onCraftsChange?.(placedCrafts);
           }}
         />
-        {item !== null && <ItemChoicesEditor item={item} slot={slot} disabled={disabled} onChange={onChange} />}
+        {item !== null && (
+          <ItemChoicesEditor item={item} slot={slot} base={itemBase(item, craftData.lookups)} disabled={disabled} onChange={onChange} />
+        )}
         {item !== null && <BuildItemCard item={item} slot={slot} setPieces={setPieces} showChoices={false} crafts={crafts} />}
         {item !== null && onCraftsChange !== undefined && (
           <CraftsEditor

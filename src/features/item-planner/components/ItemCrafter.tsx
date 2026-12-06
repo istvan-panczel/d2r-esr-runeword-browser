@@ -13,7 +13,7 @@ import { StatInput } from '@/features/game-data/components/CharacterForm';
 import { ComboPicker } from '@/features/game-data/components/ComboPicker';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
 import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
-import { isQuiverBase, plannerMaxSockets, plannerSocketCap } from '../engine/plannerSockets';
+import { isQuiverBase, plannerMaxSockets, plannerSocketCap, plannerSocketCapByLevel } from '../engine/plannerSockets';
 import { formatAffixLevel } from '@/features/game-data/utils/filterAffixes';
 import { PLANNED_ILVL_MAX, PLANNED_ILVL_MIN, PLANNED_NAME_MAX_LENGTH, type PlannedItem, type PlannedQuality } from '../model/plannedItem';
 import { affixPickerSource, affixTitle, kindSlots, type SlotRow } from '../engine/plannerAffixList';
@@ -34,7 +34,7 @@ import { rowRunes } from '../engine/plannerRuneword';
 import { plannerBaseOptions } from '../engine/plannerOptions';
 import { baseChangeMessage, rolledAsChangeMessage, runewordRemovedMessage, transformEndedMessage } from '../engine/plannerPreview';
 import { plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
-import { affixBaseOf, isTransformedItem, transformKindLabel, transformOptions } from '../engine/plannerTransform';
+import { affixBaseOf, plannedTargetOptions, transformKindLabel, transformOptions } from '../engine/plannerTransform';
 import type { PlannerData } from '../hooks/usePlannerData';
 import { AffixRollInputs } from './AffixRollInputs';
 import { AffixSlotPicker } from './AffixSlotPicker';
@@ -205,7 +205,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const suffixes = kindSlots(item, base, statuses.picked, 's');
   const automodRows = statuses.picked.filter((status) => status.planned.k === 'a');
   const hasAutomodPool = statuses.automods.some((status) => !status.reasons.includes('automod-pool'));
-  const enhancementTarget = baseEnhancementTarget(base, data.typeByCode, data.craftData.lookups, isTransformedItem(item));
+  const enhancementTarget = baseEnhancementTarget(base, data.typeByCode, data.craftData.lookups, plannedTargetOptions(item));
   const pickerSource =
     picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types, affixBase);
   const replacedStatus = picker?.replaceIndex === undefined ? undefined : statuses.picked.at(picker.replaceIndex);
@@ -359,6 +359,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           sockets={view.sockets}
           cap={plannerSocketCap(base, item.ilvl, thresholds)}
           maxCap={plannerMaxSockets(base)}
+          capByLevel={plannerSocketCapByLevel(base)}
           {...(isQuiverBase(base) ? { note: QUIVER_SOCKET_NOTE } : {})}
           fromAffix={affixSocketCount(item, base, data.affixes, thresholds)}
           socketed={item.socketed ?? []}

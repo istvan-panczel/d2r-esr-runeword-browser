@@ -59,7 +59,7 @@ import { socketFillerName } from './plannerOptions';
 import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { enhancementSources, type EnhancementSource } from './plannerEnhancementStats';
 import { isQuiverBase } from './plannerSockets';
-import { isTransformedItem, TRANSFORM_LEVEL_NOTE, transformNote } from './plannerTransform';
+import { isTransformedItem, plannedTargetOptions, TRANSFORM_LEVEL_NOTE, transformNote } from './plannerTransform';
 import { modStats, plannedStats, resolvePlannedAffix } from './plannerStats';
 
 /** itemstatcost `item_armor_percent` (Enhanced Defense) */
@@ -319,7 +319,7 @@ export function storedStats(
  */
 function targetOf(item: PlannedItem, base: BaseItem | undefined, data: PlannerTextData) {
   if (base === undefined || data.typeByCode === undefined || data.craftLookups === undefined) return undefined;
-  return baseEnhancementTarget(base, data.typeByCode, data.craftLookups, isTransformedItem(item));
+  return baseEnhancementTarget(base, data.typeByCode, data.craftLookups, plannedTargetOptions(item));
 }
 
 interface Composed {

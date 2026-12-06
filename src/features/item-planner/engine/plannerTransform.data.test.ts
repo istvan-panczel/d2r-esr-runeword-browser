@@ -165,7 +165,7 @@ describe('transformed items: the reducer', () => {
 
 describe('transformed items: enhancement target, preview notes, share code', () => {
   it('the planner target of a transformed item holds the three types', () => {
-    const target = baseEnhancementTarget(boots, typeByCode, lookups, true);
+    const target = baseEnhancementTarget(boots, typeByCode, lookups, { transformed: true });
     expect(target?.families).toEqual(['boots', 'gloves', 'belt']);
     expect(baseEnhancementTarget(boots, typeByCode, lookups)?.families).toEqual(['boots']);
   });

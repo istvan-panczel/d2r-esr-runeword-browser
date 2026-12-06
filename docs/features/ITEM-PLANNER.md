@@ -44,7 +44,9 @@ charms or jewels.
   5. Sockets: 0 to the planner's limit at the item level (`plannerSocketCap`, see Rules and numbers: the base's
      `socketCaps`, and 1 for a quiver at any item level); disabled with a note when a Socketed affix sets the count. The
      note under the count says "This base takes no sockets." for a base that never takes any (`plannerMaxSockets` 0) and
-     "This base takes no sockets at this item level." when only the item level keeps them out. A quiver gets one more
+     "This base takes no sockets at this item level." when only the item level keeps them out; otherwise "Up to the
+     base's limit at this item level (N)." or, when the limit does not change with the level (a quiver, a base with one
+     limit: `plannerSocketCapByLevel`), "Up to the base's limit (N)." A quiver gets one more
      muted note: "A quiver gets its socket in the cube: a Blemished Gem and a Socket Donut for a magic quiver, Lucion's
      Essence for a rare one. Gems and runes in it give their weapon bonuses. A socketed quiver does not show its
      quantity." (cubemain "Adds Socket(1)" rows; the cube recipes page says "Gem type is Weapon. Socketed quivers don't
@@ -58,7 +60,8 @@ charms or jewels.
      way), the perk note "Making a runeword in a magic item needs the Archaeologist perk Power Overwhelming" with the
      perk linked to `/specializations?tree=archaeologist&perk=power-overwhelming` (`specializationHref`; the link opens a
      new tab everywhere, so it never drops the build editor dialog's draft), on a quiver the muted line "Whether a magic
-     quiver can hold a runeword this way is not verified (the perk names magic weapons and armor).", then "Pick a
+     quiver can hold a runeword this way is not verified: the perk lets you create runewords in magic items, but its
+     socketing line names magic weapons and armor, and a quiver's socket comes from the cube.", then "Pick a
      runeword" or the picked one: name, recipe ("Ko + O + Ri"), socket count, Replace, Remove, one line per mod with a
      roll input and slider for each rollable mod (`AffixRollInputs` on the row's `mods`), the jewel note for a jewel
      recipe; an outdated or unfitting runeword says its stats are left out. The picker (a dialog, the affix picker's
@@ -76,7 +79,7 @@ charms or jewels.
      its own picker limited to that kind (every option, no cut: the longest list is an anointment pool of about 120
      outcomes; the Forging picker has one group per forging kind: Skill Forging, All Skills Forging, Stat Forging, Rune
      Forging with all 60 runes, Aura Forging on amulets; each option's line is its bonus on this base, `forgingBonus`;
-     the search matches every typed word over the kind, label and lines, `filterPickerGroups`: "ko rune", "rune fire")
+     the search matches every typed word over the kind (Corruption, Anointment, the forging kind, D-stoning, Gem melding), label and lines, `filterPickerGroups`: "ko rune", "rune fire"; a one-letter word only as a whole word, so "i rune" finds I Rune)
      and shows its current choices with their bonus lines (the title without the
      kind, `entryTitle`); Corruption, Anointment and Forging hold one choice (Pick, then Replace and remove), D-stoning and
      gem melds stack (Add, − / + uses, remove; the lines come from `renderCrafts`, so uses past the cube's cap say they
@@ -90,7 +93,11 @@ charms or jewels.
      quiver) stays in its block with Remove, muted, without lines or roll inputs, and says why ("Made for another kind of
      item, so nothing is added.", "Cannot be applied to a quiver.").
      The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "Which
-     enhancements a magic runeword can take is not verified."
+     enhancements a magic runeword can take is not verified." Rune Forging and Skill Forging are not offered for an item
+     with a runeword and a stored one says "Cannot be applied to a runeword." (`EnhancementTarget.runeword`,
+     `craftUnfitReason`: every such cubemain row for weapons and armour has `nru`, "not a runeword"); in a build slot a
+     normal-quality runeword loses All Skills and Stat Forging too (their normal, superior and low quality rows have
+     `nru`).
 - **Affix picker** (`AffixSlotPicker`, a dialog): search over name and stat text; the affixes that can roll first, then
   the blocked ones greyed out and not selectable (`aria-disabled`: still focusable, so keyboard and screen reader users
   reach their reasons; activating them does nothing), each with its reasons in plain words (`affixBlockText`). Affixes
@@ -303,7 +310,9 @@ makes the stored value unreadable, which is backed up instead of being overwritt
   planner keeps the base `aq2` / `cq2` (same types; `aq0` / `cq0` are not in bases.json), and its fillers give their
   weapon column (the stash engine's default for a base without a gem apply type). The reducer, the socket count
   buttons, the runeword rules (`runewordRowReasons`), `affixSocketCount`, `itemProblems` and the user-data scan's
-  `planned sockets` all read it. So lowering the item level lowers
+  `planned sockets` all read it, and the build editor uses the same rule (`plannerMaxSockets`: a runeword's base list
+  and base line, a unique quiver's socket fillers). The save import plans a socketed `aq0` / `cq0` on `aq2` / `cq2` with
+  its one socket (`SOCKETED_QUIVER_BASES`). So lowering the item level lowers
   a chosen count too (Ancient Armor with 5 sockets at item level 1: 3), and raising it again does not bring the cut
   sockets or fillers back. An item level change never removes an affix: an affix the new level does not allow stays and
   is reported ("Item level too low / high"). Magic keeps the first prefix, the first suffix, the automod and, with the
@@ -349,10 +358,11 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
     Defense instead of +15% Enhanced Damage; the Mythical Arcane Staff's own `m11` rows give the weapon bonus), else
     `statsBySlot` of the target's family. That the cube takes the first matching row in file order is the standard cube
     behaviour the data relies on, not checked in game for these rows. An unknown base (a custom item in a build slot)
-    gets the family's bonus, and its line says "Wands, staves and orbs get another bonus." when they do.
+    gets the family's bonus, and its line says "Wands, staves and orbs get another bonus (the Mythical Arcane Staff does not)." when they do.
   - An enhancement that does not fit the target (`craftUnfitReason`: a corruption for another kind of item, a kind the
-    base cannot take) adds nothing and says why ("Made for another kind of item, so nothing is added.", "Cannot be
-    applied to a quiver."); `itemProblems`, given the enhancement data (its `enhancements` argument: the page's, the
+    base cannot take, a known forging, D-stoning or meld option without a row for the base's family) adds nothing and
+    says why ("Made for another kind of item, so nothing is added.", "Cannot be applied to a quiver.", "Cannot be
+    applied to a weapon."); `itemProblems`, given the enhancement data (its `enhancements` argument: the page's, the
     build card's and the build dialog's `PlannerTextData`), lists each such enhancement and an anointment of another
     pool as a problem ("Corruption: made for another kind of item, so nothing is added."). Stored items keep loading as
     they are (`asPlannedItem` unchanged).
@@ -449,7 +459,8 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
 - Gem recipes are left out: a row with an ingredient that is neither a rune (`r01`…`r99`) nor a jewel (`isGemRow`):
   the gemwords and the mixed rune + gem helm recipes (16 rows of runewords.json in ESR 3.3.04).
 - A row can be made when it fits the base's item types (`fitsItemTypes`: itypes / etypes against the base's
-  ancestors), its socket count is at most the base's limit at the item level (`socketCapAt`; the perk's "as if of
+  ancestors), its socket count is at most the planner's limit at the item level (`plannerSocketCap`: the base's
+  `socketCaps` at the item level, 1 for a quiver at any level; the perk's "as if of
   normal rarity" is the planner's socket rule already), and a Socketed affix, if any, sets that same count
   (`runewordRowReasons`: `type`, `sockets`, `socketed-affix`).
 - `setRuneword(key, row)`: the socket count becomes the row's, the sockets hold its runes (a jewel recipe's jewel
@@ -520,8 +531,10 @@ Never stated as fact in the UI; to check in game:
 8. Whether the extra-affix perk's affix can be a second automatic modifier (assumed no).
 9. How the game titles a magic runeword (magic name, runeword name, colour): the planner keeps the magic name and
    shows the runeword as its own block.
-10. Whether a magic runeword can still be corrupted, anointed or forged (the enhancements still count in the numbers; the crafter says
-    it is not verified).
+10. Whether a magic runeword can still be corrupted, anointed, D-stoned, melded or given All Skills or Stat Forging (the
+    magic rows of those forgings have no `nru`; the enhancements still count in the numbers; the crafter says it is not
+    verified). Rune and Skill Forging are settled by the files: every weapon and armour row has `nru`, so the planner
+    rejects them on a runeword.
 11. That the runeword's row is the first matching row in runes.txt order (rows of one key with the same runes and
     socket count but other item types and mods: Grief, Unlawful, Plague).
 12. Jewel sockets of a magic runeword: jewels are not planned yet (the sockets stay empty). ESR's recipes list the
@@ -533,9 +546,10 @@ Never stated as fact in the UI; to check in game:
     Enhanced Damage) or wraps around, and whether the in-game tooltip shows the held value before the item is saved.
 15. That every D-stoning and meld applies its rows as `stackingCraftStats` does (checked on one real item: Dragon
     Stone ×6).
-16. Whether a socketed magic quiver can hold Boar, Hare or Death through Power Overwhelming (the perk text says magic
-    weapons and armor; the crafter offers them and says it is not verified), and whether a socketed quiver keeps its
-    affixes (cubemain outputs `"aq0,mod"`).
+16. Whether a socketed magic quiver can hold Boar, Hare or Death through Power Overwhelming (the perk text says "You
+    can create runewords in magic items. You can socket magic weapons and armor as if they were of normal rarity.": a
+    quiver is not a weapon or armour item type and its socket comes from the cube; the crafter offers them and says it
+    is not verified), and whether a socketed quiver keeps its affixes (cubemain outputs `"aq0,mod"`).
 17. That quivers cannot be anointed, forged, D-stoned or gem-melded on purpose (no cubemain recipe takes one; the
     planner offers only their corruptions).
 18. Transformed items: what the `mod` output keeps besides the modifiers: sockets and their items, ethereal, the item

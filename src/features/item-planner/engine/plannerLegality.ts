@@ -13,7 +13,7 @@ import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/planned
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
 import { plural, runewordRollProblems, runewordState } from './plannerRuneword';
 import { affixSignature, clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
-import { affixBaseOf, isTransformedItem, transformProblem } from './plannerTransform';
+import { affixBaseOf, plannedTargetOptions, transformProblem } from './plannerTransform';
 
 export type AffixBlock =
   'type' | 'alvl-low' | 'alvl-high' | 'group' | 'not-rare' | 'class' | 'slots-full' | 'automod-pool' | 'runeword-sockets' | 'outdated';
@@ -390,11 +390,11 @@ const ENHANCEMENT_KIND_LABELS = {
 export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
   const crafts = item.crafts ?? [];
   if (crafts.length === 0 || data.craftLookups === undefined || data.typeByCode === undefined) return [];
-  const target = baseEnhancementTarget(base, data.typeByCode, data.craftLookups, isTransformedItem(item));
+  const target = baseEnhancementTarget(base, data.typeByCode, data.craftLookups, plannedTargetOptions(item));
   if (target === undefined) return [];
   return crafts.flatMap((craft) => {
     const reason =
-      craftUnfitReason(craft, target) ??
+      craftUnfitReason(craft, target, data.craftLookups) ??
       (craft.kind === 'anointment' && !anointmentFits(craft, target)
         ? 'Outdated for this item (pick it again), so nothing is added.'
         : undefined);

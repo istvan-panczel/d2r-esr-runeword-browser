@@ -58,11 +58,6 @@ const ANOINTMENT_GROUP_BY_FAMILY: Readonly<Record<CraftingSlot, string>> = {
   ring: 'ring',
 };
 
-/** The enhance.json corruption slot id of a builds slot. */
-export function enhanceSlotFor(slot: PickerSlot): string {
-  return ENHANCE_SLOT_BY_FAMILY[slotGroup(slot)];
-}
-
 export const FORGING_KIND_LABELS: Readonly<Record<ForgingKind, string>> = {
   skill: 'Skill Forging',
   all: 'All Skills Forging',
@@ -245,6 +240,27 @@ export interface EnhancementTarget {
    * above hold all three (one corruption and one anointment in all, as on any item). False for every other item.
    */
   readonly transformed: boolean;
+  /**
+   * The item is a runeword: `normal` (normal, superior or low quality), `magic` (a magic runeword, the Archaeologist perk
+   * Power Overwhelming); undefined when it is not one. The forgings cubemain marks `nru` (not a runeword) cannot be applied
+   * (craftUnfitReason).
+   */
+  readonly runeword?: 'normal' | 'magic';
+}
+
+/**
+ * What an enhancement target is built with besides the base and the family (enhancementTarget and the slot, item and
+ * planner base wrappers)
+ */
+export interface EnhancementTargetOptions {
+  /**
+   * A glove, belt or boot that the Ancient Scrolls 31–36 turned into another of the three (a planned item with
+   * `rolledAs`; a build slot's item marked transformed): the target holds the three types. Ignored for other items and
+   * for a runeword (only rare, set, crafted and unique items can be transformed).
+   */
+  readonly transformed?: boolean;
+  /** The item is a runeword (EnhancementTarget.runeword) */
+  readonly runeword?: 'normal' | 'magic';
 }
 
 /**
@@ -281,7 +297,7 @@ export function enhancementTarget(
   base: BaseItem | undefined,
   family: CraftingSlot,
   lookups: CraftLookups | undefined,
-  transformed = false
+  options: EnhancementTargetOptions = {}
 ): EnhancementTarget {
   const anointmentSlots = lookups?.anointmentSlots ?? [];
   let target: EnhancementTarget;
@@ -308,6 +324,9 @@ export function enhancementTarget(
       transformed: false,
     };
   }
+  const { runeword, transformed = false } = options;
+  // a runeword is never transformed (the transform rows take rare, set, crafted and unique items)
+  if (runeword !== undefined) return { ...target, runeword };
   return transformed ? transformedTarget(target, anointmentSlots) : target;
 }
 
@@ -331,44 +350,52 @@ function transformedTarget(target: EnhancementTarget, anointmentSlots: readonly 
   };
 }
 
-/**
- * The enhancement target of an item with this base (undefined when unknown) in a build slot; `transformed`: a glove,
- * belt or boot the Ancient Scrolls turned into another of the three (enhancementTarget)
- */
+/** The enhancement target of an item with this base (undefined when unknown) in a build slot (enhancementTarget) */
 export function slotEnhancementTarget(
   slot: PickerSlot,
   base: BaseItem | undefined,
   lookups: CraftLookups | undefined,
-  transformed = false
+  options: EnhancementTargetOptions = {}
 ): EnhancementTarget {
-  return enhancementTarget(base, slotGroup(slot), lookups, transformed);
+  return enhancementTarget(base, slotGroup(slot), lookups, options);
 }
 
 /**
- * The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown);
- * `transformed` as in slotEnhancementTarget
+ * The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown). The item
+ * sets `runeword`: a runeword ref is one (`magic` with a magicBase), a planned item with `rw` a magic one; `options`
+ * gives `transformed` (which a runeword ignores).
  */
 export function itemEnhancementTarget(
   slot: PickerSlot,
   item: ItemRef | null | undefined,
   lookups: CraftLookups | undefined,
-  transformed = false
+  options: Pick<EnhancementTargetOptions, 'transformed'> = {}
 ): EnhancementTarget {
-  return slotEnhancementTarget(slot, itemBase(item, lookups), lookups, transformed);
+  const runeword =
+    item?.type === 'runeword'
+      ? item.magicBase === undefined
+        ? 'normal'
+        : 'magic'
+      : // a planned item with its own runeword (`rw`) is a magic one
+        item?.type === 'planned' && item.item.rw !== undefined
+        ? 'magic'
+        : undefined;
+  return slotEnhancementTarget(slot, itemBase(item, lookups), lookups, { ...options, ...(runeword === undefined ? {} : { runeword }) });
 }
 
 /**
  * The enhancement target of a planner base (a known base: the slot family is only the fallback); undefined for a base
- * no gear slot takes (baseSlot). `transformed`: the planned item has `rolledAs` (a transformed glove, belt or boot).
+ * no gear slot takes (baseSlot). `options`: `transformed` when the planned item has `rolledAs`, `runeword: 'magic'`
+ * when it holds a runeword (`rw`, always a magic one).
  */
 export function baseEnhancementTarget(
   base: BaseItem,
   typeByCode: ReadonlyMap<string, SlotTypeInfo>,
   lookups: CraftLookups | undefined,
-  transformed = false
+  options: EnhancementTargetOptions = {}
 ): EnhancementTarget | undefined {
   const slot = baseSlot(base, typeByCode);
-  return slot === undefined ? undefined : slotEnhancementTarget(slot, base, lookups, transformed);
+  return slot === undefined ? undefined : slotEnhancementTarget(slot, base, lookups, options);
 }
 
 /**
@@ -484,8 +511,9 @@ export function forgingBonus(option: ForgingOption, target: EnhancementTarget, a
 }
 
 /**
- * "Wands, staves and orbs get another bonus.": for a forging on an item whose base is unknown (a custom item) when some
- * items of its family get other lines than the family's row; undefined otherwise
+ * "Wands, staves and orbs get another bonus (the Mythical Arcane Staff does not).": for a forging on an item whose base
+ * is unknown (a custom item) when some items of its family get other lines than the family's row (a base row with the
+ * family's lines named as the exception); undefined otherwise
  */
 function forgingSubtypeNote(
   option: ForgingOption,
@@ -508,9 +536,22 @@ function forgingSubtypeNote(
     ),
   ];
   if (names.length === 0) return undefined;
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} get another bonus.`;
+  // A base row with the family's own lines (the Mythical Arcane Staff, a staff, before the staff rows) keeps that bonus
+  const same = [
+    ...new Set(
+      (option.subtypes ?? [])
+        .filter((entry) => entry.slot === family && entry.code !== undefined && entry.lines.join('\n') === generic)
+        .map((entry) => `the ${lookups?.baseByCode.get(entry.code ?? '')?.name ?? entry.code ?? ''}`)
+    ),
+  ];
+  const list = andList(names);
+  const except = same.length === 0 ? '' : ` (${andList(same)} ${same.length === 1 ? 'does' : 'do'} not)`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} get another bonus${except}.`;
 }
+
+/** "a, b and c" */
+const andList = (names: readonly string[]): string =>
+  names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
 
 /** "Quivers can only be corrupted.": for a target with a corruption table and nothing else; undefined otherwise */
 export function onlyCorruptionText(target: EnhancementTarget): string | undefined {
@@ -522,14 +563,43 @@ export function onlyCorruptionText(target: EnhancementTarget): string | undefine
 /** Said of a corruption made for another item kind (a shield corruption on a quiver, a weapon one on a helm) */
 export const OTHER_KIND_CORRUPTION = 'Made for another kind of item, so nothing is added.';
 
+/** The crafting families' names for "Cannot be applied to a weapon." */
+const FAMILY_NAMES: Readonly<Record<CraftingSlot, string>> = {
+  weapon: 'a weapon',
+  shield: 'a shield',
+  helmet: 'a helmet',
+  armor: 'body armor',
+  gloves: 'gloves',
+  boots: 'boots',
+  belt: 'a belt',
+  amulet: 'an amulet',
+  ring: 'a ring',
+};
+
+/** Said of a forging cubemain does not apply to a runeword (`nru`) */
+export const RUNEWORD_FORGING = 'Cannot be applied to a runeword.';
+
+/**
+ * Whether cubemain keeps a forging kind off a runeword item (`nru` on every row that could take it): every Rune and
+ * (class) Skill Forging row for weapons and armour; the All Skills and Stat Forging rows for normal, superior and low
+ * quality items. The magic rows of those two have no `nru` (whether they work on a magic runeword is not verified);
+ * Aura Forging is for amulets, which no runeword takes.
+ */
+function forgingBlocksRuneword(kind: ForgingKind, runeword: 'normal' | 'magic'): boolean {
+  return kind === 'rune' || kind === 'skill' || ((kind === 'all' || kind === 'stat') && runeword === 'normal');
+}
+
 /**
  * Why an annotation does not fit the target, in a plain sentence; undefined when it does (or when the problem is
  * another one: unknown ids are stale, an anointment of another pool is outdated, see anointmentFits). A corruption of
  * another table (OTHER_KIND_CORRUPTION; a transformed item takes the three types' tables); a kind the item cannot take:
  * an anointment on a known base no pool takes, a forging, D-stoning or meld on an item without a crafting family
  * ("Cannot be applied to a quiver."); a forging or meld made as another type (`as`) on an item that is not transformed.
+ * With `lookups` also a known forging, D-stoning or meld option that has no row for the family it is made as (the
+ * item's own, or its `as` on a transformed item: Holy Symbol + Stamina Potion on a weapon: "Cannot be applied to a
+ * weapon."). A forging a runeword cannot take (forgingBlocksRuneword): RUNEWORD_FORGING.
  */
-export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget): string | undefined {
+export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget, lookups?: CraftLookups): string | undefined {
   const cannot = `Cannot be applied to ${OWN_KIND_NAMES[target.corruptionSlot]?.one ?? 'this item'}.`;
   switch (craft.kind) {
     case 'corruption':
@@ -542,7 +612,18 @@ export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarg
       if (craftFamily(target) === undefined) return cannot;
       const as = asOf(craft);
       // a forging or meld made as another type on an item that is not transformed (any more)
-      return as !== undefined && craftFamily(target, as) === undefined ? madeAsOtherType(as) : undefined;
+      if (as !== undefined && craftFamily(target, as) === undefined) return madeAsOtherType(as);
+      // the family whose row it uses: its `as` on a transformed item, else the item's own
+      const family = craftFamily(target, as);
+      if (family === undefined) return cannot;
+      const noRow = `Cannot be applied to ${FAMILY_NAMES[family]}.`;
+      if (craft.kind === 'forge') {
+        if (target.runeword !== undefined && forgingBlocksRuneword(craft.forge, target.runeword)) return RUNEWORD_FORGING;
+        const option = lookups === undefined ? undefined : forgingOf(craft, lookups);
+        return option !== undefined && forgingBonus(option, target, craft.as) === undefined ? noRow : undefined;
+      }
+      const option = lookups === undefined ? undefined : stackingOf(craft, lookups);
+      return option !== undefined && option.bySlot[family] === undefined ? noRow : undefined;
     }
   }
 }
@@ -646,7 +727,7 @@ function renderWithCaps(
   caps: StackingCaps
 ): RenderedWithCaps {
   // without the bundles every annotation is stale (no target data to judge the fit by)
-  const unfit = lookups === undefined ? undefined : craftUnfitReason(craft, target);
+  const unfit = lookups === undefined ? undefined : craftUnfitReason(craft, target, lookups);
   if (unfit !== undefined) return { rendered: { title: unfitTitle(craft, lookups), lines: [], stale: false, unfit }, caps };
   if (craft.kind === 'dstone' || craft.kind === 'meld') return renderStacking(craft, target, lookups, caps);
   return { rendered: renderOther(craft, target, lookups), caps };
@@ -879,13 +960,25 @@ const option = (
 
 /**
  * The picker groups with the options whose search text holds every typed word ("ko rune", "rune fire"; a quoted
- * phrase is one term), empty groups dropped; every option for an empty query.
+ * phrase is one term, a one-letter word a whole word: termMatches), empty groups dropped; every option for an empty
+ * query. The search text has the option's kind ("corruption", "d-stoning", "rune forging"), label and lines.
  */
 export function filterPickerGroups<G extends CraftPickerGroup>(groups: readonly G[], query: string): G[] {
-  const terms = parseSearchTerms(query.trim());
+  // A quote still being typed ('"ko') is no part of the term
+  const terms = parseSearchTerms(query.trim())
+    .map((term) => term.replaceAll('"', ''))
+    .filter((term) => term !== '');
   return groups
-    .map((group) => ({ ...group, options: group.options.filter((entry) => terms.every((term) => entry.search.includes(term))) }))
+    .map((group) => ({ ...group, options: group.options.filter((entry) => terms.every((term) => termMatches(entry.search, term))) }))
     .filter((group) => group.options.length > 0);
+}
+
+/**
+ * Whether a search text holds a term: a one-letter term as a whole word (the runes I, U, N, A, E, O: "i rune" finds I
+ * Rune, not every option with an "i" somewhere), a longer one anywhere
+ */
+function termMatches(search: string, term: string): boolean {
+  return term.length === 1 ? search.split(/[^\p{L}\p{N}]+/u).includes(term) : search.includes(term);
 }
 
 /**
@@ -911,24 +1004,31 @@ export function craftPickerGroups(
 ): readonly CraftPickerGroup[] {
   const own = craftFamily(target);
   const fits = (craft: CraftAnnotation) =>
-    craftUnfitReason(craft, target) === undefined && (craft.kind !== 'anointment' || anointmentFits(craft, target));
+    craftUnfitReason(craft, target, lookups) === undefined && (craft.kind !== 'anointment' || anointmentFits(craft, target));
   const has = (kind: CraftAnnotation['kind']) => existing.some((craft) => craft.kind === kind && fits(craft));
   // The types the options are made as: the item's own only, or the three of a transformed item (own first)
   const types = target.transformed ? target.families.filter(isTransformFamily) : [];
   const asHeading = (family: TransformFamily) => `: as ${TRANSFORM_FAMILY_LABELS[family]}`;
   const asField = (family: TransformFamily) => (family === own ? {} : { as: family });
+  // The search text's kind words: the kind ("Gem melding"), on a transformed item also its type ("Gem melding as Belt")
+  const kindSearch = (kindLabel: string, family: CraftingSlot | undefined) =>
+    isTransformFamily(family) && types.length > 0 ? `${kindLabel} as ${TRANSFORM_FAMILY_LABELS[family]}` : kindLabel;
 
   const corruptionOptions = (slot: string, idSuffix: string) =>
     has('corruption')
       ? []
       : (lookups.corruptionBySlot.get(slot) ?? []).map((outcome) =>
-          option(`corruption:${String(outcome.roll)}${idSuffix}`, outcomeLabel(outcome), outcome.lines.slice(1), {
-            kind: 'corruption',
-            slot,
-            roll: outcome.roll,
-          })
+          option(
+            `corruption:${String(outcome.roll)}${idSuffix}`,
+            outcomeLabel(outcome),
+            outcome.lines.slice(1),
+            { kind: 'corruption', slot, roll: outcome.roll },
+            kindSearch('Corruption', familyOfCorruptionSlot(slot))
+          )
         );
   const outcomes = (entry: AnointmentSlot) => lookups.anointmentByPool.get(entry.slot) ?? [];
+  const familyOfGroup = (group: string) =>
+    (Object.keys(ANOINTMENT_GROUP_BY_FAMILY) as CraftingSlot[]).find((family) => ANOINTMENT_GROUP_BY_FAMILY[family] === group);
   const anointmentOptions = (pool: AnointmentSlot, idSuffix: string) =>
     has('anointment')
       ? []
@@ -937,12 +1037,13 @@ export function craftPickerGroups(
             `anointment:${String(outcome.roll)}${idSuffix}`,
             outcomeLabel(outcome),
             [...(outcome.label !== undefined ? [outcome.label] : []), ...outcome.lines.slice(1)],
-            { kind: 'anointment', itemType: pool.slot, roll: outcome.roll }
+            { kind: 'anointment', itemType: pool.slot, roll: outcome.roll },
+            kindSearch('Anointment', familyOfGroup(pool.group))
           )
         );
   // One group per forging kind, in FORGING_KIND_LABELS order; the option's lines are the bonus on this item (made as `as`)
   const forging = (kind: ForgingKind, family: TransformFamily | undefined) =>
-    has('forge') || own === undefined
+    has('forge') || own === undefined || (target.runeword !== undefined && forgingBlocksRuneword(kind, target.runeword))
       ? []
       : lookups.forgingList.flatMap((forge) => {
           const as = family === undefined || family === own ? undefined : family;
@@ -955,7 +1056,7 @@ export function craftPickerGroups(
                   forge.label,
                   bonus.lines,
                   { kind: 'forge', forge: forge.kind, key: forge.key, ...(family === undefined ? {} : asField(family)) },
-                  FORGING_KIND_LABELS[forge.kind]
+                  kindSearch(FORGING_KIND_LABELS[forge.kind], family)
                 ),
               ];
         });
@@ -972,7 +1073,7 @@ export function craftPickerGroups(
           : { kind: 'meld', material: stack.material.code, uses: 1, ...(family === undefined ? {} : asField(family)) };
       const cap = step.capLines !== undefined ? [`cap ${step.capLines.join(', ')}`] : [];
       const id = `${stackingId(kind, stack.material.code, switchItem?.code)}${family === undefined ? '' : `:${family}`}`;
-      return [option(id, label, [...step.lines, ...cap], craft)];
+      return [option(id, label, [...step.lines, ...cap], craft, kindSearch(kind === 'dstone' ? 'D-stoning' : 'Gem melding', family))];
     });
   const forgingKinds = Object.keys(FORGING_KIND_LABELS) as ForgingKind[];
 
@@ -1007,7 +1108,7 @@ export function craftPickerGroups(
     : pool === undefined
       ? // Unknown base, several pools: the item type first
         pools.map((entry): CraftPickerOption => ({
-          ...option(`anointment-pool:${entry.slot}`, entry.label, [`${String(outcomes(entry).length)} outcomes`], null),
+          ...option(`anointment-pool:${entry.slot}`, entry.label, [`${String(outcomes(entry).length)} outcomes`], null, 'Anointment'),
           pool: entry.slot,
         }))
       : anointmentOptions(pool, '');
