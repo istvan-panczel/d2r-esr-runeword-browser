@@ -429,10 +429,18 @@ describe('with the real game data', () => {
       base: 'crs',
       q: 'magic',
       rw: { key: 'x', name: 'X', rolls: [] },
-      crafts: [{ kind: 'forge', forge: 'rune', key: 'r19' }],
+      crafts: [
+        { kind: 'forge', forge: 'rune', key: 'r19' },
+        // every corruption and anointment row has nru too; D-stoning has none
+        { kind: 'corruption', slot: 'weapon', roll: 1 },
+        { kind: 'anointment', itemType: 'swor', roll: 1 },
+        { kind: 'dstone', material: 'ppp', uses: 1 },
+      ],
     });
     expect(enhancementProblems(swordRuneword, sword, { craftLookups: lookups, typeByCode })).toEqual([
       'Forging: cannot be applied to a runeword.',
+      'Corruption: cannot be applied to a runeword.',
+      'Anointment: cannot be applied to a runeword.',
     ]);
   });
 });

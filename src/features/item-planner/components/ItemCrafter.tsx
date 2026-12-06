@@ -430,7 +430,9 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
             </>
           )}
           {item.rw !== undefined && (
-            <p className="text-xs text-muted-foreground">Which enhancements a magic runeword can take is not verified.</p>
+            <p className="text-xs text-muted-foreground">
+              A runeword cannot be corrupted or anointed. Whether a magic runeword can take All Skills or Stat Forging is not verified.
+            </p>
           )}
         </Section>
       )}

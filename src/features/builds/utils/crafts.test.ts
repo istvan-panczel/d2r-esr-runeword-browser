@@ -708,6 +708,27 @@ describe('forging on a runeword (committed bundles)', () => {
     expect(forging(normal)).toEqual([]);
     expect(forging(magic)).toEqual(['All Skills Forging', 'Stat Forging']);
   });
+
+  it('rejects any corruption and anointment on a runeword, magic ones too (every cubemain row has nru); D-stoning and melds fit', () => {
+    const corruption: CraftAnnotation = { kind: 'corruption', slot: 'weapon', roll: 1 };
+    const anointment: CraftAnnotation = { kind: 'anointment', itemType: normal.anointmentPools[0]?.slot ?? 'swor', roll: 1 };
+    const dstone: CraftAnnotation = { kind: 'dstone', material: 'ppp', uses: 1 };
+    const meld = lookups.stackingList.find((entry) => entry.kind === 'meld' && entry.bySlot.weapon !== undefined);
+    for (const target of [normal, magic]) {
+      expect(craftUnfitReason(corruption, target, lookups)).toBe(RUNEWORD_FORGING);
+      expect(craftUnfitReason(anointment, target, lookups)).toBe(RUNEWORD_FORGING);
+      expect(craftUnfitReason(dstone, target, lookups)).toBeUndefined();
+      expect(craftUnfitReason({ kind: 'meld', material: meld?.material.code ?? '', uses: 1 }, target, lookups)).toBeUndefined();
+      const headings = craftPickerGroups(target, lookups, []).map((group) => group.heading);
+      expect(headings.some((heading) => heading.startsWith('Corruption') || heading.includes('nointment'))).toBe(false);
+      expect(headings).toContain('D-stoning');
+      expect(headings).toContain('Gem melding');
+    }
+    expect(renderCraft(corruption, normal, lookups)).toMatchObject({ lines: [], unfit: RUNEWORD_FORGING });
+    // the same sword as a unique keeps both
+    const sword = { type: 'unique', id: 1, snapshot: { baseItem: 'Crystal Sword' } } as unknown as ItemRef;
+    expect(craftUnfitReason(corruption, itemEnhancementTarget('weapon', sword, lookups), lookups)).toBeUndefined();
+  });
 });
 
 describe('forging groups and weapon subtypes (committed bundles)', () => {

@@ -242,8 +242,8 @@ export interface EnhancementTarget {
   readonly transformed: boolean;
   /**
    * The item is a runeword: `normal` (normal, superior or low quality), `magic` (a magic runeword, the Archaeologist perk
-   * Power Overwhelming); undefined when it is not one. The forgings cubemain marks `nru` (not a runeword) cannot be applied
-   * (craftUnfitReason).
+   * Power Overwhelming); undefined when it is not one. What cubemain marks `nru` (not a runeword) cannot be applied
+   * (craftUnfitReason): any corruption or anointment, and some forgings.
    */
   readonly runeword?: 'normal' | 'magic';
   /**
@@ -587,7 +587,7 @@ const FAMILY_NAMES: Readonly<Record<CraftingSlot, string>> = {
   ring: 'a ring',
 };
 
-/** Said of a forging cubemain does not apply to a runeword (`nru`) */
+/** Said of an enhancement cubemain does not apply to a runeword (`nru`): a corruption, an anointment, some forgings */
 export const RUNEWORD_FORGING = 'Cannot be applied to a runeword.';
 
 /**
@@ -608,14 +608,20 @@ function forgingBlocksRuneword(kind: ForgingKind, runeword: 'normal' | 'magic'):
  * ("Cannot be applied to a quiver."); a forging or meld made as another type (`as`) on an item that is not transformed.
  * With `lookups` also a known forging, D-stoning or meld option that has no row for the family it is made as (the
  * item's own, or its `as` on a transformed item: Holy Symbol + Stamina Potion on a weapon: "Cannot be applied to a
- * weapon."). A forging a runeword cannot take (forgingBlocksRuneword): RUNEWORD_FORGING.
+ * weapon."). On a runeword (`target.runeword`) any corruption or anointment and a forging it cannot take
+ * (forgingBlocksRuneword): RUNEWORD_FORGING.
  */
 export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget, lookups?: CraftLookups): string | undefined {
   const cannot = `Cannot be applied to ${OWN_KIND_NAMES[target.corruptionSlot]?.one ?? 'this item'}.`;
   switch (craft.kind) {
+    // cubemain keeps every corruption and anointment off a runeword, magic ones included: every gear row that starts or
+    // rolls one has `nru` (the "Add Corruption / Anointment Dummy Stat" rows, the Sanctimonious ones too, and every
+    // outcome row). D-stoning and gem melds have no `nru` row, so a runeword takes them.
     case 'corruption':
+      if (target.runeword !== undefined) return RUNEWORD_FORGING;
       return target.corruptionSlots.includes(craft.slot) ? undefined : OTHER_KIND_CORRUPTION;
     case 'anointment':
+      if (target.runeword !== undefined) return RUNEWORD_FORGING;
       return target.base !== undefined && target.anointmentPools.length === 0 ? cannot : undefined;
     case 'forge':
     case 'dstone':
@@ -1215,7 +1221,8 @@ export function secondAnointmentGroups(
  * A transformed item (`target.transformed`) gets those groups once per type, the item's own first, headed "Corruption:
  * as Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt" (D-stoning once: the same rows
  * for the three); a forging or meld of another type than the item's own carries that type as its `as`. Still one
- * corruption, one anointment and one forging in all.
+ * corruption, one anointment and one forging in all. A runeword gets no corruption, no anointment and only the
+ * forgings it can take (craftUnfitReason).
  */
 export function craftPickerGroups(
   target: EnhancementTarget,
@@ -1235,8 +1242,10 @@ export function craftPickerGroups(
   const kindSearch = (kindLabel: string, family: CraftingSlot | undefined) =>
     isTransformFamily(family) && types.length > 0 ? `${kindLabel} as ${TRANSFORM_FAMILY_LABELS[family]}` : kindLabel;
 
+  // a runeword takes no corruption or anointment (craftUnfitReason: every such cubemain row has `nru`)
+  const runeword = target.runeword !== undefined;
   const corruptionOptions = (slot: string, idSuffix: string) =>
-    has('corruption')
+    has('corruption') || runeword
       ? []
       : (lookups.corruptionBySlot.get(slot) ?? []).map((outcome) =>
           option(
@@ -1249,7 +1258,7 @@ export function craftPickerGroups(
         );
   const outcomes = (entry: AnointmentSlot) => lookups.anointmentByPool.get(entry.slot) ?? [];
   const anointmentOptions = (pool: AnointmentSlot, idSuffix: string) =>
-    has('anointment')
+    has('anointment') || runeword
       ? []
       : outcomes(pool).map((outcome) =>
           anointmentOption(pool, outcome, 'anointment', idSuffix, kindSearch('Anointment', familyOfGroup(pool.group)))
@@ -1320,15 +1329,16 @@ export function craftPickerGroups(
 
   const pools = target.anointmentPools;
   const pool = pools.length === 1 ? pools[0] : pools.find((entry) => entry.slot === chosenPool);
-  const anointment = has('anointment')
-    ? []
-    : pool === undefined
-      ? // Unknown base, several pools: the item type first
-        pools.map((entry): CraftPickerOption => ({
-          ...option(`anointment-pool:${entry.slot}`, entry.label, [`${String(outcomes(entry).length)} outcomes`], null, 'Anointment'),
-          pool: entry.slot,
-        }))
-      : anointmentOptions(pool, '');
+  const anointment =
+    has('anointment') || runeword
+      ? []
+      : pool === undefined
+        ? // Unknown base, several pools: the item type first
+          pools.map((entry): CraftPickerOption => ({
+            ...option(`anointment-pool:${entry.slot}`, entry.label, [`${String(outcomes(entry).length)} outcomes`], null, 'Anointment'),
+            pool: entry.slot,
+          }))
+        : anointmentOptions(pool, '');
   return [
     { heading: 'Corruption', options: corruptionOptions(target.corruptionSlot, '') },
     { heading: pool === undefined ? 'Anointment: pick the item type' : `Anointment · ${pool.label}`, options: anointment },
