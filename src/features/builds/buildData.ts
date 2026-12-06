@@ -193,15 +193,23 @@ export type WeaponSwapSlot = 'weapon2' | 'shield2';
  *   chance mod not rolled. Written only by the Item Planner; the build editor ignores it and keeps it.
  * - forge: crafting.json `forgings` (`forge` = the kind, `key` = the option key, e.g. rune / r19)
  * - dstone / meld: crafting.json `stacking` (`material` / `switchItem` item codes); `uses` = times applied
+ * - `as` (forge and meld, optional): the crafting family the item was when it was applied, for a glove, belt or boot
+ *   that the Ancient Scrolls 31–36 turned into another of the three (a transformed item); absent = the item's own family.
+ *   D-stoning needs none (the same rows for the three).
  */
 export type CraftAnnotation =
   | { readonly kind: 'corruption'; readonly slot: string; readonly roll: number; readonly rolls?: readonly number[] }
   | { readonly kind: 'anointment'; readonly itemType: string; readonly roll: number; readonly rolls?: readonly number[] }
   /** ESR 3.2 anointment (per-slot pool): no longer resolves, shown as outdated */
   | { readonly kind: 'anointment'; readonly pool: string; readonly roll: number }
-  | { readonly kind: 'forge'; readonly forge: ForgingKind; readonly key: string }
+  | { readonly kind: 'forge'; readonly forge: ForgingKind; readonly key: string; readonly as?: TransformFamily }
   | { readonly kind: 'dstone'; readonly material: string; readonly switchItem?: string; readonly uses: number }
-  | { readonly kind: 'meld'; readonly material: string; readonly uses: number };
+  | { readonly kind: 'meld'; readonly material: string; readonly uses: number; readonly as?: TransformFamily };
+
+/** The crafting families the transform recipes (Ancient Scrolls 31–36) turn into each other, in this order */
+export const TRANSFORM_FAMILIES = ['gloves', 'belt', 'boots'] as const;
+export type TransformFamily = (typeof TRANSFORM_FAMILIES)[number];
+export const isTransformFamily = (value: unknown): value is TransformFamily => TRANSFORM_FAMILIES.some((family) => family === value);
 
 export type CraftAnnotationKind = CraftAnnotation['kind'];
 
@@ -485,6 +493,10 @@ function rollsField(value: unknown): { rolls?: readonly number[] } | undefined {
   return rolls.every(isRoll) ? { rolls: [...rolls] } : undefined;
 }
 
+/** A forge / meld `as`: absent or a transform family */
+const asOk = (value: unknown) => value === undefined || isTransformFamily(value);
+const asField = (value: unknown): { as?: TransformFamily } => (isTransformFamily(value) ? { as: value } : {});
+
 /** A stored crafting annotation rebuilt with only its known fields, or undefined when malformed. */
 export function asCraftAnnotation(value: unknown): CraftAnnotation | undefined {
   if (!isRecord(value)) return undefined;
@@ -502,7 +514,8 @@ export function asCraftAnnotation(value: unknown): CraftAnnotation | undefined {
       }
       return isCraftId(value.pool) ? { kind: 'anointment', pool: value.pool, roll: value.roll } : undefined;
     case 'forge':
-      return isForgingKind(value.forge) && isCraftId(value.key) ? { kind: 'forge', forge: value.forge, key: value.key } : undefined;
+      if (!isForgingKind(value.forge) || !isCraftId(value.key) || !asOk(value.as)) return undefined;
+      return { kind: 'forge', forge: value.forge, key: value.key, ...asField(value.as) };
     case 'dstone':
       if (!isCraftId(value.material) || !isUses(value.uses)) return undefined;
       if (value.switchItem !== undefined && !isCraftId(value.switchItem)) return undefined;
@@ -513,7 +526,8 @@ export function asCraftAnnotation(value: unknown): CraftAnnotation | undefined {
         uses: value.uses,
       };
     case 'meld':
-      return isCraftId(value.material) && isUses(value.uses) ? { kind: 'meld', material: value.material, uses: value.uses } : undefined;
+      if (!isCraftId(value.material) || !isUses(value.uses) || !asOk(value.as)) return undefined;
+      return { kind: 'meld', material: value.material, uses: value.uses, ...asField(value.as) };
     default:
       return undefined;
   }

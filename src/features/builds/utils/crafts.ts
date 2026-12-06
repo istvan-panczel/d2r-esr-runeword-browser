@@ -15,10 +15,18 @@ import type {
   StackingCraftOption,
   StackingCraftRow,
 } from '@/features/game-data/engine/schema';
-import { stackingCraftStats, type StackingCaps } from '@/features/game-data/engine/stackingCraft';
+import { stackingCraftStats, type StackingCaps, type StackingCraftItem } from '@/features/game-data/engine/stackingCraft';
 import { enhanceSkillHints } from '@/features/game-data/utils/skillHints';
 import { parseSearchTerms } from '@/core/utils/searchTerms';
-import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type ItemRef } from '../buildData';
+import {
+  CRAFT_USES_MAX,
+  CRAFTS_MAX_PER_SLOT,
+  isTransformFamily,
+  TRANSFORM_FAMILIES,
+  type CraftAnnotation,
+  type ItemRef,
+  type TransformFamily,
+} from '../buildData';
 import { baseSlot, slotGroup, type PickerSlot, type SlotTypeInfo } from './slotFit';
 
 // Structured crafting annotations (BuildData *Crafts): rendering from the game-data bundles,
@@ -215,16 +223,28 @@ export interface EnhancementTarget {
   /** The enhance.json corruption slot whose outcomes the item rolls (`quiver` for Arrows and Bolts) */
   readonly corruptionSlot: string;
   /**
+   * The corruption slots a corruption of the item may come from: `[corruptionSlot]`; for a transformed item the three
+   * types' (the item's own first)
+   */
+  readonly corruptionSlots: readonly string[];
+  /**
    * The crafting families (crafting.json `bySlot` keys) whose forging, D-stoning and gem meld rows apply: the item's
-   * one family, or none (a quiver: no such recipe takes it). A list, so an item that is several kinds at once can name
-   * them all.
+   * one family, or none (a quiver: no such recipe takes it); for a transformed item gloves, belt and boots, the item's
+   * own family first.
    */
   readonly families: readonly CraftingSlot[];
   /**
    * The anointment pools the item may roll: a known base's (the first its type is, none when no pool takes it); for an
-   * unknown base every pool of the slot family's equipment group, for the player to choose.
+   * unknown base every pool of the slot family's equipment group, for the player to choose. A transformed item adds
+   * the first pool of each other type's group (own pools first).
    */
   readonly anointmentPools: readonly AnointmentSlot[];
+  /**
+   * A glove, belt or boot that the Ancient Scrolls 31–36 (cubemain `[SECRET31]`–`[SECRET36]`) turned into another of
+   * the three and maybe back: each enhancement may have been made while it was any of the three types, so the lists
+   * above hold all three (one corruption and one anointment in all, as on any item). False for every other item.
+   */
+  readonly transformed: boolean;
 }
 
 /**
@@ -257,57 +277,174 @@ function familyOfCorruptionSlot(slot: string): CraftingSlot | undefined {
  * does). An unknown base: the family's corruption slot, the family, and every anointment pool of the family's
  * equipment group (Axe … Hand to Hand 2 for weapons, Helm / Circlet / Pelt / Primal Helm for helmets …).
  */
-export function enhancementTarget(base: BaseItem | undefined, family: CraftingSlot, lookups: CraftLookups | undefined): EnhancementTarget {
+export function enhancementTarget(
+  base: BaseItem | undefined,
+  family: CraftingSlot,
+  lookups: CraftLookups | undefined,
+  transformed = false
+): EnhancementTarget {
   const anointmentSlots = lookups?.anointmentSlots ?? [];
+  let target: EnhancementTarget;
   if (base === undefined) {
-    return {
+    const corruptionSlot = ENHANCE_SLOT_BY_FAMILY[family];
+    target = {
       base,
-      corruptionSlot: ENHANCE_SLOT_BY_FAMILY[family],
+      corruptionSlot,
+      corruptionSlots: [corruptionSlot],
       families: [family],
       anointmentPools: anointmentSlots.filter((slot) => slot.group === ANOINTMENT_GROUP_BY_FAMILY[family]),
+      transformed: false,
+    };
+  } else {
+    const corruptionSlot = corruptionSlotOf(base, lookups)?.slot ?? ENHANCE_SLOT_BY_FAMILY[family];
+    const ownFamily = familyOfCorruptionSlot(corruptionSlot);
+    const pool = anointmentSlots.find((slot) => base.ancestors.includes(slot.typeCode));
+    target = {
+      base,
+      corruptionSlot,
+      corruptionSlots: [corruptionSlot],
+      families: ownFamily === undefined ? [] : [ownFamily],
+      anointmentPools: pool === undefined ? [] : [pool],
+      transformed: false,
     };
   }
-  const corruptionSlot = corruptionSlotOf(base, lookups)?.slot ?? ENHANCE_SLOT_BY_FAMILY[family];
-  const ownFamily = familyOfCorruptionSlot(corruptionSlot);
-  const pool = anointmentSlots.find((slot) => base.ancestors.includes(slot.typeCode));
+  return transformed ? transformedTarget(target, anointmentSlots) : target;
+}
+
+/**
+ * A glove, belt or boot target with the other two types added (own first, then TRANSFORM_FAMILIES order): their
+ * corruption slots, crafting families and the first anointment pool of each one's group. Any other target unchanged.
+ */
+function transformedTarget(target: EnhancementTarget, anointmentSlots: readonly AnointmentSlot[]): EnhancementTarget {
+  const own = target.families.at(0);
+  if (!isTransformFamily(own)) return target;
+  const others = TRANSFORM_FAMILIES.filter((family) => family !== own);
   return {
-    base,
-    corruptionSlot,
-    families: ownFamily === undefined ? [] : [ownFamily],
-    anointmentPools: pool === undefined ? [] : [pool],
+    ...target,
+    corruptionSlots: [target.corruptionSlot, ...others.map((family) => ENHANCE_SLOT_BY_FAMILY[family])],
+    families: [own, ...others],
+    anointmentPools: [
+      ...target.anointmentPools,
+      ...others.flatMap((family) => anointmentSlots.find((slot) => slot.group === ANOINTMENT_GROUP_BY_FAMILY[family]) ?? []),
+    ],
+    transformed: true,
   };
 }
 
-/** The enhancement target of an item with this base (undefined when unknown) in a build slot */
-export function slotEnhancementTarget(slot: PickerSlot, base: BaseItem | undefined, lookups: CraftLookups | undefined): EnhancementTarget {
-  return enhancementTarget(base, slotGroup(slot), lookups);
+/**
+ * The enhancement target of an item with this base (undefined when unknown) in a build slot; `transformed`: a glove,
+ * belt or boot the Ancient Scrolls turned into another of the three (enhancementTarget)
+ */
+export function slotEnhancementTarget(
+  slot: PickerSlot,
+  base: BaseItem | undefined,
+  lookups: CraftLookups | undefined,
+  transformed = false
+): EnhancementTarget {
+  return enhancementTarget(base, slotGroup(slot), lookups, transformed);
 }
 
-/** The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown) */
+/**
+ * The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown);
+ * `transformed` as in slotEnhancementTarget
+ */
 export function itemEnhancementTarget(
   slot: PickerSlot,
   item: ItemRef | null | undefined,
-  lookups: CraftLookups | undefined
+  lookups: CraftLookups | undefined,
+  transformed = false
 ): EnhancementTarget {
-  return slotEnhancementTarget(slot, itemBase(item, lookups), lookups);
+  return slotEnhancementTarget(slot, itemBase(item, lookups), lookups, transformed);
 }
 
 /**
  * The enhancement target of a planner base (a known base: the slot family is only the fallback); undefined for a base
- * no gear slot takes (baseSlot).
+ * no gear slot takes (baseSlot). `transformed`: the planned item has `rolledAs` (a transformed glove, belt or boot).
  */
 export function baseEnhancementTarget(
   base: BaseItem,
   typeByCode: ReadonlyMap<string, SlotTypeInfo>,
-  lookups: CraftLookups | undefined
+  lookups: CraftLookups | undefined,
+  transformed = false
 ): EnhancementTarget | undefined {
   const slot = baseSlot(base, typeByCode);
-  return slot === undefined ? undefined : slotEnhancementTarget(slot, base, lookups);
+  return slot === undefined ? undefined : slotEnhancementTarget(slot, base, lookups, transformed);
 }
 
-/** The family whose rows a forging, D-stoning or meld uses on the target: its only family; undefined when it has none */
-function craftFamily(target: EnhancementTarget): CraftingSlot | undefined {
-  return target.families.at(0);
+/**
+ * The family whose rows a forging, D-stoning or meld uses on the target: the item's own (its first) family, or `as`
+ * (the type a transformed item was when a forging or meld was made) when the target has it; undefined when the target
+ * has no family or not `as`.
+ */
+function craftFamily(target: EnhancementTarget, as?: TransformFamily): CraftingSlot | undefined {
+  if (as === undefined) return target.families.at(0);
+  return target.families.includes(as) ? as : undefined;
+}
+
+/** The `as` of a forging or meld (the type it was made as on a transformed item); undefined for the other kinds */
+const asOf = (craft: CraftAnnotation): TransformFamily | undefined =>
+  craft.kind === 'forge' || craft.kind === 'meld' ? craft.as : undefined;
+
+/** The crafting family of a craft on the target: its `as` or the item's own family (craftFamily) */
+export function craftFamilyOf(craft: CraftAnnotation, target: EnhancementTarget): CraftingSlot | undefined {
+  return craftFamily(target, asOf(craft));
+}
+
+/** "Gloves", "Belt", "Boots": the transform families' names in titles and picker headings */
+export const TRANSFORM_FAMILY_LABELS: Readonly<Record<TransformFamily, string>> = { gloves: 'Gloves', belt: 'Belt', boots: 'Boots' };
+
+/**
+ * The type a craft on a transformed item was made as, when it is not the item's own: a corruption's table, an
+ * anointment's pool, a forging's or meld's `as`; undefined for the item's own type, a D-stoning (the same rows for the
+ * three) and on an item that is not transformed.
+ */
+export function craftMadeAs(craft: CraftAnnotation, target: EnhancementTarget): TransformFamily | undefined {
+  if (!target.transformed) return undefined;
+  const own = target.families.at(0);
+  let family: CraftingSlot | undefined;
+  switch (craft.kind) {
+    case 'corruption':
+      family = familyOfCorruptionSlot(craft.slot);
+      break;
+    case 'anointment': {
+      const group = 'itemType' in craft ? target.anointmentPools.find((pool) => pool.slot === craft.itemType)?.group : undefined;
+      family = (Object.keys(ANOINTMENT_GROUP_BY_FAMILY) as CraftingSlot[]).find((entry) => ANOINTMENT_GROUP_BY_FAMILY[entry] === group);
+      break;
+    }
+    case 'forge':
+    case 'meld':
+      family = craft.as;
+      break;
+    case 'dstone':
+      family = undefined;
+  }
+  return isTransformFamily(family) && family !== own ? family : undefined;
+}
+
+/** " · as Belt" for a craft made as another type of a transformed item (craftMadeAs); '' otherwise */
+function madeAsSuffix(craft: CraftAnnotation, target: EnhancementTarget): string {
+  const family = craftMadeAs(craft, target);
+  return family === undefined ? '' : ` · as ${TRANSFORM_FAMILY_LABELS[family]}`;
+}
+
+/**
+ * The item a D-stoning's or meld's cube rows are matched against (stackingCraftStats): the base's type ancestors and
+ * tier, the item's own glove / belt / boot type swapped for the type of `family` when the craft was made as another
+ * type (a transformed item; the corruption slots name each type's item type code); undefined for an unknown base.
+ */
+export function stackingItemOf(
+  target: EnhancementTarget,
+  family: CraftingSlot | undefined,
+  lookups: CraftLookups | undefined
+): StackingCraftItem | undefined {
+  const base = target.base;
+  if (base === undefined) return undefined;
+  const own = target.families.at(0);
+  const typeOf = (entry: CraftingSlot) => lookups?.corruptionSlots.find((slot) => slot.slot === ENHANCE_SLOT_BY_FAMILY[entry])?.typeCode;
+  const from = own === undefined ? undefined : typeOf(own);
+  const to = family === undefined ? undefined : typeOf(family);
+  if (from === undefined || to === undefined || from === to) return { ancestors: base.ancestors, tier: base.tier };
+  return { ancestors: base.ancestors.map((code) => (code === from ? to : code)), tier: base.tier };
 }
 
 /** What a forging adds to an item (forgingBonus) */
@@ -325,11 +462,12 @@ const SUBTYPE_NAMES: Readonly<Partial<Record<string, string>>> = { wand: 'wands'
 /**
  * A forging's bonus on the target: with a known base the first of the option's `subtypes` (cubemain file order) for
  * the target's family whose item type the base is or whose code it has (a wand's rune forging), else the family's row
- * (`bySlot`); undefined when the forging cannot go on the item. The cube uses the first row that matches the item, so
+ * (`bySlot`); undefined when the forging cannot go on the item. `as`: the type a transformed item was when it was
+ * forged (its family's row instead of the item's own). The cube uses the first row that matches the item, so
  * the subtype rows (before the `weap` rows in cubemain) decide for those bases.
  */
-export function forgingBonus(option: ForgingOption, target: EnhancementTarget): ForgingBonus | undefined {
-  const family = craftFamily(target);
+export function forgingBonus(option: ForgingOption, target: EnhancementTarget, as?: TransformFamily): ForgingBonus | undefined {
+  const family = craftFamily(target, as);
   if (family === undefined) return undefined;
   const base = target.base;
   const subtype =
@@ -349,8 +487,13 @@ export function forgingBonus(option: ForgingOption, target: EnhancementTarget): 
  * "Wands, staves and orbs get another bonus.": for a forging on an item whose base is unknown (a custom item) when some
  * items of its family get other lines than the family's row; undefined otherwise
  */
-function forgingSubtypeNote(option: ForgingOption, target: EnhancementTarget, lookups: CraftLookups | undefined): string | undefined {
-  const family = craftFamily(target);
+function forgingSubtypeNote(
+  option: ForgingOption,
+  target: EnhancementTarget,
+  lookups: CraftLookups | undefined,
+  as?: TransformFamily
+): string | undefined {
+  const family = craftFamily(target, as);
   if (target.base !== undefined || family === undefined) return undefined;
   const generic = (option.bySlot[family] ?? []).join('\n');
   const names = [
@@ -382,22 +525,31 @@ export const OTHER_KIND_CORRUPTION = 'Made for another kind of item, so nothing 
 /**
  * Why an annotation does not fit the target, in a plain sentence; undefined when it does (or when the problem is
  * another one: unknown ids are stale, an anointment of another pool is outdated, see anointmentFits). A corruption of
- * another table (OTHER_KIND_CORRUPTION); a kind the item cannot take: an anointment on a known base no pool takes, a
- * forging, D-stoning or meld on an item without a crafting family ("Cannot be applied to a quiver.").
+ * another table (OTHER_KIND_CORRUPTION; a transformed item takes the three types' tables); a kind the item cannot take:
+ * an anointment on a known base no pool takes, a forging, D-stoning or meld on an item without a crafting family
+ * ("Cannot be applied to a quiver."); a forging or meld made as another type (`as`) on an item that is not transformed.
  */
 export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget): string | undefined {
   const cannot = `Cannot be applied to ${OWN_KIND_NAMES[target.corruptionSlot]?.one ?? 'this item'}.`;
   switch (craft.kind) {
     case 'corruption':
-      return craft.slot === target.corruptionSlot ? undefined : OTHER_KIND_CORRUPTION;
+      return target.corruptionSlots.includes(craft.slot) ? undefined : OTHER_KIND_CORRUPTION;
     case 'anointment':
       return target.base !== undefined && target.anointmentPools.length === 0 ? cannot : undefined;
     case 'forge':
     case 'dstone':
-    case 'meld':
-      return craftFamily(target) === undefined ? cannot : undefined;
+    case 'meld': {
+      if (craftFamily(target) === undefined) return cannot;
+      const as = asOf(craft);
+      // a forging or meld made as another type on an item that is not transformed (any more)
+      return as !== undefined && craftFamily(target, as) === undefined ? madeAsOtherType(as) : undefined;
+    }
   }
 }
+
+/** Said of a forging or meld made as another type (`as`) on an item that is not a transformed glove, belt or boot */
+const madeAsOtherType = (as: TransformFamily) =>
+  `Made as ${TRANSFORM_FAMILY_LABELS[as].toLowerCase()}, and this item is not transformed, so nothing is added.`;
 
 /**
  * Whether an anointment fits the target: an ESR 3.3 one whose pool is among the target's. Not an ESR 3.2 one (per-slot
@@ -511,14 +663,16 @@ function unfitTitle(craft: CraftAnnotation, lookups: CraftLookups | undefined): 
     }
     case 'forge': {
       const option = lookups?.forgings.get(forgeId(craft.forge, craft.key));
-      return option === undefined ? 'Forging' : `${FORGING_KIND_LABELS[option.kind]} · ${option.label}`;
+      const as = craft.as === undefined ? '' : ` · as ${TRANSFORM_FAMILY_LABELS[craft.as]}`;
+      return option === undefined ? `Forging${as}` : `${FORGING_KIND_LABELS[option.kind]} · ${option.label}${as}`;
     }
     case 'dstone':
     case 'meld': {
       const option = lookups?.stacking.get(stackingId(craft.kind, craft.material, craft.kind === 'dstone' ? craft.switchItem : undefined));
       const kindLabel = craft.kind === 'dstone' ? 'D-stoning' : 'Gem melding';
       const switchLabel = option?.switchItem !== undefined ? ` + ${option.switchItem.label}` : '';
-      return `${kindLabel} · ${option?.material.label ?? craft.material}${switchLabel} ×${String(craft.uses)}`;
+      const as = craft.kind === 'meld' && craft.as !== undefined ? ` · as ${TRANSFORM_FAMILY_LABELS[craft.as]}` : '';
+      return `${kindLabel} · ${option?.material.label ?? craft.material}${switchLabel} ×${String(craft.uses)}${as}`;
     }
   }
 }
@@ -539,7 +693,7 @@ function renderStacking(
 ): RenderedWithCaps {
   const switchItem = craft.kind === 'dstone' ? craft.switchItem : undefined;
   const option = lookups?.stacking.get(stackingId(craft.kind, craft.material, switchItem));
-  const family = craftFamily(target);
+  const family = craftFamilyOf(craft, target);
   const step = family === undefined ? undefined : option?.bySlot[family];
   const uses = ` ×${String(craft.uses)}`;
   const kindLabel = craft.kind === 'dstone' ? 'D-stoning' : 'Gem melding';
@@ -553,10 +707,11 @@ function renderStacking(
     ...(steps.length > 1 ? [`per use: ${steps.join(', ')}`] : []),
     ...(step.capLines !== undefined ? [`cap: ${step.capLines.join(', ')}`] : []),
   ].join(' · ');
-  const title = `${kindLabel} · ${option.material.label}${switchLabel}${uses}`;
-  const base = target.base;
+  const title = `${kindLabel} · ${option.material.label}${switchLabel}${uses}${madeAsSuffix(craft, target)}`;
+  const item = stackingItemOf(target, family, lookups);
   const rows = step.rows === undefined || lookups.stackingRows.length === 0 ? null : lookups.stackingRows;
-  const options = { ...(base === undefined ? {} : { item: { ancestors: base.ancestors, tier: base.tier } }), caps };
+  // the meld counter and the caps are the item's, whatever type a meld was made as (one counter for every gem)
+  const options = { ...(item === undefined ? {} : { item }), caps };
   const total = rows === null ? null : stackingCraftStats(step, rows, craft.uses, options);
   // A later row with another bonus than the first use's (Void Shard on armour: summon resists, then physical resist):
   // the lines show the first use only, so say there is more
@@ -589,7 +744,7 @@ function renderOther(
       if (outcome === undefined) return stale(`Corruption (roll ${String(craft.roll)})`);
       const variantQualities = (outcome.variants ?? []).flatMap((variant) => variant.qualities.map((quality) => QUALITY_LABELS[quality]));
       return {
-        title: 'Corruption',
+        title: `Corruption${madeAsSuffix(craft, target)}`,
         lines: outcome.lines,
         ...hintsOf(outcome, lookups),
         ...(variantQualities.length > 0 ? { note: `Other values on ${variantQualities.join(' / ')} items` } : {}),
@@ -602,7 +757,7 @@ function renderOther(
       const outcome = lookups?.anointment.get(rollId(craft.itemType, craft.roll));
       if (outcome === undefined) return stale(`Anointment (roll ${String(craft.roll)})`);
       return {
-        title: outcome.label !== undefined ? `Anointment · ${outcome.label}` : 'Anointment',
+        title: `${outcome.label !== undefined ? `Anointment · ${outcome.label}` : 'Anointment'}${madeAsSuffix(craft, target)}`,
         lines: outcome.lines,
         ...hintsOf(outcome, lookups),
         stale: false,
@@ -610,11 +765,11 @@ function renderOther(
     }
     case 'forge': {
       const option = lookups?.forgings.get(forgeId(craft.forge, craft.key));
-      const bonus = option === undefined ? undefined : forgingBonus(option, target);
+      const bonus = option === undefined ? undefined : forgingBonus(option, target, craft.as);
       if (option === undefined || bonus === undefined) return stale(`Forging (${craft.forge} ${craft.key})`);
-      const note = forgingSubtypeNote(option, target, lookups);
+      const note = forgingSubtypeNote(option, target, lookups, craft.as);
       return {
-        title: `${FORGING_KIND_LABELS[option.kind]} · ${option.label}`,
+        title: `${FORGING_KIND_LABELS[option.kind]} · ${option.label}${madeAsSuffix(craft, target)}`,
         lines: bonus.lines,
         ...(note !== undefined ? { note } : {}),
         stale: false,
@@ -626,8 +781,9 @@ function renderOther(
 // --- Editing ------------------------------------------------------------------------------------------------------
 
 /**
- * One annotation per identity in a slot: a single corruption, anointment and forging, and one
- * D-stoning / meld entry per (material, switch item) whose `uses` grows instead.
+ * One annotation per identity in a slot: a single corruption, anointment and forging (on a transformed item too: one
+ * in all, whatever type it was made as), and one D-stoning / meld entry per (material, switch item) whose `uses` grows
+ * instead; melds made as different types (`as`, a transformed item) are different entries.
  */
 export function craftIdentity(craft: CraftAnnotation): string {
   switch (craft.kind) {
@@ -637,8 +793,10 @@ export function craftIdentity(craft: CraftAnnotation): string {
       return craft.kind;
     case 'dstone':
       return stackingId('dstone', craft.material, craft.switchItem);
-    case 'meld':
-      return stackingId('meld', craft.material, undefined);
+    case 'meld': {
+      const id = stackingId('meld', craft.material, undefined);
+      return craft.as === undefined ? id : `${id}:${craft.as}`;
+    }
   }
 }
 
@@ -739,6 +897,11 @@ export function filterPickerGroups<G extends CraftPickerGroup>(groups: readonly 
  * without one, a quiver). Corruption, Anointment and the forging groups are left out once the item has
  * one that fits (an anointment the item cannot roll or a corruption for another kind of item does not count: a new pick
  * replaces it); empty groups are dropped.
+ *
+ * A transformed item (`target.transformed`) gets those groups once per type, the item's own first, headed "Corruption:
+ * as Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt" (D-stoning once: the same rows
+ * for the three); a forging or meld of another type than the item's own carries that type as its `as`. Still one
+ * corruption, one anointment and one forging in all.
  */
 export function craftPickerGroups(
   target: EnhancementTarget,
@@ -746,24 +909,99 @@ export function craftPickerGroups(
   existing: readonly CraftAnnotation[],
   chosenPool?: string
 ): readonly CraftPickerGroup[] {
-  const family = craftFamily(target);
-  const enhanceSlot = target.corruptionSlot;
+  const own = craftFamily(target);
   const fits = (craft: CraftAnnotation) =>
     craftUnfitReason(craft, target) === undefined && (craft.kind !== 'anointment' || anointmentFits(craft, target));
   const has = (kind: CraftAnnotation['kind']) => existing.some((craft) => craft.kind === kind && fits(craft));
+  // The types the options are made as: the item's own only, or the three of a transformed item (own first)
+  const types = target.transformed ? target.families.filter(isTransformFamily) : [];
+  const asHeading = (family: TransformFamily) => `: as ${TRANSFORM_FAMILY_LABELS[family]}`;
+  const asField = (family: TransformFamily) => (family === own ? {} : { as: family });
+
+  const corruptionOptions = (slot: string, idSuffix: string) =>
+    has('corruption')
+      ? []
+      : (lookups.corruptionBySlot.get(slot) ?? []).map((outcome) =>
+          option(`corruption:${String(outcome.roll)}${idSuffix}`, outcomeLabel(outcome), outcome.lines.slice(1), {
+            kind: 'corruption',
+            slot,
+            roll: outcome.roll,
+          })
+        );
+  const outcomes = (entry: AnointmentSlot) => lookups.anointmentByPool.get(entry.slot) ?? [];
+  const anointmentOptions = (pool: AnointmentSlot, idSuffix: string) =>
+    has('anointment')
+      ? []
+      : outcomes(pool).map((outcome) =>
+          option(
+            `anointment:${String(outcome.roll)}${idSuffix}`,
+            outcomeLabel(outcome),
+            [...(outcome.label !== undefined ? [outcome.label] : []), ...outcome.lines.slice(1)],
+            { kind: 'anointment', itemType: pool.slot, roll: outcome.roll }
+          )
+        );
+  // One group per forging kind, in FORGING_KIND_LABELS order; the option's lines are the bonus on this item (made as `as`)
+  const forging = (kind: ForgingKind, family: TransformFamily | undefined) =>
+    has('forge') || own === undefined
+      ? []
+      : lookups.forgingList.flatMap((forge) => {
+          const as = family === undefined || family === own ? undefined : family;
+          const bonus = forge.kind === kind ? forgingBonus(forge, target, as) : undefined;
+          return bonus === undefined
+            ? []
+            : [
+                option(
+                  `forge:${forge.kind}:${forge.key}${family === undefined ? '' : `:${family}`}`,
+                  forge.label,
+                  bonus.lines,
+                  { kind: 'forge', forge: forge.kind, key: forge.key, ...(family === undefined ? {} : asField(family)) },
+                  FORGING_KIND_LABELS[forge.kind]
+                ),
+              ];
+        });
+  const stacking = (kind: 'dstone' | 'meld', family: TransformFamily | undefined) =>
+    lookups.stackingList.flatMap((stack) => {
+      const rowsFamily = family ?? own;
+      const step = rowsFamily === undefined ? undefined : stack.bySlot[rowsFamily];
+      if (stack.kind !== kind || step === undefined) return [];
+      const switchItem = stack.switchItem;
+      const label = `${stack.material.label}${switchItem !== undefined ? ` + ${switchItem.label}` : ''}`;
+      const craft: CraftAnnotation =
+        kind === 'dstone'
+          ? { kind: 'dstone', material: stack.material.code, ...(switchItem !== undefined ? { switchItem: switchItem.code } : {}), uses: 1 }
+          : { kind: 'meld', material: stack.material.code, uses: 1, ...(family === undefined ? {} : asField(family)) };
+      const cap = step.capLines !== undefined ? [`cap ${step.capLines.join(', ')}`] : [];
+      const id = `${stackingId(kind, stack.material.code, switchItem?.code)}${family === undefined ? '' : `:${family}`}`;
+      return [option(id, label, [...step.lines, ...cap], craft)];
+    });
+  const forgingKinds = Object.keys(FORGING_KIND_LABELS) as ForgingKind[];
+
+  if (types.length > 0) {
+    // a transformed glove / belt / boot: each kind once per type; the pools' and slots' order is the families' order
+    const familyOfPool = (pool: AnointmentSlot) => types.find((family) => ANOINTMENT_GROUP_BY_FAMILY[family] === pool.group) ?? types[0];
+    return [
+      ...target.corruptionSlots.map((slot) => {
+        const family = familyOfCorruptionSlot(slot);
+        return {
+          heading: `Corruption${isTransformFamily(family) ? asHeading(family) : ''}`,
+          options: corruptionOptions(slot, `:${slot}`),
+        };
+      }),
+      ...target.anointmentPools.map((pool) => ({
+        heading: `Anointment${asHeading(familyOfPool(pool))}`,
+        options: anointmentOptions(pool, `:${pool.slot}`),
+      })),
+      ...forgingKinds.flatMap((kind) =>
+        types.map((family) => ({ heading: `${FORGING_KIND_LABELS[kind]}${asHeading(family)}`, options: forging(kind, family) }))
+      ),
+      // D-stoning: the same rows for the three types, so once (no `as`)
+      { heading: 'D-stoning', options: stacking('dstone', undefined) },
+      ...types.map((family) => ({ heading: `Gem melding${asHeading(family)}`, options: stacking('meld', family) })),
+    ].filter((group) => group.options.length > 0);
+  }
+
   const pools = target.anointmentPools;
   const pool = pools.length === 1 ? pools[0] : pools.find((entry) => entry.slot === chosenPool);
-
-  const corruption = has('corruption')
-    ? []
-    : (lookups.corruptionBySlot.get(enhanceSlot) ?? []).map((outcome) =>
-        option(`corruption:${String(outcome.roll)}`, outcomeLabel(outcome), outcome.lines.slice(1), {
-          kind: 'corruption',
-          slot: enhanceSlot,
-          roll: outcome.roll,
-        })
-      );
-  const outcomes = (entry: AnointmentSlot) => lookups.anointmentByPool.get(entry.slot) ?? [];
   const anointment = has('anointment')
     ? []
     : pool === undefined
@@ -772,52 +1010,13 @@ export function craftPickerGroups(
           ...option(`anointment-pool:${entry.slot}`, entry.label, [`${String(outcomes(entry).length)} outcomes`], null),
           pool: entry.slot,
         }))
-      : outcomes(pool).map((outcome) =>
-          option(
-            `anointment:${String(outcome.roll)}`,
-            outcomeLabel(outcome),
-            [...(outcome.label !== undefined ? [outcome.label] : []), ...outcome.lines.slice(1)],
-            { kind: 'anointment', itemType: pool.slot, roll: outcome.roll }
-          )
-        );
-  // One group per forging kind, in FORGING_KIND_LABELS order; the option's lines are the bonus on this item
-  const forging = (kind: ForgingKind) =>
-    has('forge') || family === undefined
-      ? []
-      : lookups.forgingList.flatMap((forge) => {
-          const bonus = forge.kind === kind ? forgingBonus(forge, target) : undefined;
-          return bonus === undefined
-            ? []
-            : [
-                option(
-                  `forge:${forge.kind}:${forge.key}`,
-                  forge.label,
-                  bonus.lines,
-                  { kind: 'forge', forge: forge.kind, key: forge.key },
-                  FORGING_KIND_LABELS[forge.kind]
-                ),
-              ];
-        });
-  const stacking = (kind: 'dstone' | 'meld') =>
-    lookups.stackingList.flatMap((stack) => {
-      const step = family === undefined ? undefined : stack.bySlot[family];
-      if (stack.kind !== kind || step === undefined) return [];
-      const switchItem = stack.switchItem;
-      const label = `${stack.material.label}${switchItem !== undefined ? ` + ${switchItem.label}` : ''}`;
-      const craft: CraftAnnotation =
-        kind === 'dstone'
-          ? { kind: 'dstone', material: stack.material.code, ...(switchItem !== undefined ? { switchItem: switchItem.code } : {}), uses: 1 }
-          : { kind: 'meld', material: stack.material.code, uses: 1 };
-      const cap = step.capLines !== undefined ? [`cap ${step.capLines.join(', ')}`] : [];
-      return [option(stackingId(kind, stack.material.code, switchItem?.code), label, [...step.lines, ...cap], craft)];
-    });
-
+      : anointmentOptions(pool, '');
   return [
-    { heading: 'Corruption', options: corruption },
+    { heading: 'Corruption', options: corruptionOptions(target.corruptionSlot, '') },
     { heading: pool === undefined ? 'Anointment: pick the item type' : `Anointment · ${pool.label}`, options: anointment },
-    ...(Object.keys(FORGING_KIND_LABELS) as ForgingKind[]).map((kind) => ({ heading: FORGING_KIND_LABELS[kind], options: forging(kind) })),
-    { heading: 'D-stoning', options: stacking('dstone') },
-    { heading: 'Gem melding', options: stacking('meld') },
+    ...forgingKinds.map((kind) => ({ heading: FORGING_KIND_LABELS[kind], options: forging(kind, undefined) })),
+    { heading: 'D-stoning', options: stacking('dstone', undefined) },
+    { heading: 'Gem melding', options: stacking('meld', undefined) },
   ].filter((group) => group.options.length > 0);
 }
 

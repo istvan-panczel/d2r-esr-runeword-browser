@@ -286,6 +286,21 @@ describe('asBuildData with crafting annotations', () => {
     });
   });
 
+  it('keeps the `as` family of a forging or meld (a transformed item) and rejects an unknown one', () => {
+    const forge = { kind: 'forge', forge: 'rune', key: 'r19', as: 'belt' };
+    const meld = { kind: 'meld', material: 'grb', uses: 2, as: 'boots' };
+    expect(asCraftAnnotation(forge)).toEqual(forge);
+    expect(JSON.stringify(asCraftAnnotation(meld))).toBe(JSON.stringify(meld));
+    expect(asCraftAnnotation({ ...meld, as: 'helmet' })).toBeUndefined();
+    expect(asCraftAnnotation({ ...forge, as: '' })).toBeUndefined();
+    // D-stoning has no `as` (the same rows for the three): dropped like any unknown key
+    expect(asCraftAnnotation({ kind: 'dstone', material: 'ppp', uses: 1, as: 'belt' })).toEqual({
+      kind: 'dstone',
+      material: 'ppp',
+      uses: 1,
+    });
+  });
+
   it('round-trips the optional corruption / anointment rolls byte for byte, and annotations without them unchanged', () => {
     const withRolls = [
       { kind: 'corruption', slot: 'weapon', roll: 1, rolls: [175] },

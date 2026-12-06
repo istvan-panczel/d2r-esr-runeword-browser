@@ -8,9 +8,11 @@
  *   (magic `mag`, rare `rar`; ESR 3.3.04: the variants are Superior / Normal / Low Quality only, so a planned item
  *   always gets the main outcome, the one renderCraft shows).
  * - **Forging**: the bonus on the item (builds `forgingBonus`: a wand / staff / orb / Mythical Arcane Staff subtype row
- *   of a known base, else `statsBySlot` of the item's family; its enhancement target; fixed values).
+ *   of a known base, else `statsBySlot` of the item's family, or of the type it was made as on a transformed item, its
+ *   `as`; its enhancement target; fixed values).
  * - **D-stoning / gem melding**: `stackingCraftStats` with the item's type ancestors and tier, in the item's craft
- *   order, each craft starting from the cap / counter state the earlier ones left (shared caps, the one meld counter).
+ *   order, each craft starting from the cap / counter state the earlier ones left (shared caps, the one meld counter:
+ *   a transformed item's melds of the three types count together); a meld made as another type uses that type's rows.
  *
  * Per craft it also says what was not added and why (`notAdded`): text-only mods (extra sockets), a chance bonus that
  * did not roll, uses past the point where no cube row applies, an annotation the data or the item does not take.
@@ -20,11 +22,13 @@ import {
   anointmentFits,
   anointmentOutcomeOf,
   corruptionOutcomeOf,
+  craftFamilyOf,
   craftUnfitReason,
   FORGING_KIND_LABELS,
   forgingBonus,
   forgingOf,
   renderCraft,
+  stackingItemOf,
   stackingOf,
   unusedUsesText,
   type CraftLookups,
@@ -123,9 +127,6 @@ const anointmentName = (label: string | undefined) =>
 export function enhancementSources(crafts: readonly CraftAnnotation[], item: EnhancementItem, lookups: CraftLookups): EnhancementSource[] {
   let caps: StackingCaps = {};
   const { target } = item;
-  const base = target.base;
-  const family = target.families.at(0);
-  const stackingItem = base === undefined ? undefined : { ancestors: base.ancestors, tier: base.tier };
   return crafts.map((craft, index): EnhancementSource => {
     const unknown = (reason: string): EnhancementSource => ({
       index,
@@ -151,7 +152,7 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
       }
       case 'forge': {
         const option = forgingOf(craft, lookups);
-        const bonus = option === undefined ? undefined : forgingBonus(option, target);
+        const bonus = option === undefined ? undefined : forgingBonus(option, target, craft.as);
         if (option === undefined || bonus === undefined) return unknown('Not in the current game data for this item, so nothing is added.');
         const stats = bonus.stats;
         const text = [...bonus.text];
@@ -168,8 +169,11 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
       case 'dstone':
       case 'meld': {
         const option = stackingOf(craft, lookups);
+        // a meld made as another type of a transformed item uses that type's rows; the caps and the meld counter are the item's
+        const family = craftFamilyOf(craft, target);
         const step = family === undefined ? undefined : option?.bySlot[family];
         if (option === undefined || step === undefined) return unknown('Not in the current game data for this item, so nothing is added.');
+        const stackingItem = stackingItemOf(target, family, lookups);
         const total = stackingCraftStats(step, lookups.stackingRows, craft.uses, {
           ...(stackingItem === undefined ? {} : { item: stackingItem }),
           caps,

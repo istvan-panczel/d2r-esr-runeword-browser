@@ -673,3 +673,128 @@ describe('forging groups and weapon subtypes (committed bundles)', () => {
     expect(renderCraft(iRune, target('wnd'), lookups).note).toBeUndefined();
   });
 });
+
+describe('a transformed glove, belt or boot (committed bundles)', () => {
+  const base = (code: string): BaseItem => {
+    const found = bases.find((entry) => entry.code === code);
+    if (found === undefined) throw new Error(code);
+    return found;
+  };
+  const sash = base('lbl');
+  const target = enhancementTarget(sash, 'belt', lookups, true);
+  const plain = enhancementTarget(sash, 'belt', lookups);
+
+  it('holds the three types, the item own first; other items and a false flag stay as they were', () => {
+    expect(target).toMatchObject({
+      transformed: true,
+      corruptionSlot: 'belt',
+      corruptionSlots: ['belt', 'gloves', 'boots'],
+      families: ['belt', 'gloves', 'boots'],
+    });
+    expect(target.anointmentPools.map((pool) => pool.slot)).toEqual(['belt', 'glov', 'boot']);
+    expect(plain).toMatchObject({ transformed: false, corruptionSlots: ['belt'], families: ['belt'] });
+    // a helm or a quiver is never transformed, flag or not
+    expect(enhancementTarget(base('cap'), 'helmet', lookups, true)).toEqual(enhancementTarget(base('cap'), 'helmet', lookups));
+    expect(baseEnhancementTarget(base('aq2'), typeByCode, lookups, true)?.transformed).toBe(false);
+    // an unknown base in a build's boots slot (a custom item marked transformed)
+    expect(slotEnhancementTarget('boots', undefined, lookups, true)).toMatchObject({
+      families: ['boots', 'gloves', 'belt'],
+      transformed: true,
+    });
+    expect(itemEnhancementTarget('gloves', null, lookups, true).corruptionSlots).toEqual(['gloves', 'belt', 'boots']);
+  });
+
+  it('offers each kind once per type, own first, D-stoning once; picks of another type carry `as`', () => {
+    const groups = craftPickerGroups(target, lookups, []);
+    const headings = groups.map((group) => group.heading);
+    expect(headings.slice(0, 6)).toEqual([
+      'Corruption: as Belt',
+      'Corruption: as Gloves',
+      'Corruption: as Boots',
+      'Anointment: as Belt',
+      'Anointment: as Gloves',
+      'Anointment: as Boots',
+    ]);
+    expect(headings).toContain('Rune Forging: as Gloves');
+    expect(headings.filter((heading) => heading.startsWith('D-stoning'))).toEqual(['D-stoning']);
+    expect(headings.slice(-3)).toEqual(['Gem melding: as Belt', 'Gem melding: as Gloves', 'Gem melding: as Boots']);
+    const first = (heading: string) => groups.find((group) => group.heading === heading)?.options[0]?.craft;
+    expect(first('Corruption: as Gloves')).toMatchObject({ kind: 'corruption', slot: 'gloves' });
+    expect(first('Anointment: as Boots')).toMatchObject({ kind: 'anointment', itemType: 'boot' });
+    expect(first('Gem melding: as Belt')).not.toHaveProperty('as');
+    expect(first('Gem melding: as Boots')).toMatchObject({ kind: 'meld', as: 'boots' });
+    expect(first('Rune Forging: as Gloves')).toMatchObject({ kind: 'forge', forge: 'rune', as: 'gloves' });
+    expect(first('Rune Forging: as Belt')).not.toHaveProperty('as');
+    // option ids stay unique across the groups (cmdk values)
+    const ids = groups.flatMap((group) => group.options.map((option) => option.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    // still one corruption, anointment and forging in all
+    const has = craftPickerGroups(target, lookups, [
+      { kind: 'corruption', slot: 'boots', roll: 1 },
+      { kind: 'forge', forge: 'rune', key: 'r19', as: 'gloves' },
+    ]).map((group) => group.heading);
+    expect(has.some((heading) => heading.startsWith('Corruption') || heading.includes('Forging'))).toBe(false);
+    expect(has).toContain('Anointment: as Belt');
+    // the plain target keeps its headings
+    expect(craftPickerGroups(plain, lookups, []).map((group) => group.heading)[0]).toBe('Corruption');
+  });
+
+  it('renders and fits each type: titles say "as Gloves", the plain item says why another type adds nothing', () => {
+    const forge: CraftAnnotation = { kind: 'forge', forge: 'rune', key: 'r19', as: 'gloves' };
+    const ko = lookups.forgings.get('rune:r19');
+    expect(renderCraft(forge, target, lookups)).toMatchObject({ title: 'Rune Forging · Ko Rune · as Gloves', lines: ko?.bySlot.gloves });
+    expect(forgingBonus(ko ?? crafting.forgings[0], target, 'gloves')?.lines).toEqual(ko?.bySlot.gloves);
+    expect(renderCraft({ kind: 'corruption', slot: 'boots', roll: 1 }, target, lookups).title).toBe('Corruption · as Boots');
+    expect(renderCraft({ kind: 'corruption', slot: 'belt', roll: 1 }, target, lookups).title).toBe('Corruption');
+    const anointment = renderCraft({ kind: 'anointment', itemType: 'glov', roll: 1 }, target, lookups);
+    expect(anointment.stale).toBe(false);
+    expect(anointment.title).toMatch(/ · as Gloves$/);
+    expect(craftUnfitReason(forge, plain)).toBe('Made as gloves, and this item is not transformed, so nothing is added.');
+    expect(craftUnfitReason({ kind: 'corruption', slot: 'boots', roll: 1 }, plain)).toBe(OTHER_KIND_CORRUPTION);
+    expect(craftUnfitReason({ kind: 'corruption', slot: 'helm', roll: 1 }, target)).toBe(OTHER_KIND_CORRUPTION);
+    expect(renderCraft(forge, plain, lookups)).toMatchObject({ title: 'Rune Forging · Ko Rune · as Gloves', lines: [] });
+  });
+
+  it('D-stoning has the same rows for the three types (no `as` needed)', () => {
+    for (const option of crafting.stacking.filter((entry) => entry.kind === 'dstone')) {
+      const [gloves, belt, boots] = (['gloves', 'belt', 'boots'] as const).map((family) => JSON.stringify(option.bySlot[family]));
+      expect([belt, boots], option.material.code).toEqual([gloves, gloves]);
+    }
+  });
+
+  it('counts melds of every type on one counter (10 on a non-weapon), +4 level requirement each, other rows per type', () => {
+    const ruby = lookups.stacking.get('meld:grb:');
+    expect(ruby?.bySlot.gloves?.lines).not.toEqual(ruby?.bySlot.boots?.lines);
+    const crafts: CraftAnnotation[] = [
+      { kind: 'meld', material: 'grb', uses: 4 },
+      { kind: 'meld', material: 'grb', uses: 4, as: 'gloves' },
+      { kind: 'meld', material: 'grb', uses: 4, as: 'boots' },
+    ];
+    const rendered = renderCrafts(crafts, target, lookups);
+    expect(rendered.map((entry) => entry.title)).toEqual([
+      'Gem melding · Perfect Ruby ×4',
+      'Gem melding · Perfect Ruby ×4 · as Gloves',
+      'Gem melding · Perfect Ruby ×4 · as Boots',
+    ]);
+    expect(rendered[0].lines).toEqual([...(ruby?.bySlot.belt?.lines ?? []), '+16 Level Required']);
+    expect(rendered[1].lines).toEqual([...(ruby?.bySlot.gloves?.lines ?? []), '+16 Level Required']);
+    // 4 + 4 + 2: the eleventh meld finds no row
+    expect(rendered[2].lines.at(-1)).toBe('+8 Level Required');
+    expect(rendered[2].unused).toBe('Only 2 of the 4 uses add anything: after that no cube recipe applies to this item.');
+  });
+
+  it('keeps melds of different types apart and one forging in all', () => {
+    const meld: CraftAnnotation = { kind: 'meld', material: 'grb', uses: 1 };
+    let list = addCraft([], meld);
+    list = addCraft(list, { ...meld, as: 'boots' });
+    list = addCraft(list, { ...meld, as: 'boots' });
+    expect(list).toEqual([meld, { ...meld, as: 'boots', uses: 2 }]);
+    const forged = addCraft(addCraft([], { kind: 'forge', forge: 'rune', key: 'r19' }), {
+      kind: 'forge',
+      forge: 'rune',
+      key: 'r20',
+      as: 'gloves',
+    });
+    expect(forged).toEqual([{ kind: 'forge', forge: 'rune', key: 'r20', as: 'gloves' }]);
+  });
+});
