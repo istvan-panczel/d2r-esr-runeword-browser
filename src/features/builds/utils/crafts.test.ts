@@ -626,6 +626,40 @@ describe('filterPickerGroups', () => {
   });
 });
 
+describe('filterPickerGroups (committed bundles)', () => {
+  const sword = { type: 'unique', id: 1, snapshot: { baseItem: 'Crystal Sword' } } as unknown as ItemRef;
+  const groups = craftPickerGroups(itemEnhancementTarget('weapon', sword, lookups), lookups, []);
+  const labels = (query: string, heading: string) =>
+    filterPickerGroups(groups, query)
+      .find((group) => group.heading === heading)
+      ?.options.map((entry) => entry.label) ?? [];
+  const headings = (query: string) => filterPickerGroups(groups, query).map((group) => group.heading);
+
+  it('narrows to a one-letter rune: the letter is a whole word', () => {
+    for (const rune of ['I', 'U', 'N', 'A', 'E', 'O']) {
+      expect(labels(`${rune.toLowerCase()} rune`, 'Rune Forging'), rune).toEqual([`${rune} Rune`]);
+    }
+    expect(labels('ko rune', 'Rune Forging')).toEqual(['Ko Rune']);
+    // a longer word still matches anywhere: "ru" is in every rune's name
+    expect(labels('ru', 'Rune Forging')).toContain('Ru Rune');
+    expect(labels('rune fire', 'Rune Forging').length).toBeGreaterThan(0);
+    expect(headings('strength').length).toBeGreaterThan(0);
+    expect(labels('amazon', 'Skill Forging').length).toBeGreaterThan(0);
+  });
+
+  it('finds every kind by its name', () => {
+    expect(headings('corruption')).toEqual(['Corruption']);
+    expect(headings('anointment')).toEqual([expect.stringMatching(/^Anointment/)]);
+    expect(headings('d-stoning')).toEqual(['D-stoning']);
+    expect(headings('gem melding')).toEqual(['Gem melding']);
+  });
+
+  it('ignores a quote still being typed', () => {
+    expect(labels('"ko', 'Rune Forging')).toEqual(['Ko Rune']);
+    expect(filterPickerGroups(groups, '"')).toEqual(groups);
+  });
+});
+
 describe('forging groups and weapon subtypes (committed bundles)', () => {
   const base = (code: string) => {
     const found = bases.find((entry) => entry.code === code);

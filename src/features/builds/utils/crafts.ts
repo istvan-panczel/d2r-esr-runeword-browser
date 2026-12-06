@@ -741,13 +741,25 @@ const option = (
 
 /**
  * The picker groups with the options whose search text holds every typed word ("ko rune", "rune fire"; a quoted
- * phrase is one term), empty groups dropped; every option for an empty query.
+ * phrase is one term, a one-letter word a whole word: termMatches), empty groups dropped; every option for an empty
+ * query. The search text has the option's kind ("corruption", "d-stoning", "rune forging"), label and lines.
  */
 export function filterPickerGroups<G extends CraftPickerGroup>(groups: readonly G[], query: string): G[] {
-  const terms = parseSearchTerms(query.trim());
+  // A quote still being typed ('"ko') is no part of the term
+  const terms = parseSearchTerms(query.trim())
+    .map((term) => term.replaceAll('"', ''))
+    .filter((term) => term !== '');
   return groups
-    .map((group) => ({ ...group, options: group.options.filter((entry) => terms.every((term) => entry.search.includes(term))) }))
+    .map((group) => ({ ...group, options: group.options.filter((entry) => terms.every((term) => termMatches(entry.search, term))) }))
     .filter((group) => group.options.length > 0);
+}
+
+/**
+ * Whether a search text holds a term: a one-letter term as a whole word (the runes I, U, N, A, E, O: "i rune" finds I
+ * Rune, not every option with an "i" somewhere), a longer one anywhere
+ */
+function termMatches(search: string, term: string): boolean {
+  return term.length === 1 ? search.split(/[^\p{L}\p{N}]+/u).includes(term) : search.includes(term);
 }
 
 /**
@@ -777,11 +789,13 @@ export function craftPickerGroups(
   const corruption = has('corruption')
     ? []
     : (lookups.corruptionBySlot.get(enhanceSlot) ?? []).map((outcome) =>
-        option(`corruption:${String(outcome.roll)}`, outcomeLabel(outcome), outcome.lines.slice(1), {
-          kind: 'corruption',
-          slot: enhanceSlot,
-          roll: outcome.roll,
-        })
+        option(
+          `corruption:${String(outcome.roll)}`,
+          outcomeLabel(outcome),
+          outcome.lines.slice(1),
+          { kind: 'corruption', slot: enhanceSlot, roll: outcome.roll },
+          'Corruption'
+        )
       );
   const outcomes = (entry: AnointmentSlot) => lookups.anointmentByPool.get(entry.slot) ?? [];
   const anointment = has('anointment')
@@ -789,7 +803,7 @@ export function craftPickerGroups(
     : pool === undefined
       ? // Unknown base, several pools: the item type first
         pools.map((entry): CraftPickerOption => ({
-          ...option(`anointment-pool:${entry.slot}`, entry.label, [`${String(outcomes(entry).length)} outcomes`], null),
+          ...option(`anointment-pool:${entry.slot}`, entry.label, [`${String(outcomes(entry).length)} outcomes`], null, 'Anointment'),
           pool: entry.slot,
         }))
       : outcomes(pool).map((outcome) =>
@@ -797,7 +811,8 @@ export function craftPickerGroups(
             `anointment:${String(outcome.roll)}`,
             outcomeLabel(outcome),
             [...(outcome.label !== undefined ? [outcome.label] : []), ...outcome.lines.slice(1)],
-            { kind: 'anointment', itemType: pool.slot, roll: outcome.roll }
+            { kind: 'anointment', itemType: pool.slot, roll: outcome.roll },
+            'Anointment'
           )
         );
   // One group per forging kind, in FORGING_KIND_LABELS order; the option's lines are the bonus on this item
@@ -829,7 +844,8 @@ export function craftPickerGroups(
           ? { kind: 'dstone', material: stack.material.code, ...(switchItem !== undefined ? { switchItem: switchItem.code } : {}), uses: 1 }
           : { kind: 'meld', material: stack.material.code, uses: 1 };
       const cap = step.capLines !== undefined ? [`cap ${step.capLines.join(', ')}`] : [];
-      return [option(stackingId(kind, stack.material.code, switchItem?.code), label, [...step.lines, ...cap], craft)];
+      const kindLabel = kind === 'dstone' ? 'D-stoning' : 'Gem melding';
+      return [option(stackingId(kind, stack.material.code, switchItem?.code), label, [...step.lines, ...cap], craft, kindLabel)];
     });
 
   return [
