@@ -424,5 +424,15 @@ describe('with the real game data', () => {
     const stackProblem = ['D-stoning: cannot be applied to a weapon.'];
     expect(enhancementProblems(swordStack, sword, { craftLookups: lookups, typeByCode })).toEqual(stackProblem);
     expect(itemProblems(swordStack, sword, affixes, types, undefined, { craftLookups: lookups, typeByCode })).toEqual(stackProblem);
+    // a magic item with a runeword: rune forging has nru on every weapon row
+    const swordRuneword = planned({
+      base: 'crs',
+      q: 'magic',
+      rw: { key: 'x', name: 'X', rolls: [] },
+      crafts: [{ kind: 'forge', forge: 'rune', key: 'r19' }],
+    });
+    expect(enhancementProblems(swordRuneword, sword, { craftLookups: lookups, typeByCode })).toEqual([
+      'Forging: cannot be applied to a runeword.',
+    ]);
   });
 });

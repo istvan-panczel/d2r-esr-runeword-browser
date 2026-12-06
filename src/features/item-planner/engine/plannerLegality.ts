@@ -368,7 +368,7 @@ const ENHANCEMENT_KIND_LABELS = {
 export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
   const crafts = item.crafts ?? [];
   if (crafts.length === 0 || data.craftLookups === undefined || data.typeByCode === undefined) return [];
-  const target = baseEnhancementTarget(base, data.typeByCode, data.craftLookups);
+  const target = baseEnhancementTarget(base, data.typeByCode, data.craftLookups, item.rw === undefined ? undefined : 'magic');
   if (target === undefined) return [];
   return crafts.flatMap((craft) => {
     const reason =

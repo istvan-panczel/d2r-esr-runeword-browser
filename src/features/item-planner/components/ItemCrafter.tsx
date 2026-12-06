@@ -194,7 +194,12 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const suffixes = kindSlots(item, base, statuses.picked, 's');
   const automodRows = statuses.picked.filter((status) => status.planned.k === 'a');
   const hasAutomodPool = statuses.automods.some((status) => !status.reasons.includes('automod-pool'));
-  const enhancementTarget = baseEnhancementTarget(base, data.typeByCode, data.craftData.lookups);
+  const enhancementTarget = baseEnhancementTarget(
+    base,
+    data.typeByCode,
+    data.craftData.lookups,
+    item.rw === undefined ? undefined : 'magic'
+  );
   const pickerSource = picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types);
   const replacedStatus = picker?.replaceIndex === undefined ? undefined : statuses.picked.at(picker.replaceIndex);
   const replacing =

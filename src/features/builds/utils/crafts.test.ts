@@ -19,6 +19,7 @@ import {
   addCraft,
   baseEnhancementTarget,
   craftUnfitReason,
+  RUNEWORD_FORGING,
   itemEnhancementTarget,
   onlyCorruptionText,
   compactCrafts,
@@ -657,6 +658,46 @@ describe('filterPickerGroups (committed bundles)', () => {
   it('ignores a quote still being typed', () => {
     expect(labels('"ko', 'Rune Forging')).toEqual(['Ko Rune']);
     expect(filterPickerGroups(groups, '"')).toEqual(groups);
+  });
+});
+
+describe('forging on a runeword (committed bundles)', () => {
+  const runeword = { type: 'runeword', id: 1, base: { code: 'crs', name: 'Crystal Sword' } } as unknown as ItemRef;
+  const magicRuneword = { ...runeword, magicBase: { v: 1, base: 'crs', q: 'magic', ilvl: 30, affixes: [] } } as unknown as ItemRef;
+  const normal = itemEnhancementTarget('weapon', runeword, lookups);
+  const magic = itemEnhancementTarget('weapon', magicRuneword, lookups);
+  const forge = (kind: 'rune' | 'skill' | 'all' | 'stat'): CraftAnnotation => {
+    const found = lookups.forgingList.find((entry) => entry.kind === kind && entry.bySlot.weapon !== undefined);
+    if (found === undefined) throw new Error(kind);
+    return { kind: 'forge', forge: kind, key: found.key };
+  };
+
+  it('marks the target of a runeword ref, magic with a magic base', () => {
+    expect(normal.runeword).toBe('normal');
+    expect(magic.runeword).toBe('magic');
+    const sword = { type: 'unique', id: 1, snapshot: { baseItem: 'Crystal Sword' } } as unknown as ItemRef;
+    expect(itemEnhancementTarget('weapon', sword, lookups).runeword).toBeUndefined();
+  });
+
+  it('rejects the forgings cubemain marks nru: rune and skill on any runeword, all skills and stat on a normal one', () => {
+    for (const kind of ['rune', 'skill', 'all', 'stat'] as const) {
+      expect(craftUnfitReason(forge(kind), normal, lookups), kind).toBe(RUNEWORD_FORGING);
+    }
+    expect(craftUnfitReason(forge('rune'), magic, lookups)).toBe(RUNEWORD_FORGING);
+    expect(craftUnfitReason(forge('skill'), magic, lookups)).toBe(RUNEWORD_FORGING);
+    // the magic rows of all skills and stat forging have no nru: not rejected
+    expect(craftUnfitReason(forge('all'), magic, lookups)).toBeUndefined();
+    expect(craftUnfitReason(forge('stat'), magic, lookups)).toBeUndefined();
+    expect(renderCraft(forge('rune'), normal, lookups)).toMatchObject({ lines: [], unfit: RUNEWORD_FORGING });
+  });
+
+  it('leaves the rejected forging groups out of the picker', () => {
+    const forging = (target: typeof normal) =>
+      craftPickerGroups(target, lookups, [])
+        .map((group) => group.heading)
+        .filter((heading) => heading.includes('Forging'));
+    expect(forging(normal)).toEqual([]);
+    expect(forging(magic)).toEqual(['All Skills Forging', 'Stat Forging']);
   });
 });
 

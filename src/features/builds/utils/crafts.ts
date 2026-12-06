@@ -220,6 +220,12 @@ export interface EnhancementTarget {
    * unknown base every pool of the slot family's equipment group, for the player to choose.
    */
   readonly anointmentPools: readonly AnointmentSlot[];
+  /**
+   * The item is a runeword: `normal` (normal, superior or low quality), `magic` (a magic runeword, the Archaeologist perk
+   * Power Overwhelming); undefined when it is not one. The forgings cubemain marks `nru` (not a runeword) cannot be applied
+   * (craftUnfitReason).
+   */
+  readonly runeword?: 'normal' | 'magic';
 }
 
 /**
@@ -278,26 +284,36 @@ export function slotEnhancementTarget(slot: PickerSlot, base: BaseItem | undefin
   return enhancementTarget(base, slotGroup(slot), lookups);
 }
 
-/** The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown) */
+/**
+ * The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown); a runeword
+ * ref is `runeword` (`magic` with a magicBase), a planned item with `rw` a magic one
+ */
 export function itemEnhancementTarget(
   slot: PickerSlot,
   item: ItemRef | null | undefined,
   lookups: CraftLookups | undefined
 ): EnhancementTarget {
-  return slotEnhancementTarget(slot, itemBase(item, lookups), lookups);
+  const target = slotEnhancementTarget(slot, itemBase(item, lookups), lookups);
+  if (item?.type === 'runeword') return { ...target, runeword: item.magicBase === undefined ? 'normal' : 'magic' };
+  // a planned item with its own runeword (`rw`) is a magic one
+  if (item?.type === 'planned' && item.item.rw !== undefined) return { ...target, runeword: 'magic' };
+  return target;
 }
 
 /**
  * The enhancement target of a planner base (a known base: the slot family is only the fallback); undefined for a base
- * no gear slot takes (baseSlot).
+ * no gear slot takes (baseSlot). `runeword`: the planned item holds a runeword (`rw`, always a magic one).
  */
 export function baseEnhancementTarget(
   base: BaseItem,
   typeByCode: ReadonlyMap<string, SlotTypeInfo>,
-  lookups: CraftLookups | undefined
+  lookups: CraftLookups | undefined,
+  runeword?: 'magic'
 ): EnhancementTarget | undefined {
   const slot = baseSlot(base, typeByCode);
-  return slot === undefined ? undefined : slotEnhancementTarget(slot, base, lookups);
+  if (slot === undefined) return undefined;
+  const target = slotEnhancementTarget(slot, base, lookups);
+  return runeword === undefined ? target : { ...target, runeword };
 }
 
 /** The family whose rows a forging, D-stoning or meld uses on the target: its only family; undefined when it has none */
@@ -401,13 +417,27 @@ const FAMILY_NAMES: Readonly<Record<CraftingSlot, string>> = {
   ring: 'a ring',
 };
 
+/** Said of a forging cubemain does not apply to a runeword (`nru`) */
+export const RUNEWORD_FORGING = 'Cannot be applied to a runeword.';
+
+/**
+ * Whether cubemain keeps a forging kind off a runeword item (`nru` on every row that could take it): every Rune and
+ * (class) Skill Forging row for weapons and armour; the All Skills and Stat Forging rows for normal, superior and low
+ * quality items. The magic rows of those two have no `nru` (whether they work on a magic runeword is not verified);
+ * Aura Forging is for amulets, which no runeword takes.
+ */
+function forgingBlocksRuneword(kind: ForgingKind, runeword: 'normal' | 'magic'): boolean {
+  return kind === 'rune' || kind === 'skill' || ((kind === 'all' || kind === 'stat') && runeword === 'normal');
+}
+
 /**
  * Why an annotation does not fit the target, in a plain sentence; undefined when it does (or when the problem is
  * another one: unknown ids are stale, an anointment of another pool is outdated, see anointmentFits). A corruption of
  * another table (OTHER_KIND_CORRUPTION); a kind the item cannot take: an anointment on a known base no pool takes, a
  * forging, D-stoning or meld on an item without a crafting family ("Cannot be applied to a quiver."). With `lookups`
  * also a known forging, D-stoning or meld option that has no row for the item's family (Holy Symbol + Stamina Potion
- * on a weapon: "Cannot be applied to a weapon.").
+ * on a weapon: "Cannot be applied to a weapon."). A forging a runeword cannot take (forgingBlocksRuneword):
+ * RUNEWORD_FORGING.
  */
 export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget, lookups?: CraftLookups): string | undefined {
   const cannot = `Cannot be applied to ${OWN_KIND_NAMES[target.corruptionSlot]?.one ?? 'this item'}.`;
@@ -419,6 +449,7 @@ export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarg
       return target.base !== undefined && target.anointmentPools.length === 0 ? cannot : undefined;
     case 'forge': {
       if (family === undefined) return cannot;
+      if (target.runeword !== undefined && forgingBlocksRuneword(craft.forge, target.runeword)) return RUNEWORD_FORGING;
       const option = lookups === undefined ? undefined : forgingOf(craft, lookups);
       return option !== undefined && forgingBonus(option, target) === undefined
         ? `Cannot be applied to ${FAMILY_NAMES[family]}.`
@@ -831,7 +862,7 @@ export function craftPickerGroups(
         );
   // One group per forging kind, in FORGING_KIND_LABELS order; the option's lines are the bonus on this item
   const forging = (kind: ForgingKind) =>
-    has('forge') || family === undefined
+    has('forge') || family === undefined || (target.runeword !== undefined && forgingBlocksRuneword(kind, target.runeword))
       ? []
       : lookups.forgingList.flatMap((forge) => {
           const bonus = forge.kind === kind ? forgingBonus(forge, target) : undefined;
