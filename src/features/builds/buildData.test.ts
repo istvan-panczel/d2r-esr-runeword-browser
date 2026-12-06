@@ -7,6 +7,7 @@ import {
   asItemAlternative,
   asLevel,
   asSkillPoints,
+  asSlotFlags,
   asSpecialization,
   asVariantData,
   asVariantList,
@@ -617,8 +618,14 @@ describe('planned item refs', () => {
     expect(data.items).toEqual({});
   });
 
-  it("strips the item's crafts, the build-level socketed and unknown keys, and rebuilds the key order", () => {
-    const stored = { item: { ...RARE_BLADE, crafts }, socketed: ['Ber Rune'], futureField: 1, name: ' Doom Edge ', type: 'planned' };
+  it("strips the item's crafts and mapled (the slot's flags hold it), the build-level socketed and unknown keys, and rebuilds the key order", () => {
+    const stored = {
+      item: { ...RARE_BLADE, crafts, mapled: true },
+      socketed: ['Ber Rune'],
+      futureField: 1,
+      name: ' Doom Edge ',
+      type: 'planned',
+    };
     expect(isItemRef(stored)).toBe(true);
     const data = asBuildData({ items: { weapon: stored } });
     expect(JSON.stringify(data.items?.weapon)).toBe(JSON.stringify(planned));
@@ -696,5 +703,48 @@ describe('magic runeword bases (magicBase)', () => {
   it('leaves magicBase alone on other ref types (an unknown key there)', () => {
     const custom = { ...freetext, magicBase: MAGIC_BLADE };
     expect(sanitizeItemRef(custom as never)).toBe(custom);
+  });
+});
+
+describe('slot flags (transformed, Maple Leaves)', () => {
+  it('keeps each flag only when it is true, and nothing when none is left', () => {
+    expect(asSlotFlags({ transformed: true, mapled: true })).toEqual({ transformed: true, mapled: true });
+    expect(asSlotFlags({ mapled: true, other: 1 })).toEqual({ mapled: true });
+    expect(asSlotFlags({ transformed: 'yes', mapled: false })).toBeUndefined();
+    expect(asSlotFlags({})).toBeUndefined();
+    expect(asSlotFlags([true])).toBeUndefined();
+    expect(asSlotFlags(null)).toBeUndefined();
+  });
+
+  it("reads the three flag maps and an alternative's flags, dropping malformed entries and empty maps", () => {
+    const data = asVariantData({
+      items: { gloves: unique },
+      itemFlags: { gloves: { transformed: true }, belt: { mapled: 'no' }, boots: 7 },
+      weaponSwapFlags: { weapon2: { mapled: true } },
+      mercenaryFlags: { helmet: {} },
+      itemAlternatives: {
+        gloves: [
+          { ref: freetext, flags: { mapled: true, bogus: true } },
+          { ref: freetext, flags: { mapled: 1 } },
+        ],
+      },
+    });
+    expect(data.itemFlags).toEqual({ gloves: { transformed: true } });
+    expect(data.weaponSwapFlags).toEqual({ weapon2: { mapled: true } });
+    expect(data.mercenaryFlags).toBeUndefined();
+    expect(data.itemAlternatives?.gloves).toEqual([{ ref: freetext, flags: { mapled: true } }, { ref: freetext }]);
+  });
+
+  it('round-trips flags byte for byte, and a build without them exactly as before', () => {
+    const value = {
+      items: { boots: unique },
+      itemAlternatives: {
+        boots: [{ ref: freetext, note: 'Budget', crafts: [{ kind: 'meld', material: 'grb', uses: 1 }], flags: { mapled: true } }],
+      },
+      itemFlags: { boots: { transformed: true, mapled: true } },
+      mercenaryFlags: { weapon: { mapled: true } },
+    };
+    expect(JSON.stringify(asBuildData(structuredClone(value)))).toBe(JSON.stringify(value));
+    expect(JSON.stringify(asBuildData({ items: { boots: unique } }))).toBe(JSON.stringify({ items: { boots: unique } }));
   });
 });

@@ -8,6 +8,7 @@ import {
   type CraftAnnotation,
   type ItemAlternative,
   type ItemRef,
+  type SlotFlags,
   type VariantData,
 } from '../buildData';
 import { DEFAULT_VARIANT_NAME, VARIANTS_MAX } from '../constants';
@@ -65,6 +66,7 @@ interface SlotMaps<K extends string> {
   readonly items: Partial<Record<K, ItemRef | null>> | undefined;
   readonly notes: Partial<Record<K, string>> | undefined;
   readonly crafts: Partial<Record<K, readonly CraftAnnotation[]>> | undefined;
+  readonly flags: Partial<Record<K, SlotFlags>> | undefined;
   readonly alternatives: AlternativesMap<K> | undefined;
 }
 
@@ -79,7 +81,7 @@ function withSlot<K extends string, V>(map: Partial<Record<K, V>>, slot: K, valu
 }
 
 /**
- * Promotes the first alternative of every slot without a main item (with its note and crafts, replacing the
+ * Promotes the first alternative of every slot without a main item (with its note, crafts and flags, replacing the
  * slot's), and drops empty alternative lists. Null when nothing changes.
  */
 function promoteSection<K extends string>(maps: SlotMaps<K>): SlotMaps<K> | null {
@@ -96,6 +98,7 @@ function promoteSection<K extends string>(maps: SlotMaps<K>): SlotMaps<K> | null
   const items: Partial<Record<K, ItemRef | null>> = { ...maps.items };
   let notes: Partial<Record<K, string>> = { ...maps.notes };
   let crafts: Partial<Record<K, readonly CraftAnnotation[]>> = { ...maps.crafts };
+  let flags: Partial<Record<K, SlotFlags>> = { ...maps.flags };
   const kept: Partial<Record<K, readonly ItemAlternative[]>> = {};
   for (const slot of slots) {
     const list = alternatives[slot] ?? [];
@@ -108,14 +111,15 @@ function promoteSection<K extends string>(maps: SlotMaps<K>): SlotMaps<K> | null
     items[slot] = promoted.ref;
     notes = withSlot(notes, slot, promoted.note);
     crafts = withSlot(crafts, slot, promoted.crafts);
+    flags = withSlot(flags, slot, promoted.flags);
     if (others.length > 0) kept[slot] = others;
   }
-  return { items: nonEmpty(items), notes: nonEmpty(notes), crafts: nonEmpty(crafts), alternatives: nonEmpty(kept) };
+  return { items: nonEmpty(items), notes: nonEmpty(notes), crafts: nonEmpty(crafts), flags: nonEmpty(flags), alternatives: nonEmpty(kept) };
 }
 
 /**
  * A slot with alternatives but no main item gets its first alternative as the main item, together with that
- * alternative's note and crafts (they replace the slot-keyed ones). Empty alternative lists and maps are dropped.
+ * alternative's note, crafts and flags (they replace the slot-keyed ones). Empty alternative lists and maps are dropped.
  * Returns the same object when nothing changes.
  */
 export function normalizeSlotAlternatives(variant: VariantData): VariantData {
@@ -123,31 +127,52 @@ export function normalizeSlotAlternatives(variant: VariantData): VariantData {
     items: variant.items,
     notes: variant.itemNotes,
     crafts: variant.itemCrafts,
+    flags: variant.itemFlags,
     alternatives: variant.itemAlternatives,
   });
   const swap = promoteSection({
     items: variant.weaponSwap,
     notes: variant.weaponSwapNotes,
     crafts: variant.weaponSwapCrafts,
+    flags: variant.weaponSwapFlags,
     alternatives: variant.weaponSwapAlternatives,
   });
   const merc = promoteSection({
     items: variant.mercenary,
     notes: variant.mercenaryNotes,
     crafts: variant.mercenaryCrafts,
+    flags: variant.mercenaryFlags,
     alternatives: variant.mercenaryAlternatives,
   });
   if (player === null && swap === null && merc === null) return variant;
   const merged: VariantData = {
     ...variant,
     ...(player !== null
-      ? { items: player.items, itemNotes: player.notes, itemCrafts: player.crafts, itemAlternatives: player.alternatives }
+      ? {
+          items: player.items,
+          itemNotes: player.notes,
+          itemCrafts: player.crafts,
+          itemAlternatives: player.alternatives,
+          itemFlags: player.flags,
+        }
       : {}),
     ...(swap !== null
-      ? { weaponSwap: swap.items, weaponSwapNotes: swap.notes, weaponSwapCrafts: swap.crafts, weaponSwapAlternatives: swap.alternatives }
+      ? {
+          weaponSwap: swap.items,
+          weaponSwapNotes: swap.notes,
+          weaponSwapCrafts: swap.crafts,
+          weaponSwapAlternatives: swap.alternatives,
+          weaponSwapFlags: swap.flags,
+        }
       : {}),
     ...(merc !== null
-      ? { mercenary: merc.items, mercenaryNotes: merc.notes, mercenaryCrafts: merc.crafts, mercenaryAlternatives: merc.alternatives }
+      ? {
+          mercenary: merc.items,
+          mercenaryNotes: merc.notes,
+          mercenaryCrafts: merc.crafts,
+          mercenaryAlternatives: merc.alternatives,
+          mercenaryFlags: merc.flags,
+        }
       : {}),
   };
   // Emptied maps are dropped rather than stored as undefined keys.

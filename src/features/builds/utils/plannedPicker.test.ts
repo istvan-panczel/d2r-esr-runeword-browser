@@ -132,6 +132,14 @@ describe('plannedPlacement', () => {
     const placed = plannedPlacement({ ...MAGIC_BLADE, crafts: [DSTONE] }, TEXT_DATA, 'fallback');
     expect(placed.crafts).toEqual([DSTONE]);
     expect(placed.ref.item.crafts).toBeUndefined();
+    expect(placed.mapled).toBe(false);
+  });
+
+  it("moves the item's mapled to the slot's flag with its enhancements; without enhancements the slot keeps its own", () => {
+    const placed = plannedPlacement({ ...MAGIC_BLADE, crafts: [DSTONE], mapled: true }, TEXT_DATA, 'fallback');
+    expect(placed.mapled).toBe(true);
+    expect(placed.ref.item).not.toHaveProperty('mapled');
+    expect(plannedPlacement(MAGIC_BLADE, TEXT_DATA, 'fallback').mapled).toBeUndefined();
   });
 
   it('makes stored affix ids current (an ESR update moved the row)', () => {

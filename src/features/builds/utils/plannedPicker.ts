@@ -88,21 +88,26 @@ export function pastedOffer(text: string, slot: PickerSlot, data: PlannedSlotDat
   return { kind: 'item', item: result.item, fits: plannedFitsSlot(result.item, slot, data) };
 }
 
-/** Placing a planned item: the ref, and the crafts the slot takes (undefined: the slot keeps its own). */
+/**
+ * Placing a planned item: the ref, the crafts the slot takes (undefined: the slot keeps its own) and, with them, the
+ * slot's Maple Leaves flag (the item's `mapled`; undefined: the slot keeps its own).
+ */
 export interface PlannedPlacement {
   readonly ref: PlannedItemRef;
   readonly crafts: readonly CraftAnnotation[] | undefined;
+  readonly mapled: boolean | undefined;
 }
 
 /**
  * A saved or pasted item placed in a slot. With the text data its stored affix ids are made current (the planner's
  * load) and its name is rendered; without (the bundles failed) it goes in as it is, under `fallbackName`. Its own
- * enhancements (`item.crafts`) become the slot's crafts, replacing the slot's; without any the slot keeps its own.
+ * enhancements (`item.crafts`) become the slot's crafts and its `mapled` the slot's flag, replacing the slot's; without
+ * enhancements the slot keeps its own (the ref never carries either: plannedItemForBuild).
  */
 export function plannedPlacement(item: PlannedItem, data: PlannerTextData | null, fallbackName: string): PlannedPlacement {
   const loaded =
     data === null ? item : (reducePlanner(null, plannerActions.load(item), { ...data, runewords: data.runewords ?? [] }) ?? item);
   const name = data === null ? fallbackName : plannedItemName(loaded, data);
   const crafts = loaded.crafts !== undefined && loaded.crafts.length > 0 ? loaded.crafts : undefined;
-  return { ref: plannedRef(loaded, name), crafts };
+  return { ref: plannedRef(loaded, name), crafts, mapled: crafts === undefined ? undefined : loaded.mapled === true };
 }

@@ -21,6 +21,7 @@ import { plannerDataOf } from '@/features/item-planner/hooks/usePlannerData';
 import type { PlannedAffix, PlannedItem } from '@/features/item-planner/model/plannedItem';
 import type { CraftAnnotation } from '../buildData';
 import { baseEnhancementTarget, craftLookups, itemEnhancementTarget } from './crafts';
+import { plannedRef } from './buildSnapshot';
 import { plannedCardView, plannerTextDataOf } from './plannedItems';
 
 // The committed bundles: a build's planned item card (plannerTextDataOf + the screen's craft lookups, the slot's crafts
@@ -193,6 +194,19 @@ describe("a build's planned item card and the Item Planner", () => {
     expect(problems(mapled)).toEqual([]);
     const view = plannedCardView({ ...gloves, crafts: undefined, mapled: true }, crafts, plannerTextDataOf(bundles), lookups);
     expect(renderPlannedItem(view.item, view.data)).toEqual(shown);
+
+    // in a build: the ref's item has neither crafts nor mapled (plannedRef strips both); the slot's crafts and flag
+    // give the same card: 73 without the flag, 25 with it
+    const ref = plannedRef(mapled, 'Sharkskin Gloves');
+    expect(ref.item).not.toHaveProperty('mapled');
+    expect(ref.item).not.toHaveProperty('crafts');
+    const slotCard = (flag: boolean) => {
+      const slotView = plannedCardView(ref.item, crafts, plannerTextDataOf(bundles), lookups, flag);
+      return renderPlannedItem(slotView.item, slotView.data);
+    };
+    expect(slotCard(false).base).toContain('Required Level: 73');
+    expect(slotCard(true).base).toContain('Required Level: 25');
+    expect(slotCard(true)).toEqual(shown);
   });
 
   it('add both anointments of a sword with the second one (Sanctimonious) and title it', () => {

@@ -78,6 +78,15 @@ describe('displayedSection', () => {
     expect(shown.shownIndex).toEqual({ helmet: 0 });
   });
 
+  it("swaps in the alternative's flags (none clears the main item's)", () => {
+    const flagged = { ...input({ helmet: 1 }), flags: { helmet: { mapled: true as const }, armor: { mapled: true as const } } };
+    expect(displayedSection(flagged).flags).toEqual({ armor: { mapled: true } });
+    const alternatives = { helmet: [{ ref: HELM_ALT_1, flags: { transformed: true as const } }] };
+    expect(displayedSection({ ...input({ helmet: 0 }), alternatives }).flags).toEqual({ helmet: { transformed: true } });
+    // no flags anywhere: none on the result
+    expect(displayedSection(input({ helmet: 0 }))).not.toHaveProperty('flags');
+  });
+
   it('clears the main note and crafts when the alternative has none', () => {
     const shown = displayedSection(input({ helmet: 1 }));
     expect(shown.items.helmet).toBe(HELM_ALT_2);

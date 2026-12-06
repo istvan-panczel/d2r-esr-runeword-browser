@@ -39,17 +39,22 @@ export function plannerTextDataOf(bundles: Pick<GameDataBundles, PlannedItemFile
 
 /**
  * What a build's planned item card renders (PlannedItemBuildCard): the item with its slot's crafts as its enhancements
- * (a build stores them on the slot, not in the item), and the planner data with the screen's craft lookups. The same
- * item and crafts give the same numbers as on the Item Planner (plannedItems.data.test.ts).
+ * and the slot's Maple Leaves flag as its `mapled` (a build stores both on the slot, not in the item), and the planner
+ * data with the screen's craft lookups. The same item, crafts and flag give the same numbers as on the Item Planner
+ * (plannedItems.data.test.ts).
  */
 export function plannedCardView(
   item: PlannedItem,
   crafts: readonly CraftAnnotation[],
   data: PlannerTextData,
-  craftLookups: CraftLookups | undefined
+  craftLookups: CraftLookups | undefined,
+  mapled = false
 ): { item: PlannedItem; data: PlannerTextData } {
   return {
-    item: crafts.length === 0 ? item : { ...item, crafts },
+    item:
+      crafts.length === 0 && !mapled
+        ? item
+        : { ...item, ...(crafts.length > 0 ? { crafts } : {}), ...(mapled ? { mapled: true as const } : {}) },
     data: craftLookups === undefined ? data : { ...data, craftLookups },
   };
 }

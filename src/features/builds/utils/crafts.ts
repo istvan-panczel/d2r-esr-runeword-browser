@@ -27,7 +27,7 @@ import {
   type ItemRef,
   type TransformFamily,
 } from '../buildData';
-import { baseSlot, slotGroup, type PickerSlot, type SlotTypeInfo } from './slotFit';
+import { baseSlot, isTransformedPlacement, slotGroup, slotTransformKind, type PickerSlot, type SlotTypeInfo } from './slotFit';
 
 // Structured crafting annotations (BuildData *Crafts): rendering from the game-data bundles,
 // the picker's option groups and the list edits the form applies. Everything here is pure.
@@ -371,10 +371,27 @@ export function slotEnhancementTarget(
   return enhancementTarget(base, slotGroup(slot), lookups, options);
 }
 
+/** The item type code of each transform kind's bases (bases.json `ancestors`) */
+export const TRANSFORM_KIND_TYPES: Readonly<Record<TransformFamily, string>> = { gloves: 'glov', belt: 'belt', boots: 'boot' };
+
+/**
+ * The base a glove, belt or boot is worn on once transformed into `kind`: the counterpart of its own base of that kind
+ * (bases.json `transforms`: Sash → Leather Gloves / Boots); undefined when the own base is unknown or has none.
+ */
+export function transformedBase(own: BaseItem | undefined, kind: TransformFamily, lookups: CraftLookups | undefined): BaseItem | undefined {
+  if (own === undefined || lookups === undefined) return undefined;
+  if (own.ancestors.includes(TRANSFORM_KIND_TYPES[kind])) return own;
+  return (own.transforms ?? [])
+    .map((entry) => lookups.baseByCode.get(entry.to))
+    .find((base) => base?.ancestors.includes(TRANSFORM_KIND_TYPES[kind]) === true);
+}
+
 /**
  * The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown). The item
  * sets `runeword`: a runeword ref is one (`magic` with a magicBase), a planned item with `rw` a magic one; `options`
- * gives `transformed` (which a runeword ignores) and `mapled` (the slot's flags).
+ * gives `transformed` (which a runeword ignores) and `mapled` (the slot's flags, slotTargetOptions). A unique or set
+ * glove, belt or boot in another kind's slot (isTransformedPlacement: a belt worn as boots) is transformed, on the
+ * counterpart of its base of the slot's kind (transformedBase; the slot family when that is unknown).
  */
 export function itemEnhancementTarget(
   slot: PickerSlot,
@@ -382,6 +399,11 @@ export function itemEnhancementTarget(
   lookups: CraftLookups | undefined,
   options: Pick<EnhancementTargetOptions, 'transformed' | 'mapled'> = {}
 ): EnhancementTarget {
+  const slotKind = slotTransformKind(slot);
+  if (slotKind !== undefined && isTransformedPlacement(slot, item)) {
+    const base = transformedBase(itemBase(item, lookups), slotKind, lookups);
+    return slotEnhancementTarget(slot, base, lookups, { ...options, transformed: true });
+  }
   const runeword =
     item?.type === 'runeword'
       ? item.magicBase === undefined
