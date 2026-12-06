@@ -1,43 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { encodePlannedItem } from '@/features/item-planner/engine/plannerCode';
-import { codeErrorText } from '@/features/item-planner/engine/plannerPreview';
-import { MAGIC_BLADE, MAGIC_MYTHICAL_JEWEL, OUTDATED_AFFIX, RARE_JEWEL, TEXT_DATA } from './plannedItems.mock';
-import {
-  currentJewel,
-  jewelQuickName,
-  NOT_A_JEWEL_CODE_TEXT,
-  pastedJewelOffer,
-  runewordJewelBases,
-  runewordJewelProblem,
-} from './socketJewels';
+import { MAGIC_MYTHICAL_JEWEL, OUTDATED_AFFIX, RARE_JEWEL, TEXT_DATA } from './plannedItems.mock';
+import { currentJewel, jewelQuickName, runewordJewelBases, runewordJewelProblem } from './socketJewels';
 
 describe('jewelQuickName', () => {
   it('names a rare jewel by its own name and a magic one by its affixes around the base name', () => {
     expect(jewelQuickName(RARE_JEWEL)).toBe('Gloom Eye');
     expect(jewelQuickName(MAGIC_MYTHICAL_JEWEL)).toBe('Mythical Jewel of Might');
-  });
-});
-
-describe('pastedJewelOffer', () => {
-  const code = encodePlannedItem(RARE_JEWEL);
-
-  it('offers nothing for plain search text', () => {
-    expect(pastedJewelOffer('Ko Rune')).toEqual({ kind: 'none' });
-  });
-
-  it('decodes a jewel code or link', () => {
-    expect(pastedJewelOffer(code)).toEqual({ kind: 'jewel', jewel: RARE_JEWEL });
-    expect(pastedJewelOffer(` /item-planner?item=${code} `)).toEqual({ kind: 'jewel', jewel: RARE_JEWEL });
-  });
-
-  it("says why a code does not go in: the slot picker's decode errors, another item, another jewel base", () => {
-    expect(pastedJewelOffer('ESRI1-@@@')).toEqual({ kind: 'error', text: codeErrorText('format') });
-    expect(pastedJewelOffer('ESRI2-abc')).toEqual({ kind: 'error', text: codeErrorText('newer') });
-    expect(pastedJewelOffer(encodePlannedItem(MAGIC_BLADE))).toEqual({ kind: 'error', text: NOT_A_JEWEL_CODE_TEXT });
-    expect(pastedJewelOffer(code, ['mjw'])).toEqual({
-      kind: 'error',
-      text: 'This socket takes a Mythical Jewel; the code holds a Jewel.',
-    });
   });
 });
 

@@ -7,7 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { BaseItem, TxtRunewordRow } from '@/features/game-data/engine/schema';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { GameDataError } from '@/features/game-data/components/GameDataError';
+import { GameDataLoading } from '@/features/game-data/components/GameDataLoading';
+import { PlannedJewelDialog } from '@/features/item-planner/components/PlannedJewelDialog';
 import { JEWEL_BASE_CODES } from '@/features/item-planner/engine/plannerJewels';
+import { pastedJewel } from '@/features/item-planner/engine/plannerJewelPicker';
+import { usePlannerData } from '@/features/item-planner/hooks/usePlannerData';
 import type { PlannedJewel } from '@/features/item-planner/model/plannedItem';
 import { KIND_NAME_CLASS } from '@/features/stash/components/items/itemClasses';
 import { capList } from '@/lib/listCap';
@@ -30,7 +36,7 @@ import { withBase, withSocketed } from '../utils/itemChoices';
 import { magicBaseOffer, magicBaseRemovedMessage, withMagicBase } from '../utils/magicBaseChoice';
 import { plannedItemName } from '../utils/plannedItems';
 import { baseSummary, rowsForBase } from '../utils/runewordBases';
-import { currentJewel, jewelQuickName, pastedJewelOffer, runewordJewelBases, runewordJewelProblem } from '../utils/socketJewels';
+import { currentJewel, jewelQuickName, runewordJewelBases, runewordJewelProblem } from '../utils/socketJewels';
 import { slotSocketCap } from '../utils/sockets';
 import { PlannedItemDialog } from './PlannedItemDialog';
 import { PlannedJewelFiller } from './PlannedJewelFiller';
@@ -356,6 +362,8 @@ interface JewelDialogRequest {
   readonly initial?: PlannedJewel;
   readonly baseCodes: readonly string[];
   readonly onPick: (jewel: PlannedJewel) => void;
+  /** The socket it is for: focus returns to its Edit jewel button once it holds a jewel, else to Add… */
+  readonly index: number;
 }
 
 /**
@@ -365,6 +373,8 @@ interface JewelDialogRequest {
  */
 function SocketedEditor({ item, cap, label = 'Sockets', onChange, disabled, jewelRows }: SocketedEditorProps) {
   const { data } = usePlannedItemContext();
+  const [jewelDialog, setJewelDialog] = useState<JewelDialogRequest | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const fillers = item.socketed ?? [];
   if (cap <= 0 && fillers.length === 0) return null;
 
@@ -403,7 +413,8 @@ function SocketedEditor({ item, cap, label = 'Sockets', onChange, disabled, jewe
   };
   /** The dialog for socket `index` (past the fillers: a new jewel in the next free socket), editing `initial` */
   const jewelRequest = (index: number, initial?: PlannedJewel): JewelDialogRequest => ({
-    initial,
+    index,
+    ...(initial === undefined ? {} : { initial }),
     baseCodes: jewelBasesAt(index),
     onPick: (jewel) => {
       if (index < fillers.length) replaceSocketJewel(index, jewel);
@@ -411,23 +422,19 @@ function SocketedEditor({ item, cap, label = 'Sockets', onChange, disabled, jewe
     },
   });
   const openJewelDialog = (request: JewelDialogRequest) => {
-    // TODO(jewel-dialog): open PlannedJewelDialog here instead of the toast. Keep the request in state
-    // (`const [jewelDialog, setJewelDialog] = useState<JewelDialogRequest | null>(null)`, set here) and render, while it
-    // is set: <PlannedJewelDialog open onOpenChange={(open) => { if (!open) setJewelDialog(null); }}
-    //   onPick={jewelDialog.onPick} initial={jewelDialog.initial} baseCodes={jewelDialog.baseCodes}
-    //   data={usePlannerData() once ready} returnFocus={the Edit jewel button, else the Add… button} />
-    toast.info(
-      request.initial === undefined
-        ? 'Paste a jewel code or Item Planner link into the Add… search to add a planned jewel.'
-        : 'Editing a jewel here is not available yet: remove it and paste the changed jewel code into the Add… search.'
-    );
+    setJewelDialog(request);
   };
+  /** The socket's Edit jewel button (it holds a jewel now), else the Add… button */
+  const jewelFocusTarget = (index: number) =>
+    rootRef.current?.querySelector<HTMLElement>(`[data-jewel-socket="${String(index)}"]`) ??
+    rootRef.current?.querySelector<HTMLElement>('[data-filler-add]') ??
+    null;
 
   const named = fillers.flatMap((filler, index) => (isPlannedJewelFiller(filler) ? [] : [{ filler, index }]));
   const jewels = fillers.flatMap((filler, index) => (isPlannedJewelFiller(filler) ? [{ jewel: filler, index }] : []));
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={rootRef} className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-xs font-medium text-muted-foreground">
           {label} ({fillers.length}/{cap})
@@ -476,6 +483,7 @@ function SocketedEditor({ item, cap, label = 'Sockets', onChange, disabled, jewe
                       className="h-6 gap-1 px-1.5 text-xs"
                       disabled={disabled}
                       aria-label={`Edit jewel: ${jewelQuickName(jewel)}`}
+                      data-jewel-socket={index}
                       onClick={() => {
                         openJewelDialog(jewelRequest(index, jewel));
                       }}
@@ -505,7 +513,69 @@ function SocketedEditor({ item, cap, label = 'Sockets', onChange, disabled, jewe
         </ul>
       )}
       {jewelProblem !== null && <p className="text-xs text-amber-700 dark:text-amber-400">{jewelProblem}</p>}
+      {jewelDialog !== null && (
+        <JewelDialogHost
+          request={jewelDialog}
+          onClose={() => {
+            setJewelDialog(null);
+          }}
+          returnFocus={() => jewelFocusTarget(jewelDialog.index)}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * The Item Planner's jewel dialog for a socket (craft a jewel, My items, a pasted code), mounted only while a request is
+ * open: the planner bundles load then (as PlannedItemDialog does), with a small dialog while they load or failed.
+ */
+function JewelDialogHost({
+  request,
+  onClose,
+  returnFocus,
+}: {
+  readonly request: JewelDialogRequest;
+  readonly onClose: () => void;
+  readonly returnFocus: () => HTMLElement | null;
+}) {
+  const planner = usePlannerData();
+  if (planner.data === null)
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+      >
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            const target = returnFocus();
+            if (target === null) return;
+            event.preventDefault();
+            target.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{request.initial === undefined ? 'Add a jewel' : 'Edit jewel'}</DialogTitle>
+            <DialogDescription>The Item Planner&apos;s data is loading.</DialogDescription>
+          </DialogHeader>
+          {planner.status === 'error' ? <GameDataError error={planner.error} onRetry={planner.retry} /> : <GameDataLoading />}
+        </DialogContent>
+      </Dialog>
+    );
+  return (
+    <PlannedJewelDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      onPick={request.onPick}
+      {...(request.initial === undefined ? {} : { initial: request.initial })}
+      baseCodes={request.baseCodes}
+      data={planner.data}
+      returnFocus={returnFocus}
+    />
   );
 }
 
@@ -546,7 +616,7 @@ function FillerPicker({ disabled, onSelect, jewelBases, onJewel, onAddJewel }: F
           },
         ];
   // A pasted jewel code or Item Planner link: offered as a planned jewel, never as a name
-  const pasted = pastedJewelOffer(query, jewelBases);
+  const pasted = pastedJewel(query, jewelBases);
   const visible =
     pasted.kind !== 'none'
       ? []
@@ -572,7 +642,7 @@ function FillerPicker({ disabled, onSelect, jewelBases, onJewel, onAddJewel }: F
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled} className="h-6 gap-1 px-2 text-xs">
+        <Button variant="outline" size="sm" disabled={disabled} className="h-6 gap-1 px-2 text-xs" data-filler-add>
           <Plus className="size-3" />
           Add…
         </Button>

@@ -6,7 +6,7 @@ import { looksLikeItemCode } from '@/features/builds/utils/plannedPicker';
 import { asPlannedJewel, type PlannedItem, type PlannedJewel } from '../model/plannedItem';
 import type { PlannerLibraryEntry } from '../store/plannerLibrary';
 import { decodePlannedItem } from './plannerCode';
-import { isJewelCode, jewelBaseName } from './plannerJewels';
+import { isJewelCode, JEWEL_BASE_CODES, jewelBaseName } from './plannerJewels';
 import { codeErrorText } from './plannerPreview';
 
 /** "a Jewel", "a Jewel or a Mythical Jewel": the jewel bases a socket takes, in words */
@@ -41,11 +41,15 @@ export type PastedJewel =
   { readonly kind: 'none' } | { readonly kind: 'error'; readonly text: string } | { readonly kind: 'jewel'; readonly jewel: PlannedJewel };
 
 /**
- * What the picker offers for its search text: nothing unless it reads as a code attempt (`ESRI…` or an `item=` link);
- * the decode error (codeErrorText); a clear message for an item that is not a jewel or not of a base the socket takes;
- * else the jewel.
+ * What a socket's jewel picker offers for its search text (this dialog's and the build editor's filler search): nothing
+ * unless it reads as a code attempt (`ESRI…` or an `item=` link); the decode error (codeErrorText); a clear message for
+ * an item that is not a jewel (named with `baseName` when given) or not of a base the socket takes; else the jewel.
  */
-export function pastedJewel(text: string, baseCodes: readonly string[], baseName: (code: string) => string | undefined): PastedJewel {
+export function pastedJewel(
+  text: string,
+  baseCodes: readonly string[] = JEWEL_BASE_CODES,
+  baseName: (code: string) => string | undefined = () => undefined
+): PastedJewel {
   if (!looksLikeItemCode(text)) return { kind: 'none' };
   const result = decodePlannedItem(text);
   if (!result.ok) return { kind: 'error', text: codeErrorText(result.reason) };
@@ -53,7 +57,7 @@ export function pastedJewel(text: string, baseCodes: readonly string[], baseName
   if (!isJewelCode(base))
     return {
       kind: 'error',
-      text: `This code holds a planned ${baseName(base) ?? `item (${base})`}, not a jewel: only a jewel goes in this socket.`,
+      text: `This code holds a planned ${baseName(base) ?? 'item'}, not a jewel: only a jewel goes in this socket.`,
     };
   if (!baseCodes.includes(base))
     return { kind: 'error', text: `This code holds ${jewelKindsText([base])}; this socket takes ${jewelKindsText(baseCodes)}.` };

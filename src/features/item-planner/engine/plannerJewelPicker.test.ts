@@ -43,6 +43,12 @@ describe('the socket jewel picker', () => {
       kind: 'error',
       text: 'This code holds a planned Crystal Sword, not a jewel: only a jewel goes in this socket.',
     });
+    // without base names (the build editor's filler search) and with both jewel kinds by default
+    expect(pastedJewel(encodePlannedItem(SWORD))).toEqual({
+      kind: 'error',
+      text: 'This code holds a planned item, not a jewel: only a jewel goes in this socket.',
+    });
+    expect(pastedJewel(encodePlannedItem(MYTHIC))).toEqual({ kind: 'jewel', jewel: MYTHIC });
     expect(pastedJewel('ESRI1-!!!', ['jew'], baseName)).toEqual({ kind: 'error', text: codeErrorText('format') });
     expect(pastedJewel('ESRI2-abc', ['jew'], baseName)).toEqual({ kind: 'error', text: codeErrorText('newer') });
   });

@@ -22,7 +22,7 @@ import { affixStatuses, hasFreeSlot, isPlannerBase, itemProblems, slotLimits } f
 import { kindSlots } from './plannerAffixList';
 import { renderPlannedItem, type PlannerTextData } from './plannerItemText';
 import { plannerActions as act, reducePlanner, type PlannerRules } from './plannerReducer';
-import { rowJewels, rowRunes, runewordJewelSockets, runewordState } from './plannerRuneword';
+import { jewelsFitRow, rowJewelChoices, rowJewels, rowRunes, runewordJewelSockets, runewordState } from './plannerRuneword';
 import { baseChangeMessage, runewordJewelsMessage, runewordRemovedMessage } from './plannerPreview';
 import { affixSignature } from './plannerStats';
 
@@ -317,6 +317,19 @@ describe('runeword jewel sockets', () => {
       }
     }
     expect(groups).toBeGreaterThan(20);
+  });
+
+  it("rowJewelChoices: the n-th jewel socket's kinds given the other fills, a null fill (a named filler) fitting any", () => {
+    const rows = SCARAB.rows.filter((entry) => entry.sockets === 6 && rowJewels(entry).length === 2);
+    expect(rowJewelChoices(rows, [], 0)).toEqual(['jew', 'mjw']);
+    expect(rowJewelChoices(rows, ['jew'], 1)).toEqual(['jew', 'mjw']);
+    expect(rowJewelChoices(rows, [null, 'mjw'], 0)).toEqual(['jew', 'mjw']);
+    // only the Jewel rows left: the second socket of a Jewel + ? item takes a Jewel; no third jewel socket
+    const jewOnly = rows.filter((entry) => !entry.codes.includes('mjw'));
+    expect(rowJewelChoices(jewOnly, ['jew'], 1)).toEqual(['jew']);
+    expect(rowJewelChoices(rows, ['jew', 'jew'], 2)).toEqual([]);
+    expect(jewelsFitRow(jewOnly[0] ?? { codes: [] }, [null, 'jew'])).toBe(true);
+    expect(jewelsFitRow(jewOnly[0] ?? { codes: [] }, ['mjw'])).toBe(false);
   });
 
   it('picking a runeword with jewel sockets: the runes from socket 1, the jewel sockets empty after them, the first row', () => {

@@ -23,13 +23,21 @@ import type { AffixMod, BaseItem, TxtRuneword, TxtRunewordRow } from '@/features
 import type { StashStat } from '@/features/stash/parser/types';
 import type { PlannedItem, PlannedRuneword } from '../model/plannedItem';
 import { clampRoll, modRange, modStats } from './plannerStats';
-import { isJewelCode, jewelsFitRow, resolvePlannedRuneword, rowForJewels, rowJewels, rowRunes, sameRunes } from './runewordResolve';
-import { JEWEL_BASE_CODES, socketedFillers, socketedJewelBases } from './plannerJewels';
+import { isJewelCode, resolvePlannedRuneword, rowForJewels, rowJewelChoices, rowJewels, rowRunes, sameRunes } from './runewordResolve';
+import { socketedFillers, socketedJewelBases } from './plannerJewels';
 
 /** Rune codes: r01…r99 (runes.txt ingredient codes of the rune item type) */
 const RUNE_CODE = /^r\d{2}$/;
 
-export { isJewelCode, jewelsFitRow, resolvePlannedRuneword, rowJewels, rowRunes } from './runewordResolve';
+export {
+  isJewelCode,
+  jewelsFitRow,
+  resolvePlannedRuneword,
+  rowJewelChoices,
+  rowJewels,
+  rowRunes,
+  type JewelSocketFill,
+} from './runewordResolve';
 
 /** A row with an ingredient that is no rune and no jewel (a gem, skull or crystal): the perk excludes it. */
 export function isGemRow(row: Pick<TxtRunewordRow, 'codes'>): boolean {
@@ -77,15 +85,7 @@ export function runewordJewelChoices(
   jewels: readonly string[],
   position: number
 ): string[] {
-  const rows = fittingRows(runeword, base, sockets, runes).filter((row) => position < rowJewels(row).length);
-  const others = (row: TxtRunewordRow) =>
-    jewelsFitRow(
-      row,
-      jewels.map((code, i) => (i === position ? (rowJewels(row)[i] ?? code) : code))
-    );
-  const matching = rows.filter(others);
-  const codes = new Set((matching.length > 0 ? matching : rows).map((row) => rowJewels(row)[position]));
-  return JEWEL_BASE_CODES.filter((code) => codes.has(code));
+  return rowJewelChoices(fittingRows(runeword, base, sockets, runes), jewels, position);
 }
 
 /** Why a runeword row cannot be made in the item */

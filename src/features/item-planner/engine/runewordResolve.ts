@@ -4,7 +4,7 @@
  * plannerRuneword.ts re-exports everything here.
  */
 import type { TxtRuneword } from '../../game-data/engine/schema.ts';
-import { isJewelCode } from './plannerJewels.ts';
+import { isJewelCode, JEWEL_BASE_CODES } from './plannerJewels.ts';
 
 export { isJewelCode };
 
@@ -19,12 +19,41 @@ export function rowJewels(row: { readonly codes: readonly string[] }): string[] 
 }
 
 /**
- * Whether planned jewels (their base codes, in socket order) fit a row's jewel sockets: the n-th planned jewel is of the
- * row's n-th jewel code, and there are no more jewels than the row has jewel sockets (empty jewel sockets fit any row).
+ * What fills a runeword's jewel sockets, in jewel socket order: a planned jewel's base code, or null for a filler that
+ * fits any jewel socket (a build's named filler: a unique jewel, free text). The Item Planner passes its planned jewels'
+ * bases (`socketedJewelBases`), a build's runeword ref its `socketed` mapped so (builds/utils/socketJewels.ts).
  */
-export function jewelsFitRow(row: { readonly codes: readonly string[] }, jewels: readonly string[]): boolean {
+export type JewelSocketFill = string | null;
+
+/**
+ * Whether jewel socket fills fit a row's jewel sockets: the n-th one is of the row's n-th jewel code (null fits any),
+ * and there are no more of them than the row has jewel sockets (empty jewel sockets fit any row).
+ */
+export function jewelsFitRow(row: { readonly codes: readonly string[] }, jewels: readonly JewelSocketFill[]): boolean {
   const wanted = rowJewels(row);
-  return jewels.length <= wanted.length && jewels.every((code, i) => code === wanted[i]);
+  return jewels.length <= wanted.length && jewels.every((code, i) => code === null || code === wanted[i]);
+}
+
+/**
+ * The jewel bases (`jew`, `mjw`, in JEWEL_BASE_CODES order) the n-th jewel socket (`position`) takes among `rows` (the
+ * rows of one recipe that fit the item), with the other fills where they are: that socket's code in the rows whose other
+ * jewel sockets take the other fills; when they fit no row, that socket's code in any row; empty when no row has that
+ * many jewel sockets. The one rule of the planner's jewel dialog and the build editor's jewel sockets.
+ */
+export function rowJewelChoices(
+  rows: readonly { readonly codes: readonly string[] }[],
+  jewels: readonly JewelSocketFill[],
+  position: number
+): string[] {
+  const deep = rows.filter((row) => position < rowJewels(row).length);
+  const matching = deep.filter((row) =>
+    jewelsFitRow(
+      row,
+      jewels.map((code, i) => (i === position ? null : code))
+    )
+  );
+  const codes = new Set((matching.length > 0 ? matching : deep).map((row) => rowJewels(row)[position]));
+  return JEWEL_BASE_CODES.filter((code) => codes.has(code));
 }
 
 /**
@@ -34,7 +63,7 @@ export function jewelsFitRow(row: { readonly codes: readonly string[] }, jewels:
  */
 export function rowForJewels<Row extends { readonly codes: readonly string[] }>(
   rows: readonly Row[],
-  jewels: readonly string[]
+  jewels: readonly JewelSocketFill[]
 ): Row | undefined {
   return rows.find((row) => jewelsFitRow(row, jewels)) ?? rows.at(0);
 }
