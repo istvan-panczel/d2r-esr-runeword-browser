@@ -347,7 +347,7 @@ Snapshot fields for set items: `name`, `setName`, `setId`, `baseItem` (the base'
 }
 ```
 
-- The planned item's own socket fillers stay inside `item` (`item.socketed`, bases.json / materials codes); the ref has no build-level `socketed` (`supportsSocketed` is false for it). The planned item's own `crafts` are **not** used in a build: the slot's crafts map is the one place for enhancements, so the validator strips `item.crafts` (`plannedItemForBuild`); the slot picker moves them into the slot's crafts when it places an item ("Planned items in the picker" under Item Selection).
+- The planned item's own socket fillers stay inside `item` (`item.socketed`, bases.json / materials codes); the ref has no build-level `socketed` (`supportsSocketed` is false for it). The planned item's own `crafts` are **not** used in a build: the slot's crafts map is the one place for enhancements, so the validator strips `item.crafts` (`plannedItemForBuild`); the slot picker moves them into the slot's crafts when it places an item ("Planned items in the picker" under Item Selection). The same for `item.mapled` (Maple Leaves): stripped, the slot's flag holds it ("Slot flags").
 - Built with `plannedRef(item, name)` (`utils/buildSnapshot.ts`; `name` from `plannedItemName(item, data)` / `renderPlannedItem(item, data).name`). `itemRefName` returns the stored `name`.
 - The save import ("Start from a save file") places them too: equipped magic and rare items become `planned` refs and a magic runeword gets a `magicBase` (`src/features/character/engine/plannedFromSave.ts`, docs/features/CHARACTER-SAVE.md "Start a build from a save").
 - Snapshot refresh: a planned ref resolves to itself with its `name` re-rendered from the planner bundles (`refreshPlannedRef`, `utils/plannedItems.ts`), loaded only when a ref needs them; the name is kept as stored when the bundles fail to load or when its base or an affix no longer resolves (the re-rendered name would be wrong then).
@@ -428,15 +428,18 @@ type CraftAnnotation =
   once per type ("Corruption: as Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt",
   D-stoning once); an option of another type than the item's own writes its `as` (forge, meld) or its slot / pool;
   titles of another type end in " · as Belt". A planned item is transformed when it has `rolledAs` (ITEM-PLANNER.md);
-  the build card follows it on its own (`renderPlannedItem`). Which build slot items pass the flag is the builds
-  integration's.
+  the build card follows it on its own (`renderPlannedItem`). A unique or set glove, belt or boot worn as another kind
+  (a belt in the boots slot) is transformed by `itemEnhancementTarget` itself, on the counterpart of its base of the
+  slot's kind (`transformedBase`; the slot family for a base bases.json does not have); one in its own slot with the
+  slot's `transformed` flag ("Slot flags").
 - **Maple Leaves** (`EnhancementTargetOptions.mapled` → `EnhancementTarget.mapled`). D-stoning and gem melds add
   `item_levelreq`; cubemain `[SECRET50]` takes it off again (a Perfect Gem + a Maple Leaf + Ancient Scroll 50, which
   comes back: "Lvl Req -1" on a weapon, `item_levelreq` ≥ 1; "Lvl Req -1" when it is 1 and "Lvl Req -2" otherwise on
   armour, rings and amulets; no row takes a quiver). With `mapled` the stacking lines (`renderCrafts`) read "+12 Level
   Required: removed with Maple Leaves" and the Item Planner's sums leave it out. `mapleLeafStep(target)` (1, 2 or
   undefined) and `mapleLeafCount(levelReq, target)` are the rows' arithmetic. A planned item carries it as `mapled`
-  (ITEM-PLANNER.md); a build slot's flag is the builds integration's (pass `{ mapled: true }` to `itemEnhancementTarget`).
+  (ITEM-PLANNER.md); a build slot carries it as its `mapled` flag ("Slot flags"), which `slotItemTarget` passes to
+  `itemEnhancementTarget` and `plannedCardView` to a planned item's card.
 - **Second anointment** (the Blacksmith perk Sanctimonious: "You can anoint your weapon and armor an additional
   time."). cubemain 1875 "Check if Already Anointed - Sanctimonious" (`item_anointed` ≥ 2 → void), 1877–1966 "Add
   Anointment Dummy Stat - <type> [Socketed] - Sanctimonious" (condition: perk stat `blacksmithing_15` ≥ 1; inputs
@@ -457,7 +460,7 @@ type CraftAnnotation =
 
 - **Ids, never text.** Every field is an id into a game-data bundle (`crafting.json`, `enhance.json`); the detail page renders the title and bonus lines from the viewer's current bundles (`utils/crafts.ts`, `renderCraft`), so a rebalanced forging shows its current values and no stored text can be spoofed or go out of date. The free-text notes stay as they are, for explanations ("D-Stone until very fast attack speed"); both are shown.
 - **Slot ids.** Corruption stores the enhance.json slot id of the item's enhancement target (below): the item's base decides when it is known, else the builds slot family: weapon → `weapon`, shield → `shield`, armor → `body`, helmet → `helm`, gloves / boots / belt / amulet / ring → the same id (ring 1/2 and the weapon swap share their family), and `quiver` for Arrows and Bolts. So a one-handed weapon in the off-hand slot stores and takes `weapon`; an older `shield` corruption saved there reads "Made for another kind of item, so nothing is added." `crafts.test.ts` checks every family against the committed `enhance.json`.
-- **Enhancement target** (`utils/crafts.ts` `EnhancementTarget`). What a slot's item takes is decided by its base when it is known (`itemEnhancementTarget(slot, item, lookups)`: `itemBase`, then `enhancementTarget`), else by the slot family: the corruption slot whose item type is the base's most specific type (enhance.json `corruptionSlots`, the Unique Charm table left out: `quiver` for Arrows and Bolts, type `misl`), the crafting families whose forging, D-stoning and meld rows apply (the corruption slot's family; none for a quiver: no anointment, forging, D-stoning or meld recipe takes one, forging is blocked by "Trap Quiver" rows), and the anointment pools (below). So a quiver in the off-hand slot is offered only the 30 quiver corruptions, and a one-handed weapon there the weapon's lists (before, the slot's shield lists). The target's `base` also picks a forging's bonus (`forgingBonus`): a wand, staff or orb (a runeword's chosen base, a unique's or planned item's base) gets its own rune forging bonus from crafting.json `subtypes`, an unknown base the weapon bonus with the note "Wands, staves and orbs get another bonus (the Mythical Arcane Staff does not)." where they do; the stored `forge` annotation is unchanged (the rune identifies it, the bonus is looked up for the item). The picker (`craftPickerGroups`), the slot box and chips (`renderCraft` / `renderCrafts`, `CraftsDisplay` / `CraftsEditor`) and the Item Planner use the same target. A stored annotation that does not fit it (`craftUnfitReason`: a corruption for another kind of item, e.g. a shield corruption saved on a quiver; a kind the item cannot take) keeps loading (no migration), stays listed and removable, has no bonus lines and says why: "Made for another kind of item, so nothing is added." / "Cannot be applied to a quiver." With the lookups it also rejects a known forging, D-stoning or meld option that has no row for the item's family (Holy Symbol + Stamina Potion or an amulet-only aura forging on a weapon): "Cannot be applied to a weapon." (`itemProblems` lists it too). A runeword in the slot (`EnhancementTarget.runeword`: `normal`, or `magic` for one with a `magicBase` or a planned item with `rw`) takes no forging cubemain marks `nru` ("not a runeword"): Rune and Skill Forging on any runeword, All Skills and Stat Forging on a normal-quality one (their magic rows have no `nru`: not verified either way). Such forgings are not offered and a stored one says "Cannot be applied to a runeword." It does not hide its group: a new pick replaces it.
+- **Enhancement target** (`utils/crafts.ts` `EnhancementTarget`). What a slot's item takes is decided by its base when it is known (`itemEnhancementTarget(slot, item, lookups)`: `itemBase`, then `enhancementTarget`), else by the slot family: the corruption slot whose item type is the base's most specific type (enhance.json `corruptionSlots`, the Unique Charm table left out: `quiver` for Arrows and Bolts, type `misl`), the crafting families whose forging, D-stoning and meld rows apply (the corruption slot's family; none for a quiver: no anointment, forging, D-stoning or meld recipe takes one, forging is blocked by "Trap Quiver" rows), and the anointment pools (below). So a quiver in the off-hand slot is offered only the 30 quiver corruptions, and a one-handed weapon there the weapon's lists (before, the slot's shield lists). The target's `base` also picks a forging's bonus (`forgingBonus`): a wand, staff or orb (a runeword's chosen base, a unique's or planned item's base) gets its own rune forging bonus from crafting.json `subtypes`, an unknown base the weapon bonus with the note "Wands, staves and orbs get another bonus (the Mythical Arcane Staff does not)." where they do; the stored `forge` annotation is unchanged (the rune identifies it, the bonus is looked up for the item). The picker (`craftPickerGroups`), the slot box and chips (`renderCraft` / `renderCrafts`, `CraftsDisplay` / `CraftsEditor`) and the Item Planner use the same target. A stored annotation that does not fit it (`craftUnfitReason`: a corruption for another kind of item, e.g. a shield corruption saved on a quiver; a kind the item cannot take) keeps loading (no migration), stays listed and removable, has no bonus lines and says why: "Made for another kind of item, so nothing is added." / "Cannot be applied to a quiver." With the lookups it also rejects a known forging, D-stoning or meld option that has no row for the item's family (Holy Symbol + Stamina Potion or an amulet-only aura forging on a weapon): "Cannot be applied to a weapon." (`itemProblems` lists it too). A runeword in the slot (`EnhancementTarget.runeword`: `normal`, or `magic` for one with a `magicBase` or a planned item with `rw`) takes nothing cubemain marks `nru` ("not a runeword"): **no corruption and no anointment**, magic ones included (every gear row that starts or rolls one has `nru`: "Add Corruption Dummy Stat" 848–852 for weapons, armour, rings, amulets and quivers, the corruption outcome rows 853–1128, "Add Anointment Dummy Stat" 1877–1966 (Sanctimonious) and 1968–2057, every anointment outcome row; only the checks, traps and the charm / Vessel rows have none), Rune and Skill Forging on any runeword, All Skills and Stat Forging on a normal-quality one (their magic rows have no `nru`: not verified either way). D-stoning and gem melds have no `nru` row (`dstoning` and `gem-meld` rows qualify only by tier), so a runeword takes them. What it cannot take is not offered (the Corruption and Anointment groups are left out) and a stored one says "Cannot be applied to a runeword." (the planner's `itemProblems` lists it; the user-data scan's `craft runeword`). A forging of that kind does not hide its group: a new pick replaces it.
 - **Anointment pools (ESR 3.3).** enhance.json has one anointment pool per item type (63, keyed by type code, class types first). The picker takes the pool from the item's base (`itemBase`: a runeword's chosen base, a unique / mythical / set item's `snapshot.baseItem` by name in bases.json; `useCraftData` loads bases.json too): the first pool its type or type2 is or descends from, headed "Anointment · <type>". A known base no pool matches (a quiver) gets none (the Anointment group is left out). Without a known base (freetext, gemword, a runeword without a base) the picker offers every pool of the slot's equipment group (`EnhancementTarget.anointmentPools`: 33 weapon types, 4 helmet and 4 shield types, 9 ring and 9 amulet types, one each for body armor, gloves, boots and belts): "Anointment: pick the item type" lists them, picking one shows that pool's outcomes (a group with a single pool shows its outcomes directly), so there is always something to pick. New picks store `itemType`. An anointment the slot's item cannot roll (`anointmentFits`: a saved ESR 3.2 one with `pool` = a slot id, or a 3.3 one whose `itemType` is not among the item's pools because the slot's item changed, e.g. an axe anointment left on a Short Sword) renders "Anointment outdated, pick again" (owner decision for 3.2, no migration: the 3.3 `helm` and `ring` pools share the old ids but not the old rolls), does not hide the Anointment group, and a new pick replaces it. Changing the item keeps the crafts, like corruption. The user-data scan (`scripts/lib/userData/resolve.ts`) reports such crafts as outdated.
 - **Rolls (optional, Item Planner).** A corruption or ESR 3.3 anointment can carry `rolls`, the last key: what the
   outcome's random parts rolled, one entry per mod of the outcome (enhance.json `mods`; a corruption's `variants` entry
@@ -477,6 +480,76 @@ type CraftAnnotation =
 - **Uses.** D-stoning can be repeated until the cube's rows stop it. The detail page shows the first-step lines, the per-use steps and the cap ("per use: 5, 4, 3, 2, 1 · cap: +120% Increased Attack Speed") without summing a total, and the level requirement the uses really add: `renderCraft` applies the cube rows (crafting.json `stackingRows`, `stackingCraftStats`, the Item Planner's rule) with the item's tier and type when its base is known (else the untiered rows), so Dragon Stone ×30 on a weapon reads "+48 Level Required" with "Only 24 of the 30 uses add anything: after that no cube recipe applies to this item." (`unused`; a craft that adds nothing at all has no bonus lines). `renderCrafts` applies a slot's crafts in order, so shared caps and the one meld counter (20 melds on a weapon, 10 elsewhere) carry over; the slot box, the editor chips and the planner's Enhancements editor use it. Within the cap the lines are as before (pinned for every untiered step), except Void Shard on armour, shields and helmets, whose uses past 15 add a second bonus (+4 level each); its note says "later uses add other bonuses too". Without the rows (old bundles): the level requirement times `uses`.
 - **Corruption variants.** Some outcomes have other values on Low / Normal / Superior items (`variants`); the default lines are shown with a muted "Other values on … items" note.
 - Like the notes, the lists belong to the slot: they survive the snapshot refresh (`refreshBuildData` spreads `...buildData`), stay when the item in the slot is swapped, and are cleared when the slot is emptied. `compactCrafts` drops empty lists before save. Builds without the maps read and render as before; `build_data` is JSONB, so **no migration** is needed.
+
+**Slot flags: `itemFlags`, `weaponSwapFlags`, `mercenaryFlags` (optional), an alternative's `flags`.** What a slot's item went through besides its crafts (`SlotFlags` in `buildData.ts`, `utils/slotFlags.ts`):
+
+```ts
+interface SlotFlags {
+  readonly transformed?: true; // a unique or set glove, belt or boot in its own slot, turned into another of the three and back
+  readonly mapled?: true; // the level requirement its enhancements added was removed with Maple Leaves
+}
+```
+
+```json
+{
+  "items": {
+    "gloves": {
+      "type": "unique",
+      "id": 3,
+      "snapshot": { "name": "Magefist", "baseItem": "Light Gauntlets", "category": "Gloves", "...": "..." }
+    }
+  },
+  "itemCrafts": { "gloves": [{ "kind": "meld", "material": "grb", "uses": 4, "as": "belt" }] },
+  "itemAlternatives": {
+    "boots": [
+      {
+        "ref": { "type": "unique", "...": "..." },
+        "crafts": [{ "kind": "dstone", "material": "ppp", "uses": 6 }],
+        "flags": { "mapled": true }
+      }
+    ]
+  },
+  "itemFlags": { "gloves": { "transformed": true, "mapled": true } }
+}
+```
+
+- **Transformed.** The Ancient Scrolls 31–36 (cubemain `[SECRET31]`–`[SECRET36]`, ITEM-PLANNER.md "Transformed gloves,
+  belts and boots") turn rare, set, crafted and unique gloves, belts and boots into each other. A unique or set item of
+  one of the three kinds **worn in another kind's slot** (Goldwrap in the boots slot) is transformed without a flag
+  (`isTransformedPlacement`); `transformed: true` is only for one **in its own slot** that was turned back and may carry
+  enhancements made as another type (`canMarkTransformed`). A planned item is transformed by its own `rolledAs`; a
+  runeword, a magic or freetext item and a mythical never (the flag is ignored). `slotTargetOptions(slot, ref, flags)` gives
+  `itemEnhancementTarget` its `{ transformed, mapled }` (`slotItemTarget` does both).
+- **Maple Leaves.** `mapled: true`: the D-stonings' and melds' level requirement was removed (cubemain `[SECRET50]`); the
+  slot's crafting lines say so and a planned item's card leaves it out (`plannedCardView(item, crafts, data, lookups,
+mapled)`: the item with the slot's crafts and `mapled`). A planned item placed with its own enhancements brings its
+  `mapled` to the slot with them (`plannedPlacement().mapled`); the ref never stores it.
+- **Storage.** `asSlotFlags` keeps a flag only when it is `true` and drops an empty object; `flagsSection` drops malformed
+  entries and an empty map. The three maps are the last keys of a variant (after `specialization`) and `flags` the last key
+  of an alternative, so builds and alternatives without them round-trip byte for byte (`buildData.test.ts`,
+  `variantDrafts.test.ts`). The drafts carry them like the crafts (`SectionDraft.flags`, `DraftAlternative.flags`,
+  `setSlotFlags`, the `flags` alternative patch); promoting an alternative, clearing the main item and
+  `normalizeSlotAlternatives` move them with their item; flags of an empty slot are not saved (`compactFlags`). The page
+  follows a picked alternative's flags (`displayedSection`). Old clients ignore the keys and drop them when they save.
+  No migration: `build_data` is JSONB and the only DB checks are a JSON object and the 2 MiB size cap (`006`).
+- **When the item changes** (the picker's `onChange`: `slotFlagsAfterItemChange`): `transformed` stays only where the
+  new item can carry it; `mapled` stays unless the new item is one no Maple Leaf recipe takes (`mapleLeafStep`: a quiver),
+  or becomes the placed planned item's when it brings its enhancements. Emptying the slot clears them with the crafts.
+- **Editor** (`SlotFlagsEditor` under the slot's crafting row, main item and alternatives, Full and Compact view): the
+  plain line "Transformed item (a belt worn as boots)" for one worn as another kind; "This item was transformed" (a
+  checkbox with two plain sentences) for a unique or set glove, belt or boot in its own slot; the Item Planner's
+  `MapleLeavesSwitch` once the slot's crafts add level requirement (or while it is on), with the recipe count. Turning
+  `transformed` off keeps the crafts made as another type: they add nothing and say "Made as gloves, and this item is
+  not transformed, so nothing is added." **Page** (`SlotFlagsDisplay`): "Transformed item (a belt worn as boots)" /
+  "Transformed item (turned into another of gloves, belt and boots and back)" and "Level requirement removed with Maple
+  Leaves" under the slot's crafting box (`slotFlagLines`; a planned item gets the Maple Leaves line only, its card notes
+  its own transform).
+- **After an ESR update** a unique or set item worn as another kind whose base (bases.json by `baseItem`) has no
+  counterpart of the slot's kind for its quality any more shows a warning on the page and in the editor
+  (`transformPlacementProblem`: "Sash cannot be transformed into boots in the current game data."); a base bases.json does
+  not have (the unique-only bases) is never flagged. `esr:review` (`planner.bases`) reports a base that lost a unique or
+  set counterpart; `esr:user-data` reports such slots (`transform`), crafts made `as` a type on an item that is not
+  transformed (`craft as`) and crafts a runeword cannot take (`craft runeword`).
 
 **Level and skill tree: `level`, `skillPoints` (optional).** Two optional top-level fields record the character level and a structured skill tree allocation from the `skills.json` game-data bundle:
 
@@ -1084,6 +1157,17 @@ Only groups with matches are shown. Empty groups are hidden. Each group shows at
 - A runeword/gemword fits when **any** of its allowed item types fits (excluded item types are ignored); one with no allowed types fits everywhere.
 - **Weapon swap** slots use the weapon/shield rules; **mercenary** slots use the same rules as the player slots. The ascendancy and charms fields are not pickers and are unaffected.
 - One-handed weapon classes also fit the shield slot (Barbarian/Assassin dual wield); two-handed and missile weapons fit the main hand only.
+- **Transformed gloves, belts and boots** (owner decision: "unique and set gloves/belts/boots can be placed in each
+  other's slots as transformed items, and the slot's crafting picker offers the three types' options"): in the gloves,
+  belt and boots slots (player, mercenary, alternatives) the unique and set items of the other two kinds that match the
+  search are listed in their own group after the slot's own items and before Custom, headed "Transformed into boots:
+  unique and set gloves and belts" (each row's base line ends with its kind: "Heavy Belt · Belt"), up to 8 like the
+  other groups (`fitsSlotTransformed`, by category: `transformKindOfCategory`). They do not count as hidden; with "Show
+  all items" they are in the plain groups instead. Mythicals are left out: no transform row takes a mythical base
+  (Headhunter's Mythical Hemp Band `m10` has no `transforms`). In ESR 3.3.04: 31 unique gloves, 32 belts, 32 boots and 19
+  set items of each kind, so the gloves slot offers 64 unique and 38 set items as transformed, the belt and boots slots 63
+  and 38 each (`slotFlags.test.ts`). A rare planned item fits only its own base's slot (a planned belt rolled as gloves is
+  still a belt: its dialog offers the slot's bases and then "Affixes rolled as").
 
 | Slot              | Unique categories / runeword & gemword item types (case-insensitive)                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1139,7 +1223,7 @@ When a user selects an item from the autocomplete:
 - **My items** (group shown between the search hint and the other groups): the library entries whose base fits the slot (`plannedFitsSlot`: `baseSlotGroups` of the base, an unknown base fits everywhere), searched by label or name (`libraryMatches`); with an empty search all of them are listed (up to 8, like the other groups). Each row: the base icon, the label, the item name in its quality colour (when it differs from the label) and "Magic · Crystal Sword". "Show all items" lifts the slot filter for this group too, and its hidden entries count in "N for other slots hidden". Listing needs `bases.json` and `types.json` only (about 400 KB before gzip, cached per file): the picker body loads them when the picker opens, not with the editor.
 - **A pasted item code or link** in the search field (`pastedOffer`): text that starts with `ESRI…-` or holds `item=ESRI…` is read with `decodePlannedItem`. A valid item is offered as "Add the pasted item: <name>" (group "Pasted item code"); an item for another slot only under "Show all items" (otherwise a note says so and it counts as hidden); a broken code shows `codeErrorText`. The other groups and the Custom entry are hidden while the text is a code.
 
-Placing a saved or pasted item (`plannedPlacement`): the picker loads the planner text bundles (`loadPlannerTextData`, cached; the trigger reads "Adding the item…" meanwhile), makes the stored affix ids current (the planner's `load` action) and stores `plannedRef(item, plannedItemName(item, data))`; when the bundles fail it is placed as it is under its quick name (`quickPlannedName`: rare name or base name; magic prefix + base + suffix from the stored affix names). When the item carries its own enhancements (`item.crafts`, from the planner page or a code) they **replace the slot's crafts** (the alternative's crafts for an alternative) and are dropped from the ref; an item without any leaves the slot's crafts as they are. The picker's `onChange(ref, crafts?)` carries them; `SlotCell` dispatches `setSlot` then `setSlotCrafts`, `SlotAlternativesEditor` one `setAlternative` patch by the alternative's `key` (the placement finishes after the bundles load: rows moved or removed meanwhile cannot take another row's item; a removed row is left alone).
+Placing a saved or pasted item (`plannedPlacement`): the picker loads the planner text bundles (`loadPlannerTextData`, cached; the trigger reads "Adding the item…" meanwhile), makes the stored affix ids current (the planner's `load` action) and stores `plannedRef(item, plannedItemName(item, data))`; when the bundles fail it is placed as it is under its quick name (`quickPlannedName`: rare name or base name; magic prefix + base + suffix from the stored affix names). When the item carries its own enhancements (`item.crafts`, from the planner page or a code) they **replace the slot's crafts** (the alternative's crafts for an alternative) and are dropped from the ref; an item without any leaves the slot's crafts as they are. The picker's `onChange(ref, crafts?)` carries them; `SlotCell` dispatches `setSlot` then `setSlotCrafts` and `setSlotFlags` (with the item's `mapled`, `onChange(ref, crafts?, mapled?)`), `SlotAlternativesEditor` one `setAlternative` patch by the alternative's `key` (the placement finishes after the bundles load: rows moved or removed meanwhile cannot take another row's item; a removed row is left alone).
 
 **Edit item.** A slot (or an expanded alternative) holding a planned item shows an **Edit item** button beside its label (in the picker component, so every slot, the Compact panel and alternatives have it). It opens the same dialog with the item; Save changes replaces the ref (name re-rendered) and keeps the slot's crafts, note and alternatives. In the dialog's "Discard your changes?" prompt, **Keep editing** returns focus to the dialog (the prompt has no trigger to return to: `ConfirmDeleteDialog`'s `onCloseAutoFocus`). When the dialog closes (Cancel, Escape, Add to build, Save changes, Discard) focus goes back to the slot's **Edit item** button when the slot holds a planned item, else to the slot's picker button (`PlannedItemDialog` `returnFocus`: the "Craft an item…" entry that opened it is gone with the picker); the magic base dialog returns it to the row's **Edit** or **Make it in a magic item…**. Links inside the dialog do not leave the page: the Power Overwhelming note opens the perk in a new tab, and a skill name or modifier line in the dialog only opens its peek (its link opens a new tab), as in the editor's form.
 

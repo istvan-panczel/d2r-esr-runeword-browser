@@ -103,13 +103,16 @@ charms or jewels.
      checkbox "Added level requirement removed with Maple Leaves" (`setMapled`, `PlannedItem.mapled`) and "The cube takes
      it off with a Perfect Gem and a Maple Leaf (Ancient Scroll 50 comes back): 1 per recipe on a weapon, 2 on armor,
      rings and amulets. The enhancements here add +48, so 24 recipes remove it." (the count is arithmetic from the rows,
-     `mapleLeafCount`).
-     The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "Which
-     enhancements a magic runeword can take is not verified." Rune Forging and Skill Forging are not offered for an item
-     with a runeword and a stored one says "Cannot be applied to a runeword." (`EnhancementTarget.runeword`,
-     `craftUnfitReason`: every such cubemain row for weapons and armour has `nru`, "not a runeword"); in a build slot a
+     `mapleLeafCount`; `MapleLeavesSwitch` takes the crafts, the quality and whether it is on, so the build editor uses
+     it for a slot's flag too).
+     The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "A
+     runeword cannot be corrupted or anointed. Whether a magic runeword can take All Skills or Stat Forging is not
+     verified." Corruption, anointment, Rune Forging and Skill Forging are not offered for an item with a runeword and a
+     stored one says "Cannot be applied to a runeword." (`EnhancementTarget.runeword`, `craftUnfitReason`: every such
+     cubemain row for gear has `nru`, "not a runeword": the corruption and anointment dummy-stat rows and every outcome
+     row, the Rune and Skill Forging rows for weapons and armour; `itemProblems` lists it); in a build slot a
      normal-quality runeword loses All Skills and Stat Forging too (their normal, superior and low quality rows have
-     `nru`).
+     `nru`). D-stoning and gem melds have no `nru` row and stay.
 - **Affix picker** (`AffixSlotPicker`, a dialog): search over name and stat text; the affixes that can roll first, then
   the blocked ones greyed out and not selectable (`aria-disabled`: still focusable, so keyboard and screen reader users
   reach their reasons; activating them does nothing), each with its reasons in plain words (`affixBlockText`). Affixes
@@ -588,10 +591,10 @@ Never stated as fact in the UI; to check in game:
 8. Whether the extra-affix perk's affix can be a second automatic modifier (assumed no).
 9. How the game titles a magic runeword (magic name, runeword name, colour): the planner keeps the magic name and
    shows the runeword as its own block.
-10. Whether a magic runeword can still be corrupted, anointed, D-stoned, melded or given All Skills or Stat Forging (the
-    magic rows of those forgings have no `nru`; the enhancements still count in the numbers; the crafter says it is not
-    verified). Rune and Skill Forging are settled by the files: every weapon and armour row has `nru`, so the planner
-    rejects them on a runeword.
+10. Whether a magic runeword can be given All Skills or Stat Forging (the magic rows of those forgings have no `nru`;
+    they still count in the numbers; the crafter says it is not verified). Settled by the files: corruption and
+    anointment (every gear row that starts or rolls one has `nru`) and Rune and Skill Forging (every weapon and armour
+    row has `nru`) are rejected on any runeword; D-stoning and gem melds (no `nru` row) are allowed.
 11. That the runeword's row is the first matching row in runes.txt order (rows of one key with the same runes and
     socket count but other item types and mods: Grief, Unlawful, Plague).
 12. Jewel sockets of a magic runeword: jewels are not planned yet (the sockets stay empty). ESR's recipes list the
@@ -616,12 +619,28 @@ Never stated as fact in the UI; to check in game:
 20. Whether a Crucible forging flag (`item_craftflag` / `item_craftflag2`) from one type blocks forging, or its removal,
     after a transform (the planner keeps one forging per item, whatever its type).
 21. Whether magic items are left out of the transform on purpose (no magic rows), and whether a set or unique item keeps
-    its identity and set bonuses on the other base.
+    its identity, its own properties and its set bonuses on the other base (builds place it in the other kind's slot and
+    count its set pieces as worn there).
 22. Whether a transformed glove, belt or boot can take its second anointment (Sanctimonious) while it is another type
     than at its first (the planner offers the three types' pools for the second; the rows do not say otherwise, but the
     item's anointed markers across a transform are not verified, see 18).
 23. That the Sanctimonious rows' perk condition (`op 3` on the character's `blacksmithing_15`) is checked for the
     character using the cube, like the other perk rows (assumed).
+24. Transformed unique and set items in builds (see "In builds"): most unique gloves, belts and boots sit on
+    unique-only bases (armor.txt `spawnable` 0: `2lg` … `5hb` named like the spawnable normal and exceptional bases,
+    `ulg` … `uhc` like the elite ones), and the cubemain unique rows turn them into each other (`ulc` → `ulg` / `ulb`). The
+    app finds a unique's base by its HTM base name in bases.json: the `2*` … `5*` ones resolve to the spawnable base of
+    that name (Hand of Broc `2lg` → Leather Gloves `lgl`), the elite ones not at all (Spiderweb Sash `ulc`: crafting by the
+    slot family, no counterpart check). Whether those items behave like their namesakes is not verified.
+
+**Questions for the mod author** (what the files do not settle):
+
+- Mythical uniques: no transform row takes a mythical base (Headhunter's Mythical Hemp Band `m10`): are mythical gloves,
+  belts and boots left out of the Ancient Scrolls 31–36 on purpose? (Builds leave them out.)
+- The unique-only gloves, belts and boots bases (`2lg` … `5hb`, `ulg` … `uhc`, not spawnable): the transform rows turn
+  them into each other; is the result meant to behave like the spawnable base of the same name?
+- Does a transformed set item keep its set bonuses (and count as a piece of its set) on the other base, and does a unique
+  keep its name and properties?
 
 ## `ItemCrafter` for other screens
 
@@ -697,6 +716,17 @@ removes it with a toast. A Socketed affix of another count than the runeword's i
 `runeword-sockets` rule). Details: FEATURE-BUILD-SHARING.md ("Magic base" under Item Selection; "Two representations of
 a magic runeword").
 
+**Transformed gloves, belts and boots in builds** (FEATURE-BUILD-SHARING.md, "Slot flags" and "Slot filtering"). The
+gloves, belt and boots pickers offer the unique and set items of the other two kinds as transformed (own group after the
+slot's own items); such an item is enhanced as the slot's kind, on the counterpart of its base, with the three types'
+options. A unique or set glove, belt or boot in its own slot can be marked "This item was transformed"
+(`SlotFlags.transformed`); a planned rare item is transformed by its own `rolledAs` (the dialog of a boots slot offers
+boots bases, then "This item was transformed" and "Affixes rolled as"). Maple Leaves is the slot's flag
+(`SlotFlags.mapled`): the build stores neither `crafts` nor `mapled` inside a planned item (`plannedItemForBuild`), and
+`plannedCardView(item, crafts, data, lookups, mapled)` gives the card both (`plannedItems.data.test.ts`: the transformed
+Sharkskin Gloves card reads Required Level 73 without the flag and 25 with it, the same as on the page). A library or
+pasted item with `mapled` and enhancements moves both to the slot.
+
 **Items from a save.** "Start from a save file" on `/builds/new` turns equipped magic and rare items into planned items, and a
 magic runeword into a runeword with a `magicBase` (`src/features/character/engine/plannedFromSave.ts`; details and limits in
 docs/features/CHARACTER-SAVE.md "Start a build from a save"). The rolls are read back from the saved stat values (a stat two
@@ -734,7 +764,10 @@ base's type no longer allows (`planned quality`), more sockets than the planner'
 (`planned sockets`, `plannerSocketCap`: a quiver's 1 included), a transformed item's `rolledAs` that is no rare
 counterpart of its base any more or on a magic item (`planned transform`, `transformProblem`), a forging or meld made
 `as` a type its crafting.json option has no row for (`craft`), and a corruption or anointment whose `rolls` count no longer matches its outcome's mods
-(`craft rolls`, every item kind). Each is unchecked (counted) when its bundle is not loaded.
+(`craft rolls`, every item kind). It also judges each slot as the build does: a unique or set glove, belt or boot worn
+as another kind whose base lost that counterpart (`transform`), a forging or meld made `as` a type on an item that is
+not transformed (`craft as`) and a craft a runeword cannot take (`craft runeword`). Each is unchecked (counted) when its
+bundle is not loaded.
 
 The extra-affix perks (`EXTRA_AFFIX_PERKS` in `plannerLegality.ts`: Blacksmith `blacksmithing_7` Scribe's Blessing,
 Jeweler `jeweler_7` Hidden Potential) are pinned against specializations.json (`plannerLegality.perks.test.ts`), like
