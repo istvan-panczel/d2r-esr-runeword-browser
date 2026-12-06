@@ -31,11 +31,13 @@ export function ItemChoicesDisplay({ item, slot }: ItemChoicesDisplayProps) {
     <div className="space-y-1 rounded-md border bg-muted/30 px-3 py-2 text-sm">
       {item.type === 'runeword' && item.base !== undefined && <RunewordBaseLine item={item} slot={slot} />}
       {socketedOf(item).length > 0 && (
-        // a runeword's fillers are its jewel sockets only, in the recipe's jewel order (its runes are the runeword's)
+        // a runeword's fillers are its jewel sockets only, in the recipe's jewel order (its runes are the runeword's): each
+        // named "Jewel socket N" as in the build editor and the Item Planner
         <SocketedLines
           fillers={socketedOf(item)}
           slot={slot}
-          heading={item.type === 'runeword' ? 'Jewel sockets, in recipe order:' : 'Socketed:'}
+          heading={item.type === 'runeword' ? 'Jewel sockets:' : 'Socketed:'}
+          numbered={item.type === 'runeword'}
         />
       )}
       {item.type === 'runeword' && socketedOf(item).some(isPlannedJewelFiller) && <RunewordJewelCheck item={item} slot={slot} />}
@@ -63,10 +65,13 @@ function SocketedLines({
   fillers,
   slot,
   heading,
+  numbered,
 }: {
   readonly fillers: readonly SocketFiller[];
   readonly slot: EquipmentSlot | WeaponSwapSlot;
   readonly heading: string;
+  /** A runeword's jewel sockets: each filler with its "Jewel socket N" */
+  readonly numbered: boolean;
 }) {
   const catalog = useSocketFillerCatalog();
   const column = slotToColumn(slot);
@@ -78,12 +83,13 @@ function SocketedLines({
           if (isPlannedJewelFiller(filler))
             return (
               <li key={`${String(index)}:jewel`}>
-                <PlannedJewelFiller jewel={filler} />
+                <PlannedJewelFiller jewel={filler} {...(numbered ? { place: `jewel socket ${String(index + 1)}` } : {})} />
               </li>
             );
           const lines = catalog === undefined ? null : fillerBonusLines(filler, catalog, column);
           return (
             <li key={`${String(index)}:${filler}`}>
+              {numbered && <span className="mr-1 text-xs text-muted-foreground">Jewel socket {index + 1}</span>}
               {filler}
               {lines !== null && lines.length > 0 && <span className="block text-xs text-muted-foreground">{lines.join(', ')}</span>}
             </li>

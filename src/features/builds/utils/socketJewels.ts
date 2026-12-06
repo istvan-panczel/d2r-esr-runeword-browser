@@ -67,3 +67,15 @@ export function runewordJewelProblem(
   const takes = options.length === 0 ? 'no jewel' : options.join(' or ');
   return `These jewels fit no recipe of ${runeword} socket by socket: its jewel sockets take ${takes}`;
 }
+
+/**
+ * What the build editor's socket filler picker offers besides the matching names for what is typed: "Add a jewel…"
+ * while the search is empty or reads as a jewel ("jew", "a jewel", "jewels", "add a jew"), and the typed text as a custom name only
+ * when it does not (a custom "jewel" filler above or instead of the jewel dialog helps nobody).
+ */
+export function fillerQueryOffers(query: string): { readonly addJewel: boolean; readonly custom: boolean } {
+  const q = query.trim().toLowerCase().replace(/\s+/g, ' ');
+  const word = q.replace(/^add ?/, '').replace(/^a /, '');
+  const jewelQuery = (word.length >= 3 && 'jewels'.startsWith(word)) || (q.length >= 3 && 'add a jewel'.startsWith(q));
+  return { addJewel: q === '' || jewelQuery, custom: q !== '' && !jewelQuery };
+}

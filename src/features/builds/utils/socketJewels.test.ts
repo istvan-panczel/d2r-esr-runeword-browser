@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAGIC_MYTHICAL_JEWEL, OUTDATED_AFFIX, RARE_JEWEL, TEXT_DATA } from './plannedItems.mock';
-import { currentJewel, jewelQuickName, runewordJewelBases, runewordJewelProblem } from './socketJewels';
+import { currentJewel, fillerQueryOffers, jewelQuickName, runewordJewelBases, runewordJewelProblem } from './socketJewels';
 
 describe('jewelQuickName', () => {
   it('names a rare jewel by its own name and a magic one by its affixes around the base name', () => {
@@ -58,5 +58,15 @@ describe('runeword jewel sockets', () => {
   it('says nothing without rows or without a planned jewel', () => {
     expect(runewordJewelProblem('America', [], [RARE_JEWEL, RARE_JEWEL])).toBeNull();
     expect(runewordJewelProblem('America', america, ['Rainbow Facet', 'Ko Rune'])).toBeNull();
+  });
+});
+
+describe('fillerQueryOffers', () => {
+  it('offers "Add a jewel…" for an empty search or one that reads as a jewel, a custom name otherwise', () => {
+    expect(fillerQueryOffers('')).toEqual({ addJewel: true, custom: false });
+    for (const query of ['jew', 'Jewel', ' jewels ', 'a jewel', 'add a jewel', 'Add a jew'])
+      expect(fillerQueryOffers(query), query).toEqual({ addJewel: true, custom: false });
+    for (const query of ['ko', 'je', 'Rainbow Facet', 'jewelry box', 'ber'])
+      expect(fillerQueryOffers(query), query).toEqual({ addJewel: false, custom: true });
   });
 });
