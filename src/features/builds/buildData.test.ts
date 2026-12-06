@@ -674,6 +674,14 @@ describe('planned jewels among the socket fillers', () => {
     expect(asBuildData({ items: { helmet: { ...unique, socketed: [RARE_BLADE] } } }).items?.helmet).toEqual(unique);
   });
 
+  it("keeps a runeword's jewel sockets in place: a malformed planned jewel becomes the name of its jewel kind", () => {
+    const socketed = [{ ...RARE_JEWEL, ilvl: 0 }, { ...RARE_JEWEL, base: 'mjw', ilvl: 0 }, '  ', RARE_BLADE, RARE_JEWEL];
+    expect(asSocketed(socketed, true)).toEqual(['Jewel', 'Mythical Jewel', 'Jewel', RARE_JEWEL]);
+    expect(asSocketed(socketed)).toEqual([RARE_JEWEL]);
+    const stored = asBuildData({ items: { armor: { ...runeword, socketed } } }).items?.armor;
+    expect(stored).toEqual({ ...runeword, socketed: ['Jewel', 'Mythical Jewel', 'Jewel', RARE_JEWEL] });
+  });
+
   it('keeps at most six fillers, jewels counted', () => {
     expect(asSocketed(Array.from({ length: 8 }, () => RARE_JEWEL))).toHaveLength(6);
   });

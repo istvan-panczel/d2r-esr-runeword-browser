@@ -158,18 +158,21 @@ interface DraftFillers {
  */
 function draftFillers(children: readonly CharacterItem[], data: BuildDraftData, socketLabel: (index: number) => string): DraftFillers {
   const messages: string[] = [];
-  const entries = children.map((child, index): SocketFiller => {
+  const entries: SocketFiller[] = [];
+  for (const child of children) {
     const converted = data.planner !== undefined && isJewelCode(child.code) ? plannedFromSave(child, data.planner) : null;
     const jewel = converted === null ? undefined : asPlannedJewel(converted.item);
-    if (converted === null || jewel === undefined) return itemDisplayName(child, data.catalog, data.text);
-    const message = plannedMessage(converted);
-    if (message !== null) messages.push(`${socketLabel(index)}: ${message}`);
-    return jewel;
-  });
+    const entry = converted === null || jewel === undefined ? itemDisplayName(child, data.catalog, data.text) : jewel;
+    // what the validation drops (a blank or over-long name) takes no socket: the messages name the stored position
+    if (asSocketed([entry]) === undefined) continue;
+    const message = converted === null || jewel === undefined ? null : plannedMessage(converted);
+    if (message !== null) messages.push(`${socketLabel(entries.length)}: ${message}`);
+    entries.push(entry);
+  }
   return { socketed: asSocketed(entries), messages };
 }
 
-const socketLabel = (index: number) => `Socket ${String(index + 1)} jewel`;
+const socketLabel = (index: number) => `Socket ${String(index + 1)}, jewel`;
 const jewelSocketLabel = (index: number) => `Jewel socket ${String(index + 1)}`;
 
 const withSocketed = <T extends object>(ref: T, socketed: readonly SocketFiller[] | undefined): T =>

@@ -426,14 +426,25 @@ function asSocketFiller(value: unknown): SocketFiller | undefined {
 }
 
 /**
+ * What a malformed planned jewel (an object entry) in a runeword's jewel sockets becomes: the name of its jewel kind,
+ * else "Jewel"; undefined for anything else (a blank name, a number), which is dropped as everywhere
+ */
+function jewelPlaceholder(value: unknown): string | undefined {
+  if (!isRecord(value)) return undefined;
+  return value.base === 'mjw' ? 'Mythical Jewel' : 'Jewel';
+}
+
+/**
  * Stored socket fillers, cleaned: names trimmed, planned jewels rebuilt (asPlannedJewel: fixed key order, their own
  * crafts kept); blank / over-long names, malformed jewels and anything else dropped (the later fillers move up), at
- * most SOCKETED_MAX_ENTRIES kept. Undefined when absent, not an array, or nothing valid is left.
+ * most SOCKETED_MAX_ENTRIES kept. Undefined when absent, not an array, or nothing valid is left. With `keepPlaces` (a
+ * runeword's fillers: its jewel sockets, whose place says which jewel the recipe takes there) a malformed planned jewel
+ * keeps its socket as the name of its jewel kind ("Jewel", "Mythical Jewel"), so the later jewels stay in their sockets.
  */
-export function asSocketed(value: unknown): readonly SocketFiller[] | undefined {
+export function asSocketed(value: unknown, keepPlaces = false): readonly SocketFiller[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const fillers = (value as readonly unknown[])
-    .map(asSocketFiller)
+    .map((entry) => asSocketFiller(entry) ?? (keepPlaces ? jewelPlaceholder(entry) : undefined))
     .filter((entry): entry is SocketFiller => entry !== undefined)
     .slice(0, SOCKETED_MAX_ENTRIES);
   return fillers.length > 0 ? fillers : undefined;
@@ -468,7 +479,7 @@ export function sanitizeItemRef(ref: ItemRef): ItemRef {
   if (!choiceKeys.some((key) => key in raw)) return ref;
   const rest = Object.fromEntries(Object.entries(raw).filter(([key]) => !choiceKeys.includes(key)));
   const base = ref.type === 'runeword' ? asRunewordBaseChoice(raw.base) : undefined;
-  const socketed = asSocketed(raw.socketed);
+  const socketed = asSocketed(raw.socketed, ref.type === 'runeword');
   const magicBase = ref.type === 'runeword' ? asMagicBase(raw.magicBase, base) : undefined;
   return {
     ...rest,
