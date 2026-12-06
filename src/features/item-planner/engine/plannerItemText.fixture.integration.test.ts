@@ -511,8 +511,9 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
         if (isJewelCode(child.code) && (child.quality === 'magic' || child.quality === 'rare'))
           jewels.push({ file, item: child, host: item });
     }
-    const counts = { jewels: jewels.length, rare: 0, socketed: 0, matched: 0, throwDamage: 0 };
+    const counts = { jewels: jewels.length, rare: 0, socketed: 0, inPlannedHost: 0, matched: 0, throwDamage: 0 };
     const mismatches: string[] = [];
+    const hosts: string[] = [];
     const shapes = new Map<string, number>();
     for (const { file, item, host } of jewels) {
       const label = `${file} ${item.code} ${String(item.quality)}${host === null ? '' : ` in ${host.code}`}`;
@@ -544,6 +545,7 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
       if (item.quality === 'magic') compare('name', view.name, itemDisplayName(item, catalog, ctx));
       if (host !== null) {
         counts.socketed++;
+        hosts.push(`${host.code} ${String(host.quality)}`);
         // what it gives its host: its own stats (a jewel is no gems.txt filler) and its required level
         const child = plannedToStashItem(planned, data);
         compare(
@@ -552,11 +554,19 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
           statLines(socketStats(item, host, textData), textData)
         );
         compare('required level in its host', requiredLevel(child, textData), requiredLevel(item, textData));
+        // a magic or rare host imported by the save import holds the same planned jewel in the same socket (other hosts
+        // are named items: the build import puts this same plannedFromSave result in their `socketed`)
+        const hostPlanned = plannedFromSave(host, data);
+        if (hostPlanned !== null) {
+          counts.inPlannedHost++;
+          compare('planned jewel in its planned host', hostPlanned.item.socketed?.[host.socketed.indexOf(item)], planned);
+        }
       }
       if (mismatches.length === before) counts.matched++;
     }
     console.log(
-      `Planner ground truth (jewels): ${String(counts.jewels)} magic / rare jewels (${String(counts.rare)} rare, ${String(counts.socketed)} socketed), ` +
+      `Planner ground truth (jewels): ${String(counts.jewels)} magic / rare jewels (${String(counts.rare)} rare, ${String(counts.socketed)} socketed, ` +
+        `${String(counts.inPlannedHost)} of them in a magic or rare host; hosts ${hosts.join(', ')}), ` +
         `${String(counts.matched)} rebuilt without a problem and rendered exactly; ${String(counts.throwDamage)} with throw damage stats; ` +
         `rare prefix + suffix counts: ${[...shapes].map(([shape, n]) => `${shape} ×${String(n)}`).join(', ')}\n  ${mismatches.join('\n  ')}`
     );
