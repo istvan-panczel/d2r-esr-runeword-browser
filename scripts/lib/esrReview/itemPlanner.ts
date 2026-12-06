@@ -439,15 +439,25 @@ export interface PlannerBaseRules {
   baseQualities: (base: Doc, types: readonly Doc[]) => readonly string[];
 }
 
-/** The counterparts a rare item of the base turns into (bases.json `transforms` whose qualities hold `rar`) */
-function rareCounterparts(base: Doc): string[] {
+/** The counterparts an item of the base and quality turns into (bases.json `transforms` whose qualities hold it) */
+function counterparts(base: Doc, quality: string): string[] {
   const transforms = Array.isArray(base.transforms) ? (base.transforms as unknown[]).filter(isRecord) : [];
-  return transforms.filter((entry) => Array.isArray(entry.qualities) && entry.qualities.includes('rar')).map((entry) => String(entry.to));
+  return transforms.filter((entry) => Array.isArray(entry.qualities) && entry.qualities.includes(quality)).map((entry) => String(entry.to));
 }
 
 /**
+ * The transform qualities a review follows: a rare planned item stores its counterpart (`rolledAs`); a unique or set
+ * glove, belt or boot in a build may be worn as another kind (the build shows a warning once its base lost that one)
+ */
+const TRANSFORM_QUALITIES = [
+  { quality: 'rar', one: 'a rare one', effect: 'planned items rolled as it list a problem' },
+  { quality: 'uni', one: 'a unique one', effect: 'unique items worn as that kind in builds show a warning' },
+  { quality: 'set', one: 'a set one', effect: 'set items worn as that kind in builds show a warning' },
+] as const;
+
+/**
  * The planner bases at HEAD against the working data (with the planner's own rules): gone, no longer plannable, lost a
- * quality or a rare counterpart (Ancient Scrolls 31-36), other socket caps or automod pool; socket fillers (itemtext.json
+ * quality or a rare, unique or set counterpart (Ancient Scrolls 31-36), other socket caps or automod pool; socket fillers (itemtext.json
  * socketables) gone or with other stats.
  */
 export function plannerBaseCheck(
@@ -479,14 +489,14 @@ export function plannerBaseCheck(
       continue;
     }
     if (now.qualities !== qualities) broken.push(`${label}: qualities ${qualities} → ${now.qualities}`);
-    // a transformed rare glove / belt / boot stores the counterpart its affixes rolled on (`rolledAs`)
-    const lost = rareCounterparts(base).filter((code) => !rareCounterparts(now.base).includes(code));
-    const gained = rareCounterparts(now.base).filter((code) => !rareCounterparts(base).includes(code));
-    if (lost.length > 0)
-      broken.push(
-        `${label}: a rare one no longer turns into ${lost.join(', ')} (Ancient Scrolls 31-36; planned items rolled as it list a problem)`
-      );
-    if (gained.length > 0) changed.push(`${label}: a rare one now also turns into ${gained.join(', ')}`);
+    // a transformed rare glove / belt / boot stores the counterpart its affixes rolled on (`rolledAs`); a unique or set
+    // one in a build may be worn as another kind
+    for (const { quality, one, effect } of TRANSFORM_QUALITIES) {
+      const lost = counterparts(base, quality).filter((code) => !counterparts(now.base, quality).includes(code));
+      const gained = counterparts(now.base, quality).filter((code) => !counterparts(base, quality).includes(code));
+      if (lost.length > 0) broken.push(`${label}: ${one} no longer turns into ${lost.join(', ')} (Ancient Scrolls 31-36; ${effect})`);
+      if (gained.length > 0) changed.push(`${label}: ${one} now also turns into ${gained.join(', ')}`);
+    }
     for (const field of [
       'socketCaps',
       'gemSockets',

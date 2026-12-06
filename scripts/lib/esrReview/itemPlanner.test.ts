@@ -269,6 +269,9 @@ describe('planner.bases', () => {
     const lost = plannerBaseCheck(side([sash]), side([{ ...sash, transforms: [{ to: 'lgl', qualities: ['uni'] }] }]), rules);
     expect(lost.status).toBe('finding');
     expect(lost.details.some((line) => line.startsWith('lbl (Sash): a rare one no longer turns into lgl'))).toBe(true);
+    // unique and set ones too (a unique or set item worn as another kind in a build)
+    expect(lost.details.some((line) => line.startsWith('lbl (Sash): a set one no longer turns into lgl'))).toBe(true);
+    expect(lost.details.some((line) => line.startsWith('lbl (Sash): a unique one'))).toBe(false);
     const gained = plannerBaseCheck(side([{ ...sash, transforms: undefined }]), side([sash]), rules);
     expect(gained.status).toBe('info');
     expect(gained.details).toContain('lbl (Sash): a rare one now also turns into lgl');
