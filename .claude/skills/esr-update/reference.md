@@ -244,7 +244,11 @@ PROD builds. Only the PROD builds can be scanned; say so whenever you give a num
   rows (a rune + gem recipe cannot be made in a magic item, `isGemRow`), new rows of the same key with other item types
   (the planner takes the first matching row in file order: Grief, Unlawful, Plague), changed mods (stored rolls realign
   by index, clamped). A runeword ref's `magicBase` is a planned item too (its base and affixes), but its runeword is the
-  ref's (`variants.runewords`).
+  ref's (`variants.runewords`). Jewel rows: the planned jewels in a magic runeword's jewel sockets choose among the rows
+  that differ only by jewel kind (`jew` / `mjw`, every order: `rowForJewels`); `plannerJewels.test.ts` ("the data")
+  pins that those rows have the same mods and that every order of kinds has a row. When it fails, a jewel kind now
+  changes the stats or a socket takes only one kind: the planner handles both (the row follows the jewels, the dialog
+  offers only the kinds a row takes), so report it for the docs and the owner, do not loosen the test.
 - Bases (`planner.bases`, with the planner's own `isPlannerBase` / `baseQualities`): a removed or renamed code, quality
   flags in itemtypes.txt (Magic / Rare / Normal: which bases can be magic or rare), socket caps (`socketCaps` by item
   level, `gemSockets`; a stored socket count above the new cap is listed as a problem, "N sockets: <base> allows up to
