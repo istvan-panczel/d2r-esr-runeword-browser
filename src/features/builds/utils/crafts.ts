@@ -341,8 +341,9 @@ export function forgingBonus(option: ForgingOption, target: EnhancementTarget): 
 }
 
 /**
- * "Wands, staves and orbs get another bonus.": for a forging on an item whose base is unknown (a custom item) when some
- * items of its family get other lines than the family's row; undefined otherwise
+ * "Wands, staves and orbs get another bonus (the Mythical Arcane Staff does not).": for a forging on an item whose base
+ * is unknown (a custom item) when some items of its family get other lines than the family's row (a base row with the
+ * family's lines named as the exception); undefined otherwise
  */
 function forgingSubtypeNote(option: ForgingOption, target: EnhancementTarget, lookups: CraftLookups | undefined): string | undefined {
   const family = craftFamily(target);
@@ -360,9 +361,22 @@ function forgingSubtypeNote(option: ForgingOption, target: EnhancementTarget, lo
     ),
   ];
   if (names.length === 0) return undefined;
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} get another bonus.`;
+  // A base row with the family's own lines (the Mythical Arcane Staff, a staff, before the staff rows) keeps that bonus
+  const same = [
+    ...new Set(
+      (option.subtypes ?? [])
+        .filter((entry) => entry.slot === family && entry.code !== undefined && entry.lines.join('\n') === generic)
+        .map((entry) => `the ${lookups?.baseByCode.get(entry.code ?? '')?.name ?? entry.code ?? ''}`)
+    ),
+  ];
+  const list = andList(names);
+  const except = same.length === 0 ? '' : ` (${andList(same)} ${same.length === 1 ? 'does' : 'do'} not)`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} get another bonus${except}.`;
 }
+
+/** "a, b and c" */
+const andList = (names: readonly string[]): string =>
+  names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
 
 /** "Quivers can only be corrupted.": for a target with a corruption table and nothing else; undefined otherwise */
 export function onlyCorruptionText(target: EnhancementTarget): string | undefined {

@@ -716,7 +716,7 @@ describe('forging groups and weapon subtypes (committed bundles)', () => {
   it('keeps the weapon bonus for an unknown base and says which items get another', () => {
     const unknown = renderCraft(iRune, slotEnhancementTarget('weapon', undefined, lookups), lookups);
     expect(unknown.lines).toEqual(['+15% Enhanced Damage']);
-    expect(unknown.note).toBe('Wands, staves and orbs get another bonus.');
+    expect(unknown.note).toBe('Wands, staves and orbs get another bonus (the Mythical Arcane Staff does not).');
     // FCR is the same on every weapon: no note
     expect(
       renderCraft({ kind: 'forge', forge: 'rune', key: 'r23' }, slotEnhancementTarget('weapon', undefined, lookups), lookups).note

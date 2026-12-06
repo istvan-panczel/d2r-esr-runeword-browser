@@ -323,7 +323,7 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
     Defense instead of +15% Enhanced Damage; the Mythical Arcane Staff's own `m11` rows give the weapon bonus), else
     `statsBySlot` of the target's family. That the cube takes the first matching row in file order is the standard cube
     behaviour the data relies on, not checked in game for these rows. An unknown base (a custom item in a build slot)
-    gets the family's bonus, and its line says "Wands, staves and orbs get another bonus." when they do.
+    gets the family's bonus, and its line says "Wands, staves and orbs get another bonus (the Mythical Arcane Staff does not)." when they do.
   - An enhancement that does not fit the target (`craftUnfitReason`: a corruption for another kind of item, a kind the
     base cannot take, a known forging, D-stoning or meld option without a row for the base's family) adds nothing and
     says why ("Made for another kind of item, so nothing is added.", "Cannot be applied to a quiver.", "Cannot be
