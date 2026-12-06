@@ -1,15 +1,16 @@
 # Item Planner
 
 `/item-planner` (Items menu) plans a magic or rare item: a base, the quality, the item level, the affixes with every roll,
-the extra-affix perk, sockets with their fillers, a runeword in a magic item and the enhancements. The page shows the item as the game's tooltip would
+the extra-affix perk, sockets with their fillers or planned jewels, a runeword in a magic item and the enhancements. The page shows the item as the game's tooltip would
 (exact numbers), says what is not legal about it, keeps items in the browser and shares them as a code or a link. It works
-signed out and without Supabase. Gear only: weapons (quivers included), armour, rings and amulets; no crafted items,
-charms or jewels.
+signed out and without Supabase. Gear (weapons with quivers, armour, rings, amulets) and jewels (Jewel `jew`, Mythical
+Jewel `mjw`, see "Jewels"); no crafted items or charms.
 
 ## The page
 
 - **Crafter** (left; `ItemCrafter`, controlled, see below), in the order a player thinks:
-  1. Base: a searchable picker of the planner bases (`isPlannerBase`) with the item icon, and Clear. Changing the base
+  1. Base: a searchable picker of the planner bases (`isPlannerBase`; the two jewel bases are found by "jewel"; with a
+     build slot, `slot`, only that slot's gear, never a jewel) with the item icon, and Clear. Changing the base
      keeps what still fits (see Rules and numbers) and a toast says what it removed (`baseChangeMessage`: "Changed the
      base to Dragon Shield: removed 1 affix that cannot roll on it and the enhancements (they depend on the item type).").
   2. Quality and level: Magic | Rare (only what `baseQualities` allows), item level 1–99 (default 99) with a field and a
@@ -20,8 +21,9 @@ charms or jewels.
      the rare name (optional).
   3. Affixes: first the extra-affix perk checkbox when `extraAffixPerk(base)` applies ("Scribe's Blessing (Blacksmith):
      one more affix" / "Hidden Potential (Jeweler): one more affix"; with it on, one more prefix or suffix can be added
-     once the quality's slots are full, its row tagged "extra affix"), then Prefixes and Suffixes blocks with the
-     quality's slots (1 + 1 or 3 + 3). Each block heading shows the real count ("Prefixes (3 of 1)" for a loaded magic
+     once the quality's slots are full, its row tagged "extra affix"), for a rare jewel the line "A rare jewel has at
+     most 4 affixes: up to 3 prefixes and 3 suffixes.", then Prefixes and Suffixes blocks with the quality's slots
+     (1 + 1 or 3 + 3; a rare jewel's free slots also count its total of 4: with 3 prefixes it shows 1 free suffix slot). Each block heading shows the real count ("Prefixes (3 of 1)" for a loaded magic
      item with three prefixes, in the warning colour when past the limit). A filled slot shows the affix name (a
      nameless automatic modifier is "Automatic modifier": its stat line follows), its level span and required level, one
      line per mod at its roll, and for a rollable mod (`isRollableMod`) a number input and a slider limited to
@@ -31,19 +33,21 @@ charms or jewels.
      says what it is: some bases can roll a modifier of their own, apart from the prefixes and suffixes, without a name on
      the item (its stat shows among the item's lines); pick it if your item has one. It does not say every such item has
      one (unverified).
-  5. Sockets: 0 to the planner's limit at the item level (`plannerSocketCap`, see Rules and numbers: the base's
+  5. Sockets (not for a jewel): 0 to the planner's limit at the item level (`plannerSocketCap`, see Rules and numbers: the base's
      `socketCaps`, and 1 for a quiver at any item level); disabled with a note when a Socketed affix sets the count. The
      note under the count says "This base takes no sockets." for a base that never takes any (`plannerMaxSockets` 0) and
      "This base takes no sockets at this item level." when only the item level keeps them out. A quiver gets one more
      muted note: "A quiver gets its socket in the cube: a Blemished Gem and a Socket Donut for a magic quiver, Lucion's
      Essence for a rare one. Gems and runes in it give their weapon bonuses. A socketed quiver does not show its
      quantity." (cubemain "Adds Socket(1)" rows; the cube recipes page says "Gem type is Weapon. Socketed quivers don't
-     show the quantity due to a bug of D2".) One filler picker per socket, in socket order (a socket can be filled once the one before it is). With a
+     show the quantity due to a bug of D2".) One filler picker per socket, in socket order (a socket can be filled once the one before it is);
+     a socket holding a planned jewel shows the jewel's icon and name in its quality colour with a button that empties
+     the socket (the jewel's own picker, "Craft a jewel / My items / a pasted code", is the socket jewel UI's). With a
      runeword the section is read-only (`SocketEditor` `lock`): "The runeword Ice sets 3 sockets and holds its runes.
      Remove the runeword (below) to change them.", then the recipe in socket order: each rune with its icon and name
      (the recipe's names), each jewel
      socket as "Jewel socket: empty", and for a jewel recipe the note that jewels are not part of the planner yet.
-     Then Runeword (optional; magic items only, `RunewordEditor`): what it is (the item keeps its own modifiers and
+     Then Runeword (optional; magic items only, not jewels, `RunewordEditor`): what it is (the item keeps its own modifiers and
      gains the runeword's; picking one sets the sockets and fills them with its runes; gem recipes cannot be made this
      way), the perk note "Making a runeword in a magic item needs the Archaeologist perk Power Overwhelming" with the
      perk linked to `/specializations?tree=archaeologist&perk=power-overwhelming` (`specializationHref`; the link opens a
@@ -57,7 +61,7 @@ charms or jewels.
      sockets, jewels, required level, the stat text; what can be made first, then the blocked ones greyed with their
      reason ("Needs 4 sockets: Crystal Sword has at most 3 at item level 1", "Needs 3 sockets: the Socketed affix sets
      4"); other item types behind "Show runewords for other item types" with the hidden count. 50 rows, Show more.
-  6. Enhancements (`EnhancementsEditor`, on the builds' craft logic: `craftPickerGroups`, `renderCraft`, `addCraft` /
+  6. Enhancements (not for a jewel while `plannerEnhancementTarget` has none for it; `EnhancementsEditor`, on the builds' craft logic: `craftPickerGroups`, `renderCraft`, `addCraft` /
      `removeCraft` / `setCraftUses`, all on the base's enhancement target, see Rules and numbers): "Corruption,
      anointment, forging, Dragon Stones and gem melds are added into the item's numbers. Set what a random bonus
      rolled.", for a quiver the muted line "Quivers can only be corrupted." (its only block is Corruption, the 30 quiver
@@ -95,15 +99,16 @@ charms or jewels.
   the game, here and in the narrow summary bar; ethereal alone does not count.
   - **By source** (`source`, the default): the item's own stat lines and text mods, a runeword as its own block between
     them and the socket fillers ("Runeword: Ice", its lines, the perk note; the item's own name stays its magic name: how
-    the game titles a magic runeword is not known), the socket fillers with their lines, the enhancements under one
+    the game titles a magic runeword is not known), the socket fillers with their lines (a planned jewel by its name in
+    its quality colour with its own stat lines), the enhancements under one
     "Enhancements" heading with a small sub-heading per kind in the fixed order: each with its title, what it adds at its
     rolls (a D-stoning's uses summed: "Forging Hammer ×6 · +72% Enhanced Damage · +12 Level Required"), renderCraft's
     note (per-use steps and cap) and, in italics, what it does not add and why.
   - **Added up** (`total`): one stat list as the game would show it (own stats + runeword + socket fillers +
-    enhancements, summed and sorted by the stash engine: `statLines(totalStats(…))`), the text-only bonuses (random
+    enhancements, planned jewels, summed and sorted by the stash engine: `statLines(totalStats(…))`), the text-only bonuses (random
     class skills, "Socketed (3)" of an anointment), a runeword that adds nothing with its reason, then "Includes:" with
     the sources besides the own affixes ("Runeword Ice · Ko Rune · O Rune · Ri Rune · Forging Hammer ×2"; a repeated
-    filler once with its count, "I Rune ×2"; only enhancements that add something), what the enhancements do not add
+    filler once with its count, "I Rune ×2"; a planned jewel by its name, "Gloom Eye"; only enhancements that add something), what the enhancements do not add
     (each with its source's name) and the perk note for a runeword.
   - The switch is remembered in the browser (settings `itemStatsView`, localStorage `itemStatsView`, like the builds'
     Compact / Full `buildGearView`); `PlannedItemTooltip` / `PlannedItemPreview` take `statsView` to fix the view (no
@@ -146,7 +151,7 @@ interface PlannedItem {
   affixes: PlannedAffix[]; // pick order; at most one automod (k 'a')
   extra?: true; // extra-affix perk
   sockets?: number; // omitted when 0
-  socketed?: string[]; // filler codes in socket order, at most `sockets`
+  socketed?: (string | PlannedJewel)[]; // filler codes and planned jewels in socket order, at most `sockets`
   crafts?: CraftAnnotation[]; // the builds' enhancement annotations (corruption / anointment with optional `rolls`)
   name?: string; // rare only, 1..60 characters
   rw?: PlannedRuneword; // magic only: a runeword made in the item (Power Overwhelming)
@@ -155,6 +160,43 @@ interface PlannedRuneword {
   key: string; // runes.txt key, runewords.json TxtRuneword.key ("Runeword651")
   name: string; // the name when picked
   rolls: number[]; // one per mod of the runeword's row, affix roll rules
+}
+// a PlannedItem on a jewel base: never eth, def, extra, sockets, socketed or rw (one level deep)
+type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets' | 'socketed' | 'rw'>;
+```
+
+A rare jewel on its own (the same shape in the library, a code or a socket):
+
+```json
+{
+  "v": 1,
+  "base": "jew",
+  "q": "rare",
+  "ilvl": 90,
+  "affixes": [
+    { "k": "p", "id": 846, "name": "Ruby", "sig": "66:dmg%|jewl|g14|r", "rolls": [80] },
+    { "k": "p", "id": 220, "name": "Scintillating", "sig": "34:res-all|jewl|g116|r", "rolls": [15] },
+    { "k": "s", "id": 73, "name": "of Fervor", "sig": "85:swing1|jewl|g7|r", "rolls": [30] }
+  ],
+  "name": "Gloom Eye"
+}
+```
+
+A magic Crystal Sword with a Ko Rune and that jewel in its two sockets (the filled sockets are the first ones, in
+socket order):
+
+```json
+{
+  "v": 1,
+  "base": "crs",
+  "q": "magic",
+  "ilvl": 99,
+  "affixes": [
+    { "k": "p", "id": 60, "name": "Cruel", "sig": "51:dmg%|weap|g105|r", "rolls": [300] },
+    { "k": "s", "id": 70, "name": "of Swiftness", "sig": "34:swing2|weap|g7|r", "rolls": [30] }
+  ],
+  "sockets": 2,
+  "socketed": ["r19", { "v": 1, "base": "jew", "q": "rare", "ilvl": 90, "affixes": ["… as above"], "name": "Gloom Eye" }]
 }
 ```
 
@@ -200,7 +242,11 @@ stored name, else (ESR moved the key) the only runeword with that name that has 
 runeword is kept for the problems list.
 
 `asPlannedItem(unknown)` is the only way in: it checks shape and ranges (no game data), drops unknown keys and rebuilds
-the item with a fixed key order, so its JSON is stable. One roll per mod (`rolls[i]` for `affix.mods[i]`), default
+the item with a fixed key order, so its JSON is stable. A jewel item (base `jew` / `mjw`, `engine/plannerJewels.ts`
+`JEWEL_BASE_CODES`, pinned to every base of type `jewl`) with Ethereal, a base defence, the extra-affix perk, sockets,
+socketed items, a runeword or an enhancement kind outside `JEWEL_CRAFT_KINDS` (none yet) is malformed (rejected, like a
+runeword on a rare item). A `socketed` entry is a filler code (1–32 characters) or a planned jewel, validated by the
+same function (`asPlannedJewel`: valid and on a jewel base, so one level deep) and rebuilt in the same key order. One roll per mod (`rolls[i]` for `affix.mods[i]`), default
 `mod.max`; the roll of a mod that is not rollable is stored but ignored. Affix identity is kind + id + the stored name +
 the signature `sig` (`engine/affixResolve.ts` `affixSignature(affix, affixes)`):
 `lvl:mods|itypes|g<group>[|r][|<class>]`, the affix level, its mods' property codes with their params, its item types
@@ -238,7 +284,9 @@ this browser; duplicate checks compare resolved affixes.
   page is open, the same link again included), asks first when work would be lost, and always removes the parameter
   (`replace`), whether the item is opened or kept.
 - `decodePlannedItem(text)` trims, accepts a bare code or any pasted link containing `item=`, and returns
-  `{ ok: false, reason }`: `format` (not a code, bad base64 or JSON, over 8 000 characters), `newer` (`ESRI2-`… or
+  `{ ok: false, reason }`: `format` (not a code, bad base64 or JSON, over 8 000 characters: the worst case, a rare
+  Phase Blade with 8 affixes, 8 enhancements, a 60-character name and six rare Mythical Jewels of the longest jewel
+  affixes, is 7 145 characters, `plannerJewels.test.ts`), `newer` (`ESRI2-`… or
   `v` > 1), `invalid` (JSON that `asPlannedItem` rejects).
 
 ## Storage (localStorage)
@@ -282,7 +330,10 @@ makes the stored value unreadable, which is backed up instead of being overwritt
   with text) the reasons it cannot be added (`type`, `alvl-low`, `alvl-high`, `group` across all picked prefixes and
   suffixes, `not-rare`, `class`, `slots-full`, `automod-pool`) and every picked affix the reasons it is not legal
   (`outdated` too); `itemProblems` lists the whole item's problems as sentences. The affix level is the vanilla
-  `affixLevel` of the Affixes page. Slot limits 1 + 1 / 3 + 3; with the perk one affix past them in total.
+  `affixLevel` of the Affixes page. Slot limits (`slotLimits`): 1 + 1 / 3 + 3; a rare jewel at most 4 in total, at
+  most 3 of a kind (`RARE_JEWEL_AFFIXES`; "Too many affixes: 5 (a rare jewel has at most 4 affixes: up to 3 prefixes
+  and 3 suffixes)"); with the perk one affix past them in total. The reducer, `hasFreeSlot` / `canAddAffix`, the
+  picker's `slots-full`, the blocks' free slots (`kindSlots`) and `itemProblems` all read `slotLimits`.
 - Numbers (`engine/plannerItemText.ts`): the item becomes a synthetic saved item (`plannedToStashItem`) and the stash
   text engine writes the tooltip (`renderPlannedItem`): affix stats at their rolls (`engine/plannerStats.ts`), ethereal
   ×1.5 defence / damage and −10 requirements, enhanced and flat damage / defence, required level, sockets, socket fillers'
@@ -338,6 +389,43 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
   confirmed that weapons' Enhanced Damage is capped by save bits (the Forging Hammer's 500%); whether the game holds
   other stats at the limit or wraps them is not known (game facts list). Socket fillers are their own items, so their
   stats still add to a held line in the added-up list (+530% with two I Runes).
+
+### Jewels (`engine/plannerJewels.ts`)
+
+- **On their own.** `jew` (Jewel, qlvl 0) and `mjw` (Mythical Jewel, qlvl 100), type `jewl` (magic and rare), are
+  planner bases (`isPlannerBase`: gear or `isJewelBase`). 102 prefixes and 103 suffixes of affixes.json roll on jewels
+  (`itypes` `jewl`), the same stats in any host; there is no jewel automod. A jewel has no Ethereal, base defence,
+  sockets, runeword, extra-affix perk (Hidden Potential is for rings and amulets) or gear slot (`baseSlot` undefined),
+  and no Enhancements section: `plannerEnhancementTarget` (plannerLegality.ts) is undefined for it, the one place the
+  crafter, the numbers and the problems ask (jewel Sanctification plugs in there and in `JEWEL_CRAFT_KINDS`). The
+  affix level is `affixLevel` with the base's qlvl (game fact 18). A base change to a jewel drops everything a jewel
+  cannot have (and a runeword); the build slot picker never offers a jewel (`plannedFitsSlot` false, `libraryMatches`
+  leaves them out even with "show all", a pasted jewel code says "This code holds a jewel: a jewel goes in a socket, not
+  in a gear slot.").
+- **In a socket.** A planned item's `socketed` holds filler codes and planned jewels in socket order (no gaps). The
+  reducer's `setSocketJewel(index, jewel)` puts one in (the socket-order rule of `setFiller`; validated by
+  `asPlannedJewel`, its affix ids made current; nothing while a runeword holds the sockets), `clearFiller(index)`
+  empties a socket of either kind, `load` makes the nested jewels' affix ids current too. `plannedToStashItem` composes
+  each planned jewel as a full (non-compact) child with its own stats at their rolls and its affix ids, so the stash
+  engine adds its stats (`socketStats`: a non-filler gives its own stats) and counts its required level (`requiredLevel`
+  takes the highest of the item and its socketed items: a jewel's Ruby at required level 58 raises a Cruel sword's 46).
+  The view (`PlannedItemView.socketed`, `PlannedSocketView`): `index`, `kind` (`filler` | `jewel`), `code` (the jewel's
+  base code), `name` (the jewel's display name), `lines` (what it gives the item: a jewel's own stat lines and text
+  bonuses), `jewel` (the jewel's own `PlannedItemView`), `problems` (the jewel's own `itemProblems`); `socketSlots`
+  lists every socket, the empty ones as `{ index, kind: 'empty' }`. A jewel's storage hits and notes are the host's,
+  prefixed "Socket 2, jewel". `itemProblems` (given `bases` in its check data, as every screen's `PlannerTextData`
+  has) lists each planned jewel's problems with its socket: "Socket 2, jewel: Prefix "Ruby": Outdated affix: no longer
+  in the game data".
+- A runeword reads its runes from `socketed` without the planned jewels (`socketedFillers`), so a jewel never changes
+  which row applies. `setRuneword` fills the sockets with the runes from socket 1 on: a jewel recipe's jewel sockets
+  (ESR lists the jewels first in the recipe) are the last, empty ones; planning jewels there is the runeword jewel
+  socket work.
+- Ground truth (`plannerItemText.fixture.integration.test.ts`, part 4): the 122 magic and rare jewels of the fixture
+  saves (105 rare: prefix + suffix counts 2+2, 3+1, 1+3, 1+2, 2+1, 3+0, 0+3; 5 in the sockets of uniques and runewords)
+  are rebuilt by the save import under the real rules, have no problem and render like the stash engine (stat lines,
+  magic name, required level); the socketed ones give their host the same lines and required level as the real ones.
+  34 of them carry the throw damage stats 159 / 160 beside min / max damage: the save import leaves them out as other
+  bonuses, and the stash engine shows no line for them.
 
 ### Runewords in magic items (`engine/plannerRuneword.ts`, `engine/plannerRunewordList.ts`)
 
@@ -404,6 +492,8 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
 - Random class skills of class bases (staffmods), durability, inferior / superior quality, the class-specific required
   level of class affixes, per-level bonuses inside damage or defence, a quiver's quantity.
 - A magic runeword's title (the magic name is kept) and the jewels of a runeword with jewel sockets (left empty).
+- Jewels: Brilliant Quality (the Jeweler perk that doubles a modifier), Primordial Jewels, Amplification and the
+  gem-effect stats (1041 / 1044); what `item_jewelflag` (stat 484, on class-skill and all-skills jewels) limits.
 
 ## Game facts not verified
 
@@ -439,6 +529,12 @@ Never stated as fact in the UI; to check in game:
     affixes (cubemain outputs `"aq0,mod"`).
 17. That quivers cannot be anointed, forged, D-stoned or gem-melded on purpose (no cubemain recipe takes one; the
     planner offers only their corruptions).
+18. The affix level of a Mythical Jewel (`mjw`, qlvl 100): the vanilla `affixLevel` with its qlvl is used; how magic
+    and rare ones come about is not known.
+19. A rare jewel's limit of 4 affixes, at most 3 of a kind (the vanilla rule; all 105 rare jewels of the fixture saves
+    keep it).
+20. That a socketed jewel's required level raises the host's (the vanilla rule, the stash engine's `requiredLevel`),
+    and that its own stats count in the host as they are (no Amplification or gem-effect stats).
 
 ## `ItemCrafter` for other screens
 
@@ -525,7 +621,8 @@ carries an enhancement's marker stat (itemtext names `item_corrupted`, `item_ano
 are flagged as estimated with the note "This item is corrupted: a rolled value may already include an enhancement's
 bonus, …". The base defence is dropped only for an affix's Enhanced Defense (the planner's max + 1 rule), not an
 enhancement's. A jewel (or other non-filler) in a socket is not imported and the fillers after it move up a socket
-(a planned item's fillers fill the first sockets), as its note says. Crafted and tempered items, and items with an affix that `affixes.json` no longer has, stay custom
+(a planned item's fillers fill the first sockets), as its note says. A saved magic or rare jewel itself converts
+(jewels are planner bases), so the save import can turn a socketed jewel into a planned jewel with the same call. Crafted and tempered items, and items with an affix that `affixes.json` no longer has, stay custom
 items. The same function rebuilds the real items of the ground-truth test (`plannerItemText.fixture.integration.test.ts`).
 
 A runeword's `magicBase` never carries an `rw` or socket fillers of its own (`asMagicBase` strips them with
@@ -563,6 +660,7 @@ Power Overwhelming (`builds/utils/powerOverwhelming.test.ts`).
 | `src/features/item-planner/engine/plannerOptions.ts`          | bases per slot, socket filler options                                                                                                                                                                                                       |
 | `src/features/item-planner/engine/plannerPreview.ts`          | outdated affixes, decode error texts, the base-change message                                                                                                                                                                               |
 | `src/features/item-planner/engine/plannerEnhancementStats.ts` | the enhancements' saved stats (`enhancementSources`), corruption variant by quality, chance rolls, `outcomeMods`                                                                                                                            |
+| `src/features/item-planner/engine/plannerJewels.ts`           | jewel bases (`JEWEL_BASE_CODES`, `isJewelCode`, `isJewelBase`), socket entries (`isJewelEntry`, `socketedFillers`, `socketEntryCode`); no imports                                                                                           |
 | `src/features/item-planner/engine/plannerSockets.ts`          | the planner's socket limit (`plannerSocketCap`, the quiver rule), `isQuiverBase` (no path aliases: the user-data scan imports it)                                                                                                           |
 | `src/features/item-planner/engine/plannerRuneword.ts`         | runewords in magic items: rows, gem recipes, resolution, row reasons, state, rolls and stats                                                                                                                                                |
 | `src/features/item-planner/engine/runewordResolve.ts`         | `resolvePlannedRuneword`, `rowRunes` (no path aliases: the user-data scan imports it)                                                                                                                                                       |

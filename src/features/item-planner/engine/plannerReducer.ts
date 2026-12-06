@@ -14,6 +14,9 @@
  * fills them with its runes; while it is set the socket count and fillers do not change, and an affix that would change
  * the count (a Socketed affix of another count) is not added. Removing it keeps the count and empties the sockets. A
  * change of quality (rare), item level or base after which no row of it fits removes it the same way.
+ *
+ * Sockets hold filler codes and planned jewels (setFiller / setSocketJewel, in socket order; clearFiller empties either
+ * kind). A jewel base takes no sockets, Ethereal, defence, perk or runeword: a base change to one drops them.
  */
 import type { CraftAnnotation } from '@/features/builds/buildData';
 import type { Affix, BaseItem, TxtRuneword } from '@/features/game-data/engine/schema';
