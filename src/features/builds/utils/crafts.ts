@@ -10,12 +10,14 @@ import type {
   EnhanceQuality,
   ForgingKind,
   ForgingOption,
+  SavedStatRangeTuple,
   SkillHint,
   StackingCraftOption,
   StackingCraftRow,
 } from '@/features/game-data/engine/schema';
 import { stackingCraftStats, type StackingCaps } from '@/features/game-data/engine/stackingCraft';
 import { enhanceSkillHints } from '@/features/game-data/utils/skillHints';
+import { parseSearchTerms } from '@/core/utils/searchTerms';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type ItemRef } from '../buildData';
 import { baseSlot, slotGroup, type PickerSlot, type SlotTypeInfo } from './slotFit';
 
@@ -308,6 +310,65 @@ function craftFamily(target: EnhancementTarget): CraftingSlot | undefined {
   return target.families.at(0);
 }
 
+/** What a forging adds to an item (forgingBonus) */
+export interface ForgingBonus {
+  readonly lines: readonly string[];
+  /** The saved stats (crafting.json `statsBySlot` / a subtype's `stats`); undefined when the bundle has none */
+  readonly stats: readonly SavedStatRangeTuple[] | undefined;
+  /** The bonus text that is no saved stat */
+  readonly text: readonly string[];
+}
+
+/** Plural names of the forging subtypes' item types for the note on an item whose base is unknown */
+const SUBTYPE_NAMES: Readonly<Partial<Record<string, string>>> = { wand: 'wands', staf: 'staves', orb: 'orbs' };
+
+/**
+ * A forging's bonus on the target: with a known base the first of the option's `subtypes` (cubemain file order) for
+ * the target's family whose item type the base is or whose code it has (a wand's rune forging), else the family's row
+ * (`bySlot`); undefined when the forging cannot go on the item. The cube uses the first row that matches the item, so
+ * the subtype rows (before the `weap` rows in cubemain) decide for those bases.
+ */
+export function forgingBonus(option: ForgingOption, target: EnhancementTarget): ForgingBonus | undefined {
+  const family = craftFamily(target);
+  if (family === undefined) return undefined;
+  const base = target.base;
+  const subtype =
+    base === undefined
+      ? undefined
+      : option.subtypes?.find(
+          (entry) =>
+            entry.slot === family &&
+            (entry.code !== undefined ? entry.code === base.code : entry.type !== undefined && base.ancestors.includes(entry.type))
+        );
+  if (subtype !== undefined) return { lines: subtype.lines, stats: subtype.stats, text: subtype.text ?? [] };
+  const lines = option.bySlot[family];
+  return lines === undefined ? undefined : { lines, stats: option.statsBySlot?.[family], text: option.textBySlot?.[family] ?? [] };
+}
+
+/**
+ * "Wands, staves and orbs get another bonus.": for a forging on an item whose base is unknown (a custom item) when some
+ * items of its family get other lines than the family's row; undefined otherwise
+ */
+function forgingSubtypeNote(option: ForgingOption, target: EnhancementTarget, lookups: CraftLookups | undefined): string | undefined {
+  const family = craftFamily(target);
+  if (target.base !== undefined || family === undefined) return undefined;
+  const generic = (option.bySlot[family] ?? []).join('\n');
+  const names = [
+    ...new Set(
+      (option.subtypes ?? [])
+        .filter((entry) => entry.slot === family && entry.lines.join('\n') !== generic)
+        .map((entry) =>
+          entry.code !== undefined
+            ? (lookups?.baseByCode.get(entry.code)?.name ?? entry.code)
+            : (SUBTYPE_NAMES[entry.type ?? ''] ?? entry.type ?? '')
+        )
+    ),
+  ];
+  if (names.length === 0) return undefined;
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} get another bonus.`;
+}
+
 /** "Quivers can only be corrupted.": for a target with a corruption table and nothing else; undefined otherwise */
 export function onlyCorruptionText(target: EnhancementTarget): string | undefined {
   const names = OWN_KIND_NAMES[target.corruptionSlot];
@@ -549,10 +610,15 @@ function renderOther(
     }
     case 'forge': {
       const option = lookups?.forgings.get(forgeId(craft.forge, craft.key));
-      const family = craftFamily(target);
-      const lines = family === undefined ? undefined : option?.bySlot[family];
-      if (option === undefined || lines === undefined) return stale(`Forging (${craft.forge} ${craft.key})`);
-      return { title: `${FORGING_KIND_LABELS[option.kind]} · ${option.label}`, lines, stale: false };
+      const bonus = option === undefined ? undefined : forgingBonus(option, target);
+      if (option === undefined || bonus === undefined) return stale(`Forging (${craft.forge} ${craft.key})`);
+      const note = forgingSubtypeNote(option, target, lookups);
+      return {
+        title: `${FORGING_KIND_LABELS[option.kind]} · ${option.label}`,
+        lines: bonus.lines,
+        ...(note !== undefined ? { note } : {}),
+        stale: false,
+      };
     }
   }
 }
@@ -642,16 +708,35 @@ export interface CraftPickerGroup {
 const outcomeLabel = (outcome: { readonly lines: readonly string[]; readonly roll: number }): string =>
   outcome.lines.length > 0 ? outcome.lines[0] : `Roll ${String(outcome.roll)}`;
 
-const option = (id: string, label: string, lines: readonly string[], craft: CraftAnnotation | null): CraftPickerOption => {
+const option = (
+  id: string,
+  label: string,
+  lines: readonly string[],
+  craft: CraftAnnotation | null,
+  searchExtra = ''
+): CraftPickerOption => {
   const detail = lines.join(', ');
-  return { id, label, detail, search: `${label} ${detail}`.toLowerCase(), craft };
+  return { id, label, detail, search: `${searchExtra} ${label} ${detail}`.trim().toLowerCase(), craft };
 };
+
+/**
+ * The picker groups with the options whose search text holds every typed word ("ko rune", "rune fire"; a quoted
+ * phrase is one term), empty groups dropped; every option for an empty query.
+ */
+export function filterPickerGroups<G extends CraftPickerGroup>(groups: readonly G[], query: string): G[] {
+  const terms = parseSearchTerms(query.trim());
+  return groups
+    .map((group) => ({ ...group, options: group.options.filter((entry) => terms.every((term) => entry.search.includes(term))) }))
+    .filter((group) => group.options.length > 0);
+}
 
 /**
  * The picker groups for an item (its enhancement target): Corruption (the target's corruption outcomes), Anointment
  * (the pool of the item's base type, headed with its name; with an unknown base and several pools first a choice of the
- * item type, then `chosenPool`'s outcomes), Forging, D-stoning and Gem melding (options with a row for the target's
- * family; none for a target without one, a quiver). Corruption, Anointment and Forging are left out once the item has
+ * item type, then `chosenPool`'s outcomes), one group per forging kind (Skill Forging, All Skills Forging, Stat
+ * Forging, Rune Forging, Aura Forging: the option's label is the class / gem / rune / stone, its detail the bonus on
+ * this item, forgingBonus), D-stoning and Gem melding (options with a row for the target's family; none for a target
+ * without one, a quiver). Corruption, Anointment and the forging groups are left out once the item has
  * one that fits (an anointment the item cannot roll or a corruption for another kind of item does not count: a new pick
  * replaces it); empty groups are dropped.
  */
@@ -695,19 +780,22 @@ export function craftPickerGroups(
             { kind: 'anointment', itemType: pool.slot, roll: outcome.roll }
           )
         );
-  const forging =
+  // One group per forging kind, in FORGING_KIND_LABELS order; the option's lines are the bonus on this item
+  const forging = (kind: ForgingKind) =>
     has('forge') || family === undefined
       ? []
       : lookups.forgingList.flatMap((forge) => {
-          const lines = forge.bySlot[family];
-          return lines === undefined
+          const bonus = forge.kind === kind ? forgingBonus(forge, target) : undefined;
+          return bonus === undefined
             ? []
             : [
-                option(`forge:${forge.kind}:${forge.key}`, `${FORGING_KIND_LABELS[forge.kind]} · ${forge.label}`, lines, {
-                  kind: 'forge',
-                  forge: forge.kind,
-                  key: forge.key,
-                }),
+                option(
+                  `forge:${forge.kind}:${forge.key}`,
+                  forge.label,
+                  bonus.lines,
+                  { kind: 'forge', forge: forge.kind, key: forge.key },
+                  FORGING_KIND_LABELS[forge.kind]
+                ),
               ];
         });
   const stacking = (kind: 'dstone' | 'meld') =>
@@ -727,7 +815,7 @@ export function craftPickerGroups(
   return [
     { heading: 'Corruption', options: corruption },
     { heading: pool === undefined ? 'Anointment: pick the item type' : `Anointment · ${pool.label}`, options: anointment },
-    { heading: 'Forging', options: forging },
+    ...(Object.keys(FORGING_KIND_LABELS) as ForgingKind[]).map((kind) => ({ heading: FORGING_KIND_LABELS[kind], options: forging(kind) })),
     { heading: 'D-stoning', options: stacking('dstone') },
     { heading: 'Gem melding', options: stacking('meld') },
   ].filter((group) => group.options.length > 0);

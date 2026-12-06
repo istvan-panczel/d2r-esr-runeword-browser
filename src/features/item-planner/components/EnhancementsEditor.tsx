@@ -9,6 +9,7 @@ import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type CraftAn
 import type { CraftDataState } from '@/features/builds/hooks/useCraftData';
 import {
   addCraft,
+  filterPickerGroups,
   onlyCorruptionText,
   removeCraft,
   renderCrafts,
@@ -32,8 +33,6 @@ import {
 } from '../engine/plannerEnhancements';
 import { isRollableMod } from '../engine/plannerStats';
 import { RollRow } from './AffixRollInputs';
-
-const MAX_OPTIONS = 60;
 
 /** The item the enhancements are on: its quality picks a corruption's variant, the text data renders the rolls */
 export interface EnhancementsItem {
@@ -296,13 +295,8 @@ interface KindPickerProps {
 function KindPicker({ kind, label, title, groups, onSelect, onPool }: KindPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
-  const shown = groups
-    .map((group) => {
-      const matches = group.options.filter((option) => q === '' || option.search.includes(q));
-      return { ...group, total: matches.length, options: matches.slice(0, MAX_OPTIONS) };
-    })
-    .filter((group) => group.options.length > 0);
+  // Every option (the longest group, an anointment pool, has about 120 plain rows)
+  const shown = filterPickerGroups(groups, query);
 
   return (
     <Popover
@@ -329,14 +323,7 @@ function KindPicker({ kind, label, title, groups, onSelect, onPool }: KindPicker
               <div className="py-6 text-center text-sm text-muted-foreground">No matching option.</div>
             ) : (
               shown.map((group) => (
-                <CommandGroup
-                  key={group.heading}
-                  heading={
-                    group.total > group.options.length
-                      ? `${group.heading} (${String(group.options.length)} of ${String(group.total)}; search to narrow)`
-                      : group.heading
-                  }
-                >
+                <CommandGroup key={group.heading} heading={group.heading}>
                   {group.options.map((option) => (
                     <CommandItem
                       key={option.id}

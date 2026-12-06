@@ -159,6 +159,32 @@ describe('enhancementSources (committed enhance.json / crafting.json)', () => {
     ]);
   });
 
+  it('adds the rune forging bonus of a wand, a staff and an orb, and the weapon one on a sword and the Mythical Arcane Staff', () => {
+    // I Rune: cubemain's wand / staf / orb rows (+30 Defense) come before the weap row (+15% Enhanced Damage); the
+    // Mythical Arcane Staff's own rows (base m11, before the staf rows) repeat the weapon bonuses
+    const forge: CraftAnnotation[] = [{ kind: 'forge', forge: 'rune', key: 'r01' }];
+    const DEFENSE = 31;
+    for (const [code, defense, ed] of [
+      ['wnd', 30, 0],
+      ['8ws', 30, 0],
+      ['ob1', 30, 0],
+      ['m11', 0, 15],
+      ['9cr', 0, 15],
+    ] as const) {
+      const item: EnhancementItem = { target: enhancementTarget(baseOf(code), 'weapon', lookups), quality: 'magic' };
+      const stats = enhancementSources(forge, item, lookups).flatMap((source) => source.stats);
+      expect([sumOf(stats, DEFENSE), sumOf(stats, ED)], `${code}: I Rune forging changed, re-pin`).toEqual([defense, ed]);
+    }
+    // An unknown base (a custom item) keeps the weapon bonus
+    const custom: EnhancementItem = { target: enhancementTarget(undefined, 'weapon', lookups), quality: 'magic' };
+    expect(
+      sumOf(
+        enhancementSources(forge, custom, lookups).flatMap((source) => source.stats),
+        ED
+      )
+    ).toBe(15);
+  });
+
   it('adds a quiver corruption to a quiver and nothing of the kinds a quiver cannot take', () => {
     const quiverOutcome = enhance.corruptionOutcomes.find((outcome) => outcome.slot === 'quiver' && outcome.mods.some((mod) => mod.stats));
     if (quiverOutcome === undefined) throw new Error('no quiver corruption with stats');

@@ -11,14 +11,13 @@ import {
   addCraft,
   craftIdentity,
   craftPickerGroups,
+  filterPickerGroups,
   removeCraft,
   renderCrafts,
   setCraftUses,
   type CraftLookups,
   type EnhancementTarget,
 } from '../utils/crafts';
-
-const MAX_OPTIONS_PER_GROUP = 40;
 
 interface CraftsEditorProps {
   /**
@@ -190,22 +189,12 @@ interface CraftOptionsProps {
 }
 
 function CraftOptions({ target, crafts, lookups, query, pool, onSelect, onPool }: CraftOptionsProps) {
-  const q = query.trim().toLowerCase();
-  const groups = craftPickerGroups(target, lookups, crafts, pool)
-    .map((group) => {
-      const matches = group.options.filter((option) => q === '' || option.search.includes(q));
-      return { ...group, total: matches.length, options: matches.slice(0, MAX_OPTIONS_PER_GROUP) };
-    })
-    .filter((group) => group.options.length > 0);
+  // Every option (the longest group, an anointment pool, has about 120 plain rows)
+  const groups = filterPickerGroups(craftPickerGroups(target, lookups, crafts, pool), query);
 
   if (groups.length === 0) return <div className="py-6 text-center text-sm text-muted-foreground">No matching crafting option.</div>;
   return groups.map((group) => (
-    <CommandGroup
-      key={group.heading}
-      heading={
-        group.total > group.options.length ? `${group.heading} (${String(group.options.length)} of ${String(group.total)})` : group.heading
-      }
-    >
+    <CommandGroup key={group.heading} heading={group.heading}>
       {group.options.map((option) => (
         <CommandItem
           key={option.id}

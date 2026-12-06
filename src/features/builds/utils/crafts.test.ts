@@ -25,6 +25,8 @@ import {
   craftLookups,
   craftPickerGroups,
   enhanceSlotFor,
+  filterPickerGroups,
+  forgingBonus,
   enhancementTarget,
   slotEnhancementTarget,
   type CraftLookups,
@@ -435,11 +437,11 @@ describe('crafting list edits', () => {
 describe('craftPickerGroups', () => {
   it('lists the options for the slot family and hides the single-use groups once set', () => {
     const groups = craftPickerGroups(on('weapon', fake, maidenJavelinBase), fake, []);
-    expect(groups.map((group) => group.heading)).toEqual(['Corruption', 'Anointment · Amazon Javelin', 'Forging', 'D-stoning']);
+    expect(groups.map((group) => group.heading)).toEqual(['Corruption', 'Anointment · Amazon Javelin', 'Rune Forging', 'D-stoning']);
     expect(groups[1]?.options.map((option) => option.craft)).toEqual([{ kind: 'anointment', itemType: 'ajav', roll: 1 }]);
     // Without a known base: first the item type, then its outcomes
     const choose = craftPickerGroups(on('weapon'), fake, []);
-    expect(choose.map((group) => group.heading)).toEqual(['Corruption', 'Anointment: pick the item type', 'Forging', 'D-stoning']);
+    expect(choose.map((group) => group.heading)).toEqual(['Corruption', 'Anointment: pick the item type', 'Rune Forging', 'D-stoning']);
     expect(choose[1]?.options.map((option) => [option.label, option.pool, option.craft])).toEqual([
       ['Amazon Javelin', 'ajav', null],
       ['Javelin', 'jave', null],
@@ -447,7 +449,9 @@ describe('craftPickerGroups', () => {
     expect(craftPickerGroups(on('weapon'), fake, [], 'jave')[1]?.options.map((option) => option.craft)).toEqual([
       { kind: 'anointment', itemType: 'jave', roll: 1 },
     ]);
-    expect(groups.find((group) => group.heading === 'Forging')?.options.map((option) => option.label)).toEqual(['Rune Forging · Ko Rune']);
+    const runes = groups.find((group) => group.heading === 'Rune Forging')?.options;
+    expect(runes?.map((option) => [option.label, option.detail])).toEqual([['Ko Rune', '+50 to Strength']]);
+    expect(runes?.[0]?.search).toBe('rune forging ko rune +50 to strength');
     expect(groups.find((group) => group.heading === 'D-stoning')?.options.map((option) => option.craft)).toEqual([
       { kind: 'dstone', material: 'ppp', uses: 1 },
       { kind: 'dstone', material: 'ppp', switchItem: 'key', uses: 1 },
@@ -491,7 +495,7 @@ describe('craftPickerGroups', () => {
         group.heading.replace(/ · .*$/, '')
       );
       // Without a base: the slot's pools to choose from (a single pool: its outcomes directly)
-      expect(headings, slot).toEqual(expect.arrayContaining(['Corruption', 'Forging', 'D-stoning']));
+      expect(headings, slot).toEqual(expect.arrayContaining(['Corruption', 'Rune Forging', 'D-stoning']));
       expect(
         headings.some((heading) => heading.startsWith('Anointment')),
         slot
@@ -583,5 +587,89 @@ describe('enhancement target (committed bundles)', () => {
     // the general sentence for a known base no anointment pool takes
     const oddStick = enhancementTarget(fakeBases[2], 'weapon', fake);
     expect(craftUnfitReason({ kind: 'anointment', itemType: 'jave', roll: 1 }, oddStick)).toBe('Cannot be applied to this item.');
+  });
+});
+
+describe('filterPickerGroups', () => {
+  const groups = craftPickerGroups(on('weapon', fake, maidenJavelinBase), fake, []);
+  const labels = (query: string) =>
+    filterPickerGroups(groups, query).map((group) => [group.heading, group.options.map((entry) => entry.label)]);
+
+  it('keeps every option for an empty query', () => {
+    expect(filterPickerGroups(groups, '  ')).toEqual(groups);
+  });
+
+  it('matches every typed word in any order, over the kind, label and lines, and drops empty groups', () => {
+    expect(labels('ko rune')).toEqual([['Rune Forging', ['Ko Rune']]]);
+    expect(labels('strength rune')).toEqual([['Rune Forging', ['Ko Rune']]]);
+    expect(labels('forging')).toEqual([['Rune Forging', ['Ko Rune']]]);
+    expect(labels('ko fire')).toEqual([]);
+    expect(labels('"rune ko"')).toEqual([]);
+    expect(labels('IAS')).toEqual([['D-stoning', ['Dragon Stone']]]);
+  });
+});
+
+describe('forging groups and weapon subtypes (committed bundles)', () => {
+  const base = (code: string) => {
+    const found = bases.find((entry) => entry.code === code);
+    if (found === undefined) throw new Error(code);
+    return found;
+  };
+  const target = (code: string) => {
+    const result = baseEnhancementTarget(base(code), typeByCode, lookups);
+    if (result === undefined) throw new Error(code);
+    return result;
+  };
+  const iRune: CraftAnnotation = { kind: 'forge', forge: 'rune', key: 'r01' };
+  const option = lookups.forgings.get('rune:r01');
+
+  it('splits the forgings into one group per kind and lists every rune, the Kanji runes included', () => {
+    const groups = craftPickerGroups(slotEnhancementTarget('weapon', undefined, lookups), lookups, []);
+    expect(groups.map((group) => group.heading).filter((heading) => heading.includes('Forging'))).toEqual([
+      'Skill Forging',
+      'All Skills Forging',
+      'Stat Forging',
+      'Rune Forging',
+    ]);
+    const runes = groups.find((group) => group.heading === 'Rune Forging')?.options ?? [];
+    expect(runes).toHaveLength(60);
+    expect(runes.at(-1)?.label).toBe('God Rune');
+    expect(runes.every((entry) => entry.craft?.kind === 'forge')).toBe(true);
+    const amulet = craftPickerGroups(slotEnhancementTarget('amulet', undefined, lookups), lookups, []).map((group) => group.heading);
+    expect(amulet).toContain('Aura Forging');
+  });
+
+  it('gives a wand, a staff and an orb their own rune forging bonus, and a sword or the Mythical Arcane Staff the weapon one', () => {
+    if (option === undefined) throw new Error('no I Rune forging');
+    const weapon = ['+15% Enhanced Damage'];
+    const caster = ['+30 Defense'];
+    for (const [code, lines] of [
+      ['wnd', caster],
+      ['cst', caster],
+      ['ob1', caster],
+      ['m11', weapon],
+      ['crs', weapon],
+    ] as const) {
+      expect(forgingBonus(option, target(code))?.lines, code).toEqual(lines);
+      expect(renderCraft(iRune, target(code), lookups).lines, code).toEqual(lines);
+      const runes = craftPickerGroups(target(code), lookups, []).find((group) => group.heading === 'Rune Forging')?.options;
+      expect(runes?.find((entry) => entry.label === 'I Rune')?.detail, code).toBe(lines.join(', '));
+    }
+    expect(forgingBonus(option, target('wnd'))?.stats).toEqual([[31, 0, 30, 30]]);
+    // A rune without a wand row falls through to the weapon row, as in the cube
+    const ko = lookups.forgings.get('rune:r19');
+    if (ko === undefined) throw new Error('no Ko Rune forging');
+    expect(forgingBonus(ko, target('wnd'))?.lines).toEqual(ko.bySlot.weapon);
+  });
+
+  it('keeps the weapon bonus for an unknown base and says which items get another', () => {
+    const unknown = renderCraft(iRune, slotEnhancementTarget('weapon', undefined, lookups), lookups);
+    expect(unknown.lines).toEqual(['+15% Enhanced Damage']);
+    expect(unknown.note).toBe('Wands, staves and orbs get another bonus.');
+    // FCR is the same on every weapon: no note
+    expect(
+      renderCraft({ kind: 'forge', forge: 'rune', key: 'r23' }, slotEnhancementTarget('weapon', undefined, lookups), lookups).note
+    ).toBe(undefined);
+    expect(renderCraft(iRune, target('wnd'), lookups).note).toBeUndefined();
   });
 });
