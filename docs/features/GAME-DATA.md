@@ -129,6 +129,19 @@ misread. Schema 2 came with ESR 3.3 (`WeaponMastery.property` replaced `value`; 
   ESR's arrow group 313, whose only row is an invisible `noconsume` placeholder. ESR 3.3 (as 3.2.24): 86 rows, 616 bases; group
   320 (455 bases) only adds "Tinkering Points". Counts: `baseAutomods`, `basesWithAutomods`, `basesWithStaffMods`.
   Adding these optional fields did not bump `GAME_DATA_SCHEMA`.
+- Transforms (`transforms`, last key, omitted when none): the bases a cube recipe turns this one into keeping its
+  modifiers, `[{ to, qualities }]` in cubemain order (`attachTransforms`, after the automods). A row counts when its
+  `input 1` is `"<base code>,<quality>"`, its output `"<base code>,mod"` and the two bases are gloves, belts or boots of
+  different kinds (types `glov` / `belt` / `boot`): cubemain `[SECRET31]`–`[SECRET36]`, the Ancient Scrolls 31–36
+  (lines 14917–15438 in ESR 3.3.04, 522 rows: #31 Belt → Gloves, #32 Boots → Gloves, #33 Gloves → Belt, #34 Boots →
+  Belt, #35 Gloves → Boots, #36 Belt → Boots; inputs 2 Elixirs, a chipped gem and the scroll, which comes back; the
+  unique rows add 2 Maple Leaves; condition `item_levelreq` = 0). `qualities` are the input qualifiers of the pair's rows
+  in `ENHANCE_QUALITIES` order: `["uni", "set", "rar", "crf"]` for every pair in ESR 3.3.04 (no magic or white rows).
+  Pairs with a code that is not a base (the unique-only bases 2lg / ulg …; "Belt Upgrade: LoD Unique Sash" 3lb → mbl)
+  are left out. ESR 3.3.04: 54 bases (18 tiers × gloves, belt, boots; Mythical Hemp Band none), each with the other two
+  kinds of its tier (same qlvl and tier; `bundleIntegrity.test.ts`). The Item Planner's transformed items read it
+  (ITEM-PLANNER.md, "Transformed gloves, belts and boots"); esr:review's `planner.bases` reports a base that lost or
+  gained a rare counterpart.
 - Superior affixes: see "Superior affixes" below.
 - Type names: itemtypes `ItemType` column. When two types share a name, the type without bases of its own gets
   " (code)" appended (`merc` → "Helm (merc)", `helm` stays "Helm"); when all or none of them have bases, all do

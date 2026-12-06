@@ -12,10 +12,20 @@ charms or jewels.
   1. Base: a searchable picker of the planner bases (`isPlannerBase`) with the item icon, and Clear. Changing the base
      keeps what still fits (see Rules and numbers) and a toast says what it removed (`baseChangeMessage`: "Changed the
      base to Dragon Shield: removed 1 affix that cannot roll on it and the enhancements (they depend on the item type).").
+     Under it, **Transformed item** (`TransformSection`; only for a glove, belt or boot base with rare counterparts, see
+     "Transformed gloves, belts and boots"): for a rare item the switch "This item was transformed", the two sentences
+     "The Ancient Scrolls 31–36 turn rare, set, crafted and unique gloves, belts and boots into each other in the cube
+     and keep their modifiers. Here the affixes are those of the type the item was rolled as, and each enhancement can
+     be made as any of the three types." and, when on, "Affixes rolled as" with one button per base, the item's own
+     first ("Boots: Gladiator Boots (this item)", "Gloves: Gladiator Gauntlets", "Belt: Military Belt";
+     `transformOptions`). A change keeps the affixes that still fit and a toast says what it removed
+     (`rolledAsChangeMessage`: "Affixes rolled as a belt: removed 2 affixes that cannot roll on a belt."). A magic item
+     of those bases gets one muted line: "Magic items cannot be transformed: the Ancient Scroll recipes take rare, set,
+     crafted and unique gloves, belts and boots."
   2. Quality and level: Magic | Rare (only what `baseQualities` allows), item level 1–99 (default 99) with a field and a
      slider that show what is typed or dragged at once but change the item only when done (the field on blur or Enter,
      the slider on release), so a value on the way ("9" on the way to "99") never cuts sockets; the affix level shown as on
-     the Affixes page, Ethereal (weapons and armour only, `canBeEthereal`), base
+     the Affixes page (on the rolled-as base for a transformed item: "Affix level 99 at ilvl 99 on Military Belt"), Ethereal (weapons and armour only, `canBeEthereal`), base
      defence (armour: the base's range; with Enhanced Defense the field shows the fixed value, disabled, with a note),
      the rare name (optional).
   3. Affixes: first the extra-affix perk checkbox when `extraAffixPerk(base)` applies ("Scribe's Blessing (Blacksmith):
@@ -143,6 +153,7 @@ interface PlannedAffix {
 interface PlannedItem {
   v: 1;
   base: string; // bases.json code
+  rolledAs?: string; // transformed glove / belt / boot: the base the affixes were rolled on (see below)
   q: 'magic' | 'rare';
   ilvl: number; // 1..99
   eth?: true;
@@ -177,6 +188,26 @@ A magic Crystal Sword with Ice (runes in `socketed`, the socket count in `socket
   "sockets": 3,
   "socketed": ["r19", "r21", "r09"],
   "rw": { "key": "Runeword651", "name": "Ice", "rolls": [15, 20, 20, 15, 1, 30, 10] }
+}
+```
+
+A transformed rare Gladiator Boots whose affixes rolled on a Military Belt (an "of Shielding" belt suffix), with a gloves
+corruption, a belt rune forging and Perfect Ruby melds as gloves and as itself (boots):
+
+```json
+{
+  "v": 1,
+  "base": "ytb",
+  "rolledAs": "atb",
+  "q": "rare",
+  "ilvl": 99,
+  "affixes": [{ "k": "s", "id": 589, "name": "of Shielding", "sig": "…", "rolls": [5, 4] }],
+  "crafts": [
+    { "kind": "corruption", "slot": "gloves", "roll": 1 },
+    { "kind": "forge", "forge": "rune", "key": "r19", "as": "belt" },
+    { "kind": "meld", "material": "grb", "uses": 2, "as": "gloves" },
+    { "kind": "meld", "material": "grb", "uses": 1 }
+  ]
 }
 ```
 
@@ -349,6 +380,62 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
   other stats at the limit or wraps them is not known (game facts list). Socket fillers are their own items, so their
   stats still add to a held line in the added-up list (+530% with two I Runes).
 
+### Transformed gloves, belts and boots (`engine/plannerTransform.ts`)
+
+**From the files.** cubemain `[SECRET31]`–`[SECRET36]` (ESR 3.3.04 lines 14917–15438, 522 rows), the Ancient Scrolls
+31–36, turn gloves, belts and boots into each other, all six directions: #31 Belt → Gloves, #32 Boots → Gloves, #33
+Gloves → Belt, #34 Boots → Belt, #35 Gloves → Boots, #36 Belt → Boots. `input 1` is `"<base code>,set|crf|rar|uni"` (rare,
+set, crafted and unique items; no magic or white rows), with 2 Elixirs, a chipped gem and the scroll (`output b` gives
+it back; the unique rows also take 2 Maple Leaves); the output `"<counterpart code>,mod"` is the base of the same tier
+of the other kind (Sash `lbl` ↔ Leather Gloves `lgl` ↔ Boots `lbt` …, Muscle Wrap `msb` ↔ Iron Guards `irg` ↔ Crystal
+Boots `dbt`), keeping the item's modifiers. Every row has the condition op 18 on `item_levelreq` = 0: the item must have
+no added level requirement. bases.json lists the pairs as `transforms` (GAME-DATA.md); every pair is mutual and of one
+qlvl and tier.
+
+**What it means for a planned item.** The affixes of a transformed item come from one type: the one it was rolled as
+(boots can carry belt affixes, never a mix). Each enhancement uses the type the item was when it was applied, and the
+item can go back and forth, so one item can carry a gloves corruption, a belt anointment and boots melds.
+
+- `rolledAs` (rare only): the base the affixes were rolled on, a rare counterpart of `base` (`rareCounterparts`: bases.json
+  `transforms` whose `qualities` hold `rar`), or `base` itself: an item turned back to its own type that keeps
+  enhancements made as another type ("Transformed and turned back"). Absent: not transformed. `asPlannedItem` checks the
+  shape only (a code); `v` stays 1 and codes `ESRI1-` (an optional field; an older app drops it).
+- Affix rules (`affixBaseOf(item, base, bases)`): the affixes' item types and class, the affix level (qlvl, magicLvl) and
+  the automod pool come from the rolled-as base: `affixStatuses`, `canAddAffix`, `affixPickerSource` take it as their
+  last argument, `itemProblems` finds it through its `enhancements` data's `bases`, the crafter passes it. So "of
+  Shielding" (helms, body armour, shields, belts, staves, wands) is legal on Gladiator Boots rolled as a Military Belt and
+  a boots-only suffix then is not; Iron Guards rolled as a Muscle Wrap take the Wrap's Strength automods (group 307, the
+  gloves' own is 320). Defence, requirements, sockets, the slot, the extra-affix perk and the tooltip's base lines stay
+  the item's own base's.
+- Reducer: `setRolledAs(code | null)` sets, changes or clears it for a rare item on a base with rare counterparts (another
+  code does nothing) and keeps the affixes the picker would still offer, in pick order (`withFittingAffixes`, the base
+  change's path; outdated ones dropped); the enhancements stay. A base change keeps `rolledAs` when it is the new base or
+  one of its rare counterparts (Military Belt affixes on Gladiator Boots → Gladiator Gauntlets: kept; → the belt itself:
+  rolled as itself), else clears it ("… and the transform (the affixes were rolled on a base it cannot be turned into)");
+  the enhancements are cleared as on any base change. A switch to magic clears it and keeps the affixes that fit the own
+  base, with the toast "Magic items cannot be transformed: the affixes are judged on the item's own base again."
+- Problems (`transformProblem`, in `itemProblems`): "Only rare items can be transformed (affixes rolled as another item
+  type)", "Cap cannot be transformed", `Affixes rolled as "zzz": that base is not in the current game data`, and after an
+  ESR update a base that is no rare counterpart any more: "Sash cannot be transformed into Heavy Boots".
+- Enhancements: the item's target is `baseEnhancementTarget(base, typeByCode, lookups, true)`
+  (FEATURE-BUILD-SHARING.md, "Transformed target"): the three types' corruption tables and anointment pools and the three
+  crafting families, the item's own first. The Enhancements blocks' pickers group the options by type ("Corruption: as
+  Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt"; D-stoning once: the same rows for the
+  three); a forging or meld of another type stores `as`. Still one corruption, one anointment and one forging in all;
+  melds of the three types are separate entries on the one meld counter (cubemain 14246 gloves, 14262 boots, 14270 belt:
+  each `meldflag` ≤ 9 and +1, so 10 melds in all, +4 level requirement each), applied in craft order. An entry of another
+  type says so in its title ("Perfect Ruby ×2 · as Belt", "as Gloves" for a corruption). The sums use each entry's type:
+  a forging's bonus is its `as` family's row, a meld's rows its `as` family's (the cube rows of a meld are matched with
+  the item's type swapped for that type, `stackingItemOf`).
+- Preview notes: "Transformed: affixes rolled as a belt (Military Belt)." (`transformNote`); with any D-stoning or meld
+  also "The transform recipes need an item without added level requirement (Maple Leaves remove it)." (the rows'
+  `item_levelreq` = 0 condition; D-stones and melds add to it). Nothing else about the level requirement is modelled
+  here.
+- Tests: `plannerTransform.data.test.ts` (rules, reducer, problems, target, notes, share code), `crafts.test.ts` ("a
+  transformed glove, belt or boot"), `plannedItems.data.test.ts` (the build card equals the page for transformed
+  Sharkskin Gloves with enhancements of three types: Required Level 73 = 25 + 10 melds and 2 D-stone uses at +4),
+  `bundleIntegrity.test.ts` (the pairs), the user-data scan (`planned transform`, a forging's or meld's `as`).
+
 ### Runewords in magic items (`engine/plannerRuneword.ts`, `engine/plannerRunewordList.ts`)
 
 The Archaeologist perk Power Overwhelming: ESR's `d2rloader/config/celestialrayone.archaeology.toml`,
@@ -414,6 +501,8 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
 - Random class skills of class bases (staffmods), durability, inferior / superior quality, the class-specific required
   level of class affixes, per-level bonuses inside damage or defence, a quiver's quantity.
 - A magic runeword's title (the magic name is kept) and the jewels of a runeword with jewel sockets (left empty).
+- For a transformed item: what the transform does to the item besides the base (sockets, ethereal, defence, item level)
+  and whether its enhancements could be made in that order (the level requirement condition is only noted).
 
 ## Game facts not verified
 
@@ -449,6 +538,14 @@ Never stated as fact in the UI; to check in game:
     affixes (cubemain outputs `"aq0,mod"`).
 17. That quivers cannot be anointed, forged, D-stoned or gem-melded on purpose (no cubemain recipe takes one; the
     planner offers only their corruptions).
+18. Transformed items: what the `mod` output keeps besides the modifiers: sockets and their items, ethereal, the item
+    level, the automod, the corrupted / anointed / meld / D-stone markers (the planner keeps them all as they are).
+19. Whether the base defence is kept, re-rolled or set to the new base's maximum + 1 after a transform (the planner uses
+    the item's own base's range).
+20. Whether a Crucible forging flag (`item_craftflag` / `item_craftflag2`) from one type blocks forging, or its removal,
+    after a transform (the planner keeps one forging per item, whatever its type).
+21. Whether magic items are left out of the transform on purpose (no magic rows), and whether a set or unique item keeps
+    its identity and set bonuses on the other base.
 
 ## `ItemCrafter` for other screens
 
@@ -551,7 +648,9 @@ resolve. It also checks the planner's own rules a data change can break, with th
 has (`planned socket filler`), affix and runeword rolls outside the current ranges (`planned affix roll`,
 `planned runeword roll`), a runeword no recipe row of fits the item any more (`planned runeword fit`), a quality the
 base's type no longer allows (`planned quality`), more sockets than the planner's cap at the item level
-(`planned sockets`, `plannerSocketCap`: a quiver's 1 included), and a corruption or anointment whose `rolls` count no longer matches its outcome's mods
+(`planned sockets`, `plannerSocketCap`: a quiver's 1 included), a transformed item's `rolledAs` that is no rare
+counterpart of its base any more or on a magic item (`planned transform`, `transformProblem`), a forging or meld made
+`as` a type its crafting.json option has no row for (`craft`), and a corruption or anointment whose `rolls` count no longer matches its outcome's mods
 (`craft rolls`, every item kind). Each is unchecked (counted) when its bundle is not loaded.
 
 The extra-affix perks (`EXTRA_AFFIX_PERKS` in `plannerLegality.ts`: Blacksmith `blacksmithing_7` Scribe's Blessing,
@@ -573,6 +672,7 @@ Power Overwhelming (`builds/utils/powerOverwhelming.test.ts`).
 | `src/features/item-planner/engine/plannerOptions.ts`          | bases per slot, socket filler options                                                                                                                                                                                                       |
 | `src/features/item-planner/engine/plannerPreview.ts`          | outdated affixes, decode error texts, the base-change message                                                                                                                                                                               |
 | `src/features/item-planner/engine/plannerEnhancementStats.ts` | the enhancements' saved stats (`enhancementSources`), corruption variant by quality, chance rolls, `outcomeMods`                                                                                                                            |
+| `src/features/item-planner/engine/plannerTransform.ts`        | transformed gloves, belts and boots: `rareCounterparts`, `affixBaseOf`, `transformProblem`, options, notes (no path aliases)                                                                                                                |
 | `src/features/item-planner/engine/plannerSockets.ts`          | the planner's socket limit (`plannerSocketCap`, the quiver rule), `isQuiverBase` (no path aliases: the user-data scan imports it)                                                                                                           |
 | `src/features/item-planner/engine/plannerRuneword.ts`         | runewords in magic items: rows, gem recipes, resolution, row reasons, state, rolls and stats                                                                                                                                                |
 | `src/features/item-planner/engine/runewordResolve.ts`         | `resolvePlannedRuneword`, `rowRunes` (no path aliases: the user-data scan imports it)                                                                                                                                                       |

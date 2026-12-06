@@ -402,10 +402,29 @@ type CraftAnnotation =
   | { kind: 'corruption'; slot: string; roll: number; rolls?: number[] } // enhance.json corruptionOutcomes (slot id + 1-based roll)
   | { kind: 'anointment'; itemType: string; roll: number; rolls?: number[] } // enhance.json anointmentOutcomes (ESR 3.3 item type pool + roll value)
   | { kind: 'anointment'; pool: string; roll: number } // ESR 3.2 per-slot pool: kept when loaded, shown as outdated
-  | { kind: 'forge'; forge: 'skill' | 'all' | 'stat' | 'rune' | 'aura'; key: string } // crafting.json forgings
+  | { kind: 'forge'; forge: 'skill' | 'all' | 'stat' | 'rune' | 'aura'; key: string; as?: 'gloves' | 'belt' | 'boots' } // crafting.json forgings
   | { kind: 'dstone'; material: string; switchItem?: string; uses: number } // crafting.json stacking (D-stoning)
-  | { kind: 'meld'; material: string; uses: number }; // crafting.json stacking (gem melding)
+  | { kind: 'meld'; material: string; uses: number; as?: 'gloves' | 'belt' | 'boots' }; // crafting.json stacking (gem melding)
 ```
+
+- **`as` (forge and meld, optional, the last key).** The crafting family a transformed glove, belt or boot was when the
+  forging or meld was made (the Ancient Scrolls 31–36 turn them into each other keeping their modifiers, so one item can
+  carry a gloves corruption, a belt forging and boots melds); absent = the item's own family. Corruption and anointment
+  need none (their `slot` / `itemType` name the type), D-stoning none (cubemain has the same rows for the three:
+  `crafts.test.ts`). `asCraftAnnotation` keeps it and rejects any other value. It counts only on a transformed target
+  (below); elsewhere the entry adds nothing and says "Made as gloves, and this item is not transformed, so nothing is
+  added." Melds made as different types are different entries (`craftIdentity`), on the one meld counter; still one
+  forging per slot whatever its type. Example: `{ "kind": "meld", "material": "grb", "uses": 2, "as": "boots" }`.
+- **Transformed target** (`EnhancementTarget.transformed`, `corruptionSlots`). `enhancementTarget`,
+  `slotEnhancementTarget`, `itemEnhancementTarget` and `baseEnhancementTarget` take a last `transformed` flag; for a
+  glove, belt or boot base (or an unknown base in those slots) the target then lists the three types: `families` own
+  first then the others in gloves, belt, boots order, `corruptionSlots` the three tables, `anointmentPools` the item's
+  pool and the first pool of each other group; the flag does nothing for other items. The picker then offers each kind
+  once per type ("Corruption: as Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt",
+  D-stoning once); an option of another type than the item's own writes its `as` (forge, meld) or its slot / pool;
+  titles of another type end in " · as Belt". A planned item is transformed when it has `rolledAs` (ITEM-PLANNER.md);
+  the build card follows it on its own (`renderPlannedItem`). Which build slot items pass the flag is the builds
+  integration's.
 
 - **Ids, never text.** Every field is an id into a game-data bundle (`crafting.json`, `enhance.json`); the detail page renders the title and bonus lines from the viewer's current bundles (`utils/crafts.ts`, `renderCraft`), so a rebalanced forging shows its current values and no stored text can be spoofed or go out of date. The free-text notes stay as they are, for explanations ("D-Stone until very fast attack speed"); both are shown.
 - **Slot ids.** Corruption stores the enhance.json slot id of the builds slot family: weapon → `weapon`, shield → `shield`, armor → `body`, helmet → `helm`, gloves / boots / belt / amulet / ring → the same id (ring 1/2 and the weapon swap share their family), and `quiver` for Arrows and Bolts. `crafts.test.ts` checks every family against the committed `enhance.json`.

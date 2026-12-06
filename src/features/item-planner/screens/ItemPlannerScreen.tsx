@@ -58,6 +58,10 @@ function Intro() {
           </li>
           <li>Random class skills on class bases are not included.</li>
           <li>
+            For a transformed glove, belt or boot, what the transform keeps besides the modifiers (sockets, defence, item level) is not
+            confirmed: the planner keeps them as they are.
+          </li>
+          <li>
             Durability, inferior and superior quality, and the different required level of class affixes for their class are not shown.
           </li>
           <li>
