@@ -2,6 +2,10 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ComboPicker, type ComboOption } from '@/features/game-data/components/ComboPicker';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
+import { cn } from '@/lib/utils';
+import { KIND_NAME_CLASS } from '@/features/stash/components/items/itemClasses';
+import type { PlannedSocketEntry } from '../model/plannedItem';
+import type { PlannedSocketView } from '../engine/plannerItemText';
 import { isJewelCode } from '../engine/plannerRuneword';
 import { fillerName } from '../engine/plannerOptions';
 
@@ -23,7 +27,10 @@ interface SocketEditorProps {
   readonly note?: string;
   /** The count a Socketed affix sets (the count buttons are disabled); null without one */
   readonly fromAffix: number | null;
-  readonly socketed: readonly string[];
+  /** What the sockets hold in socket order: filler codes and planned jewels */
+  readonly socketed: readonly PlannedSocketEntry[];
+  /** The preview's view of the filled sockets (PlannedItemView.socketed): a planned jewel's name and quality */
+  readonly socketViews: readonly PlannedSocketView[];
   readonly fillers: readonly ComboOption[];
   readonly onSockets: (count: number) => void;
   readonly onFiller: (index: number, code: string) => void;
@@ -40,6 +47,7 @@ export function SocketEditor({
   note,
   fromAffix,
   socketed,
+  socketViews,
   fillers,
   onSockets,
   onFiller,
@@ -84,7 +92,32 @@ export function SocketEditor({
       {pickers > 0 && (
         <ol className="space-y-1.5">
           {Array.from({ length: pickers }, (_, index) => {
-            const code = socketed.at(index);
+            const entry = socketed.at(index);
+            // a planned jewel: shown with Remove (its picker comes with the socket jewel UI)
+            if (entry !== undefined && typeof entry !== 'string') {
+              const jewel = socketViews.at(index)?.jewel ?? null;
+              return (
+                <li key={index} className="flex items-center gap-2">
+                  <span className="w-16 shrink-0 text-xs text-muted-foreground">Socket {index + 1}</span>
+                  <ItemIcon item={{ kind: 'base', code: entry.base }} size={24} />
+                  <span className={cn('min-w-0 flex-1 truncate text-sm font-medium', KIND_NAME_CLASS[entry.q])}>
+                    {jewel?.name ?? entry.base}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={`Empty socket ${String(index + 1)}`}
+                    onClick={() => {
+                      onClearFiller(index);
+                    }}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </li>
+              );
+            }
+            const code = entry;
             return (
               <li key={index} className="flex items-center gap-2">
                 <span className="w-16 shrink-0 text-xs text-muted-foreground">Socket {index + 1}</span>

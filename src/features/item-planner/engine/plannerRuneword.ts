@@ -10,8 +10,10 @@
  * variants, jewel sockets) is the first row in file order that fits the base's item types (`fitsItemTypes`) with the
  * item's socket count and runes: the order the game's runeword check reads runes.txt in (assumed, not verified).
  *
- * Jewels: ESR rows with jewel sockets list the jewels first (`jew` / `mjw` before the runes). The planner does not plan
- * jewels yet: such a row's jewel sockets stay empty and the UI says so.
+ * Jewels: ESR rows with jewel sockets list the jewels first (`jew` / `mjw` before the runes). The item's `socketed` holds
+ * the runes from socket 1 on (setRuneword), so a jewel recipe's jewel sockets are the last, empty ones; the runes are
+ * read from `socketed` without its planned jewels (socketedFillers), so a planned jewel anywhere in it never changes
+ * which row applies.
  */
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
 import type { AffixMod, BaseItem, TxtRuneword, TxtRunewordRow } from '@/features/game-data/engine/schema';
@@ -19,6 +21,7 @@ import type { StashStat } from '@/features/stash/parser/types';
 import type { PlannedItem, PlannedRuneword } from '../model/plannedItem';
 import { clampRoll, modRange, modStats } from './plannerStats';
 import { isJewelCode, resolvePlannedRuneword, rowRunes, sameRunes } from './runewordResolve';
+import { socketedFillers } from './plannerJewels';
 
 /** Rune codes: r01…r99 (runes.txt ingredient codes of the rune item type) */
 const RUNE_CODE = /^r\d{2}$/;
@@ -106,7 +109,8 @@ export function runewordState(
 ): RunewordState {
   const rw = item.rw;
   if (rw === undefined) return { status: 'none' };
-  const runes = item.socketed ?? [];
+  // the runes: the socket fillers in socket order (planned jewels are no runes: a jewel socket never decides the row)
+  const runes = socketedFillers(item.socketed);
   const runeword = resolvePlannedRuneword(rw, runes, runewords);
   if (runeword === undefined) return { status: 'outdated', rw };
   const row = base === undefined ? undefined : runewordRowFor(runeword, base, item.sockets ?? 0, runes);

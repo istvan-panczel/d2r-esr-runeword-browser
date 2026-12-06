@@ -165,7 +165,7 @@ function SourceStats({ view }: { readonly view: PlannedItemView }) {
           <ul className="space-y-1">
             {view.socketed.map((filler, index) => (
               <li key={`${String(index)}:${filler.code}`}>
-                <span className="font-medium">{filler.name}</span>
+                <span className={cn('font-medium', filler.jewel !== null && KIND_NAME_CLASS[filler.jewel.quality])}>{filler.name}</span>
                 <PlannedLines lines={filler.lines} className={cn('text-xs', STAT_LINE_CLASS)} />
               </li>
             ))}

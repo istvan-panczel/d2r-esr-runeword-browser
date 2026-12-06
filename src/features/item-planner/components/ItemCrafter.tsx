@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
-import { baseEnhancementTarget } from '@/features/builds/utils/crafts';
 import type { PickerSlot } from '@/features/builds/utils/slotFit';
 import { StatInput } from '@/features/game-data/components/CharacterForm';
 import { ComboPicker } from '@/features/game-data/components/ComboPicker';
@@ -26,11 +25,14 @@ import {
   canBeEthereal,
   extraAffixPerk,
   EXTRA_AFFIX_PERKS,
+  plannerEnhancementTarget,
+  RARE_JEWEL_RULE,
   type ExtraAffixPerk,
   type PickedAffixStatus,
 } from '../engine/plannerLegality';
 import { renderPlannedItem, type PlannedItemView } from '../engine/plannerItemText';
 import { rowRunes } from '../engine/plannerRuneword';
+import { isJewelBase, socketEntryCode } from '../engine/plannerJewels';
 import { plannerBaseOptions } from '../engine/plannerOptions';
 import { baseChangeMessage, runewordRemovedMessage } from '../engine/plannerPreview';
 import { plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
@@ -66,6 +68,9 @@ export interface ItemCrafterProps {
 const QUIVER_SOCKET_NOTE =
   "A quiver gets its socket in the cube: a Blemished Gem and a Socket Donut for a magic quiver, Lucion's Essence for a rare one. " +
   'Gems and runes in it give their weapon bonuses. A socketed quiver does not show its quantity.';
+
+/** A text with its first letter upper case */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const perkLabel = (perk: ExtraAffixPerk) => `${EXTRA_AFFIX_PERKS[perk].title} (${EXTRA_AFFIX_PERKS[perk].treeName}): one more affix`;
 
@@ -123,7 +128,13 @@ export function ItemCrafter(props: ItemCrafterProps) {
           </Button>
         )}
       </div>
-      {value === null && <p className="text-sm text-muted-foreground">Pick a weapon, armour, ring, amulet or quiver base to start.</p>}
+      {value === null && (
+        <p className="text-sm text-muted-foreground">
+          {slot === undefined
+            ? 'Pick a weapon, armour, ring, amulet, quiver or jewel base to start.'
+            : 'Pick a weapon, armour, ring, amulet or quiver base to start.'}
+        </p>
+      )}
       {value !== null && base === undefined && (
         <p className="text-sm text-amber-700 dark:text-amber-400">
           This item&apos;s base &ldquo;{value.base}&rdquo; is not in the current game data. Pick a base to start over with it.
@@ -194,7 +205,9 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const suffixes = kindSlots(item, base, statuses.picked, 's');
   const automodRows = statuses.picked.filter((status) => status.planned.k === 'a');
   const hasAutomodPool = statuses.automods.some((status) => !status.reasons.includes('automod-pool'));
-  const enhancementTarget = baseEnhancementTarget(base, data.typeByCode, data.craftData.lookups);
+  const jewel = isJewelBase(base);
+  // the planner's enhancement target (plannerEnhancementTarget): undefined for a jewel until jewel Sanctification
+  const enhancementTarget = plannerEnhancementTarget(base, data.typeByCode, data.craftData.lookups);
   const pickerSource = picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types);
   const replacedStatus = picker?.replaceIndex === undefined ? undefined : statuses.picked.at(picker.replaceIndex);
   const replacing =
@@ -301,6 +314,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
             <span className="text-sm">{perkLabel(perk)}</span>
           </label>
         )}
+        {jewel && item.q === 'rare' && <p className="text-xs text-muted-foreground">{sentence(RARE_JEWEL_RULE)}.</p>}
         <KindBlock
           title="Prefixes"
           kind="p"
@@ -341,7 +355,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
         </Section>
       )}
 
-      <Section title="Sockets" hidden={hideSockets}>
+      <Section title="Sockets" hidden={hideSockets || jewel}>
         <SocketEditor
           sockets={view.sockets}
           cap={plannerSocketCap(base, item.ilvl, thresholds)}
@@ -349,6 +363,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           {...(isQuiverBase(base) ? { note: QUIVER_SOCKET_NOTE } : {})}
           fromAffix={affixSocketCount(item, base, data.affixes, thresholds)}
           socketed={item.socketed ?? []}
+          socketViews={view.socketed}
           fillers={data.fillers}
           onSockets={(count) => {
             dispatch(plannerActions.setSockets(count));
@@ -363,7 +378,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
         />
       </Section>
 
-      {item.q === 'magic' && !hideRuneword && (
+      {item.q === 'magic' && !hideRuneword && !jewel && (
         <Section title="Runeword (optional)">
           <RunewordEditor
             item={item}
@@ -383,7 +398,8 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
         </Section>
       )}
 
-      {!hideEnhancements && (
+      {/* a jewel has no Enhancements section until the planner has enhancements for jewels (plannerEnhancementTarget) */}
+      {!hideEnhancements && !(jewel && enhancementTarget === undefined) && (
         <Section title="Enhancements">
           {enhancementTarget === undefined ? (
             <p className="text-sm text-muted-foreground">The planner has no enhancements for this base.</p>
@@ -448,7 +464,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
 function socketLock(view: PlannedItemView, item: PlannedItem): SocketLock | null {
   const runeword = view.runeword;
   if (runeword === null) return null;
-  if (runeword.status !== 'ok') return { name: runeword.name, codes: item.socketed ?? [] };
+  if (runeword.status !== 'ok') return { name: runeword.name, codes: (item.socketed ?? []).map(socketEntryCode) };
   const runes = rowRunes({ codes: runeword.codes });
   return { name: runeword.name, codes: runeword.codes, runeNames: new Map(runes.map((code, i) => [code, runeword.runeNames[i] ?? code])) };
 }

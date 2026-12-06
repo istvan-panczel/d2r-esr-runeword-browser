@@ -4,10 +4,9 @@
  * plannerRuneword.ts re-exports everything here.
  */
 import type { TxtRuneword } from '../../game-data/engine/schema.ts';
+import { isJewelCode } from './plannerJewels.ts';
 
-const JEWEL_CODES: ReadonlySet<string> = new Set(['jew', 'mjw']);
-
-export const isJewelCode = (code: string) => JEWEL_CODES.has(code);
+export { isJewelCode };
 
 /** The rune codes of a row in recipe order (its jewel codes left out) */
 export function rowRunes(row: { readonly codes: readonly string[] }): string[] {

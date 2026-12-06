@@ -6,7 +6,7 @@
 import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import { affixSearchText } from '@/features/game-data/utils/filterAffixes';
 import type { PlannedItem } from '../model/plannedItem';
-import { affixStatuses, hasFreeSlot, SLOT_LIMITS, type AffixStatus, type PickedAffixStatus, type PlannerType } from './plannerLegality';
+import { affixStatuses, hasFreeSlot, slotLimits, type AffixStatus, type PickedAffixStatus, type PlannerType } from './plannerLegality';
 import { resolvePlannedAffix } from './plannerStats';
 
 /** How many picker rows are rendered at first, and added by each "Show more" */
@@ -105,7 +105,7 @@ export interface KindSlots {
   readonly limit: number;
   /** The item's affixes of the kind, in pick order */
   readonly rows: readonly SlotRow[];
-  /** Free slots of the quality */
+  /** Free slots of the quality (a rare jewel's total of 4 counts: with 3 prefixes it has 1 free suffix slot) */
   readonly empty: number;
   /** The quality's slots are full but the extra-affix perk still has its one affix to give */
   readonly canAddExtra: boolean;
@@ -118,14 +118,17 @@ export function kindSlots(
   picked: readonly PickedAffixStatus[],
   kind: 'p' | 's'
 ): KindSlots {
-  const limit = SLOT_LIMITS[item.q];
+  const limits = slotLimits(item.q, base);
+  const limit = limits.perKind;
   const rows = picked
     .filter((status) => status.planned.k === kind)
     .map((status, i): SlotRow => ({ status, extra: i >= limit && item.extra === true }));
+  // the slots in use: each kind up to its limit (the perk's extra affix is past them)
+  const used = (k: 'p' | 's') => Math.min(limit, item.affixes.filter((planned) => planned.k === k).length);
   return {
     limit,
     rows,
-    empty: Math.max(0, limit - rows.length),
+    empty: Math.max(0, Math.min(limit - rows.length, limits.total - used('p') - used('s'))),
     canAddExtra: rows.length >= limit && hasFreeSlot(item, base, kind),
   };
 }

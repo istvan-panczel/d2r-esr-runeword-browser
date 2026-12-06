@@ -20,14 +20,17 @@ import type { Affix, BaseItem, TxtRuneword } from '@/features/game-data/engine/s
 import { plannerSocketCap } from './plannerSockets';
 import {
   asPlannedItem,
+  asPlannedJewel,
   PLANNED_ILVL_MAX,
   PLANNED_ILVL_MIN,
   PLANNED_ITEM_VERSION,
   PLANNED_NAME_MAX_LENGTH,
   type PlannedAffix,
   type PlannedItem,
+  type PlannedJewel,
   type PlannedQuality,
 } from '../model/plannedItem';
+import { isJewelBase } from './plannerJewels';
 import {
   affixSocketCount,
   baseQualities,
@@ -39,7 +42,7 @@ import {
   extraAffixPerk,
   hasFreeSlot,
   isPlannerBase,
-  SLOT_LIMITS,
+  slotLimits,
   toPlannedAffix,
   type PlannerType,
 } from './plannerLegality';
@@ -70,6 +73,7 @@ export type PlannerAction =
   | { type: 'toggleExtra' }
   | { type: 'setSockets'; count: number }
   | { type: 'setFiller'; index: number; code: string }
+  | { type: 'setSocketJewel'; index: number; jewel: PlannedJewel }
   | { type: 'clearFiller'; index: number }
   | { type: 'setCrafts'; crafts: readonly CraftAnnotation[] }
   | { type: 'setName'; name: string }
@@ -95,6 +99,13 @@ export const plannerActions = {
   setSockets: (count: number): PlannerAction => ({ type: 'setSockets', count }),
   /** `index` ≤ the current filler count (equal appends) */
   setFiller: (index: number, code: string): PlannerAction => ({ type: 'setFiller', index, code }),
+  /**
+   * A planned jewel (a planned item on a jewel base, asPlannedJewel) into socket `index`, replacing what is there; the
+   * same socket-order rule as setFiller (`index` ≤ the current count, below `sockets`). Its affix ids are made current
+   * (as `load` does). Nothing happens while a runeword holds the sockets.
+   */
+  setSocketJewel: (index: number, jewel: PlannedJewel): PlannerAction => ({ type: 'setSocketJewel', index, jewel }),
+  /** Empties socket `index` (a filler or a jewel); the later ones move up a socket */
   clearFiller: (index: number): PlannerAction => ({ type: 'clearFiller', index }),
   setCrafts: (crafts: readonly CraftAnnotation[]): PlannerAction => ({ type: 'setCrafts', crafts }),
   /** Rare items only; empty removes the name, longer than 60 characters is cut */
@@ -151,7 +162,7 @@ function isOnItem(item: PlannedItem, affix: Affix, rules: PlannerRules, except?:
 
 /** Removes the last affix past the limits when the item has more than the quality (and perk) allow. */
 function dropOverflow(item: PlannedItem, base: BaseItem): PlannedItem {
-  const limit = SLOT_LIMITS[item.q];
+  const limit = slotLimits(item.q, base).perKind;
   const allowed = item.extra === true && extraAffixPerk(base) !== null ? 1 : 0;
   let affixes = [...item.affixes];
   const count = (kind: PlannedAffix['k']) => affixes.filter((affix) => affix.k === kind).length;
@@ -275,6 +286,15 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       socketed[action.index] = action.code;
       return patchItem(item, { socketed });
     }
+    case 'setSocketJewel': {
+      if (item.rw !== undefined) return item; // the runeword's runes
+      const socketed = [...(item.socketed ?? [])];
+      if (action.index < 0 || action.index > socketed.length || action.index >= (item.sockets ?? 0)) return item;
+      const jewel = asPlannedJewel(action.jewel);
+      if (jewel === undefined) return item;
+      socketed[action.index] = withCurrentAffixIds(jewel, rules);
+      return patchItem(item, { socketed });
+    }
     case 'clearFiller': {
       if (item.rw !== undefined) return item;
       const socketed = (item.socketed ?? []).filter((_, i) => i !== action.index);
@@ -359,23 +379,33 @@ function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules):
   // the runeword stays when it is magic still and a row of it fits the new base; else the sockets are emptied
   const oldBase = findBase(rules, item.base);
   next = patchItem(next, { rw: item.rw });
-  if (next.q !== 'magic' || oldBase === undefined) return withoutRuneword(next);
+  if (next.q !== 'magic' || oldBase === undefined || isJewelBase(base)) return withoutRuneword(next);
   return dropUnfitRuneword(item, oldBase, next, base, rules);
 }
 
-/** A loaded item, its affixes moved to their current ids when an ESR update moved the rows (see resolvePlannedAffix). */
-function loadItem(value: PlannedItem, rules: PlannerRules): PlannedItem | undefined {
-  const item = asPlannedItem(value);
-  if (item === undefined) return undefined;
+/** The item with its affixes moved to their current ids when an ESR update moved the rows (see resolvePlannedAffix). */
+function withCurrentAffixIds<T extends Pick<PlannedItem, 'affixes'>>(item: T, rules: PlannerRules): T {
   const affixes = item.affixes.map((planned) => {
     const affix = resolvePlannedAffix(planned, rules.affixes);
     return affix === undefined || affix.id === planned.id ? planned : { ...planned, id: affix.id };
   });
+  return affixes.every((planned, i) => planned === item.affixes[i]) ? item : { ...item, affixes };
+}
+
+/**
+ * A loaded item, its affixes and those of the planned jewels in its sockets moved to their current ids (see
+ * resolvePlannedAffix).
+ */
+function loadItem(value: PlannedItem, rules: PlannerRules): PlannedItem | undefined {
+  const item = asPlannedItem(value);
+  if (item === undefined) return undefined;
+  const { affixes } = withCurrentAffixIds(item, rules);
+  const socketed = item.socketed?.map((entry) => (typeof entry === 'string' ? entry : withCurrentAffixIds(entry, rules)));
   // a runeword: its current key and rolls aligned with its row (an outdated or unfit one is kept for the problems list)
   const base = findBase(rules, item.base);
   const state = runewordState(item, base, rules.runewords);
   const rw = state.status === 'ok' ? plannedRunewordFor(state.runeword, state.row, state.rw.rolls) : item.rw;
-  return patchItem(item, { affixes, rw });
+  return patchItem(item, { affixes, socketed, rw });
 }
 
 /** The reducer with its game data: pure, returns the same state when the action changes nothing or would break it. */

@@ -44,8 +44,8 @@ function Intro() {
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted-foreground">
-        Plan a magic or rare item: pick a base, its affixes and every roll, and see the item with its numbers. Items are kept in this
-        browser; share one with its code or link.
+        Plan a magic or rare item or jewel: pick a base, its affixes and every roll, and see the item with its numbers. Items are kept in
+        this browser; share one with its code or link.
       </p>
       <details className="rounded-md border p-3 text-sm">
         <summary className="cursor-pointer font-medium">What the planner does not model</summary>
@@ -64,7 +64,10 @@ function Intro() {
             A runeword in a magic item keeps the item&apos;s magic name: how the game names it is not known. The jewels of a runeword with
             jewel sockets are not planned yet.
           </li>
-          <li>Crafted items, charms and jewels are not covered.</li>
+          <li>
+            Jewels: Brilliant Quality (the Jeweler perk that doubles a modifier), Primordial Jewels and Amplification are not modelled.
+          </li>
+          <li>Crafted items and charms are not covered.</li>
         </ul>
       </details>
     </div>

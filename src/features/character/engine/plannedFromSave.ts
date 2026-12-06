@@ -28,7 +28,7 @@ import {
   type PlannedItem,
 } from '@/features/item-planner/model/plannedItem';
 import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
-import { canBeEthereal, isPlannerBase, itemProblems } from '@/features/item-planner/engine/plannerLegality';
+import { canBeEthereal, extraAffixPerk, isPlannerBase, itemProblems } from '@/features/item-planner/engine/plannerLegality';
 import { affixSignature, affixStats, isRollableMod } from '@/features/item-planner/engine/plannerStats';
 import { statLines } from '@/features/stash/engine/items/itemText';
 import { createTextData, foldSecondary, type TextData } from '@/features/stash/engine/items/textData';
@@ -204,8 +204,9 @@ function rareNameOf(item: StashItem, bundle: ItemTextBundle): string | undefined
 /**
  * The planned item of a saved magic or rare item on a planner base; null for any other item (crafted, tempered,
  * unique …, a base the planner does not cover) and when a prefix, suffix or named automod is not in affixes.json (an
- * item without one of its affixes would be wrong). `anyBase` drops the planner-base check (the ground-truth test rebuilds
- * jewels and charms too, which render the same way; their planned item then has an `itemProblems` note).
+ * item without one of its affixes would be wrong). Jewels are planner bases: a saved magic or rare jewel becomes a
+ * planned jewel (asPlannedJewel accepts the result). `anyBase` drops the planner-base check (the ground-truth test
+ * rebuilds charms too, which render the same way; their planned item then has an `itemProblems` note).
  */
 export function plannedFromSave(
   item: StashItem,
@@ -335,7 +336,8 @@ export function plannedFromSave(
     ...(item.ethereal && canBeEthereal(base) ? { eth: true } : {}),
     ...(def !== undefined ? { def } : {}),
     affixes: planned,
-    ...(prefixes > limit || suffixes > limit ? { extra: true } : {}),
+    // the extra-affix perk only where it applies (never on a jewel, which asPlannedItem would reject with it)
+    ...((prefixes > limit || suffixes > limit) && extraAffixPerk(base) !== null ? { extra: true } : {}),
     sockets,
     socketed: socketed.slice(0, sockets),
     ...(name !== undefined ? { name } : {}),
