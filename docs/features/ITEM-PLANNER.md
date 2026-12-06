@@ -83,7 +83,11 @@ charms or jewels.
      quiver) stays in its block with Remove, muted, without lines or roll inputs, and says why ("Made for another kind of
      item, so nothing is added.", "Cannot be applied to a quiver.").
      The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "Which
-     enhancements a magic runeword can take is not verified."
+     enhancements a magic runeword can take is not verified." Rune Forging and Skill Forging are not offered for an item
+     with a runeword and a stored one says "Cannot be applied to a runeword." (`EnhancementTarget.runeword`,
+     `craftUnfitReason`: every such cubemain row for weapons and armour has `nru`, "not a runeword"); in a build slot a
+     normal-quality runeword loses All Skills and Stat Forging too (their normal, superior and low quality rows have
+     `nru`).
 - **Affix picker** (`AffixSlotPicker`, a dialog): search over name and stat text; the affixes that can roll first, then
   the blocked ones greyed out and not selectable (`aria-disabled`: still focusable, so keyboard and screen reader users
   reach their reasons; activating them does nothing), each with its reasons in plain words (`affixBlockText`). Affixes
@@ -438,8 +442,10 @@ Never stated as fact in the UI; to check in game:
 8. Whether the extra-affix perk's affix can be a second automatic modifier (assumed no).
 9. How the game titles a magic runeword (magic name, runeword name, colour): the planner keeps the magic name and
    shows the runeword as its own block.
-10. Whether a magic runeword can still be corrupted, anointed or forged (the enhancements still count in the numbers; the crafter says
-    it is not verified).
+10. Whether a magic runeword can still be corrupted, anointed, D-stoned, melded or given All Skills or Stat Forging (the
+    magic rows of those forgings have no `nru`; the enhancements still count in the numbers; the crafter says it is not
+    verified). Rune and Skill Forging are settled by the files: every weapon and armour row has `nru`, so the planner
+    rejects them on a runeword.
 11. That the runeword's row is the first matching row in runes.txt order (rows of one key with the same runes and
     socket count but other item types and mods: Grief, Unlawful, Plague).
 12. Jewel sockets of a magic runeword: jewels are not planned yet (the sockets stay empty). ESR's recipes list the
