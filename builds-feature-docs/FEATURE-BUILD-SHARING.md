@@ -416,10 +416,15 @@ type CraftAnnotation =
   added." Melds made as different types are different entries (`craftIdentity`), on the one meld counter; still one
   forging per slot whatever its type. Example: `{ "kind": "meld", "material": "grb", "uses": 2, "as": "boots" }`.
 - **Transformed target** (`EnhancementTarget.transformed`, `corruptionSlots`). `enhancementTarget`,
-  `slotEnhancementTarget`, `itemEnhancementTarget` and `baseEnhancementTarget` take a last `transformed` flag; for a
-  glove, belt or boot base (or an unknown base in those slots) the target then lists the three types: `families` own
-  first then the others in gloves, belt, boots order, `corruptionSlots` the three tables, `anointmentPools` the item's
-  pool and the first pool of each other group; the flag does nothing for other items. The picker then offers each kind
+  `slotEnhancementTarget`, `itemEnhancementTarget` and `baseEnhancementTarget` take a last options object
+  (`EnhancementTargetOptions`: `{ transformed?: boolean; runeword?: 'normal' | 'magic' }`; `itemEnhancementTarget`
+  takes only `transformed` and sets `runeword` from the ref). With `transformed`, a glove, belt or boot base (or an
+  unknown base in those slots) gets the three types: `families` own first then the others in gloves, belt, boots order,
+  `corruptionSlots` the three tables, `anointmentPools` the item's pool and the first pool of each other group; the flag
+  does nothing for other items, and a runeword target ignores it (the transform rows take rare, set, crafted and unique
+  items only). The "no row for the item's family" check uses the family a forging or meld was made as (`as`): a meld
+  made as Belt on transformed gloves is judged by its belt row ("Cannot be applied to a belt." when there is none). The
+  picker's search text holds each option's kind and, on a transformed item, its type ("as belt" finds the belt groups). The picker then offers each kind
   once per type ("Corruption: as Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt",
   D-stoning once); an option of another type than the item's own writes its `as` (forge, meld) or its slot / pool;
   titles of another type end in " · as Belt". A planned item is transformed when it has `rolledAs` (ITEM-PLANNER.md);

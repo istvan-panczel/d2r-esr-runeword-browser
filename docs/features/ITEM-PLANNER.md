@@ -333,7 +333,7 @@ makes the stored value unreadable, which is backed up instead of being overwritt
   stats for the base's gem apply type. Enhanced Defense sets the base defence to the base's maximum + 1 (checked against
   the fixture saves: every magic / rare / crafted armour with Enhanced Defense has it).
 - **Enhancement target** (builds `utils/crafts.ts` `EnhancementTarget`, `baseEnhancementTarget(base, typeByCode,
-lookups)`; undefined for a base without a gear slot): what the base's enhancements are chosen and summed by, from the
+lookups, plannedTargetOptions(item))`; undefined for a base without a gear slot): what the base's enhancements are chosen and summed by, from the
   base, not the gear slot: `corruptionSlot`, the enhance.json corruption slot whose item type is the base's most
   specific type (`quiver` for Arrows and Bolts, type `misl`; the Unique Charm table never), `families`, the crafting
   families whose forging, D-stoning and meld rows apply (the corruption slot's family; none for a quiver), and
@@ -427,7 +427,7 @@ item can go back and forth, so one item can carry a gloves corruption, a belt an
 - Problems (`transformProblem`, in `itemProblems`): "Only rare items can be transformed (affixes rolled as another item
   type)", "Cap cannot be transformed", `Affixes rolled as "zzz": that base is not in the current game data`, and after an
   ESR update a base that is no rare counterpart any more: "Sash cannot be transformed into Heavy Boots".
-- Enhancements: the item's target is `baseEnhancementTarget(base, typeByCode, lookups, true)`
+- Enhancements: the item's target is `baseEnhancementTarget(base, typeByCode, lookups, plannedTargetOptions(item))` (`{ transformed: true }`, plus `runeword: 'magic'` for an item with `rw`)
   (FEATURE-BUILD-SHARING.md, "Transformed target"): the three types' corruption tables and anointment pools and the three
   crafting families, the item's own first. The Enhancements blocks' pickers group the options by type ("Corruption: as
   Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt"; D-stoning once: the same rows for the

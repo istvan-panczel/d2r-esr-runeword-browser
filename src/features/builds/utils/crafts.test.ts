@@ -892,3 +892,59 @@ describe('a transformed glove, belt or boot (committed bundles)', () => {
     expect(forged).toEqual([{ kind: 'forge', forge: 'rune', key: 'r20', as: 'gloves' }]);
   });
 });
+
+describe('transformed items meet the runeword and family-row rules (committed bundles)', () => {
+  const sharkGloves = bases.find((entry) => entry.code === 'xvg');
+  if (sharkGloves === undefined) throw new Error('xvg');
+  // Perfect Ruby melding without its belt row: an option a transformed item's `as` family has no row for
+  const ruby = crafting.stacking.find((entry) => entry.kind === 'meld' && entry.material.code === 'grb');
+  if (ruby === undefined) throw new Error('grb');
+  const { belt: _belt, ...noBelt } = ruby.bySlot;
+  const trimmed = craftLookups(
+    { ...crafting, stacking: crafting.stacking.map((entry) => (entry === ruby ? { ...ruby, bySlot: noBelt } : entry)) },
+    enhance,
+    bases
+  );
+  const target = enhancementTarget(sharkGloves, 'gloves', trimmed, { transformed: true });
+
+  it('judges a forging or meld by the family it was made as, naming that family', () => {
+    expect(craftUnfitReason({ kind: 'meld', material: 'grb', uses: 1 }, target, trimmed)).toBeUndefined();
+    expect(craftUnfitReason({ kind: 'meld', material: 'grb', uses: 1, as: 'boots' }, target, trimmed)).toBeUndefined();
+    expect(craftUnfitReason({ kind: 'meld', material: 'grb', uses: 1, as: 'belt' }, target, trimmed)).toBe('Cannot be applied to a belt.');
+    // with the real data a belt meld on transformed gloves fits (not "Cannot be applied to gloves.")
+    expect(
+      craftUnfitReason(
+        { kind: 'meld', material: 'grb', uses: 1, as: 'belt' },
+        enhancementTarget(sharkGloves, 'gloves', lookups, { transformed: true }),
+        lookups
+      )
+    ).toBeUndefined();
+    const groups = craftPickerGroups(target, trimmed, []);
+    const labels = (heading: string) => groups.find((group) => group.heading === heading)?.options.map((option) => option.label) ?? [];
+    expect(labels('Gem melding: as Belt')).not.toContain(ruby.material.label);
+    expect(labels('Gem melding: as Boots')).toContain(ruby.material.label);
+  });
+
+  it('a runeword is never transformed: the flag is ignored and the runeword forging rule holds', () => {
+    const runeword = { type: 'runeword', id: 1, base: { code: 'xvg', name: 'Sharkskin Gloves' } } as unknown as ItemRef;
+    const rw = itemEnhancementTarget('gloves', runeword, lookups, { transformed: true });
+    expect(rw).toMatchObject({ transformed: false, runeword: 'normal', families: ['gloves'], corruptionSlots: ['gloves'] });
+    expect(craftUnfitReason({ kind: 'forge', forge: 'rune', key: 'r19' }, rw, lookups)).toBe('Cannot be applied to a runeword.');
+    expect(craftPickerGroups(rw, lookups, []).some((group) => / as /.test(group.heading) || group.heading === 'Rune Forging')).toBe(false);
+    expect(baseEnhancementTarget(sharkGloves, typeByCode, lookups, { transformed: true, runeword: 'magic' })?.transformed).toBe(false);
+  });
+
+  it('finds the groups of one type by "belt" / "as belt" and keeps the one-letter rule', () => {
+    const groups = craftPickerGroups(enhancementTarget(sharkGloves, 'gloves', lookups, { transformed: true }), lookups, []);
+    const headings = (query: string) => filterPickerGroups(groups, query).map((group) => group.heading);
+    const asBelt = headings('as belt');
+    expect(asBelt).toContain('Corruption: as Belt');
+    expect(asBelt).toContain('Anointment: as Belt');
+    expect(asBelt).toContain('Rune Forging: as Belt');
+    expect(asBelt).toContain('Gem melding: as Belt');
+    expect(asBelt.some((heading) => heading.endsWith('as Gloves') || heading.endsWith('as Boots'))).toBe(false);
+    expect(headings('melding as boots')).toEqual(['Gem melding: as Boots']);
+    const iRune = filterPickerGroups(groups, 'i rune as belt').flatMap((group) => group.options.map((option) => option.label));
+    expect(iRune).toEqual(['I Rune']);
+  });
+});
