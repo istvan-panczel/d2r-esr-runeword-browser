@@ -69,7 +69,7 @@ charms or jewels.
      its own picker limited to that kind (every option, no cut: the longest list is an anointment pool of about 120
      outcomes; the Forging picker has one group per forging kind: Skill Forging, All Skills Forging, Stat Forging, Rune
      Forging with all 60 runes, Aura Forging on amulets; each option's line is its bonus on this base, `forgingBonus`;
-     the search matches every typed word over the kind, label and lines, `filterPickerGroups`: "ko rune", "rune fire")
+     the search matches every typed word over the kind (Corruption, Anointment, the forging kind, D-stoning, Gem melding), label and lines, `filterPickerGroups`: "ko rune", "rune fire"; a one-letter word only as a whole word, so "i rune" finds I Rune)
      and shows its current choices with their bonus lines (the title without the
      kind, `entryTitle`); Corruption, Anointment and Forging hold one choice (Pick, then Replace and remove), D-stoning and
      gem melds stack (Add, − / + uses, remove; the lines come from `renderCrafts`, so uses past the cube's cap say they
