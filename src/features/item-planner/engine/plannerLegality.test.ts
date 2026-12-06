@@ -2,13 +2,23 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { eligibleAffixes } from '@/features/game-data/engine/affixEligibility';
-import type { Affix, AffixesBundle, BaseItem, BasesBundle, TypesBundle } from '@/features/game-data/engine/schema';
+import { craftLookups } from '@/features/builds/utils/crafts';
+import type {
+  Affix,
+  AffixesBundle,
+  BaseItem,
+  BasesBundle,
+  CraftingBundle,
+  EnhanceBundle,
+  TypesBundle,
+} from '@/features/game-data/engine/schema';
 import {
   affixBlockText,
   affixStatuses,
   extraAffixPerk,
   baseQualities,
   defaultQuality,
+  enhancementProblems,
   isPlannerBase,
   itemProblems,
   type AffixStatus,
@@ -287,7 +297,9 @@ describe('itemProblems', () => {
   it('checks sockets against the base limit at the item level and the fillers', () => {
     expect(problems(planned({ ilvl: 25, sockets: 3 }))).toEqual(['3 sockets: SWD allows up to 2 at item level 25']);
     expect(problems(planned({ ilvl: 26, sockets: 3 }))).toEqual([]);
-    expect(problems(planned({ base: 'aq2', sockets: 1 }), QUIVER)).toContain('1 sockets: AQ2 allows up to 0 at item level 99');
+    // a quiver: 1 socket at any item level (the cube adds it; its socketCaps are 0)
+    expect(problems(planned({ base: 'aq2', ilvl: 1, sockets: 1 }), QUIVER)).toEqual([]);
+    expect(problems(planned({ base: 'aq2', sockets: 2 }), QUIVER)).toContain('2 sockets: AQ2 allows up to 1 at item level 99');
     expect(problems(planned({ sockets: 1, socketed: ['a', 'b'] }))).toContain('2 socket fillers in 1 sockets');
   });
 
@@ -366,5 +378,61 @@ describe('with the real game data', () => {
     }
     expect(item.affixes).toHaveLength(6);
     expect(itemProblems(item, b, affixes, types)).toEqual([]);
+  });
+
+  it('lists the enhancements that do not fit the base (a quiver: corruptions of its own only), with the enhancement data', () => {
+    const lookups = craftLookups(read<CraftingBundle>('crafting.json'), read<EnhanceBundle>('enhance.json'), bases);
+    const typeByCode = new Map(types.map((type) => [type.code, type]));
+    const arrows = byCode('aq2');
+    const quiver = planned({
+      base: 'aq2',
+      crafts: [
+        { kind: 'corruption', slot: 'quiver', roll: 1 },
+        { kind: 'corruption', slot: 'shield', roll: 1 },
+        { kind: 'anointment', itemType: 'shie', roll: 1 },
+        { kind: 'forge', forge: 'rune', key: 'r09' },
+        { kind: 'dstone', material: 'hh2', uses: 2 },
+        { kind: 'meld', material: 'grb', uses: 1 },
+      ],
+    });
+    const expected = [
+      'Corruption: made for another kind of item, so nothing is added.',
+      'Anointment: cannot be applied to a quiver.',
+      'Forging: cannot be applied to a quiver.',
+      'D-stoning: cannot be applied to a quiver.',
+      'Gem melding: cannot be applied to a quiver.',
+    ];
+    expect(enhancementProblems(quiver, arrows, { craftLookups: lookups, typeByCode })).toEqual(expected);
+    expect(itemProblems(quiver, arrows, affixes, types, undefined, { craftLookups: lookups, typeByCode })).toEqual(expected);
+    // without the enhancement data nothing is checked
+    expect(itemProblems(quiver, arrows, affixes, types)).toEqual([]);
+    // a sword with an axe anointment: outdated; its own corruption and anointment fit
+    const sword = byCode('crs');
+    const swordCrafts = planned({
+      base: 'crs',
+      crafts: [
+        { kind: 'corruption', slot: 'weapon', roll: 1 },
+        { kind: 'anointment', itemType: 'swor', roll: 1 },
+        { kind: 'anointment', itemType: 'axe', roll: 1 },
+      ],
+    });
+    expect(enhancementProblems(swordCrafts, sword, { craftLookups: lookups, typeByCode })).toEqual([
+      'Anointment: outdated for this item (pick it again), so nothing is added.',
+    ]);
+    // a D-stoning with no row for weapons (Holy Symbol + Stamina Potion): cannot be applied, listed with the others
+    const swordStack = planned({ base: 'crs', crafts: [{ kind: 'dstone', material: 'hly', switchItem: 'vps', uses: 1 }] });
+    const stackProblem = ['D-stoning: cannot be applied to a weapon.'];
+    expect(enhancementProblems(swordStack, sword, { craftLookups: lookups, typeByCode })).toEqual(stackProblem);
+    expect(itemProblems(swordStack, sword, affixes, types, undefined, { craftLookups: lookups, typeByCode })).toEqual(stackProblem);
+    // a magic item with a runeword: rune forging has nru on every weapon row
+    const swordRuneword = planned({
+      base: 'crs',
+      q: 'magic',
+      rw: { key: 'x', name: 'X', rolls: [] },
+      crafts: [{ kind: 'forge', forge: 'rune', key: 'r19' }],
+    });
+    expect(enhancementProblems(swordRuneword, sword, { craftLookups: lookups, typeByCode })).toEqual([
+      'Forging: cannot be applied to a runeword.',
+    ]);
   });
 });

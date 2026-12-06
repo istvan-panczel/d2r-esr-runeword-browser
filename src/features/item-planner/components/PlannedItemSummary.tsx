@@ -25,7 +25,7 @@ interface PlannedItemSummaryProps {
 export function PlannedItemSummary({ item, data, onShow, extraProblems = 0, className }: PlannedItemSummaryProps) {
   const view = renderPlannedItem(item, data);
   const base = data.bases.find((entry) => entry.code === item.base);
-  const problems = itemProblems(item, base, data.affixes, data.types, data.runewords).length + extraProblems;
+  const problems = itemProblems(item, base, data.affixes, data.types, data.runewords, data).length + extraProblems;
   const headline = view.base
     .map((line, index) => ({ line, modified: view.baseModified.includes(index) }))
     .filter(({ line }) => line.startsWith('Defense:') || line.includes('Damage:'))

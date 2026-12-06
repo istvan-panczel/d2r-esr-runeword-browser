@@ -7,12 +7,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
-import { baseSlot, type PickerSlot } from '@/features/builds/utils/slotFit';
+import { baseEnhancementTarget } from '@/features/builds/utils/crafts';
+import type { PickerSlot } from '@/features/builds/utils/slotFit';
 import { StatInput } from '@/features/game-data/components/CharacterForm';
 import { ComboPicker } from '@/features/game-data/components/ComboPicker';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
 import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
-import { socketCapAt } from '@/features/game-data/engine/sockets';
+import { isQuiverBase, plannerMaxSockets, plannerSocketCap, plannerSocketCapByLevel } from '../engine/plannerSockets';
 import { formatAffixLevel } from '@/features/game-data/utils/filterAffixes';
 import { PLANNED_ILVL_MAX, PLANNED_ILVL_MIN, PLANNED_NAME_MAX_LENGTH, type PlannedItem, type PlannedQuality } from '../model/plannedItem';
 import { affixPickerSource, affixTitle, kindSlots, type SlotRow } from '../engine/plannerAffixList';
@@ -60,6 +61,11 @@ export interface ItemCrafterProps {
   readonly hideSockets?: boolean;
   readonly hideRuneword?: boolean;
 }
+
+/** The quiver's socket (plannerSockets.ts; the cube recipes page says the quantity is not shown) */
+const QUIVER_SOCKET_NOTE =
+  "A quiver gets its socket in the cube: a Blemished Gem and a Socket Donut for a magic quiver, Lucion's Essence for a rare one. " +
+  'Gems and runes in it give their weapon bonuses. A socketed quiver does not show its quantity.';
 
 const perkLabel = (perk: ExtraAffixPerk) => `${EXTRA_AFFIX_PERKS[perk].title} (${EXTRA_AFFIX_PERKS[perk].treeName}): one more affix`;
 
@@ -188,7 +194,12 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const suffixes = kindSlots(item, base, statuses.picked, 's');
   const automodRows = statuses.picked.filter((status) => status.planned.k === 'a');
   const hasAutomodPool = statuses.automods.some((status) => !status.reasons.includes('automod-pool'));
-  const craftSlot = baseSlot(base, data.typeByCode);
+  const enhancementTarget = baseEnhancementTarget(
+    base,
+    data.typeByCode,
+    data.craftData.lookups,
+    item.rw === undefined ? undefined : 'magic'
+  );
   const pickerSource = picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types);
   const replacedStatus = picker?.replaceIndex === undefined ? undefined : statuses.picked.at(picker.replaceIndex);
   const replacing =
@@ -338,7 +349,10 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
       <Section title="Sockets" hidden={hideSockets}>
         <SocketEditor
           sockets={view.sockets}
-          cap={socketCapAt(base, item.ilvl, thresholds)}
+          cap={plannerSocketCap(base, item.ilvl, thresholds)}
+          maxCap={plannerMaxSockets(base)}
+          capByLevel={plannerSocketCapByLevel(base)}
+          {...(isQuiverBase(base) ? { note: QUIVER_SOCKET_NOTE } : {})}
           fromAffix={affixSocketCount(item, base, data.affixes, thresholds)}
           socketed={item.socketed ?? []}
           fillers={data.fillers}
@@ -377,7 +391,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
 
       {!hideEnhancements && (
         <Section title="Enhancements">
-          {craftSlot === undefined ? (
+          {enhancementTarget === undefined ? (
             <p className="text-sm text-muted-foreground">The planner has no enhancements for this base.</p>
           ) : (
             <>
@@ -386,8 +400,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
                 rolled.
               </p>
               <EnhancementsEditor
-                slot={craftSlot}
-                base={base}
+                target={enhancementTarget}
                 item={{ quality: item.q, itemText: data.itemText }}
                 crafts={item.crafts ?? []}
                 craftData={data.craftData}

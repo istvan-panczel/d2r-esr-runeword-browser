@@ -29,6 +29,7 @@ import {
 } from '@/features/item-planner/model/plannedItem';
 import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
 import { canBeEthereal, isPlannerBase, itemProblems } from '@/features/item-planner/engine/plannerLegality';
+import { QUIVER_SOCKETS, SOCKETED_QUIVER_BASES } from '@/features/item-planner/engine/plannerSockets';
 import { affixSignature, affixStats, isRollableMod } from '@/features/item-planner/engine/plannerStats';
 import { statLines } from '@/features/stash/engine/items/itemText';
 import { createTextData, foldSecondary, type TextData } from '@/features/stash/engine/items/textData';
@@ -213,7 +214,10 @@ export function plannedFromSave(
   options: { readonly anyBase?: boolean } = {}
 ): PlannedFromSave | null {
   if (item.quality !== 'magic' && item.quality !== 'rare') return null;
-  const base = data.bases.find((entry) => entry.code === item.code);
+  // A socketed quiver (aq0 / cq0, not in bases.json) is planned on Arrows / Bolts with its one socket
+  const quiverBase = SOCKETED_QUIVER_BASES[item.code];
+  const baseCode = quiverBase ?? item.code;
+  const base = data.bases.find((entry) => entry.code === baseCode);
   if (base === undefined || (options.anyBase !== true && !isPlannerBase(base, data.types))) return null;
   const resolved = resolveAffixes(item, data);
   if (resolved === null) return null;
@@ -298,7 +302,7 @@ export function plannedFromSave(
 
   // Sockets: only known socket fillers, in socket order without gaps (a planned item's fillers fill the first sockets):
   // a jewel (or another item) is not imported and the fillers after it move up
-  const sockets = Math.min(item.sockets ?? 0, PLANNED_SOCKETS_MAX);
+  const sockets = quiverBase !== undefined ? QUIVER_SOCKETS : Math.min(item.sockets ?? 0, PLANNED_SOCKETS_MAX);
   const isFiller = (code: string) => Object.hasOwn(data.itemText.socketables, code);
   const socketed: string[] = [];
   item.socketed.forEach((child, socket) => {
@@ -329,7 +333,7 @@ export function plannedFromSave(
 
   const result = asPlannedItem({
     v: 1,
-    base: item.code,
+    base: baseCode,
     q: item.quality,
     ilvl: Math.min(PLANNED_ILVL_MAX, Math.max(PLANNED_ILVL_MIN, item.level ?? PLANNED_ILVL_MAX)),
     ...(item.ethereal && canBeEthereal(base) ? { eth: true } : {}),

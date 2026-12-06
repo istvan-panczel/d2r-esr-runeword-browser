@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
-import { craftLookups, renderCraft } from '@/features/builds/utils/crafts';
+import { craftLookups, enhancementTarget, renderCraft } from '@/features/builds/utils/crafts';
 import type { CraftingBundle, CraftingSlot, StackingCraftRow } from './schema';
 import { stackingConditionHolds, stackingCraftStats, type StackingCraftItem } from './stackingCraft';
 
@@ -35,7 +35,7 @@ const numberIn = (line: string | undefined) => Number(/-?\d+/.exec(line ?? '')?.
 function rendered(kind: 'dstone' | 'meld', material: string, slot: CraftingSlot, uses: number, switchItem?: string) {
   const craft =
     kind === 'dstone' ? { kind, material, uses, ...(switchItem === undefined ? {} : { switchItem }) } : { kind, material, uses };
-  return renderCraft(craft, slot, lookups);
+  return renderCraft(craft, enhancementTarget(undefined, slot, lookups), lookups);
 }
 
 describe('stackingCraftStats (committed crafting.json, ESR 3.3.04)', () => {
@@ -89,7 +89,7 @@ describe('stackingCraftStats (committed crafting.json, ESR 3.3.04)', () => {
       }
     }
     expect(mismatches, 'a stacking craft whose rows add another level requirement than levelReq per use').toEqual([]);
-    const voidShard = renderCraft({ kind: 'dstone', material: 'vvv', uses: 30 }, 'armor', lookups);
+    const voidShard = renderCraft({ kind: 'dstone', material: 'vvv', uses: 30 }, enhancementTarget(undefined, 'armor', lookups), lookups);
     expect(voidShard.lines.at(-1)).toBe('+105 Level Required');
     expect(voidShard.note).toMatch(/later uses add other bonuses too$/);
   });

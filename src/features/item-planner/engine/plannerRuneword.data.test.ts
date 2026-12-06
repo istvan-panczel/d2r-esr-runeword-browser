@@ -12,11 +12,21 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
-import type { AffixesBundle, BasesBundle, TxtRunewordsBundle, TypesBundle } from '@/features/game-data/engine/schema';
-import { socketCapAt } from '@/features/game-data/engine/sockets';
+import { plannerTextDataOf } from '@/features/builds/utils/plannedItems';
+import type {
+  AffixesBundle,
+  BasesBundle,
+  ItemTextBundle,
+  MaterialsBundle,
+  StashBundle,
+  TxtRunewordsBundle,
+  TypesBundle,
+} from '@/features/game-data/engine/schema';
+import { renderPlannedItem } from './plannerItemText';
 import { baseQualities, baseThresholds, isPlannerBase, itemProblems } from './plannerLegality';
 import { plannerActions as act, reducePlanner, type PlannerRules, type PlannerState } from './plannerReducer';
 import { isGemRow } from './plannerRuneword';
+import { plannerSocketCap } from './plannerSockets';
 
 const json = <T>(file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf-8')) as T;
 
@@ -50,7 +60,7 @@ describe('every runeword recipe on every planner base it is for', () => {
         }
         for (const base of fitting) {
           counts.pairs++;
-          if (row.sockets > socketCapAt(base, 99, baseThresholds(base, rules.types))) {
+          if (row.sockets > plannerSocketCap(base, 99, baseThresholds(base, rules.types))) {
             counts.tooFewSockets++;
             continue;
           }
@@ -88,5 +98,47 @@ describe('every runeword recipe on every planner base it is for', () => {
     expect(counts.made, 'far fewer runewords made than in ESR 3.3.04 (39 693 pairs): check the runeword data').toBeGreaterThan(1000);
     expect(failures, 'recipes the planner cannot make on a base they are for').toEqual([]);
     expect(unreachable, 'recipes no planner base has the sockets for').toEqual([]);
+  });
+
+  it('makes the 1-rune quiver runewords (Boar, Hare, Death) in a magic quiver, with weapon stats from the socket', () => {
+    const data = plannerTextDataOf({
+      affixes: json<AffixesBundle>('affixes.json'),
+      bases: json<BasesBundle>('bases.json'),
+      types: json<TypesBundle>('types.json'),
+      itemtext: json<ItemTextBundle>('itemtext.json'),
+      materials: json<MaterialsBundle>('materials.json'),
+      runewords: json<TxtRunewordsBundle>('runewords.json'),
+      stash: json<StashBundle>('stash.json'),
+    });
+    const quiverRows = rules.runewords.flatMap((runeword) =>
+      runeword.rows.flatMap((row, index) => (row.itypes.includes('misl') && !isGemRow(row) ? [{ runeword, row, index }] : []))
+    );
+    expect(quiverRows.map(({ runeword, row }) => `${runeword.name} ${String(row.sockets)}`).sort()).toEqual([
+      'Boar 1',
+      'Death 1',
+      'Hare 1',
+    ]);
+    for (const code of ['aq2', 'cq2']) {
+      const base = rules.bases.find((entry) => entry.code === code);
+      if (base === undefined) throw new Error(code);
+      for (const { runeword, index } of quiverRows) {
+        const start = reducePlanner(reducePlanner(null, act.setBase(code), rules), act.setQuality('magic'), rules);
+        const item = reducePlanner(start, act.setRuneword(runeword.key, index), rules);
+        expect(item?.rw?.key, `${runeword.name} in ${code}`).toBe(runeword.key);
+        if (item === null) continue;
+        expect(item.sockets).toBe(1);
+        expect(itemProblems(item, base, rules.affixes, rules.types, rules.runewords), `${runeword.name} in ${code}`).toEqual([]);
+        const view = renderPlannedItem(item, data);
+        expect(view.runeword?.status).toBe('ok');
+        expect(view.runeword?.lines.length, `${runeword.name} lines`).toBeGreaterThan(0);
+        // the rune gives its weapon bonuses (gem apply type 0), as in a sword
+        const sword = renderPlannedItem(
+          { v: 1, base: 'crs', q: 'magic', ilvl: 99, affixes: [], sockets: 1, socketed: item.socketed ?? [] },
+          data
+        );
+        expect(view.socketed.map((socket) => socket.lines)).toEqual(sword.socketed.map((socket) => socket.lines));
+        expect(view.socketed[0]?.lines.length).toBeGreaterThan(0);
+      }
+    }
   });
 });

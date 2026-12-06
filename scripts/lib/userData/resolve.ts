@@ -26,9 +26,9 @@ import type { LootFilter, StatCheck } from '../../../src/features/loot-filter/en
 import { validateLootFilter } from '../../../src/features/loot-filter/engine/validate.ts';
 import type { Affix, AffixMod, TxtRunewordRow } from '../../../src/features/game-data/engine/schema.ts';
 import { fitsItemTypes } from '../../../src/features/game-data/engine/bestBase.ts';
-import { socketCapAt } from '../../../src/features/game-data/engine/sockets.ts';
 import { resolvePlannedAffix, type StoredAffixKey } from '../../../src/features/item-planner/engine/affixResolve.ts';
 import { isJewelCode, resolvePlannedRuneword, rowRunes, sameRunes } from '../../../src/features/item-planner/engine/runewordResolve.ts';
+import { plannerSocketCap } from '../../../src/features/item-planner/engine/plannerSockets.ts';
 import { forgeKey, recipeKey, rollKey, stackingKey, type CurrentData, type HtmLookups, type HtmRecipe } from './currentData.ts';
 
 /** One reference that no longer resolves */
@@ -275,7 +275,8 @@ function checkPlannedBaseRules(
   const sockets = asNumber(item.sockets) ?? 0;
   const ilvl = asNumber(item.ilvl);
   if (base.socketCaps === undefined || ilvl === undefined || sockets === 0) return;
-  const cap = socketCapAt({ socketCaps: base.socketCaps }, ilvl, type.thresholds ?? [25, 40]);
+  // the planner's limit (a quiver takes 1 socket at any item level: plannerSockets.ts)
+  const cap = plannerSocketCap({ socketCaps: base.socketCaps, ancestors: base.ancestors ?? [] }, ilvl, type.thresholds ?? [25, 40]);
   collector.add(
     'planned sockets',
     `${label} ${String(sockets)} sockets`,

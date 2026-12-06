@@ -3,8 +3,11 @@ import { ChevronsUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ListCapNote } from '@/components/ListCapNote';
+import { capList } from '@/lib/listCap';
 import { cn } from '@/lib/utils';
 
+/** Nothing is virtualised: longer lists show their first 100 matches and a last "type to narrow" row */
 const MAX_RESULTS = 100;
 
 export interface ComboOption {
@@ -43,7 +46,10 @@ export function ComboPicker({
   const [query, setQuery] = useState('');
 
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = options.filter((option) => terms.every((term) => option.search.includes(term))).slice(0, maxResults);
+  const { shown: matches, total } = capList(
+    options.filter((option) => terms.every((term) => option.search.includes(term))),
+    maxResults
+  );
   const selected = options.find((option) => option.id === selectedId);
 
   return (
@@ -83,6 +89,7 @@ export function ComboPicker({
                 </span>
               </CommandItem>
             ))}
+            <ListCapNote shown={matches.length} total={total} />
           </CommandList>
         </Command>
       </PopoverContent>

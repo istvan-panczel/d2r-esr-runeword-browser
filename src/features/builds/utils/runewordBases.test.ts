@@ -198,6 +198,22 @@ describe('runewordBaseCandidates on the committed game data', () => {
     expect(basesForSlot(result.candidates, 'ring1', typeNames)).toEqual([]);
   });
 
+  it('Boar, Hare and Death (1 socket, Weapon / Missile) offer the quivers too: the cube adds their one socket', () => {
+    for (const name of ['Boar', 'Hare', 'Death']) {
+      const { result } = find(name, 'Missile');
+      const names = result.candidates.map((base) => base.name);
+      expect(names, name).toContain('Arrows');
+      expect(names, name).toContain('Bolts');
+      expect(
+        basesForSlot(result.candidates, 'shield', typeNames).map((base) => base.name),
+        name
+      ).toEqual(expect.arrayContaining(['Arrows', 'Bolts']));
+    }
+    const arrows = real.bases.bases.find((base) => base.code === 'aq2');
+    if (arrows === undefined) throw new Error('aq2');
+    expect(baseSummary(arrows, typeNames)).toContain('1 socket');
+  });
+
   it('Enigma and Insight (body armour) offer body armours only', () => {
     for (const { result } of [find('Enigma', 'Body Armor'), find('Insight', 'Body Armor')]) {
       expect(result.candidates.length).toBeGreaterThan(0);

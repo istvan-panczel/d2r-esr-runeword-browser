@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { craftLookups } from '@/features/builds/utils/crafts';
 import type {
   AffixesBundle,
   BasesBundle,
+  CraftingBundle,
+  EnhanceBundle,
   ItemTextBundle,
   MaterialsBundle,
   StashBundle,
@@ -236,5 +239,37 @@ describe('with the real game data', () => {
     const sock = socketed?.mods.find((mod) => mod.prop === 'sock');
     if (sock === undefined) throw new Error('no Socketed affix');
     expect(modRollLines(sock, undefined, data.itemText)).toEqual([sock.text]);
+  });
+
+  it('adds a quiver corruption to a quiver; a shield corruption or a forging on it adds nothing and says why', () => {
+    const enhance = read<EnhanceBundle>('enhance.json');
+    const withCrafts: PlannerTextData = {
+      ...data,
+      craftLookups: craftLookups(read<CraftingBundle>('crafting.json'), enhance, data.bases),
+      typeByCode: new Map(read<TypesBundle>('types.json').types.map((type) => [type.code, type])),
+    };
+    const quiverOutcome = enhance.corruptionOutcomes.find((outcome) => outcome.slot === 'quiver' && outcome.mods.some((mod) => mod.stats));
+    if (quiverOutcome === undefined) throw new Error('no quiver corruption with stats');
+    const view = renderPlannedItem(
+      {
+        v: 1,
+        base: 'aq2',
+        q: 'magic',
+        ilvl: 99,
+        affixes: [],
+        crafts: [
+          { kind: 'corruption', slot: 'quiver', roll: quiverOutcome.roll },
+          { kind: 'corruption', slot: 'shield', roll: 1 },
+          { kind: 'forge', forge: 'rune', key: 'r09' },
+        ],
+      },
+      withCrafts
+    );
+    const [quiver, shield, forge] = view.enhancements;
+    expect(quiver?.lines.length).toBeGreaterThan(0);
+    expect(quiver?.stale).toBe(false);
+    expect(shield).toMatchObject({ lines: [], stale: true, notAdded: ['Made for another kind of item, so nothing is added.'] });
+    expect(forge).toMatchObject({ lines: [], stale: true, notAdded: ['Cannot be applied to a quiver.'] });
+    expect(view.addedUp.lines).toEqual(quiver?.lines);
   });
 });

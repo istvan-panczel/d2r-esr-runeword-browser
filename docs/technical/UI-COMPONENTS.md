@@ -103,6 +103,13 @@ Reusable components used across features:
   delay, so a touch tap never traps): one popover per trigger (`trigger` + `peek.triggerProps`: guide note links, glossary
   terms, graph nodes) or one shared by many triggers through event delegation (`anchorRef` + `peek.delegate`: the campaign
   map's areas, `campaign-map/hooks/useAreaPeek.ts`). The guide passes its prose font as `className`
+- `ListCapNote.tsx` (helpers in `src/lib/listCap.ts`) - The last row of a cut picker list or group, "Showing 100 of 638:
+  type to narrow." Long cmdk pickers render only their first matches (nothing is virtualised); `capList(items, max)`
+  returns the shown items and the full count, `listCapText` words the row. Plain text, not a cmdk item, so arrow keys
+  and Enter skip it; focus stays in cmdk's input, so it is a polite live region (`role="status"`) that screen readers
+  announce when its text changes as the user types. Used by `ComboPicker` (100), the loot filter's `PickerList` and game
+  sounds (100), the build editor's runeword base picker (60) and slot item picker (8 per group). Short lists (the build
+  editor's socket fillers, `ComboPicker` lists passed `maxResults` of their own length) show everything
 - `ExternalLink.tsx` - Link that opens in a new tab (`noopener noreferrer`) with a ↗ icon and a screen-reader "(opens in a new tab)" hint (guide, home community tools)
 
 ## Page pattern

@@ -6,7 +6,7 @@
  */
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
 import type { Affix, BaseItem, TxtRuneword, TxtRunewordRow } from '@/features/game-data/engine/schema';
-import { socketCapAt } from '@/features/game-data/engine/sockets';
+import { plannerSocketCap } from './plannerSockets';
 import type { PlannedItem } from '../model/plannedItem';
 import { affixSocketCount, baseThresholds, type PlannerType } from './plannerLegality';
 import { isGemRow, rowRunes, runewordRowReasons, runewordState, type RunewordBlock, type RunewordSocketContext } from './plannerRuneword';
@@ -39,7 +39,7 @@ export interface RunewordPickerRules {
 /** Every recipe variant without gems, sorted by name then socket count, with the reasons it cannot be made in the item. */
 export function runewordPickerSource(item: PlannedItem, base: BaseItem, rules: RunewordPickerRules): RunewordPickerSource {
   const thresholds = baseThresholds(base, rules.types);
-  const cap = socketCapAt(base, item.ilvl, thresholds);
+  const cap = plannerSocketCap(base, item.ilvl, thresholds);
   const fromAffix = affixSocketCount(item, base, rules.affixes, thresholds);
   const state = runewordState(item, base, rules.runewords);
   const entries: RunewordPickerEntry[] = [];

@@ -8,9 +8,11 @@
  * - Slots: the item input's type maps to the builds slot families (`weap` → weapon, `armo` → every armour slot,
  *   `any` → every slot). Like the game, the first row in file order that accepts a slot decides its bonus, so the
  *   weapon row of a stat forging beats its `any` row and the glove rune forging row beats the `armo` row.
- * - Skipped: jewel and charm rows (not equipment slots), rows for a weapon subtype (wand, staff, orb, two-handed: the
- *   builds slot cannot tell them apart), tiered D-stoning variants (`weap,eli`), blocker rows (`void` output) and
- *   D-stoning groups another group with the same ingredients shadows.
+ * - Forging rows for a narrower item than a slot family (the rune forging rows of wands, staves, orbs and the one base
+ *   `m11`, before the `weap` rows) become the option's `subtypes`, in file order, for the planner, which knows the base.
+ * - Skipped: jewel and charm rows (not equipment slots), stacking rows for a weapon subtype (wand, staff, orb,
+ *   two-handed: their option's `rows` hold them), tiered D-stoning variants (`weap,eli`), blocker rows (`void` output)
+ *   and D-stoning groups another group with the same ingredients shadows.
  * Corruption and anointment are in enhance.json. See docs/features/GAME-DATA.md "Crafting options".
  */
 import {
@@ -21,6 +23,7 @@ import {
   type CraftingSlot,
   type ForgingKind,
   type ForgingOption,
+  type ForgingSubtype,
   type SavedStatRangeTuple,
   type StackingCraftOption,
   type StackingCraftRow,
@@ -41,8 +44,11 @@ export interface CraftingInput {
   /** Display name of an item code (`buildCubeNames`) */
   nameOf: (token: string) => string;
   classes: readonly Pick<ClassInfo, 'code' | 'name'>[];
-  /** Item type ancestry of every base, to tell a weapon subtype (wand) or a jewel type from an unknown type */
-  bases: readonly Pick<BaseItem, 'ancestors'>[];
+  /**
+   * Item type ancestry of every base, to tell a weapon subtype (wand) or a jewel type from an unknown type; the code,
+   * for a forging row of one base (`m11`)
+   */
+  bases: readonly (Pick<BaseItem, 'ancestors'> & Partial<Pick<BaseItem, 'code'>>)[];
   renderMods: ModsRenderer;
   /** itemstatcost ids a property sets, for the D-stoning cap stats; omitted: a cap mod raises its row's condition stat */
   statIdsOf?: (property: string) => readonly number[];
@@ -95,9 +101,10 @@ type SlotMatch =
   | { kind: 'none' }
   | { kind: 'unknown' };
 
+const slotsOf = (ancestors: readonly string[]) => ancestors.flatMap((code) => (code in SLOT_TYPES ? [SLOT_TYPES[code]] : []));
+
 function slotMatcher(bases: CraftingInput['bases']): (type: string) => SlotMatch {
   const cache = new Map<string, SlotMatch>();
-  const slotsOf = (ancestors: readonly string[]) => ancestors.flatMap((code) => (code in SLOT_TYPES ? [SLOT_TYPES[code]] : []));
   return (type) => {
     const cached = cache.get(type);
     if (cached !== undefined) return cached;
@@ -133,7 +140,7 @@ const FORGING_FAMILIES: readonly { kind: ForgingKind; ids: string[] }[] = [
   { kind: 'skill', ids: ['skill-forging'] },
   { kind: 'all', ids: ['all-skill-forging'] },
   { kind: 'stat', ids: ['stat-forging'] },
-  { kind: 'rune', ids: ['rune-forging', 'rune-forging-slots'] },
+  { kind: 'rune', ids: ['rune-forging', 'rune-forging-slots', 'rune-forging-mythical-staff'] },
   { kind: 'aura', ids: ['aura-forging'] },
 ];
 
@@ -164,6 +171,20 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
     }
     return match.slots;
   };
+  /**
+   * The narrower items a `useitem` forging row is for: an item type of one slot family (`wand`) or one base code
+   * (`m11`); null for a slot family row (or a row that is skipped)
+   */
+  const forgingSubtype = (row: CubeRow): ForgingSubtype | null => {
+    if (row.outputs.at(0)?.spec !== 'useitem') return null;
+    const token = parseCubeCell(row.inputs[0] ?? '').token;
+    const match = slotOf(token);
+    if (match.kind === 'subtype') return { slot: match.slot, type: token, lines: [] };
+    if (match.kind !== 'unknown') return null;
+    const slots = new Set(input.bases.filter((base) => base.code === token).flatMap((base) => slotsOf(base.ancestors)));
+    const only = [...slots].at(0);
+    return slots.size === 1 && only !== undefined ? { slot: only, code: token, lines: [] } : null;
+  };
   const bonusMods = (row: CubeRow) => (row.outputs.at(0)?.mods ?? []).filter((mod) => !isMarker(mod.mod) && mod.mod !== LEVEL_REQ);
   /** The saved stats and the text of what is no saved stat, of a row's mods (null without `savedMods`) */
   const savedOf = (row: CubeRow, mods: readonly CubeMod[]): { stats: SavedStatRangeTuple[]; text: string[] } | null => {
@@ -185,10 +206,12 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
   const forgings: ForgingOption[] = [];
   for (const { kind, ids } of FORGING_FAMILIES) {
     const matches = familyPattern(ids);
-    const rows = input.cube.flatMap((row) => {
+    const rows = input.cube.flatMap((row): { row: CubeRow; slots: readonly CraftingSlot[]; subtype: ForgingSubtype | null }[] => {
       if (!matches(row)) return [];
+      const subtype = forgingSubtype(row);
+      if (subtype !== null) return [{ row, slots: [subtype.slot], subtype }];
       const slots = rowSlots(row);
-      return slots === null ? [] : [{ row, slots }];
+      return slots === null ? [] : [{ row, slots, subtype: null }];
     });
     // The ingredient that picks the option: the input not shared by every row (the chipped gem, rune or aura stone)
     const tokensOf = (row: CubeRow) => row.inputs.slice(1).map((cell) => parseCubeCell(cell).token);
@@ -196,7 +219,7 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
       rows.length === 0 ? [] : tokensOf(rows[0].row).filter((token) => rows.every(({ row }) => tokensOf(row).includes(token)))
     );
     const options = new Map<string, { option: ForgingOption; types: Map<CraftingSlot, { type: string; lines: string[] }> }>();
-    for (const { row, slots } of rows) {
+    for (const { row, slots, subtype } of rows) {
       const mods = bonusMods(row);
       let key: string | undefined;
       let label = '';
@@ -224,6 +247,28 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
       const entry = options.get(key) ?? { option, types: new Map<CraftingSlot, { type: string; lines: string[] }>() };
       options.set(key, entry);
       const type = parseCubeCell(row.inputs[0] ?? '').token;
+      if (subtype !== null) {
+        // Only reached when no row of the whole family (`weap`) and no row for the same items came first
+        const earlier = entry.types.has(subtype.slot)
+          ? `the ${subtype.slot} row`
+          : entry.option.subtypes?.some((other) => other.type === subtype.type && other.code === subtype.code)
+            ? `a ${type} row`
+            : null;
+        if (earlier !== null) {
+          warnings.push(
+            `crafting: ${kind} forging "${label}": cubemain line ${String(row.line)} (${type}) comes after ${earlier}, never used`
+          );
+          rowsSkipped++;
+          continue;
+        }
+        (entry.option.subtypes ??= []).push({
+          ...subtype,
+          lines,
+          ...(saved === null ? {} : { stats: saved.stats, ...(saved.text.length > 0 ? { text: saved.text } : {}) }),
+        });
+        rowsUsed++;
+        continue;
+      }
       for (const slot of slots) {
         const first = entry.types.get(slot);
         if (first === undefined) {
@@ -241,6 +286,12 @@ export function buildCraftingBundle(input: CraftingInput): CraftingBuildResult {
       }
       rowsUsed++;
     }
+    for (const { option } of options.values())
+      for (const subtype of option.subtypes ?? [])
+        if (option.bySlot[subtype.slot] === undefined)
+          warnings.push(
+            `crafting: ${kind} forging "${option.label}" has a ${subtype.type ?? subtype.code ?? ''} row but no ${subtype.slot} row`
+          );
     const list = [...options.values()].map(({ option }) => ({
       ...option,
       bySlot: sortSlots(option.bySlot),

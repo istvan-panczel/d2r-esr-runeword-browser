@@ -1496,7 +1496,7 @@ removes the key); `passthrough` is never patched. Sections (every one but the la
   same warnings as the field.
 - **Sound**: combobox in two groups: **Bundled sounds** (all 9 files, each with its label and use and its own play /
   stop button, which plays without picking, by click or by Enter / Space on the focused button: the button keeps those
-  keys from the list, whose own Enter would pick the highlighted sound) and **Game sounds** (the sounds.txt names, at most 100 shown); the
+  keys from the list, whose own Enter would pick the highlighted sound) and **Game sounds** (the sounds.txt names, at most 100 shown, then a last row "Showing 100 of N: type to narrow."); the
   search matches anywhere in the text (a bundled file also by its label and use), so the chosen sound never narrows
   the list, and the current one has a check mark; "Use as typed" takes any other name (digits become a row number).
   Closing the list stops a preview started from it. A play button for the chosen bundled file (an `Audio` at

@@ -9,15 +9,17 @@ import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type CraftAn
 import type { CraftDataState } from '@/features/builds/hooks/useCraftData';
 import {
   addCraft,
+  filterPickerGroups,
+  onlyCorruptionText,
   removeCraft,
   renderCrafts,
   setCraftUses,
   type CraftLookups,
   type CraftPickerGroup,
+  type EnhancementTarget,
 } from '@/features/builds/utils/crafts';
-import { slotGroup, type PickerSlot } from '@/features/builds/utils/slotFit';
 import { SkillRefText } from '@/features/skills/components/SkillRefText';
-import type { BaseItem, EnhanceMod, ItemTextBundle } from '@/features/game-data/engine/schema';
+import type { EnhanceMod, ItemTextBundle } from '@/features/game-data/engine/schema';
 import type { PlannedQuality } from '../model/plannedItem';
 import { chanceRolled, outcomeMods } from '../engine/plannerEnhancementStats';
 import {
@@ -32,8 +34,6 @@ import {
 import { isRollableMod } from '../engine/plannerStats';
 import { RollRow } from './AffixRollInputs';
 
-const MAX_OPTIONS = 60;
-
 /** The item the enhancements are on: its quality picks a corruption's variant, the text data renders the rolls */
 export interface EnhancementsItem {
   readonly quality: PlannedQuality;
@@ -41,8 +41,8 @@ export interface EnhancementsItem {
 }
 
 interface EnhancementsEditorProps {
-  readonly slot: PickerSlot;
-  readonly base: BaseItem;
+  /** What the base takes (builds `baseEnhancementTarget`; build it from the loaded craft data) */
+  readonly target: EnhancementTarget;
   /** Without it, corruption and anointment rolls are not editable (their lines show the ranges) */
   readonly item?: EnhancementsItem;
   readonly crafts: readonly CraftAnnotation[];
@@ -57,7 +57,7 @@ interface EnhancementsEditorProps {
  * anointment shows its mods at their rolls: a ranged one with a roll input (the affix roll row), a chance one with a
  * "this bonus rolled" checkbox. Self-contained (props only).
  */
-export function EnhancementsEditor({ slot, base, item, crafts, craftData, onChange }: EnhancementsEditorProps) {
+export function EnhancementsEditor({ target, item, crafts, craftData, onChange }: EnhancementsEditorProps) {
   // The anointment item type picked first when the base's type has several pools
   const [pool, setPool] = useState<string | undefined>(undefined);
   if (craftData.status !== 'ready') {
@@ -67,17 +67,18 @@ export function EnhancementsEditor({ slot, base, item, crafts, craftData, onChan
       </p>
     );
   }
-  const blocks = enhancementBlocks(slot, craftData.lookups, crafts, base, pool);
+  const blocks = enhancementBlocks(target, craftData.lookups, crafts, pool);
   if (blocks.length === 0) return <p className="text-sm text-muted-foreground">The planner has no enhancements for this base.</p>;
   const full = crafts.length >= CRAFTS_MAX_PER_SLOT;
+  const only = onlyCorruptionText(target);
   return (
     <div className="space-y-3">
+      {only !== undefined && <p className="text-xs text-muted-foreground">{only}</p>}
       {blocks.map((block) => (
         <KindBlock
           key={block.kind}
           block={block}
-          slot={slot}
-          base={base}
+          target={target}
           item={item}
           crafts={crafts}
           lookups={craftData.lookups}
@@ -93,8 +94,7 @@ export function EnhancementsEditor({ slot, base, item, crafts, craftData, onChan
 
 interface KindBlockProps {
   readonly block: EnhancementBlock;
-  readonly slot: PickerSlot;
-  readonly base: BaseItem;
+  readonly target: EnhancementTarget;
   readonly item: EnhancementsItem | undefined;
   readonly crafts: readonly CraftAnnotation[];
   readonly lookups: CraftLookups;
@@ -103,7 +103,7 @@ interface KindBlockProps {
   readonly onPool: (pool: string | undefined) => void;
 }
 
-function KindBlock({ block, slot, base, item, crafts, lookups, full, onChange, onPool }: KindBlockProps) {
+function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPool }: KindBlockProps) {
   const stacking = isStackingKind(block.kind);
   const hasEntry = block.entries.length > 0;
   // A one-choice kind replaces its entry (no new entry); a stacking kind or an empty block adds one
@@ -130,16 +130,7 @@ function KindBlock({ block, slot, base, item, crafts, lookups, full, onChange, o
       {hasEntry ? (
         <ul className="space-y-1.5">
           {block.entries.map((entry) => (
-            <EntryRow
-              key={entry.index}
-              entry={entry}
-              slot={slot}
-              base={base}
-              item={item}
-              crafts={crafts}
-              lookups={lookups}
-              onChange={onChange}
-            />
+            <EntryRow key={entry.index} entry={entry} target={target} item={item} crafts={crafts} lookups={lookups} onChange={onChange} />
           ))}
         </ul>
       ) : (
@@ -151,28 +142,30 @@ function KindBlock({ block, slot, base, item, crafts, lookups, full, onChange, o
 
 interface EntryRowProps {
   readonly entry: EnhancementEntry;
-  readonly slot: PickerSlot;
-  readonly base: BaseItem;
+  readonly target: EnhancementTarget;
   readonly item: EnhancementsItem | undefined;
   readonly crafts: readonly CraftAnnotation[];
   readonly lookups: CraftLookups;
   readonly onChange: (crafts: readonly CraftAnnotation[]) => void;
 }
 
-function EntryRow({ entry, slot, base, item, crafts, lookups, onChange }: EntryRowProps) {
+function EntryRow({ entry, target, item, crafts, lookups, onChange }: EntryRowProps) {
   const { craft, index } = entry;
   // the whole list in order: a D-stoning or meld starts from the caps / meld count the earlier ones left
-  const rendered = renderCrafts(crafts, slotGroup(slot), lookups, { base })[index];
+  const rendered = renderCrafts(crafts, target, lookups)[index];
   const uses = craft.kind === 'dstone' || craft.kind === 'meld' ? craft.uses : null;
   const title = entryTitle(rendered.title);
   // a corruption / anointment with a range or a chance: its mods at their rolls instead of the outcome's range lines
-  const mods = item === undefined || rendered.stale ? [] : outcomeMods(craft, item.quality, lookups);
+  const mods = item === undefined || rendered.stale || rendered.unfit !== undefined ? [] : outcomeMods(craft, item.quality, lookups);
   const rollable = item !== undefined && mods.some((mod) => mod.chance !== undefined || isRollableMod(mod));
   return (
     <li className="flex items-start justify-between gap-2 text-sm">
       <span className="min-w-0 flex-1">
-        {title !== null && <span className={cn('block', rendered.stale && 'text-muted-foreground')}>{title}</span>}
+        {title !== null && (
+          <span className={cn('block', (rendered.stale || rendered.unfit !== undefined) && 'text-muted-foreground')}>{title}</span>
+        )}
         {rendered.stale && <span className="block text-xs text-muted-foreground italic">Not in the current game data</span>}
+        {rendered.unfit !== undefined && <span className="block text-xs text-muted-foreground italic">{rendered.unfit}</span>}
         {rollable ? (
           <OutcomeRolls craft={craft} index={index} mods={mods} item={item} crafts={crafts} onChange={onChange} />
         ) : (
@@ -302,13 +295,8 @@ interface KindPickerProps {
 function KindPicker({ kind, label, title, groups, onSelect, onPool }: KindPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
-  const shown = groups
-    .map((group) => {
-      const matches = group.options.filter((option) => q === '' || option.search.includes(q));
-      return { ...group, total: matches.length, options: matches.slice(0, MAX_OPTIONS) };
-    })
-    .filter((group) => group.options.length > 0);
+  // Every option (the longest group, an anointment pool, has about 120 plain rows)
+  const shown = filterPickerGroups(groups, query);
 
   return (
     <Popover
@@ -335,14 +323,7 @@ function KindPicker({ kind, label, title, groups, onSelect, onPool }: KindPicker
               <div className="py-6 text-center text-sm text-muted-foreground">No matching option.</div>
             ) : (
               shown.map((group) => (
-                <CommandGroup
-                  key={group.heading}
-                  heading={
-                    group.total > group.options.length
-                      ? `${group.heading} (${String(group.options.length)} of ${String(group.total)}; search to narrow)`
-                      : group.heading
-                  }
-                >
+                <CommandGroup key={group.heading} heading={group.heading}>
                   {group.options.map((option) => (
                     <CommandItem
                       key={option.id}

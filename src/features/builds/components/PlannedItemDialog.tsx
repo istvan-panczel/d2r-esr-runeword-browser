@@ -325,7 +325,7 @@ function SaveToLibraryButton({
  */
 function ProblemsHint({ item, data, extra }: { readonly item: PlannedItem; readonly data: PlannerData; readonly extra: number }) {
   const base = data.bases.find((entry) => entry.code === item.base);
-  const count = itemProblems(item, base, data.affixes, data.types, data.runewords).length + extra;
+  const count = itemProblems(item, base, data.affixes, data.types, data.runewords, data).length + extra;
   if (count === 0) return null;
   return (
     <span className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">

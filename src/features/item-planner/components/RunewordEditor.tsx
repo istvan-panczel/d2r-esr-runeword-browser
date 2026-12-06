@@ -10,6 +10,7 @@ import { STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { PlannedItem } from '../model/plannedItem';
 import type { PlannedItemView } from '../engine/plannerItemText';
 import { runewordBlockText } from '../engine/plannerRuneword';
+import { isQuiverBase, plannerSocketCapByLevel } from '../engine/plannerSockets';
 import {
   RUNEWORD_PICKER_PAGE_SIZE,
   runeRecipe,
@@ -58,6 +59,12 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
         and fills them with its runes. Gem recipes (gemwords) cannot be made this way.
       </p>
       <PowerOverwhelmingNote />
+      {isQuiverBase(base) && (
+        <p className="text-xs text-muted-foreground">
+          Whether a magic quiver can hold a runeword this way is not verified: the perk lets you create runewords in magic items, but its
+          socketing line names magic weapons and armor, and a quiver&apos;s socket comes from the cube.
+        </p>
+      )}
       {runeword === null ? (
         <Button
           ref={pickRef}
@@ -179,8 +186,8 @@ function RunewordPicker({ open, onOpenChange, replacing, source, base, ilvl, onP
         <DialogHeader>
           <DialogTitle>{replacing === undefined ? 'Pick a runeword' : `Replace ${replacing}`}</DialogTitle>
           <DialogDescription>
-            {base.name} can have up to {source.cap} socket{source.cap === 1 ? '' : 's'} at item level {ilvl}. You set the rolls after
-            picking.
+            {base.name} can have up to {source.cap} socket{source.cap === 1 ? '' : 's'}
+            {plannerSocketCapByLevel(base) ? ` at item level ${String(ilvl)}` : ''}. You set the rolls after picking.
           </DialogDescription>
         </DialogHeader>
         {open && <PickerBody source={source} base={base} ilvl={ilvl} onPick={onPick} />}

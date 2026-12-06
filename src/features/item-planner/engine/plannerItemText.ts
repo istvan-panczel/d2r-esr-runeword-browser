@@ -35,8 +35,8 @@
  * Enhanced Defense from the runeword does not set the base defence (only the item's own, as above).
  */
 import type { CraftAnnotationKind } from '@/features/builds/buildData';
-import { renderCraft, type CraftLookups } from '@/features/builds/utils/crafts';
-import { baseSlot, slotGroup, type SlotTypeInfo } from '@/features/builds/utils/slotFit';
+import { baseEnhancementTarget, renderCraft, type CraftLookups } from '@/features/builds/utils/crafts';
+import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import type {
   Affix,
   AffixMod,
@@ -58,6 +58,7 @@ import { affixSocketCount, baseThresholds, type PlannerType } from './plannerLeg
 import { socketFillerName } from './plannerOptions';
 import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { enhancementSources, type EnhancementSource } from './plannerEnhancementStats';
+import { isQuiverBase } from './plannerSockets';
 import { modStats, plannedStats, resolvePlannedAffix } from './plannerStats';
 
 /** itemstatcost `item_armor_percent` (Enhanced Defense) */
@@ -311,11 +312,13 @@ export function storedStats(
   return { stats: stored, hits };
 }
 
-/** The base's slot family for the enhancements; undefined without the type data or for a base no gear slot takes */
-function familyOf(base: BaseItem | undefined, data: PlannerTextData) {
-  if (base === undefined || data.typeByCode === undefined) return undefined;
-  const slot = baseSlot(base, data.typeByCode);
-  return slot === undefined ? undefined : slotGroup(slot);
+/**
+ * What the base's enhancements are chosen and summed by (builds `baseEnhancementTarget`); undefined without the type or
+ * enhancement data, or for a base no gear slot takes
+ */
+function targetOf(base: BaseItem | undefined, data: PlannerTextData, item?: PlannedItem) {
+  if (base === undefined || data.typeByCode === undefined || data.craftLookups === undefined) return undefined;
+  return baseEnhancementTarget(base, data.typeByCode, data.craftLookups, item?.rw === undefined ? undefined : 'magic');
 }
 
 interface Composed {
@@ -356,12 +359,12 @@ function composeItem(item: PlannedItem, data: PlannerTextData): Composed {
   const sockets = socketCount(item, base, data);
   const fillers = (item.socketed ?? []).slice(0, sockets);
   const rwState = runewordOf(item, base, data);
-  const family = familyOf(base, data);
+  const target = targetOf(base, data, item);
   const crafts = item.crafts ?? [];
   const sources =
-    crafts.length === 0 || family === undefined || data.craftLookups === undefined
+    crafts.length === 0 || target === undefined || data.craftLookups === undefined
       ? []
-      : enhancementSources(crafts, { family, base, quality: item.q }, data.craftLookups);
+      : enhancementSources(crafts, { target, quality: item.q }, data.craftLookups);
   const own = storedStats([...affixStats, ...sources.flatMap((source) => source.stats)], data.statSave);
   const runeword = storedStats(rwState?.status === 'ok' ? runewordStats(rwState.row, rwState.rw.rolls) : [], data.statSave);
 
@@ -445,12 +448,11 @@ function notesOf(
   for (const code of stash.socketed.map((child) => child.code)) {
     if (!Object.hasOwn(text.bundle.socketables, code)) notes.push(`No stats are known for the socket filler "${code}".`);
   }
-  if (base !== undefined && (base.ancestors.includes('bowq') || base.ancestors.includes('xboq')))
-    notes.push("The quiver's quantity is not shown.");
+  if (base !== undefined && isQuiverBase(base)) notes.push("The quiver's quantity is not shown.");
   if ((item.crafts?.length ?? 0) > 0) {
     if (data.craftLookups === undefined || data.typeByCode === undefined)
       notes.push('The enhancement data is not loaded here: the enhancements are not included in these numbers.');
-    else if (familyOf(base, data) === undefined) notes.push('This base takes no enhancements: they are not included in these numbers.');
+    else if (targetOf(base, data) === undefined) notes.push('This base takes no enhancements: they are not included in these numbers.');
   }
   if (item.rw !== undefined && data.runewords === undefined) notes.push("The runeword's stats are not loaded here.");
   return notes;
@@ -469,11 +471,17 @@ function displayName(item: PlannedItem, stash: StashItem, baseName: string, bund
 }
 
 /** The enhancements as the "By source" view shows them (renderCraft's title, hints and note; the lines at the rolls) */
-function enhancementViews(sources: readonly EnhancementSource[], base: BaseItem | undefined, data: PlannerTextData, text: TextData) {
-  const family = familyOf(base, data);
-  if (family === undefined) return [];
+function enhancementViews(
+  sources: readonly EnhancementSource[],
+  base: BaseItem | undefined,
+  data: PlannerTextData,
+  text: TextData,
+  item: PlannedItem
+) {
+  const target = targetOf(base, data, item);
+  if (target === undefined) return [];
   return sources.map((source): PlannedEnhancementView => {
-    const rendered = renderCraft(source.craft, family, data.craftLookups, { base });
+    const rendered = renderCraft(source.craft, target, data.craftLookups);
     return {
       index: source.index,
       kind: source.craft.kind,
@@ -483,7 +491,8 @@ function enhancementViews(sources: readonly EnhancementSource[], base: BaseItem 
       ...(rendered.hints === undefined ? {} : { hints: rendered.hints }),
       ...(rendered.note === undefined ? {} : { note: rendered.note }),
       notAdded: source.notAdded,
-      stale: rendered.stale,
+      // an annotation the item cannot take is muted too; its notAdded says why
+      stale: rendered.stale || rendered.unfit !== undefined,
     };
   });
 }
@@ -546,7 +555,7 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     name: fillerName(child.code),
     lines: statLines(socketStats(child, stash, text), text),
   }));
-  const enhancements = enhancementViews(sources, base, data, text);
+  const enhancements = enhancementViews(sources, base, data, text, item);
   const baseLines = baseText(stash, text);
   const runewordText = runeword?.status === 'ok' ? runeword.lines.slice(statLines(stash.runewordStats, text).length) : [];
   const addedUp: PlannedAddedUpView = {

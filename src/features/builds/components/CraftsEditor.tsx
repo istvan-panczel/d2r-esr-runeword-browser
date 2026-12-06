@@ -5,21 +5,27 @@ import { Button } from '@/components/ui/button';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import type { BaseItem } from '@/features/game-data/engine/schema';
-import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation, type EquipmentSlot, type WeaponSwapSlot } from '../buildData';
+import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
-import { addCraft, craftIdentity, craftPickerGroups, removeCraft, renderCrafts, setCraftUses, type CraftLookups } from '../utils/crafts';
-import { slotGroup } from '../utils/slotFit';
-
-const MAX_OPTIONS_PER_GROUP = 40;
+import {
+  addCraft,
+  craftIdentity,
+  craftPickerGroups,
+  filterPickerGroups,
+  onlyCorruptionText,
+  removeCraft,
+  renderCrafts,
+  setCraftUses,
+  type CraftLookups,
+  type EnhancementTarget,
+} from '../utils/crafts';
 
 interface CraftsEditorProps {
-  readonly slot: EquipmentSlot | WeaponSwapSlot;
   /**
-   * The item's base (a build item: `itemBase(item, craftData.lookups)`): its type picks the anointment pool; undefined
-   * when unknown (the slot's pools to choose from)
+   * What the slot's item takes (`itemEnhancementTarget(slot, item, craftData.lookups)`): from its base when known (a
+   * quiver in the off-hand slot only its corruptions), else the slot family's lists (the pools to choose from)
    */
-  readonly base: BaseItem | undefined;
+  readonly target: EnhancementTarget;
   readonly crafts: readonly CraftAnnotation[];
   readonly craftData: CraftDataState;
   readonly onChange: (crafts: readonly CraftAnnotation[]) => void;
@@ -27,68 +33,79 @@ interface CraftsEditorProps {
 }
 
 /** "Crafting": a chip per annotation (− / + uses on D-stoning and melds) and an "Add…" picker. */
-export function CraftsEditor({ slot, base, crafts, craftData, onChange, disabled }: CraftsEditorProps) {
-  const family = slotGroup(slot);
+export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: CraftsEditorProps) {
   // In the slot's order: a D-stoning or meld starts from the caps / meld count the earlier ones left
-  const renderedList = renderCrafts(crafts, family, craftData.lookups, { base });
+  const renderedList = renderCrafts(crafts, target, craftData.lookups);
+  // "Quivers can only be corrupted." (as the planner says); no "Add…" once nothing is left to add (a corrupted quiver)
+  const only = onlyCorruptionText(target);
+  const canAdd = craftData.status !== 'ready' || craftPickerGroups(target, craftData.lookups, crafts).length > 0;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-xs font-medium text-muted-foreground">Crafting</span>
       {crafts.map((craft, index) => {
         const rendered = renderedList[index];
         const stacking = craft.kind === 'dstone' || craft.kind === 'meld';
+        // The reason an enhancement does not fit stays visible text under its chip (not only the tooltip)
         return (
-          <Badge
-            key={`${String(index)}:${craftIdentity(craft)}`}
-            variant="secondary"
-            className={cn('max-w-full gap-1 pr-1', rendered.stale && craftData.status === 'ready' && 'text-muted-foreground')}
-            title={[...rendered.lines, ...[rendered.note, rendered.unused].filter((text) => text !== undefined)].join('\n') || undefined}
-          >
-            <span className="truncate">{rendered.title}</span>
-            {stacking && (
-              <>
-                <button
-                  type="button"
-                  disabled={disabled || craft.uses <= 1}
-                  className="rounded-full p-0.5 hover:bg-muted-foreground/20 disabled:opacity-40"
-                  aria-label={`Fewer uses of ${rendered.title}`}
-                  onClick={() => {
-                    onChange(setCraftUses(crafts, index, craft.uses - 1));
-                  }}
-                >
-                  <Minus className="size-3" />
-                </button>
-                <button
-                  type="button"
-                  disabled={disabled || craft.uses >= CRAFT_USES_MAX}
-                  className="rounded-full p-0.5 hover:bg-muted-foreground/20 disabled:opacity-40"
-                  aria-label={`More uses of ${rendered.title}`}
-                  onClick={() => {
-                    onChange(setCraftUses(crafts, index, craft.uses + 1));
-                  }}
-                >
-                  <Plus className="size-3" />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              disabled={disabled}
-              className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-              aria-label={`Remove ${rendered.title}`}
-              onClick={() => {
-                onChange(removeCraft(crafts, index));
-              }}
+          <span key={`${String(index)}:${craftIdentity(craft)}`} className="inline-flex max-w-full flex-col">
+            <Badge
+              variant="secondary"
+              className={cn(
+                'max-w-full gap-1 pr-1',
+                ((rendered.stale && craftData.status === 'ready') || rendered.unfit !== undefined) && 'text-muted-foreground'
+              )}
+              title={
+                [...rendered.lines, ...[rendered.note, rendered.unused, rendered.unfit].filter((text) => text !== undefined)].join('\n') ||
+                undefined
+              }
             >
-              <X className="size-3" />
-            </button>
-          </Badge>
+              <span className="truncate">{rendered.title}</span>
+              {stacking && (
+                <>
+                  <button
+                    type="button"
+                    disabled={disabled || craft.uses <= 1}
+                    className="rounded-full p-0.5 hover:bg-muted-foreground/20 disabled:opacity-40"
+                    aria-label={`Fewer uses of ${rendered.title}`}
+                    onClick={() => {
+                      onChange(setCraftUses(crafts, index, craft.uses - 1));
+                    }}
+                  >
+                    <Minus className="size-3" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={disabled || craft.uses >= CRAFT_USES_MAX}
+                    className="rounded-full p-0.5 hover:bg-muted-foreground/20 disabled:opacity-40"
+                    aria-label={`More uses of ${rendered.title}`}
+                    onClick={() => {
+                      onChange(setCraftUses(crafts, index, craft.uses + 1));
+                    }}
+                  >
+                    <Plus className="size-3" />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                disabled={disabled}
+                className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+                aria-label={`Remove ${rendered.title}`}
+                onClick={() => {
+                  onChange(removeCraft(crafts, index));
+                }}
+              >
+                <X className="size-3" />
+              </button>
+            </Badge>
+            {rendered.unfit !== undefined && <span className="px-1 text-[11px] text-muted-foreground italic">{rendered.unfit}</span>}
+          </span>
         );
       })}
-      {crafts.length < CRAFTS_MAX_PER_SLOT && (
+      {only !== undefined && <span className="text-xs text-muted-foreground">{only}</span>}
+      {crafts.length < CRAFTS_MAX_PER_SLOT && canAdd && (
         <CraftPicker
-          slot={slot}
-          base={base}
+          target={target}
           crafts={crafts}
           craftData={craftData}
           disabled={disabled}
@@ -102,15 +119,14 @@ export function CraftsEditor({ slot, base, crafts, craftData, onChange, disabled
 }
 
 interface CraftPickerProps {
-  readonly slot: EquipmentSlot | WeaponSwapSlot;
-  readonly base: BaseItem | undefined;
+  readonly target: EnhancementTarget;
   readonly crafts: readonly CraftAnnotation[];
   readonly craftData: CraftDataState;
   readonly disabled?: boolean;
   readonly onSelect: (craft: CraftAnnotation) => void;
 }
 
-function CraftPicker({ slot, base, crafts, craftData, disabled, onSelect }: CraftPickerProps) {
+function CraftPicker({ target, crafts, craftData, disabled, onSelect }: CraftPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   // The anointment pool picked first when the item's base is unknown (several item type pools)
@@ -146,8 +162,7 @@ function CraftPicker({ slot, base, crafts, craftData, disabled, onSelect }: Craf
           <CommandList>
             {craftData.status === 'ready' ? (
               <CraftOptions
-                slot={slot}
-                base={base}
+                target={target}
                 crafts={crafts}
                 lookups={craftData.lookups}
                 query={query}
@@ -171,8 +186,7 @@ function CraftPicker({ slot, base, crafts, craftData, disabled, onSelect }: Craf
 }
 
 interface CraftOptionsProps {
-  readonly slot: EquipmentSlot | WeaponSwapSlot;
-  readonly base: BaseItem | undefined;
+  readonly target: EnhancementTarget;
   readonly crafts: readonly CraftAnnotation[];
   readonly lookups: CraftLookups;
   readonly query: string;
@@ -182,23 +196,13 @@ interface CraftOptionsProps {
   readonly onPool: (pool: string) => void;
 }
 
-function CraftOptions({ slot, base, crafts, lookups, query, pool, onSelect, onPool }: CraftOptionsProps) {
-  const q = query.trim().toLowerCase();
-  const groups = craftPickerGroups(slot, lookups, crafts, base, pool)
-    .map((group) => {
-      const matches = group.options.filter((option) => q === '' || option.search.includes(q));
-      return { ...group, total: matches.length, options: matches.slice(0, MAX_OPTIONS_PER_GROUP) };
-    })
-    .filter((group) => group.options.length > 0);
+function CraftOptions({ target, crafts, lookups, query, pool, onSelect, onPool }: CraftOptionsProps) {
+  // Every option (the longest group, an anointment pool, has about 120 plain rows)
+  const groups = filterPickerGroups(craftPickerGroups(target, lookups, crafts, pool), query);
 
   if (groups.length === 0) return <div className="py-6 text-center text-sm text-muted-foreground">No matching crafting option.</div>;
   return groups.map((group) => (
-    <CommandGroup
-      key={group.heading}
-      heading={
-        group.total > group.options.length ? `${group.heading} (${String(group.options.length)} of ${String(group.total)})` : group.heading
-      }
-    >
+    <CommandGroup key={group.heading} heading={group.heading}>
       {group.options.map((option) => (
         <CommandItem
           key={option.id}

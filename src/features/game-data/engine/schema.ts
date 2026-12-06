@@ -1903,6 +1903,28 @@ export interface ForgingOption {
   statsBySlot?: Partial<Record<CraftingSlot, SavedStatRangeTuple[]>>;
   /** The text of bonus mods that are no saved stat, per slot family; omitted when every mod is one */
   textBySlot?: Partial<Record<CraftingSlot, string[]>>;
+  /**
+   * The bonuses of rows for a narrower item than the slot family that come before the family's row in cubemain (rune
+   * forging on wands, staves, orbs and the Mythical Arcane Staff), in file order: an item takes the first that matches
+   * it, else its family's `bySlot` row (the cube uses the first row that matches). Omitted when there are none
+   */
+  subtypes?: ForgingSubtype[];
+}
+
+/** A forging bonus for the items of one item type or one base of a slot family (`ForgingOption.subtypes`) */
+export interface ForgingSubtype {
+  /** The slot family the items are in */
+  slot: CraftingSlot;
+  /** The items of this item type (the base's `ancestors` include it), e.g. `wand`; else `code` is set */
+  type?: string;
+  /** The items of this base code, e.g. `m11` (Mythical Arcane Staff); else `type` is set */
+  code?: string;
+  /** Rendered bonus lines, as `bySlot` */
+  lines: string[];
+  /** The saved stats of the bonus, as `statsBySlot` (written with them) */
+  stats?: SavedStatRangeTuple[];
+  /** The text of bonus mods that are no saved stat, as `textBySlot`; omitted when every mod is one */
+  text?: string[];
 }
 
 /** A cubemain row condition: `[itemstatcost id, op, value]`; op 3 / 15 the stat is at least `value`, 16 at most, 17 not, 18 equal */

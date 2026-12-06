@@ -3,9 +3,11 @@
  * game-data/engine/affixEligibility.ts) plus the item's own picks: one affix per group, the quality's slot limits and
  * the extra-affix perk (Scribe's Blessing / Hidden Potential: one more affix that follows every other rule).
  */
+import { anointmentFits, baseEnhancementTarget, craftUnfitReason, type CraftLookups } from '@/features/builds/utils/crafts';
+import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
 import type { Affix, BaseItem, ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
-import { socketCapAt } from '@/features/game-data/engine/sockets';
+import { plannerSocketCap } from './plannerSockets';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
@@ -158,7 +160,7 @@ export function affixSocketCount(item: PlannedItem, base: BaseItem, affixes: rea
       if (mod.prop === 'sock') count = Math.max(count ?? 0, clampRoll(mod, planned.rolls[i] ?? mod.max));
     }
   }
-  return count === null ? null : Math.min(count, socketCapAt(base, item.ilvl, thresholds));
+  return count === null ? null : Math.min(count, plannerSocketCap(base, item.ilvl, thresholds));
 }
 
 interface BaseContext {
@@ -225,7 +227,7 @@ function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly A
       if (clash) reasons.push('group');
     }
     if (!isPicked(affix) && !hasFreeSlot(item, base, affix.kind)) reasons.push('slots-full');
-    if (!isPicked(affix) && conflictsWithRuneword(affix, item, socketCapAt(base, item.ilvl, baseThresholds(base, types))))
+    if (!isPicked(affix) && conflictsWithRuneword(affix, item, plannerSocketCap(base, item.ilvl, baseThresholds(base, types))))
       reasons.push('runeword-sockets');
     return { affix, ok: reasons.length === 0, reasons: sorted(reasons) };
   };
@@ -344,16 +346,52 @@ export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: r
   }
 }
 
+/** The data the enhancement checks need (a PlannerTextData has both once the enhancement data is loaded) */
+export interface EnhancementCheckData {
+  readonly craftLookups?: CraftLookups;
+  readonly typeByCode?: ReadonlyMap<string, SlotTypeInfo>;
+}
+
+const ENHANCEMENT_KIND_LABELS = {
+  corruption: 'Corruption',
+  anointment: 'Anointment',
+  forge: 'Forging',
+  dstone: 'D-stoning',
+  meld: 'Gem melding',
+};
+
+/**
+ * The item's enhancements that do not fit its base (builds `craftUnfitReason`: a corruption for another kind of item, a
+ * kind the item cannot take; an anointment of another pool), one sentence each; they add nothing. Empty without the
+ * enhancement data or for a base without a gear slot (the item's notes say the enhancements are not included then).
+ */
+export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
+  const crafts = item.crafts ?? [];
+  if (crafts.length === 0 || data.craftLookups === undefined || data.typeByCode === undefined) return [];
+  const target = baseEnhancementTarget(base, data.typeByCode, data.craftLookups, item.rw === undefined ? undefined : 'magic');
+  if (target === undefined) return [];
+  return crafts.flatMap((craft) => {
+    const reason =
+      craftUnfitReason(craft, target, data.craftLookups) ??
+      (craft.kind === 'anointment' && !anointmentFits(craft, target)
+        ? 'Outdated for this item (pick it again), so nothing is added.'
+        : undefined);
+    return reason === undefined ? [] : [`${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`];
+  });
+}
+
 /**
  * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when
- * the item's base code is not in the data. Without `runewords` (not loaded) a runeword is not checked.
+ * the item's base code is not in the data. Without `runewords` (not loaded) a runeword is not checked; without the
+ * enhancement data (`enhancements`, a PlannerTextData) the enhancements are not.
  */
 export function itemProblems(
   item: PlannedItem,
   base: BaseItem | undefined,
   affixes: readonly Affix[],
   types: readonly PlannerType[],
-  runewords?: readonly TxtRuneword[]
+  runewords?: readonly TxtRuneword[],
+  enhancements?: EnhancementCheckData
 ): string[] {
   if (base === undefined) return [`Unknown base item "${item.base}"`];
   const problems: string[] = [];
@@ -422,7 +460,7 @@ export function itemProblems(
   }
 
   // Sockets
-  const cap = socketCapAt(base, item.ilvl, thresholds);
+  const cap = plannerSocketCap(base, item.ilvl, thresholds);
   const sockets = item.sockets ?? 0;
   if (sockets > cap)
     problems.push(`${String(sockets)} sockets: ${base.name} allows up to ${String(cap)} at item level ${String(item.ilvl)}`);
@@ -433,5 +471,6 @@ export function itemProblems(
   if (fillers > sockets) problems.push(`${String(fillers)} socket fillers in ${String(sockets)} sockets`);
 
   if (runewords !== undefined) problems.push(...runewordProblems(item, base, runewords));
+  if (enhancements !== undefined) problems.push(...enhancementProblems(item, base, enhancements));
   return problems;
 }

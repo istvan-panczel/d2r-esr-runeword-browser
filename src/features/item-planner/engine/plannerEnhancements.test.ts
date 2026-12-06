@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import type { CraftAnnotation } from '@/features/builds/buildData';
-import { craftLookups } from '@/features/builds/utils/crafts';
+import { craftLookups, enhancementTarget } from '@/features/builds/utils/crafts';
 import type { BasesBundle, CraftingBundle, EnhanceBundle } from '@/features/game-data/engine/schema';
 import { enhancementBlocks, entryTitle, groupEnhancements, isStackingKind, setOutcomeChance, setOutcomeRoll } from './plannerEnhancements';
 
@@ -38,9 +38,10 @@ describe('groupEnhancements', () => {
 
 describe('enhancementBlocks', () => {
   const armour = bases.find((base) => base.code === 'xtp'); // Mage Plate
+  const target = enhancementTarget(armour, 'armor', lookups);
 
   it('gives each kind a picker of only that kind, in the fixed order', () => {
-    const blocks = enhancementBlocks('armor', lookups, [], armour);
+    const blocks = enhancementBlocks(target, lookups, []);
     expect(blocks.map((block) => block.kind)).toEqual(['corruption', 'anointment', 'forge', 'dstone', 'meld']);
     for (const block of blocks) {
       const kinds = new Set(block.picker.flatMap((group) => group.options.map((option) => option.craft?.kind ?? 'pool')));
@@ -48,21 +49,48 @@ describe('enhancementBlocks', () => {
     }
   });
 
+  it('puts every forging kind group in the Forging block', () => {
+    const forging = enhancementBlocks(target, lookups, []).find((block) => block.kind === 'forge');
+    expect(forging?.picker.map((group) => group.heading)).toEqual(['Skill Forging', 'All Skills Forging', 'Stat Forging', 'Rune Forging']);
+    expect(forging?.picker.find((group) => group.heading === 'Rune Forging')?.options).toHaveLength(60);
+  });
+
   it('keeps offering a one-choice kind that is set (a pick replaces it) and lists the entries in their block', () => {
     const corruption = lookups.corruptionBySlot.get('body')?.[0];
     if (corruption === undefined) throw new Error('no body corruption in the data');
     const crafts: CraftAnnotation[] = [{ kind: 'corruption', slot: 'body', roll: corruption.roll }];
-    const block = enhancementBlocks('armor', lookups, crafts, armour).find((entry) => entry.kind === 'corruption');
+    const block = enhancementBlocks(target, lookups, crafts).find((entry) => entry.kind === 'corruption');
     expect(block?.entries).toEqual([{ craft: crafts[0], index: 0 }]);
     expect(block?.picker.flatMap((group) => group.options).length).toBeGreaterThan(1);
   });
 
   it('leaves out a kind with nothing to offer and no entry, but shows an entry of it', () => {
     const none = craftLookups(undefined, undefined, bases);
-    expect(enhancementBlocks('armor', none, [], armour)).toEqual([]);
+    expect(enhancementBlocks(enhancementTarget(armour, 'armor', none), none, [])).toEqual([]);
     const forge: CraftAnnotation = { kind: 'forge', forge: 'rune', key: 'r19' };
-    expect(enhancementBlocks('armor', none, [forge], armour)).toEqual([
+    expect(enhancementBlocks(enhancementTarget(armour, 'armor', none), none, [forge])).toEqual([
       { kind: 'forge', label: 'Forging', entries: [{ craft: forge, index: 0 }], picker: [] },
+    ]);
+  });
+});
+
+describe('enhancementBlocks on a quiver', () => {
+  const arrows = bases.find((base) => base.code === 'aq2');
+  const target = enhancementTarget(arrows, 'shield', lookups);
+
+  it('offers only the quiver corruptions', () => {
+    const blocks = enhancementBlocks(target, lookups, []);
+    expect(blocks.map((block) => block.kind)).toEqual(['corruption']);
+    const options = blocks[0]?.picker.flatMap((group) => group.options) ?? [];
+    expect(options).toHaveLength(30);
+    expect(options.every((option) => option.craft?.kind === 'corruption' && option.craft.slot === 'quiver')).toBe(true);
+  });
+
+  it('keeps a stored kind the quiver cannot take in its block (to be removed), without a picker', () => {
+    const forge: CraftAnnotation = { kind: 'forge', forge: 'rune', key: 'r19' };
+    expect(enhancementBlocks(target, lookups, [forge]).map((block) => [block.kind, block.entries.length, block.picker.length])).toEqual([
+      ['corruption', 0, 1],
+      ['forge', 1, 0],
     ]);
   });
 });
