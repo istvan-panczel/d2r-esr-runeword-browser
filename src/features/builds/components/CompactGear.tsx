@@ -98,6 +98,7 @@ function SelectedSlot<K extends BuildGearSlot>({ slot, label, section, countSetP
         diff={shown.diffs?.[slot]}
         note={shown.notes?.[slot]}
         crafts={shown.crafts?.[slot]}
+        flags={shown.flags?.[slot]}
         craftData={craftData}
         setPieces={setPieces}
       />

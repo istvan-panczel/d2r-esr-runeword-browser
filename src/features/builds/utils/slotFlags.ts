@@ -91,7 +91,8 @@ export const MAPLED_SLOT_TEXT = 'Level requirement removed with Maple Leaves';
 
 /**
  * The read-only lines of a slot's flags: the transform (worn as another kind, or marked transformed) and Maple Leaves
- * (when the item is one a Maple Leaf recipe takes, or while the lookups load). A planned item's card says both itself.
+ * (when the item is one a Maple Leaf recipe takes, or while the lookups load). A planned item's card notes its own
+ * transform (`rolledAs`), so it gets the Maple Leaves line only.
  */
 export function slotFlagLines(
   slot: PickerSlot,
@@ -99,7 +100,7 @@ export function slotFlagLines(
   flags: SlotFlags | undefined,
   lookups: CraftLookups | undefined
 ): string[] {
-  if (ref === null || ref === undefined || ref.type === 'planned') return [];
+  if (ref === null || ref === undefined) return [];
   const placed = transformedPlacementText(slot, ref);
   const transform = placed ?? (canMarkTransformed(slot, ref) && flags?.transformed === true ? TRANSFORMED_BACK_TEXT : undefined);
   const mapled =

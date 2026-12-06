@@ -3,11 +3,12 @@ import { TriangleAlert } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { ITEM_NOTE_MAX_LENGTH } from '../constants';
-import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
+import type { CraftAnnotation, EquipmentSlot, ItemRef, SlotFlags, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
 import type { ItemDiff } from '../utils/itemDiff';
-import { itemBase, itemEnhancementTarget } from '../utils/crafts';
+import { itemBase } from '../utils/crafts';
+import { slotFlagsAfterItemChange, slotItemTarget } from '../utils/slotFlags';
 import { socketedOf } from '../utils/itemChoices';
 import { itemRefKey } from '../utils/resolveItem';
 import { BuildItemCard } from './BuildItemCard';
@@ -16,6 +17,7 @@ import { CraftsEditor } from './CraftsEditor';
 import { ItemChoicesEditor } from './ItemChoicesEditor';
 import { EquipmentSlotPicker } from './EquipmentSlotPicker';
 import { ItemRefDisplay } from './ItemRefDisplay';
+import { SlotFlagsDisplay, SlotFlagsEditor } from './SlotFlagsControls';
 
 interface SlotCellProps {
   readonly label: string;
@@ -39,6 +41,10 @@ interface SlotCellProps {
   readonly crafts?: readonly CraftAnnotation[];
   /** When provided alongside an item, the crafting annotations become editable. */
   readonly onCraftsChange?: (crafts: readonly CraftAnnotation[]) => void;
+  /** The slot's flags (transformed, Maple Leaves): what its enhancements are judged by */
+  readonly flags?: SlotFlags;
+  /** When provided alongside an item, the flags become editable (and follow an item change: slotFlagsAfterItemChange). */
+  readonly onFlagsChange?: (flags: SlotFlags | undefined) => void;
   /** The crafting / enhance bundles, loaded once per screen. */
   readonly craftData?: CraftDataState;
   /** Extra content at the bottom of the cell in both modes (the slot's alternative items). */
@@ -64,6 +70,8 @@ export function SlotCell({
   setPieces,
   crafts = [],
   onCraftsChange,
+  flags,
+  onFlagsChange,
   craftData = NO_CRAFT_DATA,
   footer,
   labelExtra,
@@ -79,6 +87,10 @@ export function SlotCell({
     setShowOriginal(false);
   }
 
+  // What the slot's item takes with the slot's flags (a transformed glove, belt or boot: the three types)
+  const target = slotItemTarget(slot, item, craftData.lookups, flags);
+  const mapled = flags?.mapled === true;
+
   if (onChange !== undefined) {
     return (
       <div id={anchorId} className="flex scroll-mt-24 flex-col gap-2">
@@ -87,23 +99,33 @@ export function SlotCell({
           slot={slot}
           value={item}
           disabled={disabled}
-          onChange={(ref, placedCrafts) => {
+          onChange={(ref, placedCrafts, placedMapled) => {
             onChange(ref);
-            // A planned item that carries its own enhancements: they become the slot's crafts
+            // A planned item that carries its own enhancements: they become the slot's crafts (its mapled the slot's flag)
             if (ref !== null && placedCrafts !== undefined) onCraftsChange?.(placedCrafts);
+            // The flags that still apply to the new item (clearing the slot promotes an alternative with its own)
+            if (ref !== null) onFlagsChange?.(slotFlagsAfterItemChange(slot, ref, flags, craftData.lookups, placedMapled));
           }}
         />
         {item !== null && (
           <ItemChoicesEditor item={item} slot={slot} base={itemBase(item, craftData.lookups)} disabled={disabled} onChange={onChange} />
         )}
-        {item !== null && <BuildItemCard item={item} slot={slot} setPieces={setPieces} showChoices={false} crafts={crafts} />}
+        {item !== null && (
+          <BuildItemCard item={item} slot={slot} setPieces={setPieces} showChoices={false} crafts={crafts} mapled={mapled} />
+        )}
         {item !== null && onCraftsChange !== undefined && (
-          <CraftsEditor
-            target={itemEnhancementTarget(slot, item, craftData.lookups)}
+          <CraftsEditor target={target} crafts={crafts} craftData={craftData} disabled={disabled} onChange={onCraftsChange} />
+        )}
+        {item !== null && onFlagsChange !== undefined && (
+          <SlotFlagsEditor
+            slot={slot}
+            item={item}
+            flags={flags}
             crafts={crafts}
+            target={target}
             craftData={craftData}
             disabled={disabled}
-            onChange={onCraftsChange}
+            onChange={onFlagsChange}
           />
         )}
         {item !== null && onNoteChange !== undefined && (
@@ -170,7 +192,7 @@ export function SlotCell({
       </div>
 
       {item !== null ? (
-        <BuildItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} />
+        <BuildItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} mapled={mapled} />
       ) : (
         <Card className="p-3">
           <p className="text-sm text-muted-foreground">—</p>
@@ -193,8 +215,9 @@ export function SlotCell({
 
       {/* A planned item's card lists its enhancements (By source) once its data is in: not repeated here */}
       {item !== null && !(item.type === 'planned' && plannedReady) && (
-        <CraftsDisplay target={itemEnhancementTarget(slot, item, craftData.lookups)} crafts={crafts} craftData={craftData} />
+        <CraftsDisplay target={target} crafts={crafts} craftData={craftData} />
       )}
+      {item !== null && <SlotFlagsDisplay slot={slot} item={item} flags={flags} craftData={craftData} />}
 
       {item !== null && noteText !== undefined && noteText.length > 0 && (
         <div className="rounded-md bg-muted/40 p-2">

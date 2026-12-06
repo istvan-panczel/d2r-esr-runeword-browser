@@ -1,24 +1,30 @@
 import { Checkbox } from '@/components/ui/checkbox';
+import type { CraftAnnotation } from '@/features/builds/buildData';
 import { mapleLeafCount, mapleLeafStep, type CraftLookups, type EnhancementTarget } from '@/features/builds/utils/crafts';
-import type { PlannedItem } from '../model/plannedItem';
+import type { PlannedQuality } from '../model/plannedItem';
 import { enhancementLevelReq } from '../engine/plannerEnhancementStats';
 
 interface MapleLeavesSwitchProps {
-  readonly item: PlannedItem;
+  /** The item's enhancements (a planned item's `crafts`, a build slot's crafts) */
+  readonly crafts: readonly CraftAnnotation[];
+  /** The item's quality for the sums (only a corruption's quality variant depends on it; a unique or set item: `rare`) */
+  readonly quality: PlannedQuality;
+  /** Whether it is on (`PlannedItem.mapled`, a build slot's `mapled` flag) */
+  readonly on: boolean;
   readonly target: EnhancementTarget;
   readonly lookups: CraftLookups;
   readonly onChange: (on: boolean) => void;
 }
 
 /**
- * "Added level requirement removed with Maple Leaves" (`PlannedItem.mapled`): shown for an item the Maple Leaf rows take
- * (cubemain `[SECRET50]`: weapons, armour, rings, amulets; mapleLeafStep) once its enhancements add level requirement
- * (or while it is on), with what the recipe is and how many it takes for this item (arithmetic from the rows).
+ * "Added level requirement removed with Maple Leaves" (`PlannedItem.mapled`, a build slot's flag): shown for an item the
+ * Maple Leaf rows take (cubemain `[SECRET50]`: weapons, armour, rings, amulets; mapleLeafStep) once its enhancements add
+ * level requirement (or while it is on), with what the recipe is and how many it takes for this item (arithmetic from
+ * the rows).
  */
-export function MapleLeavesSwitch({ item, target, lookups, onChange }: MapleLeavesSwitchProps) {
+export function MapleLeavesSwitch({ crafts, quality, on, target, lookups, onChange }: MapleLeavesSwitchProps) {
   const step = mapleLeafStep(target);
-  const levelReq = enhancementLevelReq(item.crafts ?? [], { target, quality: item.q }, lookups);
-  const on = item.mapled === true;
+  const levelReq = enhancementLevelReq(crafts, { target, quality }, lookups);
   if (step === undefined || (levelReq <= 0 && !on)) return null;
   const count = mapleLeafCount(levelReq, target) ?? 0;
   return (

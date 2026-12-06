@@ -419,7 +419,9 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
               />
               {data.craftData.status === 'ready' && (
                 <MapleLeavesSwitch
-                  item={item}
+                  crafts={item.crafts ?? []}
+                  quality={item.q}
+                  on={item.mapled === true}
                   target={enhancementTarget}
                   lookups={data.craftData.lookups}
                   onChange={(on) => {

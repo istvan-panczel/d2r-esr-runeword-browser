@@ -7,7 +7,8 @@ import type { EquipmentSlot, ItemRef } from '../buildData';
 import { ALTERNATIVES_MAX_PER_SLOT, ITEM_NOTE_MAX_LENGTH } from '../constants';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { itemRefName } from '../utils/buildSnapshot';
-import { itemBase, itemEnhancementTarget } from '../utils/crafts';
+import { itemBase } from '../utils/crafts';
+import { slotFlagsAfterItemChange, slotItemTarget } from '../utils/slotFlags';
 import { setPieceCounts } from '../utils/setBonuses';
 import { addAlternativeAction, type AlternativePatch, type SlotTarget, type VariantDraftAction } from '../utils/variantDrafts';
 import type { DraftAlternative } from './buildFormModel';
@@ -15,6 +16,7 @@ import { BuildItemCard } from './BuildItemCard';
 import { CraftsEditor } from './CraftsEditor';
 import { EquipmentSlotPicker } from './EquipmentSlotPicker';
 import { ItemChoicesEditor } from './ItemChoicesEditor';
+import { SlotFlagsEditor } from './SlotFlagsControls';
 
 const NOTE_EXCERPT_LENGTH = 40;
 
@@ -154,15 +156,23 @@ export function SlotAlternativesEditor({
                   slot={slot}
                   value={ref}
                   disabled={disabled}
-                  onChange={(next, placedCrafts) => {
-                    // A planned item that carries its own enhancements: they become the alternative's crafts. By key: a
-                    // saved or pasted item is placed once its bundles are in, and the rows may have moved meanwhile
+                  onChange={(next, placedCrafts, placedMapled) => {
+                    // A planned item that carries its own enhancements: they become the alternative's crafts (its mapled
+                    // the alternative's flag); the flags that still apply to the new item stay. By key: a saved or pasted
+                    // item is placed once its bundles are in, and the rows may have moved meanwhile
+                    const flags =
+                      next === null ? undefined : slotFlagsAfterItemChange(slot, next, alternative.flags, craftData.lookups, placedMapled);
                     dispatch({
                       ...target,
                       type: 'setAlternative',
                       position,
                       key: alternative.key,
-                      patch: next !== null && placedCrafts !== undefined ? { ref: next, crafts: placedCrafts } : { ref: next },
+                      patch:
+                        next !== null && placedCrafts !== undefined
+                          ? { ref: next, crafts: placedCrafts, flags }
+                          : next !== null
+                            ? { ref: next, flags }
+                            : { ref: next },
                     });
                   }}
                 />
@@ -177,14 +187,33 @@ export function SlotAlternativesEditor({
                         patch(position, { ref: next });
                       }}
                     />
-                    <BuildItemCard item={ref} slot={slot} setPieces={setPieces} showChoices={false} crafts={alternative.crafts} />
+                    <BuildItemCard
+                      item={ref}
+                      slot={slot}
+                      setPieces={setPieces}
+                      showChoices={false}
+                      crafts={alternative.crafts}
+                      mapled={alternative.flags?.mapled === true}
+                    />
                     <CraftsEditor
-                      target={itemEnhancementTarget(slot, ref, craftData.lookups)}
+                      target={slotItemTarget(slot, ref, craftData.lookups, alternative.flags)}
                       crafts={alternative.crafts}
                       craftData={craftData}
                       disabled={disabled}
                       onChange={(crafts) => {
                         patch(position, { crafts });
+                      }}
+                    />
+                    <SlotFlagsEditor
+                      slot={slot}
+                      item={ref}
+                      flags={alternative.flags}
+                      crafts={alternative.crafts}
+                      target={slotItemTarget(slot, ref, craftData.lookups, alternative.flags)}
+                      craftData={craftData}
+                      disabled={disabled}
+                      onChange={(flags) => {
+                        patch(position, { flags });
                       }}
                     />
                     <Textarea

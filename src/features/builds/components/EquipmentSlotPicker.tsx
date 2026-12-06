@@ -32,12 +32,19 @@ import {
   quickPlannedName,
   type PlannedSlotData,
 } from '../utils/plannedPicker';
-import { itemFitsSlot, type PickerSlot } from '../utils/slotFit';
+import { fitsSlotTransformed, itemFitsSlot, slotTransformKind, type PickerSlot } from '../utils/slotFit';
 import { PlannedItemDialog } from './PlannedItemDialog';
 import { mythicalVariantHints, uniqueVariantHints } from '../utils/variantHints';
 
 /** Search results per group; a cut group ends with a "type to narrow" row */
 const MAX_PER_GROUP = 8;
+
+/** The transformed group's heading per slot: what the unique and set items of the other two kinds are worn as */
+const TRANSFORMED_HEADINGS = {
+  gloves: 'gloves: unique and set belts and boots',
+  belt: 'a belt: unique and set gloves and boots',
+  boots: 'boots: unique and set gloves and belts',
+} as const;
 
 interface EquipmentSlotPickerProps {
   readonly label: string;
@@ -46,9 +53,9 @@ interface EquipmentSlotPickerProps {
   readonly value: ItemRef | null;
   /**
    * The picked item. `crafts` is set when the slot's crafts should become these (a planned item that carries its own
-   * enhancements); undefined: the slot keeps its crafts.
+   * enhancements), `mapled` then the slot's Maple Leaves flag (the item's `mapled`); undefined: the slot keeps its own.
    */
-  readonly onChange: (ref: ItemRef | null, crafts?: readonly CraftAnnotation[]) => void;
+  readonly onChange: (ref: ItemRef | null, crafts?: readonly CraftAnnotation[], mapled?: boolean) => void;
   readonly disabled?: boolean;
 }
 
@@ -104,7 +111,7 @@ function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPicker
     void loadPlannerTextData().then((text) => {
       const placed = plannedPlacement(item, text, fallbackName);
       setPlacing(false);
-      onChange(placed.ref, placed.crafts);
+      onChange(placed.ref, placed.crafts, placed.mapled);
     });
   };
 
@@ -247,13 +254,22 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
   const fitSetItems = setMatches.filter((entry) => showAll || itemFitsSlot(slot, { type: 'set', category: entry.item.category }));
   const fitRunewords = runewordMatches.filter((i) => showAll || itemFitsSlot(slot, { type: 'runeword', allowedItems: i.allowedItems }));
   const fitGemwords = gemwordMatches.filter((i) => showAll || itemFitsSlot(slot, { type: 'gemword', allowedItems: i.allowedItems }));
+  // Unique and set gloves, belts and boots of the other two kinds, worn transformed (the Ancient Scrolls 31–36): their
+  // own group after the slot's own items (with "Show all items" they are in the groups above)
+  const transformedUniques = showAll
+    ? []
+    : uniqueMatches.filter((i) => uniqueToRef(i) !== null && fitsSlotTransformed(slot, { type: 'unique', category: i.category }));
+  const transformedSets = showAll
+    ? []
+    : setMatches.filter((entry) => fitsSlotTransformed(slot, { type: 'set', category: entry.item.category }));
   const hiddenCount =
     uniqueMatches.length +
     mythicalMatches.length +
     setMatches.length +
     runewordMatches.length +
     gemwordMatches.length -
-    (fitUniques.length + fitMythicals.length + fitSetItems.length + fitRunewords.length + fitGemwords.length) +
+    (fitUniques.length + fitMythicals.length + fitSetItems.length + fitRunewords.length + fitGemwords.length) -
+    (transformedUniques.length + transformedSets.length) +
     saved.hidden +
     (pasted.kind === 'item' && !pastedShown ? 1 : 0);
 
@@ -263,6 +279,12 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
   const runewords = fitRunewords.slice(0, MAX_PER_GROUP);
   const gemwords = fitGemwords.slice(0, MAX_PER_GROUP);
   const savedItems = saved.entries.slice(0, MAX_PER_GROUP);
+  const transformedTotal = transformedUniques.length + transformedSets.length;
+  const transformedRows = [
+    ...transformedUniques.map((item) => ({ kind: 'unique' as const, item })),
+    ...transformedSets.map((entry) => ({ kind: 'set' as const, entry })),
+  ].slice(0, MAX_PER_GROUP);
+  const slotKind = slotTransformKind(slot);
 
   // Names with more than one variant get their allowed items appended to disambiguate.
   const runewordVariantCounts = new Map<string, number>();
@@ -459,6 +481,45 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
               </CommandItem>
             ))}
             <ListCapNote shown={gemwords.length} total={fitGemwords.length} />
+          </CommandGroup>
+        )}
+
+        {transformedRows.length > 0 && slotKind !== undefined && (
+          <CommandGroup heading={`Transformed into ${TRANSFORMED_HEADINGS[slotKind]}`}>
+            {transformedRows.map((row) => {
+              if (row.kind === 'set') {
+                const { item, set } = row.entry;
+                return (
+                  <CommandItem
+                    key={`ts-${item.name}`}
+                    value={`ts-${item.name}`}
+                    onSelect={() => {
+                      onSelect(setItemToRef(item, set));
+                    }}
+                  >
+                    <SetItemOptionLabel name={item.name} setName={set.name} baseItem={`${item.baseName} · ${item.category}`} />
+                  </CommandItem>
+                );
+              }
+              const ref = uniqueToRef(row.item);
+              return ref === null ? null : (
+                <CommandItem
+                  key={`tu-${String(row.item.id)}`}
+                  value={`tu-${String(row.item.id)}`}
+                  onSelect={() => {
+                    onSelect(ref);
+                  }}
+                >
+                  <ItemOptionLabel
+                    name={row.item.name}
+                    baseItem={`${row.item.baseItem} · ${row.item.category}`}
+                    isAncientCoupon={row.item.isAncientCoupon}
+                    hints={uniqueHints?.get(row.item)}
+                  />
+                </CommandItem>
+              );
+            })}
+            <ListCapNote shown={transformedRows.length} total={transformedTotal} />
           </CommandGroup>
         )}
 

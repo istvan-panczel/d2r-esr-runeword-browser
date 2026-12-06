@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { CraftAnnotation, EquipmentSlot, ItemRef } from '../buildData';
+import type { CraftAnnotation, EquipmentSlot, ItemRef, SlotFlags } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { GEAR_SLOT_LABELS } from '../utils/gearTiles';
 import type { ItemDiff } from '../utils/itemDiff';
@@ -40,6 +40,10 @@ interface EquipmentGridProps {
   readonly crafts?: Partial<Record<EquipmentSlot, readonly CraftAnnotation[]>>;
   /** When provided, slot crafting annotations become editable. */
   readonly onCraftsChange?: (slot: EquipmentSlot, crafts: readonly CraftAnnotation[]) => void;
+  /** Per-slot flags (transformed, Maple Leaves). */
+  readonly flags?: Partial<Record<EquipmentSlot, SlotFlags>>;
+  /** When provided, slot flags become editable. */
+  readonly onFlagsChange?: (slot: EquipmentSlot, flags: SlotFlags | undefined) => void;
   /** The crafting / enhance bundles, loaded once by the screen. */
   readonly craftData?: CraftDataState;
   /** Extra content at the bottom of a slot's cell (its alternative items). */
@@ -59,6 +63,8 @@ export function EquipmentGrid({
   onNoteChange,
   crafts,
   onCraftsChange,
+  flags,
+  onFlagsChange,
   craftData,
   renderSlotFooter,
   renderSlotLabelExtra,
@@ -83,6 +89,7 @@ export function EquipmentGrid({
             diff={diffs?.[slot]}
             note={notes?.[slot]}
             crafts={crafts?.[slot]}
+            flags={flags?.[slot]}
             craftData={craftData}
             footer={renderSlotFooter?.(slot)}
             labelExtra={renderSlotLabelExtra?.(slot)}
@@ -99,6 +106,13 @@ export function EquipmentGrid({
                 ? undefined
                 : (list) => {
                     onCraftsChange(slot, list);
+                  }
+            }
+            onFlagsChange={
+              onFlagsChange === undefined
+                ? undefined
+                : (next) => {
+                    onFlagsChange(slot, next);
                   }
             }
             onNoteChange={

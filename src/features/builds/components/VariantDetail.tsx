@@ -231,6 +231,7 @@ export function VariantDetail({
   const player = displayedSection<EquipmentSlot>({
     ...playerMain,
     crafts: variant.itemCrafts,
+    flags: variant.itemFlags,
     diffs: diffs?.items,
     alternatives: variant.itemAlternatives,
     alternativeDiffs: diffs?.alternatives.items,
@@ -239,6 +240,7 @@ export function VariantDetail({
   const swap = displayedSection<WeaponSwapSlot>({
     ...swapMain,
     crafts: variant.weaponSwapCrafts,
+    flags: variant.weaponSwapFlags,
     diffs: diffs?.weaponSwap,
     alternatives: variant.weaponSwapAlternatives,
     alternativeDiffs: diffs?.alternatives.weaponSwap,
@@ -247,6 +249,7 @@ export function VariantDetail({
   const merc = displayedSection<EquipmentSlot>({
     ...mercMain,
     crafts: variant.mercenaryCrafts,
+    flags: variant.mercenaryFlags,
     diffs: diffs?.mercenary,
     alternatives: variant.mercenaryAlternatives,
     alternativeDiffs: diffs?.alternatives.mercenary,
@@ -377,6 +380,7 @@ export function VariantDetail({
                             diffs={player.diffs}
                             notes={player.notes}
                             crafts={player.crafts}
+                            flags={player.flags}
                             craftData={craftData}
                             {...slotRenderers(
                               'items',
@@ -398,6 +402,7 @@ export function VariantDetail({
                             diffs={swap.diffs}
                             notes={swap.notes}
                             crafts={swap.crafts}
+                            flags={swap.flags}
                             craftData={craftData}
                             {...slotRenderers('weaponSwap', swapMain, variant.weaponSwapAlternatives, diffs?.alternatives.weaponSwap, swap)}
                           />
@@ -488,6 +493,7 @@ export function VariantDetail({
                     diffs={merc.diffs}
                     notes={merc.notes}
                     crafts={merc.crafts}
+                    flags={merc.flags}
                     craftData={craftData}
                     {...slotRenderers(
                       'mercenary',
