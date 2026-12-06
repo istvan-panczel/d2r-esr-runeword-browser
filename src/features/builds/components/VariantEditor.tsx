@@ -7,6 +7,7 @@ import { SKILLS_MAX_LENGTH, type CharacterClass } from '../constants';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { PlannedItemContext, type PlannedItemDataState } from '../hooks/usePlannedItemData';
 import { hasPowerOverwhelming } from '../utils/powerOverwhelming';
+import { hasSanctimonious } from '../utils/sanctimonious';
 import type { GearSelection } from '../utils/gearEditorSelection';
 import type { SlotTarget, VariantDraftAction } from '../utils/variantDrafts';
 import { AscendancyPicker } from './AscendancyPicker';
@@ -90,6 +91,7 @@ export function VariantEditor({
   const plannedContext = {
     data: plannedData,
     powerOverwhelming: hasPowerOverwhelming({ specialization: draft.specialization ?? undefined }),
+    sanctimonious: hasSanctimonious({ specialization: draft.specialization ?? undefined }),
     craftLookups: craftData.lookups,
   };
 

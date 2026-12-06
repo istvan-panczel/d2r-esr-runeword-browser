@@ -24,6 +24,7 @@ import {
 import { INITIAL_COMPACT_GEAR_STATE, type CompactGearState } from '../utils/gearSelection';
 import type { ItemDiff, VariantItemDiffs } from '../utils/itemDiff';
 import { hasPowerOverwhelming } from '../utils/powerOverwhelming';
+import { hasSanctimonious } from '../utils/sanctimonious';
 import { hasSetItems } from '../utils/setBonuses';
 import { hasSkillPoints } from '../utils/skillTree';
 import { AscendancyDisplay } from './AscendancyDisplay';
@@ -270,7 +271,12 @@ export function VariantDetail({
   const hasSkills = availableTabs.includes('skills');
   const hasMercTab = availableTabs.includes('mercenary');
   const activeTab = shownDetailTab(tab, availableTabs);
-  const plannedContext = { data: plannedData, powerOverwhelming: hasPowerOverwhelming(variant), craftLookups: craftData.lookups };
+  const plannedContext = {
+    data: plannedData,
+    powerOverwhelming: hasPowerOverwhelming(variant),
+    sanctimonious: hasSanctimonious(variant),
+    craftLookups: craftData.lookups,
+  };
 
   return (
     <PlannedItemContext value={plannedContext}>

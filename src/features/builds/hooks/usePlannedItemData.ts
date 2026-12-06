@@ -50,6 +50,11 @@ export interface PlannedItemContextValue {
   /** The variant's specialization has Power Overwhelming (powerOverwhelming.ts): a magic runeword base is allowed */
   readonly powerOverwhelming: boolean;
   /**
+   * The variant's specialization has Sanctimonious (sanctimonious.ts): a second anointment is allowed; the crafts' second
+   * anointment shows a warning when false. Undefined without a variant (the note only).
+   */
+  readonly sanctimonious?: boolean;
+  /**
    * The screen's craft data (useCraftData, loaded when a slot has crafts): a planned item's card adds its slot's
    * enhancements into its numbers with them; undefined while not loaded (the card then says they are not included)
    */

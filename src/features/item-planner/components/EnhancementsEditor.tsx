@@ -13,6 +13,8 @@ import {
   onlyCorruptionText,
   removeCraft,
   renderCrafts,
+  replaceCraft,
+  SECOND_ANOINTMENT,
   setCraftUses,
   type CraftLookups,
   type CraftPickerGroup,
@@ -23,6 +25,7 @@ import type { EnhanceMod, ItemTextBundle } from '@/features/game-data/engine/sch
 import type { PlannedQuality } from '../model/plannedItem';
 import { chanceRolled, outcomeMods } from '../engine/plannerEnhancementStats';
 import {
+  anointmentReplacePicker,
   enhancementBlocks,
   entryTitle,
   isStackingKind,
@@ -33,6 +36,7 @@ import {
 } from '../engine/plannerEnhancements';
 import { isRollableMod } from '../engine/plannerStats';
 import { RollRow } from './AffixRollInputs';
+import { SecondAnointmentNote } from './SecondAnointmentNote';
 
 /** The item the enhancements are on: its quality picks a corruption's variant, the text data renders the rolls */
 export interface EnhancementsItem {
@@ -53,7 +57,9 @@ interface EnhancementsEditorProps {
 /**
  * The planner's enhancements: one block per kind in a fixed order (Corruption, Anointment, Forging, D-stoning, Gem
  * melding; plannerEnhancements.ts), each with its current choices and their bonus lines and a picker of that kind only.
- * One-choice kinds offer Replace / Remove, D-stoning and gem melds − / + uses. With the `item`, a corruption or
+ * One-choice kinds offer Replace / Remove, D-stoning and gem melds − / + uses. Anointment holds one or two (the second
+ * with the Blacksmith perk Sanctimonious): Pick, then "Add second" while a second can be added, and Replace / Remove on
+ * each entry. With the `item`, a corruption or
  * anointment shows its mods at their rolls: a ranged one with a roll input (the affix roll row), a chance one with a
  * "this bonus rolled" checkbox. Self-contained (props only).
  */
@@ -106,35 +112,69 @@ interface KindBlockProps {
 function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPool }: KindBlockProps) {
   const stacking = isStackingKind(block.kind);
   const hasEntry = block.entries.length > 0;
+  // anointments are replaced per entry (there can be two), the block only picks the first and adds the second
+  const anointment = block.kind === 'anointment';
   // A one-choice kind replaces its entry (no new entry); a stacking kind or an empty block adds one
-  const canPick = block.picker.length > 0 && (!full || (!stacking && hasEntry));
+  const canPick = block.picker.length > 0 && (anointment ? !hasEntry && !full : !full || (!stacking && hasEntry));
   const pickLabel = stacking ? 'Add' : hasEntry ? 'Replace' : 'Pick';
+  const canAddSecond = anointment && !full && block.second.length > 0;
+  // a transformed item may take its second anointment from another type's pool: offered, not verified
+  const otherTypeSecond = anointment && target.transformed && (canAddSecond || block.entries.length > 1);
   return (
     <section aria-label={block.label} className="space-y-1.5 rounded-md border px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-medium text-muted-foreground">{block.label}</h3>
-        {canPick && (
-          <KindPicker
-            kind={block.kind}
-            label={pickLabel}
-            title={block.label}
-            groups={block.picker}
-            onPool={onPool}
-            onSelect={(craft) => {
-              onChange(addCraft(crafts, craft));
-              onPool(undefined);
-            }}
-          />
-        )}
+        <span className="flex flex-wrap items-center gap-1">
+          {canPick && (
+            <KindPicker
+              kind={block.kind}
+              label={pickLabel}
+              title={block.label}
+              groups={block.picker}
+              onPool={onPool}
+              onSelect={(craft) => {
+                onChange(addCraft(crafts, craft));
+                onPool(undefined);
+              }}
+            />
+          )}
+          {canAddSecond && (
+            <KindPicker
+              kind={block.kind}
+              label="Add second"
+              title={SECOND_ANOINTMENT}
+              groups={block.second}
+              onPool={onPool}
+              onSelect={(craft) => {
+                onChange(addCraft(crafts, craft, { second: true }));
+              }}
+            />
+          )}
+        </span>
       </div>
       {hasEntry ? (
         <ul className="space-y-1.5">
           {block.entries.map((entry) => (
-            <EntryRow key={entry.index} entry={entry} target={target} item={item} crafts={crafts} lookups={lookups} onChange={onChange} />
+            <EntryRow
+              key={entry.index}
+              entry={entry}
+              target={target}
+              item={item}
+              crafts={crafts}
+              lookups={lookups}
+              onChange={onChange}
+              replace={anointment ? anointmentReplacePicker(block, target, lookups, crafts, entry.index) : []}
+              onPool={onPool}
+            />
           ))}
         </ul>
       ) : (
         <p className="text-xs text-muted-foreground">None</p>
+      )}
+      {otherTypeSecond && (
+        <p className="text-[11px] text-muted-foreground">
+          Whether a transformed item can take its second anointment as another type than its first is not verified.
+        </p>
       )}
     </section>
   );
@@ -147,9 +187,12 @@ interface EntryRowProps {
   readonly crafts: readonly CraftAnnotation[];
   readonly lookups: CraftLookups;
   readonly onChange: (crafts: readonly CraftAnnotation[]) => void;
+  /** An anointment's own Replace picker (anointmentReplacePicker); [] for none */
+  readonly replace: readonly CraftPickerGroup[];
+  readonly onPool: (pool: string | undefined) => void;
 }
 
-function EntryRow({ entry, target, item, crafts, lookups, onChange }: EntryRowProps) {
+function EntryRow({ entry, target, item, crafts, lookups, onChange, replace, onPool }: EntryRowProps) {
   const { craft, index } = entry;
   // the whole list in order: a D-stoning or meld starts from the caps / meld count the earlier ones left
   const rendered = renderCrafts(crafts, target, lookups)[index];
@@ -175,10 +218,27 @@ function EntryRow({ entry, target, item, crafts, lookups, onChange }: EntryRowPr
             </span>
           ))
         )}
-        {rendered.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{rendered.note}</span>}
+        {rendered.perk !== undefined ? (
+          <SecondAnointmentNote perk={rendered.perk} />
+        ) : (
+          rendered.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{rendered.note}</span>
+        )}
         {rendered.unused !== undefined && <span className="block text-[11px] text-muted-foreground italic">{rendered.unused}</span>}
       </span>
       <span className="flex shrink-0 items-center gap-0.5">
+        {replace.length > 0 && (
+          <KindPicker
+            kind={craft.kind}
+            label="Replace"
+            title={rendered.title.startsWith(SECOND_ANOINTMENT) ? SECOND_ANOINTMENT : 'Anointment'}
+            groups={replace}
+            onPool={onPool}
+            onSelect={(next) => {
+              onChange(replaceCraft(crafts, index, next));
+              onPool(undefined);
+            }}
+          />
+        )}
         {uses !== null && (
           <>
             <Button

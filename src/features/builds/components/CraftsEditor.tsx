@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
+import { SecondAnointmentPerk } from './SecondAnointmentPerk';
 import {
   addCraft,
   craftIdentity,
@@ -99,6 +100,7 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
               </button>
             </Badge>
             {rendered.unfit !== undefined && <span className="px-1 text-[11px] text-muted-foreground italic">{rendered.unfit}</span>}
+            {rendered.perk !== undefined && <SecondAnointmentPerk perk={rendered.perk} />}
           </span>
         );
       })}
@@ -109,8 +111,8 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
           crafts={crafts}
           craftData={craftData}
           disabled={disabled}
-          onSelect={(craft) => {
-            onChange(addCraft(crafts, craft));
+          onSelect={(craft, second) => {
+            onChange(addCraft(crafts, craft, { second }));
           }}
         />
       )}
@@ -123,7 +125,8 @@ interface CraftPickerProps {
   readonly crafts: readonly CraftAnnotation[];
   readonly craftData: CraftDataState;
   readonly disabled?: boolean;
-  readonly onSelect: (craft: CraftAnnotation) => void;
+  /** `second`: picked as the item's second anointment (CraftPickerOption.second) */
+  readonly onSelect: (craft: CraftAnnotation, second: boolean) => void;
 }
 
 function CraftPicker({ target, crafts, craftData, disabled, onSelect }: CraftPickerProps) {
@@ -132,8 +135,8 @@ function CraftPicker({ target, crafts, craftData, disabled, onSelect }: CraftPic
   // The anointment pool picked first when the item's base is unknown (several item type pools)
   const [pool, setPool] = useState<string | undefined>(undefined);
 
-  const select = (craft: CraftAnnotation) => {
-    onSelect(craft);
+  const select = (craft: CraftAnnotation, second: boolean) => {
+    onSelect(craft, second);
     setOpen(false);
     setQuery('');
     setPool(undefined);
@@ -192,7 +195,7 @@ interface CraftOptionsProps {
   readonly query: string;
   /** The anointment pool picked for an item with an unknown base */
   readonly pool: string | undefined;
-  readonly onSelect: (craft: CraftAnnotation) => void;
+  readonly onSelect: (craft: CraftAnnotation, second: boolean) => void;
   readonly onPool: (pool: string) => void;
 }
 
@@ -208,7 +211,7 @@ function CraftOptions({ target, crafts, lookups, query, pool, onSelect, onPool }
           key={option.id}
           value={`${group.heading}:${option.id}`}
           onSelect={() => {
-            if (option.craft !== null) onSelect(option.craft);
+            if (option.craft !== null) onSelect(option.craft, option.second === true);
             else if (option.pool !== undefined) onPool(option.pool);
           }}
         >

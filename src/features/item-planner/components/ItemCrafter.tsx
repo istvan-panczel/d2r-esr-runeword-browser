@@ -39,6 +39,7 @@ import type { PlannerData } from '../hooks/usePlannerData';
 import { AffixRollInputs } from './AffixRollInputs';
 import { AffixSlotPicker } from './AffixSlotPicker';
 import { EnhancementsEditor } from './EnhancementsEditor';
+import { MapleLeavesSwitch } from './MapleLeavesSwitch';
 import { RunewordEditor } from './RunewordEditor';
 import { SocketEditor, type SocketLock } from './SocketEditor';
 
@@ -416,6 +417,16 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
                   dispatch(plannerActions.setCrafts(crafts));
                 }}
               />
+              {data.craftData.status === 'ready' && (
+                <MapleLeavesSwitch
+                  item={item}
+                  target={enhancementTarget}
+                  lookups={data.craftData.lookups}
+                  onChange={(on) => {
+                    dispatch(plannerActions.setMapled(on));
+                  }}
+                />
+              )}
             </>
           )}
           {item.rw !== undefined && (
