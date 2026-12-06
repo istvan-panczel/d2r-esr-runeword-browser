@@ -575,6 +575,15 @@ describe('committed game-data bundles', () => {
     expect(mods.filter(({ mod }) => mod.chance !== undefined).length).toBeGreaterThan(0);
   });
 
+  it('give every sanctification outcome mod saved-stat ranges (ESR 3.3.04: 217 outcomes of 3 mods, no chance, no text)', () => {
+    const mods = enhance.sanctificationOutcomes.flatMap((outcome) =>
+      outcome.mods.map((mod) => ({ at: `sanctification ${String(outcome.roll)} ${mod.code}`, mod }))
+    );
+    expect(savedProblems(mods), 'enhance.json sanctification mods without saved stats: see the generator log').toEqual(noSavedProblems);
+    expect(mods).toHaveLength(217 * 3);
+    expect(mods.filter(({ mod }) => mod.stats === undefined || mod.chance !== undefined).map(({ at }) => at)).toEqual([]);
+  });
+
   it('give every forging slot its saved stats and every stacking craft slot rows that reach its cap', () => {
     const forgingProblems = crafting.forgings.flatMap((option) =>
       Object.keys(option.bySlot).flatMap((slot) => {
