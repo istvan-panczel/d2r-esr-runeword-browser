@@ -6,7 +6,7 @@
 import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import { affixSearchText } from '@/features/game-data/utils/filterAffixes';
 import type { PlannedItem } from '../model/plannedItem';
-import { affixStatuses, hasFreeSlot, SLOT_LIMITS, type AffixStatus, type PickedAffixStatus, type PlannerType } from './plannerLegality';
+import { affixStatuses, hasFreeSlot, slotLimits, type AffixStatus, type PickedAffixStatus, type PlannerType } from './plannerLegality';
 import { resolvePlannedAffix } from './plannerStats';
 
 /** How many picker rows are rendered at first, and added by each "Show more" */
@@ -105,10 +105,14 @@ export interface KindSlots {
   readonly limit: number;
   /** The item's affixes of the kind, in pick order */
   readonly rows: readonly SlotRow[];
-  /** Free slots of the quality */
+  /** Free slots of the quality (a rare jewel's total of 4 counts: with 3 prefixes it has 1 free suffix slot) */
   readonly empty: number;
   /** The quality's slots are full but the extra-affix perk still has its one affix to give */
   readonly canAddExtra: boolean;
+  /** A total below both kinds' limits (a rare jewel: 4): the affixes in use of it; null without such a total */
+  readonly total: { readonly used: number; readonly limit: number } | null;
+  /** The kind has room of its own, but the total is reached (a rare jewel with 4 affixes and 2 of this kind) */
+  readonly totalFull: boolean;
 }
 
 /** How the item fills its prefix (or suffix) slots. */
@@ -118,16 +122,29 @@ export function kindSlots(
   picked: readonly PickedAffixStatus[],
   kind: 'p' | 's'
 ): KindSlots {
-  const limit = SLOT_LIMITS[item.q];
+  const limits = slotLimits(item.q, base);
+  const limit = limits.perKind;
   const rows = picked
     .filter((status) => status.planned.k === kind)
     .map((status, i): SlotRow => ({ status, extra: i >= limit && item.extra === true }));
+  // the slots in use: each kind up to its limit (the perk's extra affix is past them)
+  const used = (k: 'p' | 's') => Math.min(limit, item.affixes.filter((planned) => planned.k === k).length);
+  const empty = Math.max(0, Math.min(limit - rows.length, limits.total - used('p') - used('s')));
+  const total = limits.total < 2 * limit ? { used: used('p') + used('s'), limit: limits.total } : null;
   return {
     limit,
     rows,
-    empty: Math.max(0, limit - rows.length),
+    empty,
     canAddExtra: rows.length >= limit && hasFreeSlot(item, base, kind),
+    total,
+    totalFull: total !== null && rows.length < limit && empty === 0,
   };
+}
+
+/** A kind block's heading: "Prefixes (2 of 3)", with a total below both limits "Prefixes (2 of 3 · 4 of 4 in total)" */
+export function kindSlotsHeading(title: string, slots: Pick<KindSlots, 'rows' | 'limit' | 'total'>): string {
+  const total = slots.total === null ? '' : ` · ${String(slots.total.used)} of ${String(slots.total.limit)} in total`;
+  return `${title} (${String(slots.rows.length)} of ${String(slots.limit)}${total})`;
 }
 
 /**

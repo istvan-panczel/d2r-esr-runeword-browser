@@ -3,12 +3,24 @@ import type { GameDataFile, TxtRuneword } from '@/features/game-data/engine/sche
 import {
   diffPlannedRef,
   loadPlannerTextData,
+  plannedFillerIssues,
   plannedItemIssues,
   plannedItemName,
   plannerTextDataOf,
   refreshPlannedRef,
 } from './plannedItems';
-import { MAGIC_BLADE, MAGIC_BLADE_NAME, magicRef, OUTDATED_AFFIX, RARE_BLADE, rareRef, TEXT_DATA } from './plannedItems.mock';
+import type { PlannedJewel } from '@/features/item-planner/model/plannedItem';
+import {
+  JEWEL_BASE,
+  MAGIC_BLADE,
+  MAGIC_BLADE_NAME,
+  magicRef,
+  OUTDATED_AFFIX,
+  RARE_BLADE,
+  RARE_JEWEL,
+  rareRef,
+  TEXT_DATA,
+} from './plannedItems.mock';
 
 const { loadGameDataFile } = vi.hoisted(() => ({ loadGameDataFile: vi.fn<(file: GameDataFile) => Promise<unknown>>() }));
 vi.mock('@/features/game-data/engine/browser/loadGameData', () => ({ loadGameDataFile }));
@@ -78,6 +90,15 @@ describe('plannedItemIssues', () => {
   it('reports an unknown base and the outdated affixes by their stored names', () => {
     expect(plannedItemIssues({ ...MAGIC_BLADE, base: 'zzz' }, TEXT_DATA).unknownBase).toBe(true);
     expect(plannedItemIssues({ ...MAGIC_BLADE, affixes: [OUTDATED_AFFIX] }, TEXT_DATA).outdatedAffixes).toEqual(['of Might']);
+  });
+
+  it("counts a planned jewel's outdated affixes in the sockets, and a jewel base no longer in the data", () => {
+    const data = { ...TEXT_DATA, bases: [...TEXT_DATA.bases, JEWEL_BASE] };
+    const withJewel = (jewel: PlannedJewel) => ({ ...MAGIC_BLADE, sockets: 2, socketed: ['r01', jewel] });
+    expect(plannedItemIssues(withJewel(RARE_JEWEL), data)).toEqual({ unknownBase: false, outdatedAffixes: [] });
+    expect(plannedItemIssues(withJewel({ ...RARE_JEWEL, affixes: [OUTDATED_AFFIX] }), data).outdatedAffixes).toEqual(['of Might']);
+    expect(plannedItemIssues(withJewel(RARE_JEWEL), TEXT_DATA)).toEqual({ unknownBase: false, outdatedAffixes: ['jew'] });
+    expect(diffPlannedRef({ ...rareRef, item: withJewel({ ...RARE_JEWEL, affixes: [OUTDATED_AFFIX] }) }, data).status).toBe('changed');
   });
 });
 
@@ -151,5 +172,17 @@ describe('diffPlannedRef', () => {
       expect(diffPlannedRef(ref, { ...TEXT_DATA, runewords: [] })).toEqual({ stored: ref, current: ref, status: 'changed' });
       expect(diffPlannedRef(ref, { ...TEXT_DATA, runewords: [edge(3)] }).status).toBe('changed');
     });
+  });
+});
+
+describe('plannedFillerIssues', () => {
+  it("names a socket filler jewel's outdated affixes and a jewel base no longer in the data; names are not checked", () => {
+    const data = { ...TEXT_DATA, bases: [...TEXT_DATA.bases, JEWEL_BASE] };
+    expect(plannedFillerIssues(['Ko Rune', RARE_JEWEL], data)).toEqual([]);
+    expect(plannedFillerIssues(undefined, data)).toEqual([]);
+    expect(plannedFillerIssues(['Ko Rune', { ...RARE_JEWEL, affixes: [OUTDATED_AFFIX] }, { ...RARE_JEWEL, base: 'zzz' }], data)).toEqual([
+      OUTDATED_AFFIX.name,
+      'zzz',
+    ]);
   });
 });

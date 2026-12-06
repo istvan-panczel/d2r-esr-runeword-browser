@@ -5,6 +5,7 @@
  * of an item is stable.
  */
 import { asCraftAnnotation, CRAFTS_MAX_PER_SLOT, type CraftAnnotation } from '@/features/builds/buildData';
+import { isJewelCode } from '../engine/plannerJewels';
 
 export const PLANNED_ITEM_VERSION = 1;
 
@@ -56,8 +57,11 @@ export interface PlannedItem {
   readonly extra?: true;
   /** Omitted when 0 */
   readonly sockets?: number;
-  /** Socket filler codes in socket order, at most `sockets`; omitted when empty */
-  readonly socketed?: readonly string[];
+  /**
+   * What the sockets hold in socket order, at most `sockets`, without gaps (the first sockets are the filled ones):
+   * socket filler codes (runes, gems) and planned jewels; omitted when empty
+   */
+  readonly socketed?: readonly PlannedSocketEntry[];
   /** Omitted when empty */
   readonly crafts?: readonly CraftAnnotation[];
   /** Rare items only, 1..60 characters */
@@ -65,6 +69,22 @@ export interface PlannedItem {
   /** Magic items only: a runeword made in the item; `socketed` holds its runes, `sockets` its socket count */
   readonly rw?: PlannedRuneword;
 }
+
+/**
+ * A jewel planned in a socket of a planned item: a planned item on a jewel base (`jew` / `mjw`, plannerJewels.ts),
+ * which never has Ethereal, a base defence, the extra-affix perk, sockets, socketed items (so it is one level deep) or a
+ * runeword (asPlannedItem rejects a jewel item with any of them). A standalone jewel in the library is the same shape.
+ */
+export type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets' | 'socketed' | 'rw'>;
+
+/** One socket's content: a socket filler code (rune, gem …) or a planned jewel */
+export type PlannedSocketEntry = string | PlannedJewel;
+
+/**
+ * The enhancement kinds a jewel item may carry in `crafts` (asPlannedItem rejects a jewel with any other kind). None
+ * yet: jewel Sanctification adds its kind here.
+ */
+export const JEWEL_CRAFT_KINDS: readonly CraftAnnotation['kind'][] = [];
 
 export const PLANNED_ILVL_MIN = 1;
 export const PLANNED_ILVL_MAX = 99;
@@ -136,8 +156,26 @@ function asPlannedRuneword(value: unknown): PlannedRuneword | undefined {
 const flagOk = (value: unknown) => value === undefined || value === true;
 
 /**
+ * A planned jewel in a socket: a valid planned item (asPlannedItem, the same checks and key order) on a jewel base, so
+ * without sockets of its own; undefined otherwise.
+ */
+export function asPlannedJewel(value: unknown): PlannedJewel | undefined {
+  const item = asPlannedItem(value);
+  return item !== undefined && isJewelCode(item.base) ? item : undefined;
+}
+
+/** A socket entry: a filler code (kept as it is) or a planned jewel (rebuilt); undefined when malformed. */
+function asSocketEntry(value: unknown): PlannedSocketEntry | undefined {
+  if (typeof value === 'string') return isCode(value) ? value : undefined;
+  return asPlannedJewel(value);
+}
+
+/**
  * A stored or pasted planned item rebuilt with only its known keys, in a fixed order; undefined when any field is
- * malformed. Empty `socketed` / `crafts` and `sockets: 0` are dropped (they mean the same as absent).
+ * malformed. Empty `socketed` / `crafts` and `sockets: 0` are dropped (they mean the same as absent). A jewel item
+ * (base `jew` / `mjw`) with what a jewel cannot have (Ethereal, a base defence, the extra-affix perk, sockets, socketed
+ * items, a runeword, an enhancement kind not in JEWEL_CRAFT_KINDS) is malformed, like a runeword on a rare item; the
+ * planned jewels in `socketed` are checked by this same function.
  */
 export function asPlannedItem(value: unknown): PlannedItem | undefined {
   if (!isRecord(value)) return undefined;
@@ -155,12 +193,12 @@ export function asPlannedItem(value: unknown): PlannedItem | undefined {
   const sockets = value.sockets ?? 0;
   if (!isIntIn(sockets, 0, PLANNED_SOCKETS_MAX)) return undefined;
 
-  let socketed: readonly string[] = [];
+  let socketed: readonly PlannedSocketEntry[] = [];
   if (value.socketed !== undefined) {
-    if (!Array.isArray(value.socketed)) return undefined;
-    const list: readonly unknown[] = value.socketed;
-    if (!list.every(isCode) || list.length > sockets) return undefined;
-    socketed = [...list];
+    if (!Array.isArray(value.socketed) || value.socketed.length > sockets) return undefined;
+    const list = (value.socketed as readonly unknown[]).map(asSocketEntry);
+    if (list.some((entry) => entry === undefined)) return undefined;
+    socketed = list as readonly PlannedSocketEntry[];
   }
 
   let crafts: readonly CraftAnnotation[] = [];
@@ -178,6 +216,12 @@ export function asPlannedItem(value: unknown): PlannedItem | undefined {
   // a runeword only in a magic item
   const rw = value.rw === undefined ? undefined : asPlannedRuneword(value.rw);
   if (value.rw !== undefined && (rw === undefined || q !== 'magic')) return undefined;
+
+  // a jewel: none of what only gear has; only the enhancement kinds a jewel takes
+  if (isJewelCode(base)) {
+    if (eth !== undefined || def !== undefined || extra !== undefined || sockets > 0 || rw !== undefined) return undefined;
+    if (crafts.some((craft) => !JEWEL_CRAFT_KINDS.includes(craft.kind))) return undefined;
+  }
 
   return {
     v: PLANNED_ITEM_VERSION,

@@ -3,15 +3,22 @@
  * game-data/engine/affixEligibility.ts) plus the item's own picks: one affix per group, the quality's slot limits and
  * the extra-affix perk (Scribe's Blessing / Hidden Potential: one more affix that follows every other rule).
  */
-import { anointmentFits, baseEnhancementTarget, craftUnfitReason, type CraftLookups } from '@/features/builds/utils/crafts';
+import {
+  anointmentFits,
+  baseEnhancementTarget,
+  craftUnfitReason,
+  type CraftLookups,
+  type EnhancementTarget,
+} from '@/features/builds/utils/crafts';
 import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
 import type { Affix, BaseItem, ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
 import { plannerSocketCap } from './plannerSockets';
+import { isJewelBase, isJewelEntry, jewelBaseName, socketedFillers, socketJewelPrefix } from './plannerJewels';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
-import { plural, runewordRollProblems, runewordState } from './plannerRuneword';
+import { plural, rowJewels, rowRunes, runewordRollProblems, runewordState } from './plannerRuneword';
 import { affixSignature, clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
 
 export type AffixBlock =
@@ -47,6 +54,29 @@ export type ExtraAffixPerk = 'scribes-blessing' | 'hidden-potential';
 
 /** Prefixes (and suffixes) per quality */
 export const SLOT_LIMITS: Readonly<Record<PlannedQuality, number>> = { magic: 1, rare: 3 };
+
+/** Most affixes (prefixes and suffixes together) on a rare jewel: the vanilla rule, matching every real rare jewel */
+export const RARE_JEWEL_AFFIXES = 4;
+
+/** The rare jewel rule in words (the crafter's line, the problems list) */
+export const RARE_JEWEL_RULE = 'a rare jewel has at most 4 affixes: up to 3 prefixes and 3 suffixes';
+
+/** How many prefixes and suffixes an item has room for, before the extra-affix perk */
+export interface SlotLimits {
+  /** Prefixes, and suffixes, each: 1 magic, 3 rare */
+  readonly perKind: number;
+  /** Prefixes and suffixes together: twice `perKind`, except 4 on a rare jewel */
+  readonly total: number;
+}
+
+/**
+ * The slot limits of the item's quality on its base: magic 1 + 1, rare 3 + 3; a rare jewel at most 4 affixes in total,
+ * at most 3 prefixes and 3 suffixes (the vanilla rule; all 105 rare jewels of the fixture saves keep it).
+ */
+export function slotLimits(quality: PlannedQuality, base: Pick<BaseItem, 'ancestors'>): SlotLimits {
+  const perKind = SLOT_LIMITS[quality];
+  return { perKind, total: quality === 'rare' && isJewelBase(base) ? RARE_JEWEL_AFFIXES : 2 * perKind };
+}
 
 type Thresholds = [number, number];
 type AffixKind = Affix['kind'];
@@ -89,7 +119,7 @@ export const EXTRA_AFFIX_PERKS: Readonly<Record<ExtraAffixPerk, { tree: string; 
   'hidden-potential': { tree: 'jeweler', treeName: 'Jeweler', statName: 'jeweler_7', title: 'Hidden Potential' },
 };
 
-/** Scribe's Blessing applies to weapons and armour (`weap` / `armo`), Hidden Potential to rings and amulets. */
+/** Scribe's Blessing applies to weapons and armour (`weap` / `armo`), Hidden Potential to rings and amulets (not jewels). */
 export function extraAffixPerk(base: Pick<BaseItem, 'ancestors'>): ExtraAffixPerk | null {
   if (base.ancestors.includes('weap') || base.ancestors.includes('armo')) return 'scribes-blessing';
   if (base.ancestors.includes('ring') || base.ancestors.includes('amul')) return 'hidden-potential';
@@ -102,11 +132,11 @@ function isGear(base: Pick<BaseItem, 'kind' | 'ancestors'>): boolean {
 }
 
 /**
- * Gear the planner covers: weapons (quivers included), armour, rings and amulets that can be magic (leaves out the
- * throwing potions, whose type is normal-only).
+ * The bases the planner covers: gear (weapons with quivers, armour, rings, amulets) and jewels (`jew`, `mjw`:
+ * plannerJewels.ts `isJewelBase`) that can be magic (leaves out the throwing potions, whose type is normal-only).
  */
 export function isPlannerBase(base: Pick<BaseItem, 'kind' | 'ancestors' | 'type'>, types: readonly PlannerType[]): boolean {
-  return isGear(base) && baseQualities(base, types).includes('magic');
+  return (isGear(base) || isJewelBase(base)) && baseQualities(base, types).includes('magic');
 }
 
 /** Only weapons and armour get the Ethereal switch (`weap` / `armo` ancestors: not quivers, rings or amulets). */
@@ -124,10 +154,10 @@ export function toPlannedAffix(affix: Affix, affixes: readonly Affix[]): Planned
   return { k: affix.kind, id: affix.id, name: affix.name, sig: affixSignature(affix, affixes), rolls: defaultRolls(affix) };
 }
 
-/** How many affixes go past the quality's prefix and suffix limits. */
-export function affixOverflow(prefixes: number, suffixes: number, quality: PlannedQuality): number {
-  const limit = SLOT_LIMITS[quality];
-  return Math.max(0, prefixes - limit) + Math.max(0, suffixes - limit);
+/** How many affixes go past the slot limits: past the per-kind limits, or past the total (a rare jewel), whichever is more. */
+export function affixOverflow(prefixes: number, suffixes: number, limits: SlotLimits): number {
+  const perKind = Math.max(0, prefixes - limits.perKind) + Math.max(0, suffixes - limits.perKind);
+  return Math.max(perKind, prefixes + suffixes - limits.total);
 }
 
 /** 1 when the item uses the extra-affix perk and the perk applies to the base, else 0. */
@@ -144,7 +174,7 @@ export function hasFreeSlot(item: PlannedItem, base: Pick<BaseItem, 'ancestors'>
   if (kind === 'a') return true;
   const prefixes = kindCount(item, 'p') + (kind === 'p' ? 1 : 0);
   const suffixes = kindCount(item, 's') + (kind === 's' ? 1 : 0);
-  return affixOverflow(prefixes, suffixes, item.q) <= allowedOverflow(item, base);
+  return affixOverflow(prefixes, suffixes, slotLimits(item.q, base)) <= allowedOverflow(item, base);
 }
 
 /**
@@ -260,16 +290,17 @@ export function affixStatuses(
 
   const statusesOf = (kind: AffixKind) => affixes.filter((affix) => affix.kind === kind && isPlannableAffix(affix)).map(candidate);
 
-  // Slot use in pick order: the first `limit` of each kind fit, then the perk's one extra affix, then the rest overflow
-  const limit = SLOT_LIMITS[item.q];
+  // Slot use in pick order: an affix fits while its kind and the total have room, then the perk's one extra affix,
+  // then the rest overflow
+  const limits = slotLimits(item.q, base);
   let extraLeft = allowedOverflow(item, base);
-  const seen = { p: 0, s: 0, a: 0 };
+  const fitted = { p: 0, s: 0, a: 0 };
   const picked = item.affixes.map((planned, index): PickedAffixStatus => {
     const affix = resolved[index] ?? null;
-    seen[planned.k] += 1;
     let overflows = false;
-    if (planned.k !== 'a' && seen[planned.k] > limit) {
-      if (extraLeft > 0) extraLeft -= 1;
+    if (planned.k !== 'a') {
+      if (fitted[planned.k] < limits.perKind && fitted.p + fitted.s < limits.total) fitted[planned.k] += 1;
+      else if (extraLeft > 0) extraLeft -= 1;
       else overflows = true;
     }
     const reasons: AffixBlock[] = affix === null ? ['outdated'] : ownReasons(affix, ctx);
@@ -324,8 +355,9 @@ export function affixBlockText(block: AffixBlock, ctx: AffixBlockTextContext): s
 
 /**
  * What is wrong with the item's runeword (a magic runeword, Power Overwhelming), in plain sentences: not in the game
- * data ("Outdated runeword: <name>"), no row of it fits the base or the item's sockets and runes, a roll out of range.
- * The socket cap and a Socketed affix that sets another count are the socket checks' problems.
+ * data ("Outdated runeword: <name>"), no row of it fits the base or the item's sockets and runes (a rune or gem in a
+ * jewel socket named as such), a roll out of range, a planned jewel of another kind than the recipe takes in its jewel
+ * socket. The socket cap and a Socketed affix that sets another count are the socket checks' problems.
  */
 export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: readonly TxtRuneword[]): string[] {
   const state = runewordState(item, base, runewords);
@@ -338,18 +370,77 @@ export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: r
       const label = `Runeword "${state.rw.name}"`;
       const fitting = state.rows.filter((row) => fitsItemTypes(base, row));
       if (fitting.length === 0) return [`${label} cannot be made in ${base.name}`];
+      // the runes are there, but a rune or gem fills a jewel socket of the recipe (a loaded item)
+      const fillers = socketedFillers(item.socketed);
+      const extra = fitting.find((row) => {
+        const runes = rowRunes(row);
+        return (
+          row.sockets === (item.sockets ?? 0) &&
+          fillers.length > runes.length &&
+          fillers.length - runes.length <= rowJewels(row).length &&
+          runes.every((code, i) => fillers[i] === code)
+        );
+      });
+      if (extra !== undefined) {
+        // the socket of the first filler past the recipe's runes, named among the jewel sockets (the sockets after the runes)
+        const fillerSockets = (item.socketed ?? []).flatMap((entry, i) => (typeof entry === 'string' ? [i] : []));
+        const runeCount = rowRunes(extra).length;
+        const index = fillerSockets[runeCount] ?? runeCount;
+        return [`${label}: jewel socket ${String(index - runeCount + 1)} holds a rune or gem (only a jewel goes there)`];
+      }
       const recipes = [...new Set(fitting.map((row) => plural(row.sockets, 'socket')))].join(' or ');
       return [`${label}: the item's sockets and runes do not match its recipe (${recipes})`];
     }
-    case 'ok':
-      return runewordRollProblems(state.rw, state.row.mods ?? []).map((text) => `Runeword "${state.rw.name}": ${text}`);
+    case 'ok': {
+      const label = `Runeword "${state.rw.name}"`;
+      const rolls = runewordRollProblems(state.rw, state.row.mods ?? []).map((text) => `${label}: ${text}`);
+      // each planned jewel against the row's jewel code at its place (the row that applies takes them when any row does)
+      const wanted = rowJewels(state.row);
+      let position = 0;
+      const jewels = (item.socketed ?? []).flatMap((entry) => {
+        if (!isJewelEntry(entry)) return [];
+        const code = wanted.at(position);
+        position += 1;
+        if (code === entry.base) return [];
+        // named in the recipe's jewel order (socketPlace), as every list of a runeword's jewel sockets does
+        return [
+          code === undefined
+            ? `${label}: jewel socket ${String(position)} is not in its recipe (it has ${plural(wanted.length, 'jewel socket')})`
+            : `${label}: jewel socket ${String(position)} holds a ${jewelBaseName(entry.base)}, but its recipe takes a ${jewelBaseName(code)} there`,
+        ];
+      });
+      return [...rolls, ...jewels];
+    }
   }
 }
 
-/** The data the enhancement checks need (a PlannerTextData has both once the enhancement data is loaded) */
+/**
+ * The data the enhancement checks and the socketed jewels' checks need (a PlannerTextData has all of it once the
+ * enhancement data is loaded)
+ */
 export interface EnhancementCheckData {
   readonly craftLookups?: CraftLookups;
   readonly typeByCode?: ReadonlyMap<string, SlotTypeInfo>;
+  /** bases.json `bases`: the planned jewels' bases in the sockets; without it their own problems are not checked */
+  readonly bases?: readonly BaseItem[];
+}
+
+/**
+ * What the planner's enhancements on this base are chosen, summed and checked by (the Enhancements section, the numbers,
+ * the problems): builds `baseEnhancementTarget`; undefined when the planner has none for the base: a base without a
+ * gear slot, which includes the jewels. THE SEAM for jewel Sanctification: return the jewels' target here (and add the
+ * kind to the model's JEWEL_CRAFT_KINDS); the crafter shows the Enhancements section for a jewel once this is defined.
+ * The item's runeword (`rw`, a magic runeword) limits the target (builds: forgings cubemain marks `nru`); this is the
+ * planner's one call of `baseEnhancementTarget`.
+ */
+export function plannerEnhancementTarget(
+  base: BaseItem,
+  typeByCode: ReadonlyMap<string, SlotTypeInfo>,
+  lookups: CraftLookups | undefined,
+  item: Pick<PlannedItem, 'rw'>
+): EnhancementTarget | undefined {
+  if (isJewelBase(base)) return undefined;
+  return baseEnhancementTarget(base, typeByCode, lookups, item.rw === undefined ? undefined : 'magic');
 }
 
 const ENHANCEMENT_KIND_LABELS = {
@@ -368,7 +459,7 @@ const ENHANCEMENT_KIND_LABELS = {
 export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
   const crafts = item.crafts ?? [];
   if (crafts.length === 0 || data.craftLookups === undefined || data.typeByCode === undefined) return [];
-  const target = baseEnhancementTarget(base, data.typeByCode, data.craftLookups, item.rw === undefined ? undefined : 'magic');
+  const target = plannerEnhancementTarget(base, data.typeByCode, data.craftLookups, item);
   if (target === undefined) return [];
   return crafts.flatMap((craft) => {
     const reason =
@@ -383,7 +474,9 @@ export function enhancementProblems(item: PlannedItem, base: BaseItem, data: Enh
 /**
  * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when
  * the item's base code is not in the data. Without `runewords` (not loaded) a runeword is not checked; without the
- * enhancement data (`enhancements`, a PlannerTextData) the enhancements are not.
+ * enhancement data (`enhancements`, a PlannerTextData) the enhancements are not, and without its `bases` neither are
+ * the planned jewels in the sockets (each jewel's problems start with its socket: "Socket 2, jewel: …", in a
+ * runeword's jewel sockets "Jewel socket 1: …", socketJewelPrefix).
  */
 export function itemProblems(
   item: PlannedItem,
@@ -398,10 +491,12 @@ export function itemProblems(
   const thresholds = baseThresholds(base, types);
   const qualities = baseQualities(base, types);
 
-  if (!isGear(base)) problems.push(`${base.name} cannot be planned: only weapons, armour, rings, amulets and quivers`);
+  if (!isGear(base) && !isJewelBase(base))
+    problems.push(`${base.name} cannot be planned: only weapons, armour, rings, amulets, quivers and jewels`);
   else if (!qualities.includes('magic')) problems.push(`${base.name} cannot be magic or rare`);
   else if (item.q === 'rare' && !qualities.includes('rare')) problems.push(`${base.name} cannot be rare`);
-  if (item.eth === true && !canBeEthereal(base)) problems.push('Only weapons and armour can be ethereal (not quivers, rings or amulets)');
+  if (item.eth === true && !canBeEthereal(base))
+    problems.push('Only weapons and armour can be ethereal (not quivers, rings, amulets or jewels)');
 
   if (item.def !== undefined) {
     if (base.def === null) problems.push(`${base.name} has no defence`);
@@ -413,15 +508,17 @@ export function itemProblems(
   if (item.extra === true && perk === null) problems.push(`The extra-affix perk does not apply to ${base.name}`);
 
   // Slot limits
-  const limit = SLOT_LIMITS[item.q];
+  const limits = slotLimits(item.q, base);
   const allowed = allowedOverflow(item, base);
   const prefixes = kindCount(item, 'p');
   const suffixes = kindCount(item, 's');
-  if (affixOverflow(prefixes, suffixes, item.q) > allowed) {
+  if (affixOverflow(prefixes, suffixes, limits) > allowed) {
     const quality = item.q === 'magic' ? 'a magic item has 1' : 'a rare item has 3';
     const plus = allowed > 0 ? ', plus one extra affix from the perk' : '';
-    if (prefixes > limit) problems.push(`Too many prefixes: ${String(prefixes)} (${quality}${plus})`);
-    if (suffixes > limit) problems.push(`Too many suffixes: ${String(suffixes)} (${quality}${plus})`);
+    if (prefixes > limits.perKind) problems.push(`Too many prefixes: ${String(prefixes)} (${quality}${plus})`);
+    if (suffixes > limits.perKind) problems.push(`Too many suffixes: ${String(suffixes)} (${quality}${plus})`);
+    if (prefixes + suffixes > limits.total && prefixes <= limits.perKind && suffixes <= limits.perKind)
+      problems.push(`Too many affixes: ${String(prefixes + suffixes)} (${RARE_JEWEL_RULE})`);
   }
 
   const statuses = affixStatuses(item, base, affixes);
@@ -472,5 +569,17 @@ export function itemProblems(
 
   if (runewords !== undefined) problems.push(...runewordProblems(item, base, runewords));
   if (enhancements !== undefined) problems.push(...enhancementProblems(item, base, enhancements));
+
+  // The planned jewels in the sockets: each one's own problems (outdated affixes included), the socket named
+  // ("Socket 2, jewel: Outdated affix …"); a jewel has no sockets, so this goes one level deep
+  const bases = enhancements?.bases;
+  if (bases !== undefined) {
+    (item.socketed ?? []).forEach((entry, socket) => {
+      if (!isJewelEntry(entry)) return;
+      const jewelBase = bases.find((candidate) => candidate.code === entry.base);
+      for (const problem of itemProblems(entry, jewelBase, affixes, types, runewords, enhancements))
+        problems.push(`${socketJewelPrefix(item, socket)}: ${problem}`);
+    });
+  }
   return problems;
 }

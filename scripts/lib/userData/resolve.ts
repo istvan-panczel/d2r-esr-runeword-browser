@@ -9,7 +9,9 @@
  *   [name, variant], set items by name, the runeword base by bases.json code, skillPoints by skills.json id, crafts by
  *   `slot:roll` / `kind:key` / `kind:material:switchItem` (src/features/builds/utils/crafts.ts), class, ascendancy,
  *   the specialization by specializations.json tree slug and perk stat names, a planned item (`planned` ref, a runeword's
- *   `magicBase`) by its bases.json code and its affixes through the Item Planner's resolvePlannedAffix (affixes.json),
+ *   `magicBase`, a planned jewel in its sockets or in the `socketed` of a unique / mythical / set / runeword ref, the
+ *   same checks) by its bases.json code and its affixes through the
+ *   Item Planner's resolvePlannedAffix (affixes.json),
  *   a planned item's own runeword (`item.rw`, a runeword made in a magic item) through resolvePlannedRuneword
  *   (runewords.json), and the planner's own rules a data change can break: socket filler codes (itemtext.json
  *   `socketables`), affix and runeword rolls outside the current ranges, a runeword no recipe row of fits any more, a
@@ -27,7 +29,14 @@ import { validateLootFilter } from '../../../src/features/loot-filter/engine/val
 import type { Affix, AffixMod, TxtRunewordRow } from '../../../src/features/game-data/engine/schema.ts';
 import { fitsItemTypes } from '../../../src/features/game-data/engine/bestBase.ts';
 import { resolvePlannedAffix, type StoredAffixKey } from '../../../src/features/item-planner/engine/affixResolve.ts';
-import { isJewelCode, resolvePlannedRuneword, rowRunes, sameRunes } from '../../../src/features/item-planner/engine/runewordResolve.ts';
+import {
+  isJewelCode,
+  jewelsFitRow,
+  resolvePlannedRuneword,
+  rowForJewels,
+  rowRunes,
+  sameRunes,
+} from '../../../src/features/item-planner/engine/runewordResolve.ts';
 import { plannerSocketCap } from '../../../src/features/item-planner/engine/plannerSockets.ts';
 import { forgeKey, recipeKey, rollKey, stackingKey, type CurrentData, type HtmLookups, type HtmRecipe } from './currentData.ts';
 
@@ -234,6 +243,12 @@ function checkPlannedItem(collector: Collector, label: string, value: unknown, d
       data.socketables === null ? undefined : data.socketables.has(filler) ? null : 'not a socket filler of itemtext.json'
     );
   }
+  // a planned jewel in a socket (an object entry; one level deep: a jewel has no sockets) is checked like the item
+  if (Array.isArray(value.socketed)) {
+    (value.socketed as readonly unknown[]).forEach((entry, socket) => {
+      if (isRecord(entry)) checkPlannedItem(collector, `${label} socket ${String(socket + 1)} jewel`, entry, data);
+    });
+  }
   if (Array.isArray(value.affixes)) {
     for (const entry of value.affixes as readonly unknown[]) {
       const affix = plannedAffix(entry);
@@ -286,8 +301,9 @@ function checkPlannedBaseRules(
 
 /**
  * A planned item's runeword (`rw`: key + name), resolved with the item's socket fillers as its runes; once resolved,
- * the row that applies (plannerRuneword.ts `runewordRowFor`: the first without gems that fits the base with the
- * item's sockets and runes) and the rolls against its ranges.
+ * the row that applies (plannerRuneword.ts `runewordRowFor`: of the rows without gems that fit the base with the
+ * item's sockets and runes, the first whose jewel codes take the planned jewels in its sockets in order, else the first)
+ * and the rolls against its ranges.
  */
 function checkPlannedRuneword(
   collector: Collector,
@@ -316,19 +332,83 @@ function checkPlannedRuneword(
   const ancestors = base.ancestors;
   const sockets = asNumber(item.sockets) ?? 0;
   const isGemRow = (row: TxtRunewordRow) => row.codes.some((code) => !isJewelCode(code) && !/^r\d\d$/.test(code));
-  const row = found.rows.find(
+  const rows = found.rows.filter(
     (entry) =>
       !isGemRow(entry) &&
       entry.sockets === sockets &&
       fitsItemTypes({ ancestors: [...ancestors] }, entry) &&
       sameRunes(rowRunes(entry), runes)
   );
+  // the planned jewels' bases in socket order (object entries; the fillers are the runes)
+  const jewels = (Array.isArray(item.socketed) ? (item.socketed as readonly unknown[]) : []).flatMap((entry) => {
+    const code = isRecord(entry) ? asString(entry.base) : undefined;
+    return code === undefined ? [] : [code];
+  });
+  const row = rowForJewels(rows, jewels);
   if (row === undefined) {
     collector.add('planned runeword fit', rwLabel, "no recipe row of it fits the item's base, sockets and runes any more");
     return;
   }
+  // rowForJewels falls back to the first row when none takes the jewels: the app reports a jewel of the wrong kind
+  if (jewels.length > 0)
+    collector.add(
+      'planned runeword jewels',
+      rwLabel,
+      jewelsFitRow(row, jewels) ? null : `no recipe row takes its planned jewels (${jewels.join(', ')}) socket by socket`
+    );
   const outside = rollsOutside(row.mods ?? [], asRolls(item.rw.rolls));
   collector.add('planned runeword roll', rwLabel, outside.length === 0 ? null : outside.join('; '));
+}
+
+/**
+ * The planned jewels among a unique, mythical, set or runeword ref's socket fillers (object entries of `socketed`; the
+ * names are free text and not checked): each like a planned item, the socket named.
+ */
+function checkSocketedJewels(collector: Collector, ref: string, value: UnknownRecord, data: CurrentData): void {
+  if (!Array.isArray(value.socketed)) return;
+  (value.socketed as readonly unknown[]).forEach((entry, socket) => {
+    if (isRecord(entry)) checkPlannedItem(collector, `${ref} socket ${String(socket + 1)} jewel`, entry, data);
+  });
+}
+
+/**
+ * A build's runeword ref with planned jewels among its fillers (its jewel sockets, in the recipe's jewel order): some
+ * row of the runeword (runewords.json, by name; narrowed to the chosen base's item types and the recipe's socket range
+ * when they leave any) must take them socket by socket (the app's `runewordJewelProblem`, `jewelsFitRow`; a named
+ * filler fits any jewel socket). Unchecked without runewords.json or a runeword of that name in it.
+ */
+function checkRunewordJewelSockets(
+  collector: Collector,
+  label: string,
+  value: UnknownRecord,
+  name: string,
+  snapshot: UnknownRecord,
+  data: CurrentData
+): void {
+  const socketed = Array.isArray(value.socketed) ? (value.socketed as readonly unknown[]) : [];
+  if (!socketed.some(isRecord)) return;
+  const fills = socketed.map((entry) => (isRecord(entry) ? (asString(entry.base) ?? null) : null));
+  const all = (data.runewords ?? []).filter((runeword) => runeword.name === name).flatMap((runeword) => runeword.rows);
+  if (data.runewords === null || all.length === 0) {
+    collector.add('runeword jewels', `${label} jewel sockets`, undefined);
+    return;
+  }
+  const narrow = (rows: readonly TxtRunewordRow[], keep: (row: TxtRunewordRow) => boolean) => {
+    const kept = rows.filter(keep);
+    return kept.length > 0 ? kept : rows;
+  };
+  const baseCode = isRecord(value.base) ? asString(value.base.code) : undefined;
+  const ancestors = baseCode === undefined ? undefined : data.baseByCode.get(baseCode)?.ancestors;
+  const sockets = asNumber(snapshot.sockets);
+  const socketsMax = asNumber(snapshot.socketsMax) ?? sockets;
+  let rows = narrow(all, (row) => ancestors === undefined || fitsItemTypes({ ancestors: [...ancestors] }, row));
+  rows = narrow(rows, (row) => sockets === undefined || socketsMax === undefined || (row.sockets >= sockets && row.sockets <= socketsMax));
+  const codes = fills.map((code) => code ?? 'a named filler').join(', ');
+  collector.add(
+    'runeword jewels',
+    `${label} jewel sockets`,
+    rows.some((row) => jewelsFitRow(row, fills)) ? null : `no recipe row takes its jewels (${codes}) socket by socket`
+  );
 }
 
 function checkItemRef(collector: Collector, ref: string, value: unknown, data: CurrentData): void {
@@ -336,6 +416,7 @@ function checkItemRef(collector: Collector, ref: string, value: unknown, data: C
   const snapshot = isRecord(value.snapshot) ? value.snapshot : {};
   const type = asString(value.type);
   const htm = data.htm;
+  if (type === 'unique' || type === 'mythical' || type === 'set' || type === 'runeword') checkSocketedJewels(collector, ref, value, data);
   switch (type) {
     case 'unique':
     case 'mythical': {
@@ -359,6 +440,7 @@ function checkItemRef(collector: Collector, ref: string, value: unknown, data: C
         if (code !== undefined) collector.add('base', `${ref} base ${code}`, data.baseCodes.has(code) ? null : 'not in bases.json');
       }
       if (type === 'runeword' && value.magicBase !== undefined) checkPlannedItem(collector, `${ref} magicBase`, value.magicBase, data);
+      if (type === 'runeword') checkRunewordJewelSockets(collector, label, value, name, snapshot, data);
       return;
     }
     case 'planned': {

@@ -13,10 +13,11 @@ import type {
   VariantData,
   WeaponSwapSlot,
 } from '../buildData';
-import { supportsSocketed } from '../buildData';
+import { isPlannedJewelFiller, supportsSocketed } from '../buildData';
 import { gemwordToRef, mythicalToRef, runewordToRef, setItemToRef, uniqueToRef } from './buildSnapshot';
 import { findMythicalRecord, findUniqueRecord } from './itemLookup';
-import { diffPlannedRef, loadPlannerTextData, refreshPlannedRef } from './plannedItems';
+import { diffPlannedRef, loadPlannerTextData, plannedFillerIssues, refreshPlannedRef } from './plannedItems';
+import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
 import { propertyText } from './propertyText';
 import { findSetItem, loadSetsBundle } from './setItems';
 
@@ -33,6 +34,11 @@ export interface ItemDiff {
   /** The same item re-resolved from current local data, or null if it's gone. */
   readonly current: ItemRef | null;
   readonly status: ItemDiffStatus;
+  /**
+   * `changed` because a planned jewel among a unique, mythical, set or runeword ref's socket fillers no longer resolves
+   * (an outdated affix, a jewel base gone), while the item's own snapshot is unchanged
+   */
+  readonly outdatedJewels?: true;
 }
 
 export interface BuildItemDiffs {
@@ -244,10 +250,25 @@ export function diffRef(stored: ItemRef, current: ItemRef | null): ItemDiff {
   return { stored, current, status: refSnapshotsEqual(stored, current) ? 'unchanged' : 'changed' };
 }
 
-/** The version diff of one stored ref against the viewer's current data (a planned ref through diffPlannedRef). */
+/**
+ * An unchanged diff of a unique, mythical, set or runeword ref made `changed` (with `outdatedJewels`) when a planned
+ * jewel among its socket fillers no longer resolves, as a planned item with such a jewel is (diffPlannedRef). Kept
+ * without the planner data (nothing to compare with) or when the snapshot already changed.
+ */
+export function withJewelFillerIssues(diff: ItemDiff, data: PlannerTextData | null): ItemDiff {
+  if (diff.status !== 'unchanged' || data === null || !supportsSocketed(diff.stored)) return diff;
+  return plannedFillerIssues(diff.stored.socketed, data).length === 0 ? diff : { ...diff, status: 'changed', outdatedJewels: true };
+}
+
+/**
+ * The version diff of one stored ref against the viewer's current data (a planned ref through diffPlannedRef; the
+ * planned jewels among a ref's socket fillers through withJewelFillerIssues, the planner bundles loaded only for them).
+ */
 export async function diffStoredRef(ref: ItemRef): Promise<ItemDiff> {
   if (ref.type === 'planned') return diffPlannedRef(ref, await loadPlannerTextData());
-  return diffRef(ref, await resolveCurrentRef(ref));
+  const diff = diffRef(ref, await resolveCurrentRef(ref));
+  if (diff.status !== 'unchanged' || !supportsSocketed(ref) || !(ref.socketed ?? []).some(isPlannedJewelFiller)) return diff;
+  return withJewelFillerIssues(diff, await loadPlannerTextData());
 }
 
 async function diffSection<K extends string>(

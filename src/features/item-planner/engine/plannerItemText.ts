@@ -35,7 +35,7 @@
  * Enhanced Defense from the runeword does not set the base defence (only the item's own, as above).
  */
 import type { CraftAnnotationKind } from '@/features/builds/buildData';
-import { baseEnhancementTarget, renderCraft, type CraftLookups } from '@/features/builds/utils/crafts';
+import { renderCraft, type CraftLookups } from '@/features/builds/utils/crafts';
 import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import type {
   Affix,
@@ -54,7 +54,8 @@ import { createTextData, isPerLevel, type TextData } from '@/features/stash/engi
 import type { StashItem, StashStat } from '@/features/stash/parser/types';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedItem, PlannedQuality } from '../model/plannedItem';
-import { affixSocketCount, baseThresholds, type PlannerType } from './plannerLegality';
+import { affixSocketCount, baseThresholds, itemProblems, plannerEnhancementTarget, type PlannerType } from './plannerLegality';
+import { socketJewelPrefix } from './plannerJewels';
 import { socketFillerName } from './plannerOptions';
 import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { enhancementSources, type EnhancementSource } from './plannerEnhancementStats';
@@ -136,7 +137,7 @@ export interface PlannedRunewordView {
   /** The row's mods and the rolls aligned with them (the crafter's roll inputs); [] unless `ok` */
   readonly mods: readonly AffixMod[];
   readonly rolls: readonly number[];
-  /** The row's jewel sockets (left empty: jewels are not part of the planner yet) */
+  /** The row's jewel sockets (the item's last sockets, after the runes: planned jewels go there) */
   readonly jewels: number;
   /** The row's runes and jewels in recipe order (jewels as `jew` / `mjw`); [] unless `ok` */
   readonly codes: readonly string[];
@@ -144,12 +145,28 @@ export interface PlannedRunewordView {
   readonly runeNames: readonly string[];
 }
 
+/** What one filled socket holds: a socket filler (rune, gem …) or a planned jewel */
 export interface PlannedSocketView {
+  /** The socket, 0-based (the filled sockets are the first ones) */
+  readonly index: number;
+  readonly kind: 'filler' | 'jewel';
+  /** The filler's code, or the jewel's base code (`jew` / `mjw`) */
   readonly code: string;
+  /** The filler's name (socketFillerName), or the jewel's display name (magic: prefix + Jewel + suffix; rare: its name) */
   readonly name: string;
-  /** The stats the filler gives this item (its gems.txt column for the base's gem apply type) */
+  /**
+   * What it gives this item: a filler's gems.txt column for the base's gem apply type; a jewel's own stat lines (the
+   * same in any item) and its text-only bonuses
+   */
   readonly lines: readonly string[];
+  /** A jewel's own view (quality, base name, stat lines, required level, outdated affixes, notes); null for a filler */
+  readonly jewel: PlannedItemView | null;
+  /** What is wrong with a jewel on its own (itemProblems), in plain sentences; [] for a filler */
+  readonly problems: readonly string[];
 }
+
+/** One socket of the item: filled (a PlannedSocketView) or empty */
+export type PlannedSocketSlot = PlannedSocketView | { readonly index: number; readonly kind: 'empty' };
 
 /** A planned item as the preview shows it: plain data, no functions. Lines are display text without colour codes. */
 export interface PlannedItemView {
@@ -179,8 +196,10 @@ export interface PlannedItemView {
   readonly textMods: readonly string[];
   /** The runeword made in the magic item; null without one */
   readonly runeword: PlannedRunewordView | null;
-  /** The socket fillers in socket order */
+  /** The filled sockets in socket order: socket fillers and planned jewels */
   readonly socketed: readonly PlannedSocketView[];
+  /** Every socket in order (`sockets` entries): the filled ones of `socketed`, then the empty ones */
+  readonly socketSlots: readonly PlannedSocketSlot[];
   /** The enhancements in the item's craft order, each with what it adds; [] without enhancement data */
   readonly enhancements: readonly PlannedEnhancementView[];
   /** Everything in one stat list */
@@ -316,9 +335,9 @@ export function storedStats(
  * What the base's enhancements are chosen and summed by (builds `baseEnhancementTarget`); undefined without the type or
  * enhancement data, or for a base no gear slot takes
  */
-function targetOf(base: BaseItem | undefined, data: PlannerTextData, item?: PlannedItem) {
+function targetOf(base: BaseItem | undefined, data: PlannerTextData, item: PlannedItem) {
   if (base === undefined || data.typeByCode === undefined || data.craftLookups === undefined) return undefined;
-  return baseEnhancementTarget(base, data.typeByCode, data.craftLookups, item?.rw === undefined ? undefined : 'magic');
+  return plannerEnhancementTarget(base, data.typeByCode, data.craftLookups, item);
 }
 
 interface Composed {
@@ -328,8 +347,12 @@ interface Composed {
   readonly affixStats: StashStat[];
   /** The enhancements and what they add; [] without the enhancement data or a slot family */
   readonly sources: EnhancementSource[];
-  /** The stats held at a storage limit: the item's own list, the runeword's list */
-  readonly hits: { readonly own: StorageHit[]; readonly runeword: StorageHit[] };
+  /** The stats held at a storage limit: the item's own list, the runeword's list, each socketed jewel's own list */
+  readonly hits: {
+    readonly own: StorageHit[];
+    readonly runeword: StorageHit[];
+    readonly jewels: readonly { readonly socket: number; readonly hits: StorageHit[] }[];
+  };
 }
 
 /**
@@ -337,7 +360,10 @@ interface Composed {
  * affix), the resolved affixes' ids as a save stores them (`Affix.id + 1`; magic: one prefix and one suffix slot, rare:
  * three each, 0 = empty; more with the extra-affix perk), the own stats at their rolls with the enhancements' stats
  * (summed per stat and within the storage limits, `storedStats`), the base defence (× 1.5 when ethereal, floored; see
- * `baseDefense`), sockets and the socket fillers as compact children. Durability is left out.
+ * `baseDefense`), sockets and what they hold: the socket fillers as compact children (the stash engine gives them their
+ * gems.txt column), the planned jewels as full children composed the same way (their own stats at their rolls and their
+ * affix ids, so the stash engine adds their stats and counts their required level like a real socketed jewel's).
+ * Durability is left out.
  */
 export function plannedToStashItem(item: PlannedItem, data: PlannerTextData): StashItem {
   return composeItem(item, data).stash;
@@ -357,7 +383,12 @@ function composeItem(item: PlannedItem, data: PlannerTextData): Composed {
   // the Enhanced Defense rule is about how the item was made: an enhancement's Enhanced Defense does not count
   const baseDef = baseDefense(item, base, affixStats);
   const sockets = socketCount(item, base, data);
-  const fillers = (item.socketed ?? []).slice(0, sockets);
+  const entries = (item.socketed ?? []).slice(0, sockets);
+  const children = entries.map((entry, socket) => {
+    if (typeof entry === 'string') return { stash: { ...blankItem(entry), compact: true, mode: 6, x: socket }, hits: null };
+    const jewel = composeItem(entry, data);
+    return { stash: { ...jewel.stash, mode: 6, x: socket }, hits: jewel.hits.own };
+  });
   const rwState = runewordOf(item, base, data);
   const target = targetOf(base, data, item);
   const crafts = item.crafts ?? [];
@@ -380,11 +411,12 @@ function composeItem(item: PlannedItem, data: PlannerTextData): Composed {
     autoAffixId: automod === undefined ? null : automod.id + 1,
     defense: baseDef === null ? null : Math.floor(ethereal ? baseDef.value * 1.5 : baseDef.value),
     sockets: sockets > 0 ? sockets : null,
-    socketed: fillers.map((code, socket) => ({ ...blankItem(code), compact: true, mode: 6, x: socket })),
+    socketed: children.map((child) => child.stash),
     stats: own.stats,
     runewordStats: runeword.stats,
   };
-  return { stash, base, affixStats, sources, hits: { own: own.hits, runeword: runeword.hits } };
+  const jewels = children.flatMap((child, socket) => (child.hits === null ? [] : [{ socket, hits: child.hits }]));
+  return { stash, base, affixStats, sources, hits: { own: own.hits, runeword: runeword.hits, jewels } };
 }
 
 /** The item's runeword state; null without a runeword or without the runeword data */
@@ -445,14 +477,17 @@ function notesOf(
   }
   if (stash.stats.some((stat) => isPerLevelStat(stat.id, text)))
     notes.push('Bonuses based on character level are shown per level and are not added to damage or defense.');
-  for (const code of stash.socketed.map((child) => child.code)) {
-    if (!Object.hasOwn(text.bundle.socketables, code)) notes.push(`No stats are known for the socket filler "${code}".`);
+  for (const child of stash.socketed) {
+    // a planned jewel is a full child with its own stats; a filler needs its gems.txt column
+    if (child.compact && !Object.hasOwn(text.bundle.socketables, child.code))
+      notes.push(`No stats are known for the socket filler "${child.code}".`);
   }
   if (base !== undefined && isQuiverBase(base)) notes.push("The quiver's quantity is not shown.");
   if ((item.crafts?.length ?? 0) > 0) {
     if (data.craftLookups === undefined || data.typeByCode === undefined)
       notes.push('The enhancement data is not loaded here: the enhancements are not included in these numbers.');
-    else if (targetOf(base, data) === undefined) notes.push('This base takes no enhancements: they are not included in these numbers.');
+    else if (targetOf(base, data, item) === undefined)
+      notes.push('This base takes no enhancements: they are not included in these numbers.');
   }
   if (item.rw !== undefined && data.runewords === undefined) notes.push("The runeword's stats are not loaded here.");
   return notes;
@@ -550,17 +585,37 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
   const textMods = affixes.flatMap((affix) =>
     affix.mods.flatMap((mod) => (mod.text === undefined || BASE_LINE_PROPS.has(mod.prop) ? [] : [mod.text]))
   );
-  const socketed = stash.socketed.map((child) => ({
-    code: child.code,
-    name: fillerName(child.code),
-    lines: statLines(socketStats(child, stash, text), text),
-  }));
+  const socketed = stash.socketed.map((child, index): PlannedSocketView => {
+    const lines = statLines(socketStats(child, stash, text), text);
+    const entry = item.socketed?.[index];
+    if (entry === undefined || typeof entry === 'string')
+      return { index, kind: 'filler', code: child.code, name: fillerName(child.code), lines, jewel: null, problems: [] };
+    const jewel = renderPlannedItem(entry, data);
+    const jewelBase = findBase(data, entry.base);
+    return {
+      index,
+      kind: 'jewel',
+      code: entry.base,
+      name: jewel.name,
+      lines: [...lines, ...jewel.textMods],
+      jewel,
+      problems: itemProblems(entry, jewelBase, data.affixes, data.types, data.runewords, data),
+    };
+  });
+  const socketSlots: PlannedSocketSlot[] = [
+    ...socketed,
+    ...Array.from({ length: Math.max(0, (stash.sockets ?? 0) - socketed.length) }, (_, i) => ({
+      index: socketed.length + i,
+      kind: 'empty' as const,
+    })),
+  ];
+  const jewelText = socketed.flatMap((entry) => entry.jewel?.textMods ?? []);
   const enhancements = enhancementViews(sources, base, data, text, item);
   const baseLines = baseText(stash, text);
   const runewordText = runeword?.status === 'ok' ? runeword.lines.slice(statLines(stash.runewordStats, text).length) : [];
   const addedUp: PlannedAddedUpView = {
     lines: statLines(totalStats(stash, text), text),
-    text: [...textMods, ...runewordText, ...sources.flatMap((source) => source.text)],
+    text: [...textMods, ...runewordText, ...jewelText, ...sources.flatMap((source) => source.text)],
     sources: [
       ...(runeword?.status === 'ok' ? [`Runeword ${runeword.name}`] : []),
       ...countedNames(socketed.map((filler) => filler.name)),
@@ -584,17 +639,22 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     textMods,
     runeword,
     socketed,
+    socketSlots,
     enhancements,
     addedUp,
     storage: storageNotes(
       [
         { label: 'Own stats', hits: hits.own },
         { label: 'Runeword stats', hits: hits.runeword },
+        ...hits.jewels.map((jewel) => ({ label: socketJewelPrefix(item, jewel.socket), hits: jewel.hits })),
       ],
       text
     ),
     outdated: item.affixes.filter((planned) => resolvePlannedAffix(planned, data.affixes) === undefined).map((planned) => planned.name),
-    notes: notesOf(item, base, affixes, stash, text, data),
+    notes: [
+      ...notesOf(item, base, affixes, stash, text, data),
+      ...socketed.flatMap((entry) => (entry.jewel?.notes ?? []).map((note) => `${socketJewelPrefix(item, entry.index)}: ${note}`)),
+    ],
   };
 }
 

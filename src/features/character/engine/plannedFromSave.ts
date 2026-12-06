@@ -21,14 +21,17 @@
 import type { Affix, BaseItem, ItemTextBundle } from '@/features/game-data/engine/schema';
 import {
   asPlannedItem,
+  asPlannedJewel,
   PLANNED_ILVL_MAX,
   PLANNED_ILVL_MIN,
   PLANNED_NAME_MAX_LENGTH,
   PLANNED_SOCKETS_MAX,
   type PlannedItem,
+  type PlannedSocketEntry,
 } from '@/features/item-planner/model/plannedItem';
 import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
-import { canBeEthereal, isPlannerBase, itemProblems } from '@/features/item-planner/engine/plannerLegality';
+import { isJewelCode } from '@/features/item-planner/engine/plannerJewels';
+import { canBeEthereal, extraAffixPerk, isPlannerBase, itemProblems } from '@/features/item-planner/engine/plannerLegality';
 import { QUIVER_SOCKETS, SOCKETED_QUIVER_BASES } from '@/features/item-planner/engine/plannerSockets';
 import { affixSignature, affixStats, isRollableMod } from '@/features/item-planner/engine/plannerStats';
 import { statLines } from '@/features/stash/engine/items/itemText';
@@ -205,8 +208,9 @@ function rareNameOf(item: StashItem, bundle: ItemTextBundle): string | undefined
 /**
  * The planned item of a saved magic or rare item on a planner base; null for any other item (crafted, tempered,
  * unique …, a base the planner does not cover) and when a prefix, suffix or named automod is not in affixes.json (an
- * item without one of its affixes would be wrong). `anyBase` drops the planner-base check (the ground-truth test rebuilds
- * jewels and charms too, which render the same way; their planned item then has an `itemProblems` note).
+ * item without one of its affixes would be wrong). Jewels are planner bases: a saved magic or rare jewel becomes a
+ * planned jewel (asPlannedJewel accepts the result). `anyBase` drops the planner-base check (the ground-truth test
+ * rebuilds charms too, which render the same way; their planned item then has an `itemProblems` note).
  */
 export function plannedFromSave(
   item: StashItem,
@@ -300,21 +304,40 @@ export function plannedFromSave(
     notes.push(`This item has other bonuses that were not imported (${shown}${more}); add them as enhancements on the slot`);
   }
 
-  // Sockets: only known socket fillers, in socket order without gaps (a planned item's fillers fill the first sockets):
-  // a jewel (or another item) is not imported and the fillers after it move up
+  // Sockets, in socket order without gaps (a planned item's fillers fill the first sockets): known socket fillers by
+  // code, a magic or rare jewel as a planned jewel (this same conversion, its notes and estimated rolls carried over
+  // with its socket named); anything else (a unique jewel, a jewel whose affixes do not resolve) is not imported and
+  // the entries after it move up a socket. A socketed quiver (aq0 / cq0) has its one socket on Arrows / Bolts.
   const sockets = quiverBase !== undefined ? QUIVER_SOCKETS : Math.min(item.sockets ?? 0, PLANNED_SOCKETS_MAX);
   const isFiller = (code: string) => Object.hasOwn(data.itemText.socketables, code);
-  const socketed: string[] = [];
+  /** A child as a planned jewel (with its notes), or null when it is no magic or rare jewel that converts */
+  const toJewel = (child: StashItem) => {
+    const result = isJewelCode(child.code) ? plannedFromSave(child, data) : null;
+    const jewel = result === null ? undefined : asPlannedJewel(result.item);
+    return result === null || jewel === undefined ? null : { ...result, jewel };
+  };
+  const converted = item.socketed.map((child) => (isFiller(child.code) ? null : toJewel(child)));
+  const importable = item.socketed.map((child, socket) => isFiller(child.code) || converted[socket] !== null);
+  const socketed: PlannedSocketEntry[] = [];
+  let jewelEstimated = false;
   item.socketed.forEach((child, socket) => {
     if (isFiller(child.code)) {
       socketed.push(child.code);
       return;
     }
-    const jewel = child.code === 'jew' || data.bases.find((entry) => entry.code === child.code)?.ancestors.includes('jewl') === true;
-    const what = jewel ? 'the jewel' : 'this item';
-    const later = item.socketed.slice(socket + 1).some((next) => isFiller(next.code));
+    const jewel = converted[socket];
+    if (jewel !== null) {
+      socketed.push(jewel.jewel);
+      jewelEstimated ||= jewel.estimated;
+      // named by its socket in the planned item (as itemProblems names it), the same as the save's unless a socket before
+      // it was not imported
+      for (const note of jewel.notes) notes.push(`Socket ${String(socketed.length)}, jewel: ${note}`);
+      return;
+    }
+    const what = isJewelCode(child.code) ? 'the jewel' : 'this item';
+    const later = importable.slice(socket + 1).some(Boolean);
     notes.push(
-      `Socket ${String(socket + 1)}: only gems, runes and other socket fillers can be planned, so ${what} is not imported${later ? '; the other fillers follow in order' : ''}`
+      `Socket ${String(socket + 1)}: only gems, runes, other socket fillers and magic or rare jewels can be planned, so ${what} is not imported${later ? '; the others follow in order' : ''}`
     );
   });
 
@@ -339,12 +362,17 @@ export function plannedFromSave(
     ...(item.ethereal && canBeEthereal(base) ? { eth: true } : {}),
     ...(def !== undefined ? { def } : {}),
     affixes: planned,
-    ...(prefixes > limit || suffixes > limit ? { extra: true } : {}),
+    // the extra-affix perk only where it applies (never on a jewel, which asPlannedItem would reject with it)
+    ...((prefixes > limit || suffixes > limit) && extraAffixPerk(base) !== null ? { extra: true } : {}),
     sockets,
     socketed: socketed.slice(0, sockets),
     ...(name !== undefined ? { name } : {}),
   });
   if (result === undefined) return null;
-  notes.push(...itemProblems(result, base, data.affixes, data.types));
-  return { item: result, estimated, notes };
+  // `data` as the enhancement data: its `bases` let itemProblems check the planned jewels in the sockets too ("Socket 2,
+  // jewel: …"; no crafts are imported, so no enhancement is checked). A jewel's own problems are already among its
+  // socket's notes, worded the same: not repeated.
+  const problems = itemProblems(result, base, data.affixes, data.types, undefined, data);
+  notes.push(...problems.filter((problem) => !notes.includes(problem)));
+  return { item: result, estimated: estimated || jewelEstimated, notes };
 }

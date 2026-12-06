@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MAGIC_BLADE, OUTDATED_AFFIX, RARE_BLADE } from './utils/plannedItems.mock';
+import { MAGIC_BLADE, MAGIC_MYTHICAL_JEWEL, OUTDATED_AFFIX, RARE_BLADE, RARE_JEWEL } from './utils/plannedItems.mock';
 import {
   alternativesSection,
   asBuildData,
+  asSocketed,
   asCraftAnnotation,
   asItemAlternative,
   asLevel,
@@ -625,6 +626,69 @@ describe('planned item refs', () => {
     expect(refHasPlannedItem(planned as never)).toBe(true);
     expect(refHasPlannedItem(runeword as never)).toBe(false);
     expect(refHasPlannedItem(null)).toBe(false);
+  });
+});
+
+describe('planned jewels among the socket fillers', () => {
+  const crafts = [{ kind: 'forge', forge: 'rune', key: 'r19' }];
+
+  it('keeps names and planned jewels in socket order on unique, mythical, set and runeword refs', () => {
+    const items = {
+      helmet: { ...unique, socketed: ['Ber Rune', RARE_JEWEL] },
+      amulet: { ...unique, type: 'mythical', socketed: [MAGIC_MYTHICAL_JEWEL] },
+      armor: { ...setItem, socketed: [RARE_JEWEL, 'Rainbow Facet'] },
+      weapon: { ...runeword, base: { code: 'uit', name: 'Monarch' }, socketed: [MAGIC_MYTHICAL_JEWEL] },
+    };
+    const data = asBuildData(structuredClone({ items }));
+    expect(JSON.stringify(data.items)).toBe(JSON.stringify(items));
+    for (const ref of Object.values(items)) expect(refHasPlannedItem(ref as never)).toBe(true);
+  });
+
+  it('round-trips stored name-only fillers byte for byte', () => {
+    const items = { helmet: { ...unique, socketed: ['Ber Rune', 'Perfect Ruby'] }, armor: { ...runeword, socketed: ['Rainbow Facet'] } };
+    expect(JSON.stringify(asBuildData(JSON.parse(JSON.stringify({ items }))).items)).toBe(JSON.stringify(items));
+    expect(refHasPlannedItem(items.helmet as never)).toBe(false);
+  });
+
+  it('rebuilds a jewel in its fixed key order and keeps its own crafts (they belong to the jewel)', () => {
+    const { name, ...rest } = RARE_JEWEL;
+    const shuffled = { name, ...rest, futureField: 1 };
+    expect(JSON.stringify(asSocketed([shuffled]))).toBe(JSON.stringify([RARE_JEWEL]));
+    // no enhancement kind a jewel can take yet (JEWEL_CRAFT_KINDS is empty): a jewel with one is malformed
+    expect(asSocketed([{ ...RARE_JEWEL, crafts }])).toBeUndefined();
+  });
+
+  it('drops a malformed jewel, a planned item that is no jewel and anything else, keeping the rest', () => {
+    const socketed = [
+      'Ko Rune',
+      { ...RARE_JEWEL, ilvl: 0 },
+      RARE_BLADE,
+      { ...RARE_JEWEL, sockets: 1 },
+      { ...RARE_JEWEL, eth: true },
+      [RARE_JEWEL],
+      null,
+      7,
+      RARE_JEWEL,
+    ];
+    expect(asSocketed(socketed)).toEqual(['Ko Rune', RARE_JEWEL]);
+    expect(asBuildData({ items: { helmet: { ...unique, socketed: [RARE_BLADE] } } }).items?.helmet).toEqual(unique);
+  });
+
+  it("keeps a runeword's jewel sockets in place: a malformed planned jewel becomes the name of its jewel kind", () => {
+    const socketed = [{ ...RARE_JEWEL, ilvl: 0 }, { ...RARE_JEWEL, base: 'mjw', ilvl: 0 }, '  ', RARE_BLADE, RARE_JEWEL];
+    expect(asSocketed(socketed, true)).toEqual(['Jewel', 'Mythical Jewel', 'Jewel', RARE_JEWEL]);
+    expect(asSocketed(socketed)).toEqual([RARE_JEWEL]);
+    const stored = asBuildData({ items: { armor: { ...runeword, socketed } } }).items?.armor;
+    expect(stored).toEqual({ ...runeword, socketed: ['Jewel', 'Mythical Jewel', 'Jewel', RARE_JEWEL] });
+  });
+
+  it('keeps at most six fillers, jewels counted', () => {
+    expect(asSocketed(Array.from({ length: 8 }, () => RARE_JEWEL))).toHaveLength(6);
+  });
+
+  it('keeps the jewels of an alternative', () => {
+    const ref = { ...unique, socketed: [RARE_JEWEL] };
+    expect(asItemAlternative({ ref })).toEqual({ ref });
   });
 });
 

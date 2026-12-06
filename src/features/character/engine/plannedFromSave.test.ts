@@ -21,6 +21,19 @@ const S_ED: Affix = affix('s', 5, 'of Cutting', {
 /** A fixed strength bonus (suffix row 6, save id 7) next to the ranged one of "of Might" */
 const S_FIXED_STR: Affix = affix('s', 6, 'of the Ox', { group: 31, mods: [mod('str', 3, 3, [[0, 0, 3, 3]])] });
 const CHARM = base('cm1', { name: 'Small Charm', kind: 'misc', type: 'scha', ancestors: ['scha', 'misc'], dmg1: null });
+const JEWEL = base('jew', {
+  name: 'Jewel',
+  kind: 'misc',
+  type: 'jewl',
+  ancestors: ['jewl', 'misc'],
+  dmg1: null,
+  gemSockets: 0,
+  socketCaps: [0, 0, 0],
+  durability: 0,
+  inv: [1, 1],
+});
+/** A jewel's strength suffix (suffix row 7, save id 8) */
+const S_JEWEL_STR: Affix = affix('s', 7, 'of the Jewel', { group: 32, itypes: ['jewl'], mods: [mod('str', 1, 5, [[0, 0, 1, 5]])] });
 
 /** itemstatcost `item_corrupted`: the marker a corruption leaves on the item (no tooltip line in the mock) */
 const CORRUPTED = 503;
@@ -29,8 +42,9 @@ stats[CORRUPTED] = { stat: 'item_corrupted' };
 
 const DATA: PlannerTextData = {
   ...TEXT_DATA,
-  bases: [...TEXT_DATA.bases, CHARM],
-  affixes: [...TEXT_DATA.affixes, S_ED, S_FIXED_STR],
+  bases: [...TEXT_DATA.bases, CHARM, JEWEL],
+  affixes: [...TEXT_DATA.affixes, S_ED, S_FIXED_STR, S_JEWEL_STR],
+  types: [...TEXT_DATA.types, { code: 'jewl', thresholds: [25, 40], magic: false, rare: true, normal: false }],
   itemText: {
     ...TEXT_DATA.itemText,
     stats,
@@ -218,19 +232,65 @@ describe('plannedFromSave', () => {
       expect(result?.notes).toEqual(['The defence of 200 does not come from a base defence the planner can pick']);
     });
 
-    it('keeps the sockets and the known fillers; a jewel is not imported', () => {
-      const jewel = makeItem('jew', { quality: 'magic', x: 1 });
-      const result = plannedFromSave(sharpBlade({ sockets: 2, socketed: [makeItem('r01', { compact: true }), jewel] }), DATA);
-      expect(result?.item).toMatchObject({ sockets: 2, socketed: ['r01'] });
-      expect(result?.notes).toEqual(['Socket 2: only gems, runes and other socket fillers can be planned, so the jewel is not imported']);
+    /** A magic jewel "of the Jewel" with `strength` (1-5) */
+    const magicJewel = (strength: number, fields: Partial<StashItem> = {}) =>
+      makeItem('jew', {
+        quality: 'magic',
+        level: 40,
+        prefixIds: [0],
+        suffixIds: [8],
+        stats: [{ id: 0, param: 0, value: strength }],
+        ...fields,
+      });
+    const uniqueJewel = (fields: Partial<StashItem> = {}) => makeItem('jew', { quality: 'unique', ...fields });
+
+    it('keeps the sockets and the known fillers; a magic jewel becomes a planned jewel in its socket', () => {
+      const result = plannedFromSave(
+        sharpBlade({ sockets: 2, socketed: [makeItem('r01', { compact: true }), magicJewel(4, { x: 1 })] }),
+        DATA
+      );
+      expect(result?.item).toMatchObject({
+        sockets: 2,
+        socketed: ['r01', { v: 1, base: 'jew', q: 'magic', ilvl: 40, affixes: [expect.objectContaining({ k: 's', id: 7, rolls: [4] })] }],
+      });
+      expect(result?.notes).toEqual([]);
+      expect(isPlannedItem(result?.item)).toBe(true);
     });
 
-    it('moves the fillers after a jewel in the first socket up, and says so', () => {
-      const jewel = makeItem('jew', { quality: 'magic' });
-      const result = plannedFromSave(sharpBlade({ sockets: 2, socketed: [jewel, makeItem('r01', { compact: true, x: 1 })] }), DATA);
+    it("carries a jewel's notes over with its socket named", () => {
+      const result = plannedFromSave(sharpBlade({ sockets: 1, socketed: [magicJewel(9)] }), DATA);
+      expect(result?.item.socketed).toEqual([expect.objectContaining({ base: 'jew', affixes: [expect.objectContaining({ rolls: [5] })] })]);
+      expect(result?.notes).toEqual(['Socket 1, jewel: of the Jewel: the item has 9, which the affix cannot roll; set to 5']);
+    });
+
+    it("lists a jewel's planner problem once, with its socket", () => {
+      // Sharp (prefix save id 1) does not roll on jewels
+      const jewel = makeItem('jew', { quality: 'magic', level: 40, prefixIds: [1], suffixIds: [0], stats: ed(50) });
+      const notes = plannedFromSave(sharpBlade({ sockets: 1, socketed: [jewel] }), DATA)?.notes ?? [];
+      expect(notes.length).toBeGreaterThan(0);
+      expect(notes.every((note) => note.startsWith('Socket 1, jewel: '))).toBe(true);
+      expect(new Set(notes).size).toBe(notes.length);
+    });
+
+    it('does not import a unique jewel', () => {
+      const result = plannedFromSave(
+        sharpBlade({ sockets: 2, socketed: [makeItem('r01', { compact: true }), uniqueJewel({ x: 1 })] }),
+        DATA
+      );
       expect(result?.item).toMatchObject({ sockets: 2, socketed: ['r01'] });
       expect(result?.notes).toEqual([
-        'Socket 1: only gems, runes and other socket fillers can be planned, so the jewel is not imported; the other fillers follow in order',
+        'Socket 2: only gems, runes, other socket fillers and magic or rare jewels can be planned, so the jewel is not imported',
+      ]);
+    });
+
+    it('moves what follows an item it does not import up, and says so', () => {
+      const result = plannedFromSave(
+        sharpBlade({ sockets: 3, socketed: [magicJewel(4), uniqueJewel({ x: 1 }), makeItem('r01', { compact: true, x: 2 })] }),
+        DATA
+      );
+      expect(result?.item.socketed).toEqual([expect.objectContaining({ base: 'jew' }), 'r01']);
+      expect(result?.notes).toEqual([
+        'Socket 2: only gems, runes, other socket fillers and magic or rare jewels can be planned, so the jewel is not imported; the others follow in order',
       ]);
     });
   });
