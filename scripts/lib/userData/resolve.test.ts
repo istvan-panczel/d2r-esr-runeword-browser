@@ -536,6 +536,27 @@ describe('checkBuild with planned items', () => {
       ]);
     });
 
+    it("checks the planned jewels among a unique, set or runeword ref's socket fillers, the socket named; names stay unchecked", () => {
+      const jewel = { v: 1, base: 'jzz', q: 'rare', ilvl: 30, affixes: [affix({ rolls: [12] })] };
+      const build = {
+        items: {
+          ring1: { type: 'unique', id: 3, snapshot: { name: 'Nagelring' }, socketed: ['Anything', jewel] },
+          weapon: { type: 'runeword', name: 'Spirit', variant: 5, snapshot: {}, socketed: [jewel] },
+        },
+        mercenary: { helmet: { type: 'set', name: "Tal Rasha's Lidless Eye", snapshot: {}, socketed: [jewel] } },
+      };
+      const kinds = (ref: string) => [
+        { kind: 'planned base', ref: `${ref} base jzz`, reason: 'not in bases.json' },
+        { kind: 'planned affix roll', ref: `${ref} affix p4 "Shimmering"`, reason: 'roll 12 outside 5 to 10 (res-all)' },
+      ];
+      const problems = checkBuild('Paladin', build, data).problems.filter((problem) => problem.kind.startsWith('planned'));
+      expect(problems).toEqual([
+        ...kinds('items.ring1 socket 2 jewel'),
+        ...kinds('items.weapon socket 1 jewel'),
+        ...kinds('mercenary.helmet socket 1 jewel'),
+      ]);
+    });
+
     it('passes an item the data still allows, and checks the runeword row and its rolls', () => {
       const ok = planned({ sockets: 1, socketed: ['r01'], affixes: [affix()], rw: { key: 'Runeword651', name: 'Frost', rolls: [15] } });
       const build = { items: { ring1: ok }, itemCrafts: { ring1: [{ kind: 'corruption', slot: 'ring', roll: 3, rolls: [1] }] } };

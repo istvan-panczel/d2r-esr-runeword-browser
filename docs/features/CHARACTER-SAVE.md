@@ -437,7 +437,7 @@ a file is picked (`lootfilter.json` `skillNames` maps a saved skill row to its `
 | Build name, class, level, hard points | Character name (editable), class, level, `skills` (zero entries dropped)                                                                                                                                                      |
 | Skills text                           | One line from the hand skills and hotkeys: `Attack` and duplicates dropped, item-granted skills kept, swap pair only when it differs                                                                                          |
 | Player, Weapon Swap, Mercenary gear   | `gear` (`weaponSets[1]` = swap) and `mercGear`, all included by default. The slot is always the slot the item is in                                                                                                           |
-| Runeword base, socket fillers         | The item's own code and name; fillers are all sockets on uniques, mythicals and sets, jewels only on runewords, none on gemwords                                                                                              |
+| Runeword base, socket fillers         | The item's own code and name; fillers are all sockets on uniques, mythicals and sets, jewels only on runewords, none on gemwords; a magic or rare jewel as a planned jewel, anything else by its name                         |
 | Charms                                | Charm inventory only, one text line with the name and stats at the character's level; only identical rolls merge ("2x …"); Kill Ledger skipped, charms anywhere else are inactive and skipped                                 |
 | Ascendancy                            | The saved ascendancy stats through charsheet.json (an old stone the same way), else the stone's name without the sheet data; matched to the Ascendancies page                                                                 |
 | Specialization                        | The learned perk stats (`specializationOf`, the Progress tab's `specializationProgress`): the tree with the most learned perks, its perks by stat name, one per row; nothing without `specializations.json` or a learned perk |
@@ -459,14 +459,29 @@ the roll. The base defence is the one that gives the saved defence (÷ 1.5 for e
 affix none is stored (the planner uses the base maximum + 1, as the game does); Enhanced Defense from an enhancement
 keeps the saved base defence. Four prefixes or suffixes on a rare (two on a
 magic item) set the extra-affix flag. Socket fillers come over when they are gems, runes or other socket fillers
-(`itemtext.socketables`), in socket order without gaps: a jewel (or another non-filler) is not imported and the fillers
-after it move up a socket, as its note says ("Socket 1: … so the jewel is not imported; the other fillers follow in
-order"). Stats the affixes do not write (corruption, anointment,
+(`itemtext.socketables`), and a magic or rare jewel as a **planned jewel in its socket** (`plannedFromSave` on the jewel:
+the same conversion, its notes carried over as "Socket 2, jewel: …", its estimated rolls marking the host's), in socket
+order without gaps (a planned item's fillers fill the first sockets): anything else (a unique jewel, a jewel with an affix
+`affixes.json` does not have) is not imported and what follows it moves up a socket, as its note says ("Socket 1: only
+gems, runes, other socket fillers and magic or rare jewels can be planned, so the jewel is not imported; the others follow
+in order"). A jewel's notes name its socket in the planned item, the same as the save's unless a socket before it was
+not imported. Stats the affixes do not write (corruption, anointment,
 forging, Dragon Stones, melds, a class base's random skills) are left out, never guessed as enhancements: one note lists
-them so the user can add them as enhancements on the slot. `itemProblems` runs on the result and its sentences join the notes
-(the real items break none so far). A planned item with notes or estimated rolls gets an amber review row with them.
+them so the user can add them as enhancements on the slot. `itemProblems` runs on the result with the planner data (so the planned jewels in its sockets are checked too, a
+jewel's problem listed once) and its sentences join the notes (the real items break none so far). A planned item with notes or estimated rolls gets an amber review row with them.
 
-What stays a custom item: crafted / tempered items, items on bases the planner does not cover (jewels, charms), and items
+**Jewels in the sockets of uniques, mythicals, set items and runewords** (`buildDraftItems.ts` `draftFillers`): a magic or
+rare jewel becomes a planned jewel in its place in the ref's `socketed` (the same `plannedFromSave`; its notes and
+estimated rolls join the row's review message as "Socket 2 jewel: …", "Jewel socket 1: …" on a runeword, whose
+`socketed` holds its jewels only); a unique jewel, a rune or a gem keeps its name, as does a jewel that does not convert
+or every jewel when the planner bundles did not load. A magic runeword's `magicBase` stays without fillers (its jewels are
+the ref's `socketed`). The real saves' equipped items hold 3 magic / rare jewels, all in uniques (SpinToWin's ring, two
+in EleBowazon's belt): all three convert in place without a note (`buildDraft.fixture.integration.test.ts`); no equipped
+magic or rare item has one. Of the 5 socketed magic / rare jewels of all fixture saves (stash included) every one renders
+and gives its host the same lines and required level as the real one (`plannerItemText.fixture.integration.test.ts`).
+Loose jewels are not gear: nothing changes there.
+
+What stays a custom item: crafted / tempered items, items on bases the planner does not cover (charms), and items
 with an affix `affixes.json` does not have (an old, no-longer-spawnable row: a planned item silently missing an affix would
 be wrong). A **magic runeword** (the Archaeologist perk) stays a runeword ref and gets `magicBase`, the planned magic item
 with its sockets but no fillers (the runes are the runeword's; a magic base made in the editor is stored the same way).

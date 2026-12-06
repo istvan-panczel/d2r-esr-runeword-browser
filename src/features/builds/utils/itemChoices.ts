@@ -1,4 +1,11 @@
-import { supportsSocketed, type ItemRef, type RunewordBaseChoice, type RunewordItemRef, type SocketableItemRef } from '../buildData';
+import {
+  supportsSocketed,
+  type ItemRef,
+  type RunewordBaseChoice,
+  type RunewordItemRef,
+  type SocketableItemRef,
+  type SocketFiller,
+} from '../buildData';
 
 /** A runeword's `magicBase` moved back to the last key (where builds store it) after another key was set. */
 function magicBaseLast<T extends SocketableItemRef>(item: T): T {
@@ -8,7 +15,7 @@ function magicBaseLast<T extends SocketableItemRef>(item: T): T {
 }
 
 /** The ref with `socketed` set to the fillers, or removed when there are none (no empty arrays are stored). */
-export function withSocketed<T extends SocketableItemRef>(item: T, socketed: readonly string[]): T {
+export function withSocketed<T extends SocketableItemRef>(item: T, socketed: readonly SocketFiller[]): T {
   const { socketed: _previous, ...rest } = item;
   return magicBaseLast((socketed.length > 0 ? { ...rest, socketed } : rest) as T);
 }
@@ -23,8 +30,8 @@ export function withBase(item: RunewordItemRef, base: RunewordBaseChoice | undef
   return magicBase !== undefined && magicBase.base === base.code ? { ...rest, base, magicBase } : { ...rest, base };
 }
 
-/** The ref's socket fillers ([] for refs that cannot carry them). */
-export function socketedOf(item: ItemRef): readonly string[] {
+/** The ref's socket fillers, names and planned jewels ([] for refs that cannot carry them). */
+export function socketedOf(item: ItemRef): readonly SocketFiller[] {
   return supportsSocketed(item) ? (item.socketed ?? []) : [];
 }
 
