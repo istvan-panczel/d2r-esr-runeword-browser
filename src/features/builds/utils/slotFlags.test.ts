@@ -136,6 +136,32 @@ describe('the enhancement target of a transformed slot item (committed bundles)'
   });
 });
 
+describe('slot flags with planned jewels in the sockets', () => {
+  const jewel = { v: 1, base: 'jew', q: 'rare', ilvl: 50, affixes: [], name: 'Gloom Eye' } as const;
+
+  it('judges a unique belt with a jewel filler by the belt and its flags; the fillers stay', () => {
+    const withJewel = { ...GOLDWRAP, socketed: ['Ber Rune', jewel] } as ItemRef;
+    expect(slotItemTarget('belt', withJewel, lookups, { transformed: true, mapled: true })).toMatchObject({
+      families: ['belt', 'gloves', 'boots'],
+      mapled: true,
+    });
+    expect(slotFlagsAfterItemChange('belt', withJewel, { transformed: true, mapled: true }, lookups)).toEqual({
+      transformed: true,
+      mapled: true,
+    });
+  });
+
+  it("a planned belt rolled as gloves with a jewel in a socket is transformed by its own rolledAs, never the jewel's", () => {
+    const planned = {
+      type: 'planned',
+      name: 'x',
+      item: { v: 1, base: 'tbl', q: 'rare', ilvl: 50, affixes: [], rolledAs: 'tgl', sockets: 1, socketed: [jewel] },
+    } as const satisfies ItemRef;
+    expect(slotTargetOptions('belt', planned, undefined)).toEqual({ transformed: true, mapled: false });
+    expect(slotItemTarget('belt', planned, lookups, undefined).families).toEqual(['belt', 'gloves', 'boots']);
+  });
+});
+
 describe('slot flags when the item changes', () => {
   it('keeps transformed only for a unique or set glove, belt or boot in its own slot', () => {
     expect(slotFlagsAfterItemChange('belt', GOLDWRAP, { transformed: true }, lookups)).toEqual({ transformed: true });

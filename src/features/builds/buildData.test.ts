@@ -714,6 +714,47 @@ describe('planned jewels among the socket fillers', () => {
   });
 });
 
+describe('planned jewels together with slot flags (transformed, Maple Leaves)', () => {
+  const crafts = [{ kind: 'meld', material: 'grb', uses: 1, as: 'belt' }];
+  // a transformed planned item with a rune and a planned jewel in its sockets, in the stored key order
+  const item = {
+    v: 1,
+    base: RARE_BLADE.base,
+    rolledAs: 'bld',
+    q: RARE_BLADE.q,
+    ilvl: RARE_BLADE.ilvl,
+    affixes: RARE_BLADE.affixes,
+    sockets: 2,
+    socketed: ['r01', RARE_JEWEL],
+    name: RARE_BLADE.name,
+  };
+
+  it('strips crafts and mapled from a transformed planned item, keeping its planned jewels in the sockets', () => {
+    const stored = asBuildData({ items: { gloves: { type: 'planned', name: 'Doom Edge', item: { ...item, crafts, mapled: true } } } });
+    expect(stored.items?.gloves).toEqual({ type: 'planned', name: 'Doom Edge', item });
+  });
+
+  it('round-trips a build with jewels in the sockets and the slot flags byte for byte', () => {
+    const value = {
+      items: {
+        gloves: { type: 'planned', name: 'Doom Edge', item },
+        belt: { ...unique, socketed: ['Ber Rune', RARE_JEWEL] },
+      },
+      itemCrafts: { gloves: crafts },
+      itemAlternatives: { belt: [{ ref: { ...unique, socketed: [MAGIC_MYTHICAL_JEWEL] }, flags: { transformed: true, mapled: true } }] },
+      itemFlags: { gloves: { mapled: true }, belt: { transformed: true } },
+    };
+    expect(JSON.stringify(asBuildData(structuredClone(value)))).toBe(JSON.stringify(value));
+  });
+
+  it('drops a jewel with rolledAs or mapled from the fillers (a jewel is never transformed or mapled)', () => {
+    expect(asSocketed(['Ko Rune', { ...RARE_JEWEL, rolledAs: 'jew' }, { ...RARE_JEWEL, mapled: true }, RARE_JEWEL])).toEqual([
+      'Ko Rune',
+      RARE_JEWEL,
+    ]);
+  });
+});
+
 describe('magic runeword bases (magicBase)', () => {
   const base = { code: 'bld', name: 'Blade' };
   const magicRuneword = { ...runeword, base, magicBase: MAGIC_BLADE };

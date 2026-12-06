@@ -134,6 +134,28 @@ describe('rolledAsFromSave on the committed game data', () => {
       expect(result?.notes.some((note) => note.startsWith('This item is corrupted: a rolled value may already include'))).toBe(true);
     });
 
+    it('imports rare boots with a socketed jewel and belt-only affixes with both: the jewel in place, rolled as the belt', () => {
+      // a magic jewel "Titan's" (prefix row 581, save id 582: Strength 31-40)
+      const jewel = makeItem('jew', {
+        quality: 'magic',
+        level: 99,
+        prefixIds: [582],
+        suffixIds: [0],
+        stats: [{ id: 0, param: 0, value: 35 }],
+      });
+      const result = plannedFromSave(shieldingBoots({ sockets: 2, socketed: [jewel] }), data);
+      expect(result?.item).toMatchObject({
+        base: 'ytb',
+        rolledAs: 'atb',
+        sockets: 2,
+        socketed: [{ v: 1, base: 'jew', q: 'magic', ilvl: 99, affixes: [expect.objectContaining({ k: 'p', id: 581, rolls: [35] })] }],
+      });
+      // the transform note and no problem: the jewel is judged on its own base, the boots on the belt
+      expect(result?.notes).toEqual([
+        "Read as a transformed item: its affixes are a belt's (Military Belt). The save does not record this; it is inferred from the affixes.",
+      ]);
+    });
+
     it('keeps the type problem when no counterpart fits', () => {
       const result = plannedFromSave(shieldingBoots({ suffixIds: [591, 70], stats: [] }), data);
       expect(result?.item.rolledAs).toBeUndefined();

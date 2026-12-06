@@ -342,16 +342,19 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
     case 'setCrafts':
       return patchItem(item, { crafts: action.crafts.length > 0 ? action.crafts : undefined });
     case 'setMapled':
+      // a jewel has no enhancement that adds a level requirement
+      if (isJewelBase(base)) return item;
       return patchItem(item, { mapled: action.on ? true : undefined });
     case 'setRolledAs': {
       const code = action.code ?? undefined;
       if (code === item.rolledAs) return item;
       if (code !== undefined) {
+        // canBeTransformed: gloves, belts and boots only (never a jewel)
         if (item.q !== 'rare' || !canBeTransformed(base) || findBase(rules, code) === undefined) return item;
         if (code !== base.code && !rareCounterparts(base).includes(code)) return item;
       }
-      const next = withFittingAffixes(patchItem(item, { rolledAs: code }), item.affixes, base, rules);
-      return syncSockets(next, base, rules);
+      // the affixes only: the sockets and what they hold (planned jewels too) stay as they are
+      return withFittingAffixes(patchItem(item, { rolledAs: code }), item.affixes, base, rules);
     }
     case 'setName': {
       if (item.q !== 'rare') return item;

@@ -592,6 +592,7 @@ describe('checkBuild with planned items', () => {
             { code: 'lgl', type: 'glov', ancestors: ['glov', 'armo'], transforms: transforms('lbl', 'lbt') },
             { code: 'lbl', type: 'belt', ancestors: ['belt', 'armo'], transforms: transforms('lgl', 'lbt') },
             { code: 'vbt', type: 'boot', ancestors: ['boot', 'armo'], transforms: transforms('vgl', 'vbl') },
+            { code: 'jew', type: 'jewl', ancestors: ['jewl', 'misc'] },
           ],
         },
         crafting: {
@@ -663,6 +664,19 @@ describe('checkBuild with planned items', () => {
       expect(problems).toEqual([
         { kind: 'transform', ref: 'items.boots "Goldwrap" as boots', reason: 'Sash cannot be transformed into boots' },
         { kind: 'craft as', ref: 'mercenaryCrafts.belt meld as belt', reason: 'made as belt, and the item is not transformed' },
+      ]);
+    });
+
+    it('checks a planned jewel in a transformed host on its own base: a jewel with rolledAs is reported, the host passes', () => {
+      const jewel = { v: 1, base: 'jew', q: 'rare', ilvl: 50, affixes: [] };
+      const host = (socketed: unknown[]) => ({ items: { gloves: gloves({ rolledAs: 'lbl', sockets: 2, socketed }) } });
+      expect(checkBuild('Paladin', host([jewel]), data).problems).toEqual([]);
+      expect(checkBuild('Paladin', host(['r01', { ...jewel, rolledAs: 'lbl' }]), data).problems).toEqual([
+        {
+          kind: 'planned transform',
+          ref: 'items.gloves planned "Grim Grip" socket 2 jewel rolled as lbl',
+          reason: 'jew cannot be transformed',
+        },
       ]);
     });
 

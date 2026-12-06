@@ -85,10 +85,12 @@ export interface PlannedItem {
 
 /**
  * A jewel planned in a socket of a planned item: a planned item on a jewel base (`jew` / `mjw`, plannerJewels.ts),
- * which never has Ethereal, a base defence, the extra-affix perk, sockets, socketed items (so it is one level deep) or a
- * runeword (asPlannedItem rejects a jewel item with any of them). A standalone jewel in the library is the same shape.
+ * which never has Ethereal, a base defence, the extra-affix perk, sockets, socketed items (so it is one level deep), a
+ * runeword, a transform (`rolledAs`: only gloves, belts and boots) or `mapled` (a jewel has no enhancement that adds a
+ * level requirement) (asPlannedItem rejects a jewel item with any of them). A standalone jewel in the library is the
+ * same shape.
  */
-export type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets' | 'socketed' | 'rw'>;
+export type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets' | 'socketed' | 'rw' | 'rolledAs' | 'mapled'>;
 
 /** One socket's content: a socket filler code (rune, gem …) or a planned jewel */
 export type PlannedSocketEntry = string | PlannedJewel;
@@ -187,7 +189,7 @@ function asSocketEntry(value: unknown): PlannedSocketEntry | undefined {
  * A stored or pasted planned item rebuilt with only its known keys, in a fixed order; undefined when any field is
  * malformed. Empty `socketed` / `crafts` and `sockets: 0` are dropped (they mean the same as absent). A jewel item
  * (base `jew` / `mjw`) with what a jewel cannot have (Ethereal, a base defence, the extra-affix perk, sockets, socketed
- * items, a runeword, an enhancement kind not in JEWEL_CRAFT_KINDS) is malformed, like a runeword on a rare item; the
+ * items, a runeword, `rolledAs`, `mapled`, an enhancement kind not in JEWEL_CRAFT_KINDS) is malformed, like a runeword on a rare item; the
  * planned jewels in `socketed` are checked by this same function.
  */
 export function asPlannedItem(value: unknown): PlannedItem | undefined {
@@ -234,6 +236,7 @@ export function asPlannedItem(value: unknown): PlannedItem | undefined {
   // a jewel: none of what only gear has; only the enhancement kinds a jewel takes
   if (isJewelCode(base)) {
     if (eth !== undefined || def !== undefined || extra !== undefined || sockets > 0 || rw !== undefined) return undefined;
+    if (rolledAs !== undefined || mapled !== undefined) return undefined;
     if (crafts.some((craft) => !JEWEL_CRAFT_KINDS.includes(craft.kind))) return undefined;
   }
 
