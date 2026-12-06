@@ -3,6 +3,7 @@ import type { Affix } from '@/features/game-data/engine/schema';
 import type { PlannedItem } from '../model/plannedItem';
 import { resolvePlannedAffix } from './plannerStats';
 import { isJewelEntry } from './plannerJewels';
+import type { PlannerAction } from './plannerReducer';
 
 /** The planned jewels in the item's sockets */
 const jewelCount = (item: Pick<PlannedItem, 'socketed'>) => (item.socketed ?? []).filter(isJewelEntry).length;
@@ -77,6 +78,91 @@ export function runewordRemovedMessage(before: PlannedItem, after: PlannedItem):
   if (after.ilvl !== before.ilvl)
     return `Removed the runeword ${name}: the base cannot have its ${count(before.sockets ?? 0, 'socket', 'sockets')} at item level ${String(after.ilvl)}. ${empty}`;
   return `Removed the runeword ${name}. ${empty}`;
+}
+
+/** What an action took out of the sockets: planned jewels and other socket fillers (runes, gems) counted apart */
+export function socketLoss(before: PlannedItem, after: PlannedItem): { jewels: number; fillers: number } {
+  const fillers = (item: PlannedItem) => (item.socketed ?? []).filter((entry) => typeof entry === 'string').length;
+  return { jewels: Math.max(0, jewelCount(before) - jewelCount(after)), fillers: Math.max(0, fillers(before) - fillers(after)) };
+}
+
+/** "2 planned jewels and 1 socket filler" */
+const lossText = (loss: { jewels: number; fillers: number }) =>
+  [
+    ...(loss.jewels > 0 ? [count(loss.jewels, 'planned jewel', 'planned jewels')] : []),
+    ...(loss.fillers > 0 ? [count(loss.fillers, 'socket filler', 'socket fillers')] : []),
+  ].join(' and ');
+
+const socketsText = (sockets: number) => (sockets === 0 ? 'no sockets' : count(sockets, 'socket', 'sockets'));
+
+/**
+ * The actions whose socket losses only this message reports: a base change (baseChangeMessage), a runeword picked or
+ * removed (runewordJewelsMessage, runewordRemovedMessage) and the socket's own Remove / replace are said elsewhere or are
+ * what the user asked for.
+ */
+const LOSS_ACTIONS: ReadonlySet<PlannerAction['type']> = new Set([
+  'setSockets',
+  'setItemLevel',
+  'setQuality',
+  'addAffix',
+  'replaceAffix',
+  'removeAffix',
+  'setRoll',
+  'toggleExtra',
+]);
+
+/**
+ * What an action removed from the sockets, by its cause: a lower socket count ("Lowered the sockets to 1: removed 2
+ * planned jewels and 1 socket filler."), an item level whose socket limit is lower (a runeword that stays, on a shorter
+ * recipe, is named), a Socketed affix that sets fewer sockets. Null when nothing was removed, for the actions another
+ * message covers (see LOSS_ACTIONS) and when the runeword was removed (runewordRemovedMessage says it all).
+ */
+export function socketLossMessage(before: PlannedItem, after: PlannedItem, action: PlannerAction): string | null {
+  if (!LOSS_ACTIONS.has(action.type)) return null;
+  if (before.rw !== undefined && after.rw === undefined) return null;
+  const loss = socketLoss(before, after);
+  if (loss.jewels + loss.fillers === 0) return null;
+  const sockets = after.sockets ?? 0;
+  const what = lossText(loss);
+  switch (action.type) {
+    case 'setSockets':
+      return `Lowered the sockets to ${String(sockets)}: removed ${what}.`;
+    case 'setItemLevel': {
+      const stays = after.rw === undefined ? '' : ` The runeword ${after.rw.name} stays, on its ${String(sockets)}-socket recipe.`;
+      return `At item level ${String(after.ilvl)} the base takes at most ${socketsText(sockets)}: removed ${what}.${stays}`;
+    }
+    case 'addAffix':
+    case 'replaceAffix':
+    case 'setRoll':
+      return `The Socketed affix sets ${socketsText(sockets)}: removed ${what}.`;
+    default:
+      return `Removed ${what} from the sockets.`;
+  }
+}
+
+/**
+ * The question before an explicit click removes planned jewels (a lower socket count, a Socketed affix of fewer
+ * sockets): a crafted jewel exists only in its socket and the page has no undo. Null when the action removes no planned
+ * jewel or is not such a click.
+ */
+export function socketLossConfirm(
+  before: PlannedItem,
+  after: PlannedItem,
+  action: PlannerAction
+): { title: string; description: string; confirm: string } | null {
+  if (action.type !== 'setSockets' && action.type !== 'addAffix' && action.type !== 'replaceAffix') return null;
+  const loss = socketLoss(before, after);
+  if (loss.jewels === 0) return null;
+  const what = lossText(loss);
+  const cause =
+    action.type === 'setSockets'
+      ? `Lowering the sockets to ${String(after.sockets ?? 0)} removes ${what}.`
+      : `This Socketed affix sets ${socketsText(after.sockets ?? 0)}: it removes ${what}.`;
+  return {
+    title: loss.jewels === 1 ? 'Remove a planned jewel?' : 'Remove planned jewels?',
+    description: `${cause} A planned jewel is kept only in its socket: to keep a copy, open it with Edit and save it to “My items” first.`,
+    confirm: loss.jewels === 1 ? 'Remove the jewel' : 'Remove the jewels',
+  };
 }
 
 /**

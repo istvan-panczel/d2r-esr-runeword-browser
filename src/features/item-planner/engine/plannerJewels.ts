@@ -49,3 +49,26 @@ export function socketEntryCode(entry: string | { readonly base: string }): stri
 export function socketedJewelBases(socketed: readonly (string | { readonly base: string })[] | undefined): string[] {
   return (socketed ?? []).flatMap((entry) => (typeof entry === 'string' ? [] : [entry.base]));
 }
+
+/** A planned jewel's quality and kind as text, "Rare · Mythical Jewel": the quality is never shown by its colour only */
+export const jewelKindLabel = (jewel: { readonly q: string; readonly base: string }): string =>
+  `${jewel.q === 'rare' ? 'Rare' : 'Magic'} · ${jewelBaseName(jewel.base)}`;
+
+/**
+ * Where socket `index` of an item is, in words: "socket 2"; in an item with a runeword (`rw`) the sockets after its runes
+ * are its jewel sockets, named in the recipe's jewel order whatever the stored order ("jewel socket 1": the planned
+ * jewels before it + 1; the stored list holds the runes first). The planner, the build page and the build editor name
+ * them so.
+ */
+export function socketPlace(item: { readonly rw?: object; readonly socketed?: readonly (string | object)[] }, index: number): string {
+  if (item.rw === undefined) return `socket ${String(index + 1)}`;
+  const before = (item.socketed ?? []).slice(0, index).filter((entry) => typeof entry !== 'string').length;
+  return `jewel socket ${String(before + 1)}`;
+}
+
+/** What a planned jewel's own problems and notes start with in its host's lists: "Socket 2, jewel", "Jewel socket 1" */
+export function socketJewelPrefix(item: { readonly rw?: object; readonly socketed?: readonly (string | object)[] }, index: number): string {
+  const place = socketPlace(item, index);
+  const named = place.charAt(0).toUpperCase() + place.slice(1);
+  return item.rw === undefined ? `${named}, jewel` : named;
+}

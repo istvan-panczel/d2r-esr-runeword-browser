@@ -17,13 +17,29 @@ import type {
 } from '@/features/game-data/engine/schema';
 import { asPlannedItem, asPlannedJewel, type PlannedAffix, type PlannedItem, type PlannedJewel } from '../model/plannedItem';
 import { decodePlannedItem, encodePlannedItem, PLANNED_ITEM_CODE_MAX_LENGTH } from './plannerCode';
-import { isJewelBase, isJewelCode, JEWEL_BASE_CODES, JEWEL_BASE_NAMES, socketedFillers } from './plannerJewels';
-import { affixStatuses, hasFreeSlot, isPlannerBase, itemProblems, slotLimits } from './plannerLegality';
-import { kindSlots } from './plannerAffixList';
+import {
+  isJewelBase,
+  isJewelCode,
+  JEWEL_BASE_CODES,
+  JEWEL_BASE_NAMES,
+  socketedFillers,
+  socketJewelPrefix,
+  socketPlace,
+} from './plannerJewels';
+import { affixStatuses, baseThresholds, hasFreeSlot, isPlannerBase, itemProblems, slotLimits } from './plannerLegality';
+import { kindSlots, kindSlotsHeading } from './plannerAffixList';
 import { renderPlannedItem, type PlannerTextData } from './plannerItemText';
 import { plannerActions as act, reducePlanner, type PlannerRules } from './plannerReducer';
 import { jewelsFitRow, rowJewelChoices, rowJewels, rowRunes, runewordJewelSockets, runewordState } from './plannerRuneword';
-import { baseChangeMessage, runewordJewelsMessage, runewordRemovedMessage } from './plannerPreview';
+import {
+  baseChangeMessage,
+  runewordJewelsMessage,
+  runewordRemovedMessage,
+  socketLoss,
+  socketLossConfirm,
+  socketLossMessage,
+} from './plannerPreview';
+import { plannerSocketCap } from './plannerSockets';
 import { affixSignature } from './plannerStats';
 
 const json = <T>(file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf8')) as T;
@@ -115,6 +131,20 @@ describe('a jewel on its own', () => {
     expect(kindSlots(four, JEWEL, statuses.picked, 's')).toMatchObject({ limit: 3, empty: 0, canAddExtra: false });
     expect(kindSlots(three, JEWEL, affixStatuses(three, JEWEL, DATA.affixes).picked, 's')).toMatchObject({ empty: 1 });
     expect(statuses.suffixes.find((status) => status.affix.id === 343)?.reasons).toContain('slots-full');
+    // the headings show the total too; a kind with room of its own says the total is reached (2 + 2)
+    const twoTwo = { ...GLOOM_EYE, affixes: [pick('p', 846), pick('p', 220), pick('s', 73), pick('s', 343)] };
+    const twoTwoSlots = kindSlots(twoTwo, JEWEL, affixStatuses(twoTwo, JEWEL, DATA.affixes).picked, 'p');
+    expect(twoTwoSlots).toMatchObject({ empty: 0, total: { used: 4, limit: 4 }, totalFull: true });
+    expect(kindSlotsHeading('Prefixes', twoTwoSlots)).toBe('Prefixes (2 of 3 · 4 of 4 in total)');
+    expect(kindSlots(four, JEWEL, statuses.picked, 'p')).toMatchObject({ totalFull: false }); // 3 of 3: full of its own
+    const oneSlots = kindSlots(GLOOM_EYE, JEWEL, affixStatuses(GLOOM_EYE, JEWEL, DATA.affixes).picked, 's');
+    expect(oneSlots).toMatchObject({ empty: 1, totalFull: false });
+    expect(kindSlotsHeading('Suffixes', oneSlots)).toBe('Suffixes (1 of 3 · 3 of 4 in total)');
+    // a magic jewel and gear: no total of their own
+    const magic = { ...GLOOM_EYE, q: 'magic' as const, affixes: [pick('p', 846)] };
+    expect(kindSlotsHeading('Prefixes', kindSlots(magic, JEWEL, affixStatuses(magic, JEWEL, DATA.affixes).picked, 'p'))).toBe(
+      'Prefixes (1 of 1)'
+    );
     // the reducer keeps it within the limit; a fifth affix (loaded) is a problem with the rule in words
     expect(reducePlanner(four, act.addAffix('s', 343), RULES)).toBe(four);
     const five = { ...four, affixes: [...four.affixes, pick('s', 343)] };
@@ -397,7 +427,7 @@ describe('runeword jewel sockets', () => {
     expect(reducePlanner(made, act.setSocketJewel(3, MYTHIC), rules)).toBe(made);
     expect(runewordJewelSockets(made as PlannedItem, baseOf('kit'), jewOnly)).toEqual({ count: 1, choices: [['jew']] });
     expect(itemProblems(withJewel as PlannedItem, baseOf('kit'), DATA.affixes, types, jewOnly, DATA)).toEqual([
-      'Runeword "Sunlight": socket 4 holds a Mythical Jewel, but its recipe takes a Jewel there',
+      'Runeword "Sunlight": jewel socket 1 holds a Mythical Jewel, but its recipe takes a Jewel there',
     ]);
     // a rune or gem in the jewel socket (a loaded item)
     expect(
@@ -409,7 +439,15 @@ describe('runeword jewel sockets', () => {
         runewords,
         DATA
       )
-    ).toEqual(['Runeword "Sunlight": socket 4 holds a rune or gem, but it is a jewel socket of the recipe (only a jewel goes there)']);
+    ).toEqual(['Runeword "Sunlight": jewel socket 1 holds a rune or gem (only a jewel goes there)']);
+    // a jewel's own problems in a runeword's jewel socket name it in the recipe's jewel order, as the socket list does
+    const outdated: PlannedJewel = { ...MYTHIC, affixes: [{ ...pick('p', 846), name: 'Gone', sig: 'x', id: 99999 }] };
+    const withOutdated = { ...(withJewel as PlannedItem), socketed: ['r90', 'r19', 'r02', outdated] };
+    expect(itemProblems(withOutdated, baseOf('kit'), DATA.affixes, types, runewords, DATA)).toContain(
+      'Jewel socket 1: Prefix "Gone": Outdated affix: no longer in the game data'
+    );
+    expect([socketPlace(withOutdated, 3), socketJewelPrefix(withOutdated, 3)]).toEqual(['jewel socket 1', 'Jewel socket 1']);
+    expect([socketPlace(SWORD, 1), socketJewelPrefix(SWORD, 1)]).toEqual(['socket 2', 'Socket 2, jewel']);
   });
 
   it("a jewel's stats and required level count in a runeword's jewel socket", () => {
@@ -487,10 +525,106 @@ describe('runeword jewel sockets', () => {
     expect(made.socketed).toEqual(['r19', 'r88', 'r40', 'r03', GLOOM_EYE]);
   });
 
+  it('an item level that lowers the socket limit keeps the runeword on a shorter recipe and says which jewels went', () => {
+    const two = reducePlanner(
+      reducePlanner(scarab(), act.setSocketJewel(4, MYTHIC), RULES),
+      act.setSocketJewel(5, GLOOM_EYE),
+      RULES
+    ) as PlannedItem;
+    const thresholds = baseThresholds(ARMOUR, types);
+    const ilvl = Array.from({ length: 99 }, (_, i) => i + 1).find((level) => plannerSocketCap(ARMOUR, level, thresholds) === 4);
+    if (ilvl === undefined) throw new Error('no item level with 4 sockets');
+    const action = act.setItemLevel(ilvl);
+    const low = reducePlanner(two, action, RULES) as PlannedItem;
+    expect([low.rw?.name, low.sockets, low.socketed]).toEqual(['Gold Scarab', 4, (two.socketed ?? []).slice(0, 4)]);
+    expect(runewordRemovedMessage(two, low)).toBeNull();
+    expect(socketLossMessage(two, low, action)).toBe(
+      `At item level ${String(ilvl)} the base takes at most 4 sockets: removed 2 planned jewels. The runeword Gold Scarab stays, on its 4-socket recipe.`
+    );
+    // the runeword removed: its own message says it, not this one
+    const lower = reducePlanner(two, act.setItemLevel(1), RULES) as PlannedItem;
+    expect(lower.rw).toBeUndefined();
+    expect(socketLossMessage(two, lower, act.setItemLevel(1))).toBeNull();
+    // only the item level path asks nothing: it is a toast
+    expect(socketLossConfirm(two, low, action)).toBeNull();
+  });
+
   it('a stored runeword without jewels keeps its row; load makes the nested jewel ids current', () => {
     const item = scarab();
     const loaded = reducePlanner(null, act.load(item), RULES);
     expect(loaded).toEqual(item);
     expect(row(loaded)).toBe('jew,jew');
+  });
+});
+
+describe('what an action removed from the sockets', () => {
+  const MYTHIC: PlannedJewel = { ...GLOOM_EYE, base: 'mjw', name: 'Dread Star' };
+  /** A magic Scale Mail with 6 sockets: a rune, three jewels, a rune, a jewel */
+  const FULL: PlannedItem = {
+    v: 1,
+    base: 'scl',
+    q: 'magic',
+    ilvl: 99,
+    def: 77,
+    affixes: [],
+    sockets: 6,
+    socketed: ['r01', GLOOM_EYE, MYTHIC, GLOOM_EYE, 'r02', MYTHIC],
+  };
+
+  it('a lower socket count: planned jewels and other fillers counted apart, asked first when a jewel goes', () => {
+    const action = act.setSockets(2);
+    const after = reducePlanner(FULL, action, RULES) as PlannedItem;
+    expect(after.socketed).toEqual(['r01', GLOOM_EYE]);
+    expect(socketLoss(FULL, after)).toEqual({ jewels: 3, fillers: 1 });
+    expect(socketLossMessage(FULL, after, action)).toBe('Lowered the sockets to 2: removed 3 planned jewels and 1 socket filler.');
+    expect(socketLossConfirm(FULL, after, action)).toEqual({
+      title: 'Remove planned jewels?',
+      description:
+        'Lowering the sockets to 2 removes 3 planned jewels and 1 socket filler. A planned jewel is kept only in its socket: to keep a copy, open it with Edit and save it to “My items” first.',
+      confirm: 'Remove the jewels',
+    });
+    // only fillers removed: a toast, no question
+    const one = reducePlanner(after, act.setSockets(1), RULES) as PlannedItem;
+    expect(socketLossConfirm(after, one, act.setSockets(1))).toEqual(expect.objectContaining({ title: 'Remove a planned jewel?' }));
+    const runes: PlannedItem = { ...FULL, socketed: ['r01', 'r02'] };
+    const fewer = reducePlanner(runes, act.setSockets(1), RULES) as PlannedItem;
+    expect(socketLossMessage(runes, fewer, act.setSockets(1))).toBe('Lowered the sockets to 1: removed 1 socket filler.');
+    expect(socketLossConfirm(runes, fewer, act.setSockets(1))).toBeNull();
+    // nothing removed
+    expect(socketLossMessage(FULL, reducePlanner(FULL, act.setSockets(6), RULES) as PlannedItem, act.setSockets(6))).toBeNull();
+  });
+
+  it('a lower item level cuts the sockets to the base limit there', () => {
+    const action = act.setItemLevel(1);
+    const after = reducePlanner(FULL, action, RULES) as PlannedItem;
+    const sockets = after.sockets ?? 0;
+    expect(sockets).toBeLessThan(6);
+    const loss = socketLoss(FULL, after);
+    expect(loss.jewels + loss.fillers).toBe(6 - sockets);
+    expect(socketLossMessage(FULL, after, action)).toMatch(/^At item level 1 the base takes at most .*: removed .*\.$/);
+    expect(socketLossConfirm(FULL, after, action)).toBeNull();
+  });
+
+  it('a Socketed affix of fewer sockets: the message names it, and the pick asks first', () => {
+    const socketed = DATA.affixes.find((affix) => affix.kind === 'p' && affix.mods.some((mod) => mod.prop === 'sock' && mod.max === 3));
+    if (socketed === undefined) throw new Error('no Socketed (3) prefix');
+    const action = act.addAffix('p', socketed.id);
+    const after = reducePlanner(FULL, action, RULES) as PlannedItem;
+    expect(after.socketed).toEqual(['r01', GLOOM_EYE, MYTHIC]);
+    expect(socketLossMessage(FULL, after, action)).toBe('The Socketed affix sets 3 sockets: removed 2 planned jewels and 1 socket filler.');
+    expect(socketLossConfirm(FULL, after, action)?.description).toMatch(/^This Socketed affix sets 3 sockets: it removes 2 planned jewels/);
+  });
+
+  it('the actions another message covers or the user asked for say nothing here', () => {
+    expect(socketLossMessage(FULL, reducePlanner(FULL, act.clearFiller(1), RULES) as PlannedItem, act.clearFiller(1))).toBeNull();
+    expect(socketLossMessage(FULL, reducePlanner(FULL, act.setFiller(1, 'r03'), RULES) as PlannedItem, act.setFiller(1, 'r03'))).toBeNull();
+    const ring = reducePlanner(FULL, act.setBase('rng'), RULES) as PlannedItem;
+    expect(socketLossMessage(FULL, ring, act.setBase('rng'))).toBeNull();
+  });
+
+  it('a jewel takes no automod: the reducer refuses one', () => {
+    const automod = DATA.affixes.find((affix) => affix.kind === 'a');
+    if (automod === undefined) throw new Error('no automod');
+    expect(reducePlanner(GLOOM_EYE, act.addAffix('a', automod.id), RULES)).toBe(GLOOM_EYE);
   });
 });

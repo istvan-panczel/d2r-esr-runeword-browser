@@ -31,13 +31,15 @@ interface RunewordEditorProps {
   readonly onPick: (key: string, row: number) => void;
   readonly onRemove: () => void;
   readonly onRoll: (mod: number, value: number) => void;
+  /** The crafter's element id prefix (ItemCrafter `idPrefix`) */
+  readonly idPrefix?: string;
 }
 
 /**
  * The Runeword section of a magic item (Power Overwhelming): what it is, the perk, the picked runeword with a roll
  * input per rollable mod, Replace and Remove, and the picker dialog.
  */
-export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRoll }: RunewordEditorProps) {
+export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRoll, idPrefix = 'planner' }: RunewordEditorProps) {
   const [open, setOpen] = useState(false);
   const pickRef = useRef<HTMLButtonElement>(null);
   const replaceRef = useRef<HTMLButtonElement>(null);
@@ -121,7 +123,7 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
               mods={runeword.mods}
               rolls={runeword.rolls}
               itemText={data.itemText}
-              idPrefix={`planner-runeword-${item.base}`}
+              idPrefix={`${idPrefix}-runeword-${item.base}`}
               onRoll={onRoll}
             />
           ) : (

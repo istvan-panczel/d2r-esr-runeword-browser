@@ -55,6 +55,7 @@ import type { StashItem, StashStat } from '@/features/stash/parser/types';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { affixSocketCount, baseThresholds, itemProblems, plannerEnhancementTarget, type PlannerType } from './plannerLegality';
+import { socketJewelPrefix } from './plannerJewels';
 import { socketFillerName } from './plannerOptions';
 import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { enhancementSources, type EnhancementSource } from './plannerEnhancementStats';
@@ -645,14 +646,14 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
       [
         { label: 'Own stats', hits: hits.own },
         { label: 'Runeword stats', hits: hits.runeword },
-        ...hits.jewels.map((jewel) => ({ label: `Socket ${String(jewel.socket + 1)}, jewel`, hits: jewel.hits })),
+        ...hits.jewels.map((jewel) => ({ label: socketJewelPrefix(item, jewel.socket), hits: jewel.hits })),
       ],
       text
     ),
     outdated: item.affixes.filter((planned) => resolvePlannedAffix(planned, data.affixes) === undefined).map((planned) => planned.name),
     notes: [
       ...notesOf(item, base, affixes, stash, text, data),
-      ...socketed.flatMap((entry) => (entry.jewel?.notes ?? []).map((note) => `Socket ${String(entry.index + 1)}, jewel: ${note}`)),
+      ...socketed.flatMap((entry) => (entry.jewel?.notes ?? []).map((note) => `${socketJewelPrefix(item, entry.index)}: ${note}`)),
     ],
   };
 }

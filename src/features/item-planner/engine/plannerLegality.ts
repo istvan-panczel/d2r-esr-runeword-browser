@@ -14,7 +14,7 @@ import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
 import type { Affix, BaseItem, ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
 import { plannerSocketCap } from './plannerSockets';
-import { isJewelBase, isJewelEntry, jewelBaseName, socketedFillers } from './plannerJewels';
+import { isJewelBase, isJewelEntry, jewelBaseName, socketedFillers, socketJewelPrefix } from './plannerJewels';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
@@ -382,12 +382,11 @@ export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: r
         );
       });
       if (extra !== undefined) {
-        // the socket of the first filler past the recipe's runes
+        // the socket of the first filler past the recipe's runes, named among the jewel sockets (the sockets after the runes)
         const fillerSockets = (item.socketed ?? []).flatMap((entry, i) => (typeof entry === 'string' ? [i] : []));
-        const index = fillerSockets[rowRunes(extra).length] ?? 0;
-        return [
-          `${label}: socket ${String(index + 1)} holds a rune or gem, but it is a jewel socket of the recipe (only a jewel goes there)`,
-        ];
+        const runeCount = rowRunes(extra).length;
+        const index = fillerSockets[runeCount] ?? runeCount;
+        return [`${label}: jewel socket ${String(index - runeCount + 1)} holds a rune or gem (only a jewel goes there)`];
       }
       const recipes = [...new Set(fitting.map((row) => plural(row.sockets, 'socket')))].join(' or ');
       return [`${label}: the item's sockets and runes do not match its recipe (${recipes})`];
@@ -398,15 +397,16 @@ export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: r
       // each planned jewel against the row's jewel code at its place (the row that applies takes them when any row does)
       const wanted = rowJewels(state.row);
       let position = 0;
-      const jewels = (item.socketed ?? []).flatMap((entry, index) => {
+      const jewels = (item.socketed ?? []).flatMap((entry) => {
         if (!isJewelEntry(entry)) return [];
         const code = wanted.at(position);
         position += 1;
         if (code === entry.base) return [];
+        // named in the recipe's jewel order (socketPlace), as every list of a runeword's jewel sockets does
         return [
           code === undefined
-            ? `${label}: socket ${String(index + 1)} holds a jewel, but its recipe has no jewel socket for it`
-            : `${label}: socket ${String(index + 1)} holds a ${jewelBaseName(entry.base)}, but its recipe takes a ${jewelBaseName(code)} there`,
+            ? `${label}: jewel socket ${String(position)} is not in its recipe (it has ${plural(wanted.length, 'jewel socket')})`
+            : `${label}: jewel socket ${String(position)} holds a ${jewelBaseName(entry.base)}, but its recipe takes a ${jewelBaseName(code)} there`,
         ];
       });
       return [...rolls, ...jewels];
@@ -475,7 +475,8 @@ export function enhancementProblems(item: PlannedItem, base: BaseItem, data: Enh
  * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when
  * the item's base code is not in the data. Without `runewords` (not loaded) a runeword is not checked; without the
  * enhancement data (`enhancements`, a PlannerTextData) the enhancements are not, and without its `bases` neither are
- * the planned jewels in the sockets (each jewel's problems start with its socket: "Socket 2, jewel: …").
+ * the planned jewels in the sockets (each jewel's problems start with its socket: "Socket 2, jewel: …", in a
+ * runeword's jewel sockets "Jewel socket 1: …", socketJewelPrefix).
  */
 export function itemProblems(
   item: PlannedItem,
@@ -577,7 +578,7 @@ export function itemProblems(
       if (!isJewelEntry(entry)) return;
       const jewelBase = bases.find((candidate) => candidate.code === entry.base);
       for (const problem of itemProblems(entry, jewelBase, affixes, types, runewords, enhancements))
-        problems.push(`Socket ${String(socket + 1)}, jewel: ${problem}`);
+        problems.push(`${socketJewelPrefix(item, socket)}: ${problem}`);
     });
   }
   return problems;

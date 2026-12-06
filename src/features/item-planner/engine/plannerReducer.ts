@@ -11,9 +11,12 @@
  * order) and drops the others.
  *
  * A runeword in a magic item (`rw`, plannerRuneword.ts) owns the sockets: picking one sets the count to its row's and
- * fills them with its runes; while it is set the socket count and fillers do not change, and an affix that would change
- * the count (a Socketed affix of another count) is not added. Removing it keeps the count and empties the sockets. A
- * change of quality (rare), item level or base after which no row of it fits removes it the same way.
+ * fills them with its runes; while it is set the socket count buttons and the runes cannot be changed, and an affix that
+ * would change the count (a Socketed affix of another count) is not added. Removing it keeps the count and empties the
+ * sockets. An item level or base change that lowers the base's socket limit cuts the sockets like for any item (the
+ * jewel sockets, the last ones, go first): the runeword stays when a shorter row of its recipe fits what is left (Gold
+ * Scarab in 5 sockets with its first jewel), else it is removed the same way, as after a change to rare. What an action
+ * took out of the sockets is the crafter's message (plannerPreview.ts `socketLossMessage`).
  *
  * Sockets hold filler codes and planned jewels (setFiller / setSocketJewel, in socket order; clearFiller empties either
  * kind). A jewel base takes no sockets, Ethereal, defence, perk or runeword: a base change to one drops them.
@@ -254,6 +257,7 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       if (affix === undefined) return item;
       if (isOnItem(item, affix, rules)) return item;
       if (!hasFreeSlot(item, base, affix.kind)) return item;
+      if (affix.kind === 'a' && isJewelBase(base)) return item; // a jewel has no automod
       // An automod replaces the one already there
       const kept = affix.kind === 'a' ? item.affixes.filter((picked) => picked.k !== 'a') : item.affixes;
       return keepRunewordSockets(

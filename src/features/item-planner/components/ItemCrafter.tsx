@@ -1,4 +1,5 @@
 import { createContext, use, useRef, useState, type ReactNode } from 'react';
+import { ConfirmDeleteDialog } from '@/features/loot-filter/components/ConfirmDeleteDialog';
 import { toast } from 'sonner';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import { isQuiverBase, plannerMaxSockets, plannerSocketCap, plannerSocketCapByLevel } from '../engine/plannerSockets';
 import { formatAffixLevel } from '@/features/game-data/utils/filterAffixes';
 import { PLANNED_ILVL_MAX, PLANNED_ILVL_MIN, PLANNED_NAME_MAX_LENGTH, type PlannedItem, type PlannedQuality } from '../model/plannedItem';
-import { affixPickerSource, affixTitle, kindSlots, type SlotRow } from '../engine/plannerAffixList';
+import { affixPickerSource, affixTitle, kindSlots, kindSlotsHeading, type SlotRow } from '../engine/plannerAffixList';
 import {
   affixBlockText,
   affixSocketCount,
@@ -34,7 +35,13 @@ import { renderPlannedItem, type PlannedItemView } from '../engine/plannerItemTe
 import { rowRunes, runewordJewelSockets } from '../engine/plannerRuneword';
 import { isJewelBase } from '../engine/plannerJewels';
 import { plannerBaseOptions } from '../engine/plannerOptions';
-import { baseChangeMessage, runewordJewelsMessage, runewordRemovedMessage } from '../engine/plannerPreview';
+import {
+  baseChangeMessage,
+  runewordJewelsMessage,
+  runewordRemovedMessage,
+  socketLossConfirm,
+  socketLossMessage,
+} from '../engine/plannerPreview';
 import { plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
 import type { PlannerData } from '../hooks/usePlannerData';
 import { AffixRollInputs } from './AffixRollInputs';
@@ -98,12 +105,16 @@ export function ItemCrafter(props: ItemCrafterProps) {
     hideRuneword = false,
     idPrefix = 'planner',
   } = props;
-  const dispatch = (action: PlannerAction) => {
+  // An explicit click that would remove planned jewels (a lower socket count, a Socketed affix pick) waits for a yes
+  // (kept after closing, so the text does not change while the dialog closes)
+  const [asking, setAsking] = useState<{ action: PlannerAction; text: NonNullable<ReturnType<typeof socketLossConfirm>> } | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
+  const apply = (action: PlannerAction) => {
     const next = reducePlanner(value, action, data);
     if (next === value) return;
     onChange(next);
-    // a quality or item level change can remove the runeword, Remove does (the base change has its own message), and
-    // a new runeword can leave out the planned jewels: say so
+    // a quality or item level change can remove the runeword, Remove does (the base change has its own message), a new
+    // runeword can leave out the planned jewels, and any other action that cut the sockets says what went
     if (value === null || next === null) return;
     if (action.type === 'setQuality' || action.type === 'setItemLevel' || action.type === 'removeRuneword') {
       const message = runewordRemovedMessage(value, next);
@@ -113,6 +124,18 @@ export function ItemCrafter(props: ItemCrafterProps) {
       const message = runewordJewelsMessage(value, next);
       if (message !== null) toast.info(message);
     }
+    const lost = socketLossMessage(value, next, action);
+    if (lost !== null) toast.info(lost);
+  };
+  const dispatch = (action: PlannerAction) => {
+    const next = reducePlanner(value, action, data);
+    const text = value === null || next === null ? null : socketLossConfirm(value, next, action);
+    if (text === null) {
+      apply(action);
+      return;
+    }
+    setAsking({ action, text });
+    setAskOpen(true);
   };
   const base = value === null ? undefined : data.bases.find((entry) => entry.code === value.base);
 
@@ -184,6 +207,20 @@ export function ItemCrafter(props: ItemCrafterProps) {
           hideRuneword={hideRuneword}
         />
       </div>
+      <ConfirmDeleteDialog
+        open={askOpen}
+        name={null}
+        title={asking?.text.title}
+        description={asking?.text.description}
+        confirmLabel={asking?.text.confirm}
+        onCancel={() => {
+          setAskOpen(false);
+        }}
+        onConfirm={() => {
+          setAskOpen(false);
+          if (asking !== null) apply(asking.action);
+        }}
+      />
     </IdPrefix>
   );
 }
@@ -223,6 +260,8 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const [picker, setPicker] = useState<PickerTarget>(null);
   // The affix row to focus once the picker has closed after a pick (the button that opened it may be gone)
   const focusRow = useRef<number | null>(null);
+  // The "Add a …" / "Replace" control that opened the picker: focus goes back to it when nothing was picked
+  const opener = useRef<HTMLElement | null>(null);
   const statuses = affixStatuses(item, base, data.affixes, data.types);
   const view = renderPlannedItem(item, data);
   const qualities = baseQualities(base, data.types).filter((quality) => lockQuality === undefined || quality === lockQuality);
@@ -245,6 +284,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
         : affixTitle(replacedStatus.affix);
 
   const openPicker = (kind: Affix['kind'], replaceIndex?: number) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setPicker({ kind, replaceIndex });
   };
   const rowProps = { item, data, alvl: statuses.alvl, dispatch, onReplace: openPicker };
@@ -418,6 +458,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
             base={base}
             data={data}
             view={view}
+            idPrefix={idPrefix}
             onPick={(key, row) => {
               dispatch(plannerActions.setRuneword(key, row));
             }}
@@ -444,7 +485,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
               </p>
               <EnhancementsEditor
                 target={enhancementTarget}
-                item={{ quality: item.q, itemText: data.itemText }}
+                item={{ quality: item.q, itemText: data.itemText, idPrefix }}
                 crafts={item.crafts ?? []}
                 craftData={data.craftData}
                 onChange={(crafts) => {
@@ -480,9 +521,15 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           }}
           onCloseAutoFocus={(event) => {
             const index = focusRow.current;
+            const from = opener.current;
             focusRow.current = null;
-            if (index === null) return;
-            const control = document.getElementById(`${idPrefix}-affix-row-${String(index)}`)?.querySelector<HTMLElement>('button, input');
+            opener.current = null;
+            const control =
+              index === null
+                ? from?.isConnected === true
+                  ? from
+                  : null
+                : document.getElementById(`${idPrefix}-affix-row-${String(index)}`)?.querySelector<HTMLElement>('button, input');
             if (control == null) return;
             event.preventDefault();
             control.focus();
@@ -555,7 +602,7 @@ function KindBlock({
   return (
     <div className="space-y-2">
       <h3 className={cn('text-xs font-medium text-muted-foreground', over && 'text-amber-700 dark:text-amber-400')}>
-        {title} ({slots.rows.length} of {slots.limit})
+        {kindSlotsHeading(title, slots)}
       </h3>
       {slots.rows.map((row: SlotRow) => (
         <AffixRow key={row.status.index} status={row.status} extra={row.extra} {...rowProps} />
@@ -564,6 +611,10 @@ function KindBlock({
         <AddButton key={index} label={`Add a ${word}`} onClick={onAdd} />
       ))}
       {slots.canAddExtra && <AddButton label={`Add an extra ${word} (perk)`} onClick={onAdd} />}
+      {/* the total is the only total below both kinds' limits (slotLimits) */}
+      {slots.totalFull && slots.total !== null && (
+        <p className="text-xs text-muted-foreground">A rare jewel has at most {slots.total.limit} affixes.</p>
+      )}
     </div>
   );
 }
