@@ -224,8 +224,8 @@ interface PlannedRuneword {
   name: string; // the name when picked
   rolls: number[]; // one per mod of the runeword's row, affix roll rules
 }
-// a PlannedItem on a jewel base: never eth, def, extra, sockets, socketed or rw (one level deep)
-type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets' | 'socketed' | 'rw'>;
+// a PlannedItem on a jewel base: never eth, def, extra, sockets, socketed or rw (one level deep), rolledAs or mapled
+type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets' | 'socketed' | 'rw' | 'rolledAs' | 'mapled'>;
 ```
 
 A rare jewel on its own (the same shape in the library, a code or a socket):
@@ -552,7 +552,7 @@ item can go back and forth, so one item can carry a gloves corruption, a belt an
   …: tick "Added level requirement removed with Maple Leaves""). Melds of the item's own type and D-stonings (no `as`:
   the same rows for the three types) can have come after the last transform, so they raise nothing; whether all of the
   level requirement was removed is the user's choice (`mapled` removes all of it).
-- Tests: `plannerTransform.data.test.ts` (rules, reducer, problems, target, notes, share code), `crafts.test.ts` ("a
+- Tests: `plannerTransform.data.test.ts` (rules, reducer, problems, target, notes, share code), `plannerTransformJewels.data.test.ts` (with planned jewels: the one target, a jewel never transformed or mapled, a transformed host's and its jewel's problems, sockets kept by a rolled-as change, Maple Leaves leaving a jewel's required level), `crafts.test.ts` ("a
   transformed glove, belt or boot"), `plannedItems.data.test.ts` (the build card equals the page for transformed
   Sharkskin Gloves with enhancements of three types: Required Level 73 = 25 + 10 melds and 2 D-stone uses at +4),
   `bundleIntegrity.test.ts` (the pairs), the user-data scan (`planned transform`, a forging's or meld's `as`).
@@ -591,7 +591,7 @@ numbers and FEATURE-BUILD-SHARING.md ("Second anointment").
   sockets, runeword, extra-affix perk (Hidden Potential is for rings and amulets) or gear slot (`baseSlot` undefined),
   and no Enhancements section: `plannerEnhancementTarget` (plannerLegality.ts) is undefined for it, the one place the
   crafter, the numbers and the problems ask (jewel Sanctification plugs in there and in `JEWEL_CRAFT_KINDS`). The
-  affix level is `affixLevel` with the base's qlvl (game fact 25). A base change to a jewel drops everything a jewel
+  affix level is `affixLevel` with the base's qlvl (game fact 25). A jewel is never transformed or mapled (`PlannedJewel` omits `rolledAs` and `mapled`, `asPlannedItem` rejects them on a jewel base, the reducer refuses `setRolledAs` / `setMapled`, and the crafter shows neither the "Transformed item" section nor the Maple Leaves switch, also in `PlannedJewelDialog`); a planned jewel in a transformed host is judged on its own jewel base, never on the host's rolled-as base. A base change to a jewel drops everything a jewel
   cannot have (and a runeword); the build slot picker never offers a jewel (`plannedFitsSlot` false, `libraryMatches`
   leaves them out even with "show all", a pasted jewel code says "This code holds a jewel: a jewel goes in a socket, not
   in a gear slot.").
