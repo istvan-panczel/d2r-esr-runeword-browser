@@ -8,7 +8,7 @@ import type { PlannedItem } from '@/features/item-planner/model/plannedItem';
 import { renderPlannedItem, type PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
 import { runewordState } from '@/features/item-planner/engine/plannerRuneword';
 import { resolvePlannedAffix } from '@/features/item-planner/engine/plannerStats';
-import type { CraftAnnotation, PlannedItemRef } from '../buildData';
+import { isPlannedJewelFiller, type CraftAnnotation, type PlannedItemRef, type SocketFiller } from '../buildData';
 import type { CraftLookups } from './crafts';
 import type { ItemDiff } from './itemDiff';
 
@@ -100,6 +100,22 @@ export function plannedItemIssues(item: PlannedItem, data: Pick<PlannerTextData,
 }
 
 const hasIssues = (issues: PlannedItemIssues) => issues.unknownBase || issues.outdatedAffixes.length > 0;
+
+/**
+ * What of the planned jewels among a unique, mythical, set or runeword ref's socket fillers the current data no longer
+ * has: their outdated affixes (stored names), or the base of a jewel no longer in bases.json; [] when all resolve. The
+ * same rule as a planned item's own jewels (plannedItemIssues).
+ */
+export function plannedFillerIssues(
+  fillers: readonly SocketFiller[] | undefined,
+  data: Pick<PlannerTextData, 'bases' | 'affixes'>
+): string[] {
+  return (fillers ?? []).flatMap((filler) => {
+    if (!isPlannedJewelFiller(filler)) return [];
+    const issues = plannedItemIssues(filler, data);
+    return issues.unknownBase ? [filler.base] : issues.outdatedAffixes;
+  });
+}
 
 /** The display name of a planned item (magic: prefix + base + suffix; rare: its own name, else the base name). */
 export function plannedItemName(item: PlannedItem, data: PlannerTextData): string {

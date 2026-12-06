@@ -3,6 +3,7 @@ import type { GameDataFile, TxtRuneword } from '@/features/game-data/engine/sche
 import {
   diffPlannedRef,
   loadPlannerTextData,
+  plannedFillerIssues,
   plannedItemIssues,
   plannedItemName,
   plannerTextDataOf,
@@ -171,5 +172,17 @@ describe('diffPlannedRef', () => {
       expect(diffPlannedRef(ref, { ...TEXT_DATA, runewords: [] })).toEqual({ stored: ref, current: ref, status: 'changed' });
       expect(diffPlannedRef(ref, { ...TEXT_DATA, runewords: [edge(3)] }).status).toBe('changed');
     });
+  });
+});
+
+describe('plannedFillerIssues', () => {
+  it("names a socket filler jewel's outdated affixes and a jewel base no longer in the data; names are not checked", () => {
+    const data = { ...TEXT_DATA, bases: [...TEXT_DATA.bases, JEWEL_BASE] };
+    expect(plannedFillerIssues(['Ko Rune', RARE_JEWEL], data)).toEqual([]);
+    expect(plannedFillerIssues(undefined, data)).toEqual([]);
+    expect(plannedFillerIssues(['Ko Rune', { ...RARE_JEWEL, affixes: [OUTDATED_AFFIX] }, { ...RARE_JEWEL, base: 'zzz' }], data)).toEqual([
+      OUTDATED_AFFIX.name,
+      'zzz',
+    ]);
   });
 });

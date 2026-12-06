@@ -2,8 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/core/db';
 import type { PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
 import type { BuildData, ItemRef, RunewordItemRef } from '../buildData';
-import { computeBuildItemDiffs, computeVariantItemDiffs, diffRef, diffStoredRef, refSnapshotsEqual, withAuthorChoices } from './itemDiff';
-import { MAGIC_BLADE, magicRef, OUTDATED_AFFIX, rareRef, SPIRIT_IN_BLADE, TEXT_DATA } from './plannedItems.mock';
+import {
+  computeBuildItemDiffs,
+  computeVariantItemDiffs,
+  diffRef,
+  diffStoredRef,
+  refSnapshotsEqual,
+  withAuthorChoices,
+  withJewelFillerIssues,
+} from './itemDiff';
+import { JEWEL_BASE, MAGIC_BLADE, magicRef, OUTDATED_AFFIX, RARE_JEWEL, rareRef, SPIRIT_IN_BLADE, TEXT_DATA } from './plannedItems.mock';
 
 const { loadPlannerTextData } = vi.hoisted(() => ({ loadPlannerTextData: vi.fn<() => Promise<PlannerTextData | null>>() }));
 vi.mock('./plannedItems', async (importOriginal) => ({
@@ -384,6 +392,21 @@ describe('planned refs and magic runeword bases', () => {
     });
     expect(diffs.items.weapon?.status).toBe('missing');
     expect(diffs.alternatives.items.weapon?.map((diff) => diff.status)).toEqual(['unchanged']);
+  });
+
+  it('a planned jewel among the socket fillers that no longer resolves makes a unique / runeword ref changed', () => {
+    const data = { ...TEXT_DATA, bases: [...TEXT_DATA.bases, JEWEL_BASE] };
+    const outdated = { ...RARE_JEWEL, affixes: [OUTDATED_AFFIX] };
+    const unique: ItemRef = { ...uniqueRef(1, ['+2 To All Skills']), socketed: ['Ko Rune', outdated] } as ItemRef;
+    expect(withJewelFillerIssues(diffRef(unique, unique), data)).toMatchObject({ status: 'changed', outdatedJewels: true });
+    // a jewel base no longer in bases.json counts the same way
+    const gone = { ...SPIRIT_IN_BLADE, socketed: [{ ...RARE_JEWEL, base: 'zzz' }] };
+    expect(withJewelFillerIssues(diffRef(gone, gone), data).status).toBe('changed');
+    // current jewels, no data, or a snapshot change already: as it was
+    const fine = { ...SPIRIT_IN_BLADE, socketed: [RARE_JEWEL] };
+    expect(withJewelFillerIssues(diffRef(fine, fine), data)).toEqual(diffRef(fine, fine));
+    expect(withJewelFillerIssues(diffRef(unique, unique), null).status).toBe('unchanged');
+    expect(withJewelFillerIssues(diffRef(unique, null), data).status).toBe('missing');
   });
 
   it("withAuthorChoices carries a runeword's magicBase over, as the last key", () => {
