@@ -265,7 +265,7 @@ describe('a planned jewel in a socket', () => {
     expect(renderPlannedItem(filled, DATA).addedUp.lines).toContain('All Resists +15');
   });
 
-  it('the share code of a 6-socket item full of the longest rare jewels decodes within the limit', () => {
+  it('the share code of a 6-socket item full of the longest sanctified rare jewels decodes within the limit', () => {
     // the longest jewel affixes of the data (name + signature), 3 prefixes and 1 suffix per jewel, rolls at their max
     const longest = (kind: 'p' | 's', n: number) =>
       DATA.affixes
@@ -279,6 +279,8 @@ describe('a planned jewel in a socket', () => {
       q: 'rare',
       ilvl: 99,
       affixes: [...longest('p', 3), ...longest('s', 1)],
+      // its sanctification (a jewel's only enhancement), rolls past the data's to be safe
+      crafts: [{ kind: 'sanctification', roll: 217, rolls: [1000, 1000, 1000] }],
       name: 'x'.repeat(60),
     };
     const hostAffixes = (kind: 'p' | 's' | 'a', n: number) =>
