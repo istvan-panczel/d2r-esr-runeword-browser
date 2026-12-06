@@ -327,7 +327,11 @@ export function enhancementNumbers(enhance: Doc | null, crafting: Doc | null): M
   for (const outcome of rows(enhance, 'anointmentOutcomes'))
     map.set(`anointment ${String(outcome.pool)}:${String(outcome.roll)}`, { value: outcomeMods(outcome), mods: modCount(outcome) });
   for (const option of rows(crafting, 'forgings'))
-    map.set(`forging ${String(option.kind)}:${String(option.key)}`, { value: json([option.statsBySlot, option.textBySlot]) });
+    map.set(`forging ${String(option.kind)}:${String(option.key)}`, {
+      value: json(
+        option.subtypes === undefined ? [option.statsBySlot, option.textBySlot] : [option.statsBySlot, option.textBySlot, option.subtypes]
+      ),
+    });
   const stackingRows = (Array.isArray(crafting?.stackingRows) ? crafting.stackingRows : []) as StackingCraftRow[];
   for (const option of rows(crafting, 'stacking')) {
     const material = isRecord(option.material) ? String(option.material.code) : '';

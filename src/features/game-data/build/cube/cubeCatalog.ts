@@ -600,7 +600,7 @@ export const EXTRA_FAMILIES: readonly ExtraFamily[] = [
     collapse: true,
   },
   {
-    // Not in rune-forging-slots: crafting.json has no slot for the one item code `m11`
+    // Its own group: the rows are for the one base `m11` (crafting.json lists them as `subtypes` with a `code`)
     id: 'rune-forging-mythical-staff',
     label: 'Rune forging on the Mythical Arcane Staff',
     section: 'for',

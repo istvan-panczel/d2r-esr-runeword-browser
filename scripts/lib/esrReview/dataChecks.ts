@@ -280,7 +280,11 @@ export function craftOutcomes(enhance: Doc | null, crafting: Doc | null): Map<st
     map.set(`anointment ${text(outcome.pool)}:${text(outcome.roll)}`, `${text(outcome.label)}: ${linesOf(outcome)}`);
   }
   for (const option of rows(crafting, 'forgings'))
-    map.set(`forging ${text(option.kind)}:${text(option.key)}`, JSON.stringify(option.bySlot));
+    // the wand / staff / orb bonuses (`subtypes`) with the slot ones, when the option has them
+    map.set(
+      `forging ${text(option.kind)}:${text(option.key)}`,
+      JSON.stringify(option.subtypes === undefined ? option.bySlot : [option.bySlot, option.subtypes])
+    );
   for (const option of rows(crafting, 'stacking')) {
     const material = typeof option.material === 'object' && option.material !== null ? text((option.material as Doc).code) : '';
     const switchItem = typeof option.switchItem === 'object' && option.switchItem !== null ? text((option.switchItem as Doc).code) : '';
