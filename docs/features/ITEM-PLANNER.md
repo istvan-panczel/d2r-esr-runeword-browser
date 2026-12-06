@@ -31,8 +31,14 @@ charms or jewels.
      says what it is: some bases can roll a modifier of their own, apart from the prefixes and suffixes, without a name on
      the item (its stat shows among the item's lines); pick it if your item has one. It does not say every such item has
      one (unverified).
-  5. Sockets: 0 to the base's limit at the item level (`socketCapAt`); disabled with a note when a Socketed affix sets
-     the count. One filler picker per socket, in socket order (a socket can be filled once the one before it is). With a
+  5. Sockets: 0 to the planner's limit at the item level (`plannerSocketCap`, see Rules and numbers: the base's
+     `socketCaps`, and 1 for a quiver at any item level); disabled with a note when a Socketed affix sets the count. The
+     note under the count says "This base takes no sockets." for a base that never takes any (`plannerMaxSockets` 0) and
+     "This base takes no sockets at this item level." when only the item level keeps them out. A quiver gets one more
+     muted note: "A quiver gets its socket in the cube: a Blemished Gem and a Socket Donut for a magic quiver, Lucion's
+     Essence for a rare one. Gems and runes in it give their weapon bonuses. A socketed quiver does not show its
+     quantity." (cubemain "Adds Socket(1)" rows; the cube recipes page says "Gem type is Weapon. Socketed quivers don't
+     show the quantity due to a bug of D2".) One filler picker per socket, in socket order (a socket can be filled once the one before it is). With a
      runeword the section is read-only (`SocketEditor` `lock`): "The runeword Ice sets 3 sockets and holds its runes.
      Remove the runeword (below) to change them.", then the recipe in socket order: each rune with its icon and name
      (the recipe's names), each jewel
@@ -41,7 +47,8 @@ charms or jewels.
      gains the runeword's; picking one sets the sockets and fills them with its runes; gem recipes cannot be made this
      way), the perk note "Making a runeword in a magic item needs the Archaeologist perk Power Overwhelming" with the
      perk linked to `/specializations?tree=archaeologist&perk=power-overwhelming` (`specializationHref`; the link opens a
-     new tab everywhere, so it never drops the build editor dialog's draft), then "Pick a
+     new tab everywhere, so it never drops the build editor dialog's draft), on a quiver the muted line "Whether a magic
+     quiver can hold a runeword this way is not verified (the perk names magic weapons and armor).", then "Pick a
      runeword" or the picked one: name, recipe ("Ko + O + Ri"), socket count, Replace, Remove, one line per mod with a
      roll input and slider for each rollable mod (`AffixRollInputs` on the row's `mods`), the jewel note for a jewel
      recipe; an outdated or unfitting runeword says its stats are left out. The picker (a dialog, the affix picker's
@@ -51,8 +58,10 @@ charms or jewels.
      reason ("Needs 4 sockets: Crystal Sword has at most 3 at item level 1", "Needs 3 sockets: the Socketed affix sets
      4"); other item types behind "Show runewords for other item types" with the hidden count. 50 rows, Show more.
   6. Enhancements (`EnhancementsEditor`, on the builds' craft logic: `craftPickerGroups`, `renderCraft`, `addCraft` /
-     `removeCraft` / `setCraftUses`): "Corruption, anointment, forging, Dragon Stones and gem melds are added into the
-     item's numbers. Set what a random bonus rolled.", then one block per kind in a fixed order
+     `removeCraft` / `setCraftUses`, all on the base's enhancement target, see Rules and numbers): "Corruption,
+     anointment, forging, Dragon Stones and gem melds are added into the item's numbers. Set what a random bonus
+     rolled.", for a quiver the muted line "Quivers can only be corrupted." (its only block is Corruption, the 30 quiver
+     outcomes), then one block per kind in a fixed order
      (`plannerEnhancements.ts`): Corruption, Anointment, Forging, D-stoning (Dragon Stones), Gem melding. Each block has
      its own picker limited to that kind and shows its current choices with their bonus lines (the title without the
      kind, `entryTitle`); Corruption, Anointment and Forging hold one choice (Pick, then Replace and remove), D-stoning and
@@ -63,6 +72,9 @@ charms or jewels.
      rolled (25% chance)" with its roll row under it (disabled until ticked), a fixed mod its line
      (`setOutcomeRoll` / `setOutcomeChance`). A new pick starts at the best roll, chance bonuses not rolled. A kind that offers nothing for the base
      (and has no entry) is left out; a base without a gear slot (`baseSlot`) gets a note instead. At most 8 enhancements.
+     A stored enhancement the base cannot take (a loaded or shared item: a shield corruption on a quiver, a forging on a
+     quiver) stays in its block with Remove, muted, without lines or roll inputs, and says why ("Made for another kind of
+     item, so nothing is added.", "Cannot be applied to a quiver.").
      The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "Which
      enhancements a magic runeword can take is not verified."
 - **Affix picker** (`AffixSlotPicker`, a dialog): search over name and stat text; the affixes that can roll first, then
@@ -247,7 +259,16 @@ makes the stored value unreadable, which is backed up instead of being overwritt
 - Edits go through one pure reducer, `reducePlanner(state, action, rules)` (`engine/plannerReducer.ts`): it keeps the item
   well formed and within the slot limits and returns the same state for an action that would break `asPlannedItem`.
   One socket rule for every action (`syncSockets`): a Socketed affix sets the count, else the chosen count; either is
-  capped at the base's limit at the item level, and fillers past the count are dropped. So lowering the item level lowers
+  capped at the planner's limit at the item level, and fillers past the count are dropped. The limit comes from one
+  place, `engine/plannerSockets.ts` `plannerSocketCap` (no path aliases): the base's `socketCaps` at the item level
+  (`socketCapAt`), except that a quiver (Arrows `aq2`, Bolts `cq2`: types under `bowq` / `xboq`) takes 1 socket at any
+  item level, a planner rule: bases.json has `socketCaps [0, 0, 0]` for them, the cube adds one (cubemain "Adds
+  Socket(1)": normal and magic quivers with a gem and a Socket Donut, rare and unique ones with Lucion's Essence `u17`),
+  and the result is the base `aq0` / `cq0` "Magic Arrows (soc)" (weapons.txt `gemsockets` 1, gem apply type 0). The
+  planner keeps the base `aq2` / `cq2` (same types; `aq0` / `cq0` are not in bases.json), and its fillers give their
+  weapon column (the stash engine's default for a base without a gem apply type). The reducer, the socket count
+  buttons, the runeword rules (`runewordRowReasons`), `affixSocketCount`, `itemProblems` and the user-data scan's
+  `planned sockets` all read it. So lowering the item level lowers
   a chosen count too (Ancient Armor with 5 sockets at item level 1: 3), and raising it again does not bring the cut
   sockets or fillers back. An item level change never removes an affix: an affix the new level does not allow stays and
   is reported ("Item level too low / high"). Magic keeps the first prefix, the first suffix, the automod and, with the
@@ -267,16 +288,33 @@ makes the stored value unreadable, which is backed up instead of being overwritt
   ×1.5 defence / damage and −10 requirements, enhanced and flat damage / defence, required level, sockets, socket fillers'
   stats for the base's gem apply type. Enhanced Defense sets the base defence to the base's maximum + 1 (checked against
   the fixture saves: every magic / rare / crafted armour with Enhanced Defense has it).
-- Enhancements (`engine/plannerEnhancementStats.ts` `enhancementSources`, with the base's slot family `baseSlot` →
-  `slotGroup`, its type ancestors, tier and the item's quality) add their saved stats to the item's own stats, the way
-  the cube writes them into the item (the fixture item below has its Dragon Stone stats in its own list):
+- **Enhancement target** (builds `utils/crafts.ts` `EnhancementTarget`, `baseEnhancementTarget(base, typeByCode,
+lookups)`; undefined for a base without a gear slot): what the base's enhancements are chosen and summed by, from the
+  base, not the gear slot: `corruptionSlot`, the enhance.json corruption slot whose item type is the base's most
+  specific type (`quiver` for Arrows and Bolts, type `misl`; the Unique Charm table never), `families`, the crafting
+  families whose forging, D-stoning and meld rows apply (the corruption slot's family; none for a quiver), and
+  `anointmentPools`, the first pool the base's type is (none when no pool takes it: a quiver). No anointment, forging,
+  D-stoning or gem meld recipe of cubemain takes a quiver (forging is blocked by "Trap Quiver" rows). The picker
+  (`craftPickerGroups`), the lines (`renderCraft`), the sums (`enhancementSources`) and the problems (`itemProblems`) all
+  take it; the build editor builds it from the slot's item (FEATURE-BUILD-SHARING.md, "Enhancement target").
+  `crafts.test.ts` checks every planner base: its corruption slot's type is one of its types, and every base but the
+  quivers has the slot family's corruption slot and one crafting family.
+- Enhancements (`engine/plannerEnhancementStats.ts` `enhancementSources`, with the base's enhancement target, its type
+  ancestors, tier and the item's quality) add their saved stats to the item's own stats, the way the cube writes them
+  into the item (the fixture item below has its Dragon Stone stats in its own list):
   - **Corruption / anointment**: the outcome's mods (enhance.json `stats`) at the annotation's `rolls`: a ranged mod at
     its roll (absent: the data's max), a chance mod only when its entry is not 0. A corruption outcome with quality
     `variants` uses the variant of the item's quality (magic `mag`, rare `rar`); in ESR 3.3.04 the only variants are for
     Superior / Normal / Low Quality items (body armour roll 15, belt roll 18), so magic and rare items get the main
     outcome, the one `renderCraft` shows. A text-only mod (an anointment's "Socketed (3)") is shown, not added. A
     corruption for another slot or an anointment the base cannot roll (`anointmentFits`) adds nothing.
-  - **Forging**: `statsBySlot` of the slot family (fixed values).
+  - **Forging**: `statsBySlot` of the target's family (fixed values).
+  - An enhancement that does not fit the target (`craftUnfitReason`: a corruption for another kind of item, a kind the
+    base cannot take) adds nothing and says why ("Made for another kind of item, so nothing is added.", "Cannot be
+    applied to a quiver."); `itemProblems`, given the enhancement data (its `enhancements` argument: the page's, the
+    build card's and the build dialog's `PlannerTextData`), lists each such enhancement and an anointment of another
+    pool as a problem ("Corruption: made for another kind of item, so nothing is added."). Stored items keep loading as
+    they are (`asPlannedItem` unchanged).
   - **D-stoning / gem melding**: `stackingCraftStats` with the item (type ancestors, tier), in the item's craft order,
     each starting from the cap / counter state the earlier ones left: shared caps and the one meld counter (20 melds on
     a weapon, 10 elsewhere, all gems together) work across entries. Uses past the point where no cube row applies add
@@ -349,9 +387,11 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
   `item_maxdamage_percent_perlevel` (219) 20, "+2.5% Enhanced Maximum Damage (Based on Character Level)", is in no
   corruption, anointment, forging, D-stoning or meld of the data and is left out of the comparison by name.
 - Data test (`plannerRuneword.data.test.ts`): each of the 505 runeword rows without gems on every planner base it is
-  for (62 339 pairs): wherever the base has the sockets at item level 99 (39 693 pairs) the reducer makes it and
-  `itemProblems` is empty; every row has such a base except the 17 charm recipes (`char`: charms are no planner
-  bases).
+  for (62 339 pairs): wherever the base has the sockets at item level 99 (39 699 pairs, `plannerSocketCap`) the reducer
+  makes it and `itemProblems` is empty; every row has such a base except the 17 charm recipes (`char`: charms are no
+  planner bases). With the quiver socket, the 1-rune runewords whose item types include `misl` (Boar, Hare, Death) are
+  offered on magic quivers; a second test makes each in Arrows and Bolts, with the runeword lines and the rune's weapon
+  bonuses (the same lines as in a Crystal Sword).
 
 ## Not modelled (shown under "What the planner does not model" or as the item's notes)
 
@@ -394,6 +434,11 @@ Never stated as fact in the UI; to check in game:
     Enhanced Damage) or wraps around, and whether the in-game tooltip shows the held value before the item is saved.
 15. That every D-stoning and meld applies its rows as `stackingCraftStats` does (checked on one real item: Dragon
     Stone ×6).
+16. Whether a socketed magic quiver can hold Boar, Hare or Death through Power Overwhelming (the perk text says magic
+    weapons and armor; the crafter offers them and says it is not verified), and whether a socketed quiver keeps its
+    affixes (cubemain outputs `"aq0,mod"`).
+17. That quivers cannot be anointed, forged, D-stoned or gem-melded on purpose (no cubemain recipe takes one; the
+    planner offers only their corruptions).
 
 ## `ItemCrafter` for other screens
 
@@ -495,8 +540,8 @@ resolve. It also checks the planner's own rules a data change can break, with th
 `scripts/lib/userData/resolve.ts` (`itemProblems` itself uses path aliases): socket filler codes itemtext.json no longer
 has (`planned socket filler`), affix and runeword rolls outside the current ranges (`planned affix roll`,
 `planned runeword roll`), a runeword no recipe row of fits the item any more (`planned runeword fit`), a quality the
-base's type no longer allows (`planned quality`), more sockets than the base's cap at the item level
-(`planned sockets`), and a corruption or anointment whose `rolls` count no longer matches its outcome's mods
+base's type no longer allows (`planned quality`), more sockets than the planner's cap at the item level
+(`planned sockets`, `plannerSocketCap`: a quiver's 1 included), and a corruption or anointment whose `rolls` count no longer matches its outcome's mods
 (`craft rolls`, every item kind). Each is unchecked (counted) when its bundle is not loaded.
 
 The extra-affix perks (`EXTRA_AFFIX_PERKS` in `plannerLegality.ts`: Blacksmith `blacksmithing_7` Scribe's Blessing,
@@ -518,6 +563,7 @@ Power Overwhelming (`builds/utils/powerOverwhelming.test.ts`).
 | `src/features/item-planner/engine/plannerOptions.ts`          | bases per slot, socket filler options                                                                                                                                                                                                       |
 | `src/features/item-planner/engine/plannerPreview.ts`          | outdated affixes, decode error texts, the base-change message                                                                                                                                                                               |
 | `src/features/item-planner/engine/plannerEnhancementStats.ts` | the enhancements' saved stats (`enhancementSources`), corruption variant by quality, chance rolls, `outcomeMods`                                                                                                                            |
+| `src/features/item-planner/engine/plannerSockets.ts`          | the planner's socket limit (`plannerSocketCap`, the quiver rule), `isQuiverBase` (no path aliases: the user-data scan imports it)                                                                                                           |
 | `src/features/item-planner/engine/plannerRuneword.ts`         | runewords in magic items: rows, gem recipes, resolution, row reasons, state, rolls and stats                                                                                                                                                |
 | `src/features/item-planner/engine/runewordResolve.ts`         | `resolvePlannedRuneword`, `rowRunes` (no path aliases: the user-data scan imports it)                                                                                                                                                       |
 | `src/features/item-planner/engine/plannerRunewordList.ts`     | the runeword picker's entries (one per recipe variant) and list                                                                                                                                                                             |
