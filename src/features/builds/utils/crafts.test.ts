@@ -35,6 +35,15 @@ import {
   renderCraft,
   renderCrafts,
   setCraftUses,
+  anointmentOrderReason,
+  craftUnfitReasonAt,
+  mapleLeafCount,
+  mapleLeafStep,
+  NO_SECOND_ANOINTMENT,
+  replaceCraft,
+  SECOND_SOCKETED,
+  secondAnointmentGroups,
+  THIRD_ANOINTMENT,
 } from './crafts';
 
 const gameData = <T>(file: string): T => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf-8')) as T;
@@ -946,5 +955,145 @@ describe('transformed items meet the runeword and family-row rules (committed bu
     expect(headings('melding as boots')).toEqual(['Gem melding: as Boots']);
     const iRune = filterPickerGroups(groups, 'i rune as belt').flatMap((group) => group.options.map((option) => option.label));
     expect(iRune).toEqual(['I Rune']);
+  });
+});
+
+describe('Maple Leaves (committed bundles)', () => {
+  const base = (code: string) => {
+    const found = bases.find((entry) => entry.code === code);
+    if (found === undefined) throw new Error(code);
+    return found;
+  };
+  const target = (code: string, mapled = false) => {
+    const found = baseEnhancementTarget(base(code), typeByCode, lookups, { mapled });
+    if (found === undefined) throw new Error(code);
+    return found;
+  };
+
+  it('marks the target only when asked, also for a runeword or a transformed item', () => {
+    expect(target('crs').mapled).toBeUndefined();
+    expect(target('crs', true).mapled).toBe(true);
+    expect(baseEnhancementTarget(base('xvg'), typeByCode, lookups, { mapled: true, transformed: true })).toMatchObject({
+      mapled: true,
+      transformed: true,
+    });
+    expect(baseEnhancementTarget(base('crs'), typeByCode, lookups, { mapled: true, runeword: 'magic' })).toMatchObject({
+      mapled: true,
+      runeword: 'magic',
+    });
+  });
+
+  it('takes 1 per recipe off a weapon and 2 off armour, rings and amulets; no row takes a quiver', () => {
+    expect(mapleLeafStep(target('crs'))).toBe(1);
+    expect(mapleLeafStep(target('xvg'))).toBe(2);
+    expect(mapleLeafStep(target('rin'))).toBe(2);
+    expect(mapleLeafStep(target('amu'))).toBe(2);
+    expect(mapleLeafStep(target('aq2'))).toBeUndefined();
+    expect(mapleLeafCount(12, target('crs'))).toBe(12);
+    expect(mapleLeafCount(48, target('xvg'))).toBe(24);
+    expect(mapleLeafCount(7, target('xvg'))).toBe(4);
+    // an unknown base: by the slot family
+    expect(mapleLeafStep(slotEnhancementTarget('weapon', undefined, lookups))).toBe(1);
+    expect(mapleLeafStep(slotEnhancementTarget('helmet', undefined, lookups))).toBe(2);
+  });
+
+  it("says the D-stoning's level requirement was removed", () => {
+    const dstone: CraftAnnotation = { kind: 'dstone', material: 'hh2', uses: 6 };
+    const plain = renderCrafts([dstone], target('crs'), lookups)[0];
+    const mapled = renderCrafts([dstone], target('crs', true), lookups)[0];
+    const level = plain?.lines.at(-1) ?? '';
+    expect(level).toMatch(/^\+\d+ Level Required$/);
+    expect(mapled?.lines.at(-1)).toBe(`${level}: removed with Maple Leaves`);
+    expect(mapled?.lines.slice(0, -1)).toEqual(plain?.lines.slice(0, -1));
+  });
+});
+
+describe('second anointment (committed bundles)', () => {
+  const sword = { type: 'unique', id: 1, snapshot: { baseItem: 'Crystal Sword' } } as unknown as ItemRef;
+  const target = itemEnhancementTarget('weapon', sword, lookups);
+  const pool = target.anointmentPools[0];
+  if (pool === undefined) throw new Error('no sword pool');
+  const outcomes = lookups.anointmentByPool.get(pool.slot) ?? [];
+  const anoint = (roll: number, itemType = pool.slot): CraftAnnotation => ({ kind: 'anointment', itemType, roll });
+  const socketed = pool.socketedRollRange ?? 0;
+
+  it('pools of weapons and armour have the Sanctimonious second anointment, rings and amulets none', () => {
+    expect(pool.secondPerk).toEqual({ title: 'Sanctimonious', tree: 'Blacksmith' });
+    expect(socketed).toBe(pool.rollRange - 1);
+    const ring = itemEnhancementTarget('ring', { type: 'unique', id: 1, snapshot: { baseItem: 'Ring' } } as unknown as ItemRef, lookups);
+    expect(ring.anointmentPools[0]?.secondPerk).toBeUndefined();
+  });
+
+  it('offers the first pool again once the item has one anointment, as second picks', () => {
+    expect(secondAnointmentGroups(target, lookups, [])).toEqual([]);
+    const groups = craftPickerGroups(target, lookups, [anoint(1)]);
+    const second = groups.filter((group) => group.heading.startsWith('Second anointment'));
+    expect(second.map((group) => group.heading)).toEqual([`Second anointment · ${pool.label}`]);
+    expect(second[0]?.options).toHaveLength(outcomes.length);
+    expect(second[0]?.options.every((option) => option.second === true && option.craft?.kind === 'anointment')).toBe(true);
+    // the first anointment's own groups stay out (it is there)
+    expect(groups.some((group) => group.heading.startsWith('Anointment'))).toBe(false);
+    // two: nothing more to add
+    expect(craftPickerGroups(target, lookups, [anoint(1), anoint(2)]).some((group) => /anointment/i.test(group.heading))).toBe(false);
+  });
+
+  it('leaves the Socketed outcome out of the second pick when the first is the Socketed outcome', () => {
+    const options = secondAnointmentGroups(target, lookups, [anoint(pool.rollRange)])[0]?.options ?? [];
+    expect(options).toHaveLength(socketed);
+    expect(options.some((option) => option.craft?.kind === 'anointment' && option.craft.roll > socketed)).toBe(false);
+  });
+
+  it('adds a second pick after the first, replaces the second when there are two, a plain pick replaces the first', () => {
+    const one = [anoint(1)];
+    const two = addCraft(one, anoint(2), { second: true });
+    expect(two).toEqual([anoint(1), anoint(2)]);
+    expect(addCraft(two, anoint(3), { second: true })).toEqual([anoint(1), anoint(3)]);
+    expect(addCraft(two, anoint(3))).toEqual([anoint(3), anoint(2)]);
+    expect(replaceCraft(two, 1, anoint(4))).toEqual([anoint(1), anoint(4)]);
+    // a full list takes no new entry
+    const full: CraftAnnotation[] = [
+      anoint(1),
+      ...Array.from({ length: CRAFTS_MAX_PER_SLOT - 1 }, () => ({ kind: 'dstone', material: 'hh2', uses: 1 }) as const),
+    ];
+    expect(addCraft(full, anoint(2), { second: true })).toBe(full);
+  });
+
+  it('titles the second "Second anointment" with the perk note, and both add', () => {
+    const [first, second] = renderCrafts([anoint(1), anoint(2)], target, lookups);
+    expect(first?.title.startsWith('Anointment')).toBe(true);
+    expect(first?.perk).toBeUndefined();
+    expect(second?.title.startsWith('Second anointment')).toBe(true);
+    expect(second).toMatchObject({
+      perk: { title: 'Sanctimonious', tree: 'Blacksmith' },
+      note: 'A second anointment needs the Blacksmith perk Sanctimonious.',
+    });
+    expect(second?.unfit).toBeUndefined();
+    expect(second?.lines.length).toBeGreaterThan(0);
+    // the same outcome twice is allowed by the rows
+    expect(anointmentOrderReason([anoint(1), anoint(1)], 1, target)).toBeUndefined();
+  });
+
+  it('rejects a third anointment, a second on a ring, two Socketed outcomes', () => {
+    const three = [anoint(1), anoint(2), anoint(3)];
+    expect(anointmentOrderReason(three, 2, target)).toBe(THIRD_ANOINTMENT);
+    expect(renderCrafts(three, target, lookups)[2]).toMatchObject({ lines: [], unfit: THIRD_ANOINTMENT });
+    expect(craftUnfitReasonAt(three, 2, target, lookups)).toBe(THIRD_ANOINTMENT);
+    const ring = itemEnhancementTarget('ring', { type: 'unique', id: 1, snapshot: { baseItem: 'Ring' } } as unknown as ItemRef, lookups);
+    const ringPool = ring.anointmentPools[0]?.slot ?? '';
+    expect(anointmentOrderReason([anoint(1, ringPool), anoint(2, ringPool)], 1, ring)).toBe(NO_SECOND_ANOINTMENT);
+    const sockets = [anoint(pool.rollRange), anoint(pool.rollRange)];
+    expect(anointmentOrderReason(sockets, 1, target)).toBe(SECOND_SOCKETED);
+    expect(anointmentOrderReason([anoint(pool.rollRange), anoint(1)], 1, target)).toBeUndefined();
+  });
+
+  it("a transformed glove, belt or boot offers each type's pool for the second (not verified in game)", () => {
+    const sharkGloves = bases.find((entry) => entry.code === 'xvg');
+    const gloves = enhancementTarget(sharkGloves, 'gloves', lookups, { transformed: true });
+    const own = gloves.anointmentPools[0]?.slot ?? '';
+    const headings = secondAnointmentGroups(gloves, lookups, [anoint(1, own)]).map((group) => group.heading);
+    expect(headings).toEqual(['Second anointment: as Gloves', 'Second anointment: as Belt', 'Second anointment: as Boots']);
+    const belt = gloves.anointmentPools[1]?.slot ?? '';
+    expect(anointmentOrderReason([anoint(1, own), anoint(1, belt)], 1, gloves)).toBeUndefined();
+    expect(renderCrafts([anoint(1, own), anoint(1, belt)], gloves, lookups)[1]?.title).toMatch(/^Second anointment.* · as Belt$/);
   });
 });

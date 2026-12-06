@@ -246,6 +246,11 @@ export interface EnhancementTarget {
    * (craftUnfitReason).
    */
   readonly runeword?: 'normal' | 'magic';
+  /**
+   * The level requirement the enhancements added (D-stoning, gem melds: `item_levelreq`) was removed with Maple Leaves
+   * (cubemain `[SECRET50]` "Lvl Req -1 / -2"): their lines say so and their sums leave it out. Absent otherwise.
+   */
+  readonly mapled?: true;
 }
 
 /**
@@ -261,6 +266,11 @@ export interface EnhancementTargetOptions {
   readonly transformed?: boolean;
   /** The item is a runeword (EnhancementTarget.runeword) */
   readonly runeword?: 'normal' | 'magic';
+  /**
+   * The added level requirement was removed with Maple Leaves (a planned item with `mapled`; a build slot's item marked
+   * so): EnhancementTarget.mapled
+   */
+  readonly mapled?: boolean;
 }
 
 /**
@@ -324,7 +334,8 @@ export function enhancementTarget(
       transformed: false,
     };
   }
-  const { runeword, transformed = false } = options;
+  const { runeword, transformed = false, mapled = false } = options;
+  if (mapled) target = { ...target, mapled: true };
   // a runeword is never transformed (the transform rows take rare, set, crafted and unique items)
   if (runeword !== undefined) return { ...target, runeword };
   return transformed ? transformedTarget(target, anointmentSlots) : target;
@@ -363,13 +374,13 @@ export function slotEnhancementTarget(
 /**
  * The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown). The item
  * sets `runeword`: a runeword ref is one (`magic` with a magicBase), a planned item with `rw` a magic one; `options`
- * gives `transformed` (which a runeword ignores).
+ * gives `transformed` (which a runeword ignores) and `mapled` (the slot's flags).
  */
 export function itemEnhancementTarget(
   slot: PickerSlot,
   item: ItemRef | null | undefined,
   lookups: CraftLookups | undefined,
-  options: Pick<EnhancementTargetOptions, 'transformed'> = {}
+  options: Pick<EnhancementTargetOptions, 'transformed' | 'mapled'> = {}
 ): EnhancementTarget {
   const runeword =
     item?.type === 'runeword'
@@ -640,6 +651,97 @@ export function anointmentFits(craft: Extract<CraftAnnotation, { kind: 'anointme
   return 'itemType' in craft && target.anointmentPools.some((pool) => pool.slot === craft.itemType);
 }
 
+// --- Second anointment (the Blacksmith perk Sanctimonious) ---------------------------------------------------------
+
+/**
+ * Most anointments on an item: cubemain "Check if Already Anointed - Sanctimonious" (`item_anointed` ≥ 2 → void) stops
+ * a third; "Check if Already Anointed" (`item_anointed` = 1 → void) stops a second without the perk.
+ */
+export const ANOINTMENTS_MAX = 2;
+
+/** The title prefix of an item's second anointment ("Second anointment · of Fury") */
+export const SECOND_ANOINTMENT = 'Second anointment';
+
+/** The perk a second anointment needs (enhance.json `AnointmentSlot.secondPerk`) */
+export type AnointmentPerk = NonNullable<AnointmentSlot['secondPerk']>;
+
+/** "A second anointment needs the Blacksmith perk Sanctimonious." */
+export const secondAnointmentNote = (perk: AnointmentPerk) => `A second anointment needs the ${perk.tree} perk ${perk.title}.`;
+
+/** The pool of an ESR 3.3 anointment among the target's; undefined for an ESR 3.2 one or another item's */
+const anointmentPoolOf = (craft: Extract<CraftAnnotation, { kind: 'anointment' }>, target: EnhancementTarget) =>
+  'itemType' in craft ? target.anointmentPools.find((pool) => pool.slot === craft.itemType) : undefined;
+
+/**
+ * Whether an anointment is its pool's Socketed outcome: a roll past the socketed items' range (enhance.json
+ * `socketedRollRange`: the "<type> Socketed" dummy rows roll one less, so a socketed item never gets "Socketed (3)")
+ */
+function isSocketOutcome(craft: CraftAnnotation | undefined, target: EnhancementTarget): boolean {
+  if (craft?.kind !== 'anointment') return false;
+  const range = anointmentPoolOf(craft, target)?.socketedRollRange ?? null;
+  return range !== null && craft.roll > range;
+}
+
+/** How many anointments come before the one at `index` in the item's craft order (0: it is the first) */
+const anointmentOrdinal = (crafts: readonly CraftAnnotation[], index: number) =>
+  crafts.slice(0, index).filter((craft) => craft.kind === 'anointment').length;
+
+/** Whether the annotation at `index` is the item's second anointment (by craft order) */
+export function isSecondAnointment(crafts: readonly CraftAnnotation[], index: number): boolean {
+  return crafts.at(index)?.kind === 'anointment' && anointmentOrdinal(crafts, index) === 1;
+}
+
+/**
+ * The perk the target's second anointment needs: its pools' (cubemain "Add Anointment Dummy Stat - <type> -
+ * Sanctimonious", a condition on the Blacksmith perk stat, for every weapon and armour pool, socketed or not; not for
+ * rings and amulets); undefined when no pool of the target has one. `pool`: that pool's only.
+ */
+export function secondAnointmentPerk(target: EnhancementTarget, pool?: string): AnointmentPerk | undefined {
+  return target.anointmentPools.find((entry) => (pool === undefined || entry.slot === pool) && entry.secondPerk !== undefined)?.secondPerk;
+}
+
+/** Said of a third anointment */
+export const THIRD_ANOINTMENT = 'An item can be anointed twice at most, so nothing is added.';
+/** Said of a second anointment on an item whose pool has no second one (rings, amulets) */
+export const NO_SECOND_ANOINTMENT = 'Only weapons and armor can be anointed a second time, so nothing is added.';
+/** Said of a second anointment that is the Socketed outcome when the first one is too */
+export const SECOND_SOCKETED =
+  'Both anointments are Socketed: after one the item has sockets, and a socketed item cannot roll Socketed, so nothing is added.';
+
+/**
+ * Why the anointment at `index` cannot be on the item where it is in the craft order; undefined for the first one, for
+ * a second one that can be, and for any other kind. A third one (THIRD_ANOINTMENT); a second one of a pool without a
+ * second anointment (NO_SECOND_ANOINTMENT); a second Socketed outcome when the first is one too (SECOND_SOCKETED). An
+ * anointment of another pool is left to anointmentFits (outdated).
+ */
+export function anointmentOrderReason(crafts: readonly CraftAnnotation[], index: number, target: EnhancementTarget): string | undefined {
+  const craft = crafts.at(index);
+  if (craft?.kind !== 'anointment') return undefined;
+  const ordinal = anointmentOrdinal(crafts, index);
+  if (ordinal === 0) return undefined;
+  if (ordinal >= ANOINTMENTS_MAX) return THIRD_ANOINTMENT;
+  const pool = anointmentPoolOf(craft, target);
+  if (pool === undefined) return undefined;
+  if (pool.secondPerk === undefined) return NO_SECOND_ANOINTMENT;
+  const first = crafts.find((entry) => entry.kind === 'anointment');
+  return isSocketOutcome(first, target) && isSocketOutcome(craft, target) ? SECOND_SOCKETED : undefined;
+}
+
+/**
+ * Why the annotation at `index` of the item's list does not fit (craftUnfitReason, then its place among the
+ * anointments: anointmentOrderReason); undefined when it does
+ */
+export function craftUnfitReasonAt(
+  crafts: readonly CraftAnnotation[],
+  index: number,
+  target: EnhancementTarget,
+  lookups?: CraftLookups
+): string | undefined {
+  const craft = crafts.at(index);
+  if (craft === undefined) return undefined;
+  return craftUnfitReason(craft, target, lookups) ?? anointmentOrderReason(crafts, index, target);
+}
+
 /**
  * Shown for an anointment the slot's item cannot roll: an ESR 3.2 one (one pool per slot, gone since ESR 3.3) or one
  * of another item type (the item changed); the picker offers the item's pools again
@@ -665,6 +767,11 @@ export interface RenderedCraft {
    * cannot take): no lines, it adds nothing; it stays listed so it can be removed
    */
   readonly unfit?: string;
+  /**
+   * The perk the annotation needs (a second anointment: the Blacksmith perk Sanctimonious, renderCrafts), for a linked
+   * note; `note` holds the same as a plain sentence (secondAnointmentNote)
+   */
+  readonly perk?: AnointmentPerk;
 }
 
 const stale = (title: string): RenderedCraft => ({ title, lines: [], stale: true });
@@ -677,7 +784,29 @@ function hintsOf(outcome: Pick<CorruptionOutcome, 'mods'>, lookups: CraftLookups
 const levelLine = (levelReq: number) => `+${String(levelReq)} Level Required`;
 
 /** itemstatcost `item_levelreq`: the level requirement a stacking craft's rows add */
-const LEVEL_REQ_STAT = 92;
+export const LEVEL_REQ_STAT = 92;
+
+/** Said of the level requirement the enhancements added once it was removed (EnhancementTarget.mapled) */
+export const MAPLED_TEXT = 'removed with Maple Leaves';
+
+/**
+ * How much added level requirement one Maple Leaf recipe takes off the item: cubemain `[SECRET50]` (Perfect Gem +
+ * Maple Leaf + the scroll, which comes back) "Lvl Req -1" on a weapon (`weap`, item_levelreq ≥ 1) and "Lvl Req -1"
+ * (item_levelreq = 1) / "Lvl Req -2" (item_levelreq ≥ 1) on armour, rings and amulets (`armo`, `ring`, `amul`): 1 for
+ * a weapon, 2 for the others; undefined for an item no row takes (a quiver). An unknown base: by its slot family.
+ */
+export function mapleLeafStep(target: EnhancementTarget): 1 | 2 | undefined {
+  const base = target.base;
+  if (base === undefined) return target.families.at(0) === 'weapon' ? 1 : 2;
+  if (base.ancestors.includes('weap')) return 1;
+  return ['armo', 'ring', 'amul'].some((type) => base.ancestors.includes(type)) ? 2 : undefined;
+}
+
+/** The Maple Leaf recipes it takes to remove this much added level requirement (mapleLeafStep); undefined when none applies */
+export function mapleLeafCount(levelReq: number, target: EnhancementTarget): number | undefined {
+  const step = mapleLeafStep(target);
+  return step === undefined ? undefined : Math.ceil(Math.max(0, levelReq) / step);
+}
 
 /** The plain sentence for uses that add nothing (the Item Planner's enhancement notes say the same) */
 export function unusedUsesText(applied: number, uses: number): string | undefined {
@@ -705,7 +834,8 @@ export function renderCraft(craft: CraftAnnotation, target: EnhancementTarget, l
 /**
  * The annotations of one item in their order (renderCraft each), the D-stonings and gem melds applied one after the
  * other from the cap / counter state the earlier ones left, like the cube and the Item Planner (shared caps, the one
- * meld counter: 20 melds on a weapon, 10 elsewhere, all gems together).
+ * meld counter: 20 melds on a weapon, 10 elsewhere, all gems together). The second anointment is titled "Second
+ * anointment" with the perk it needs (`perk`, `note`); one that cannot be there (anointmentOrderReason) is `unfit`.
  */
 export function renderCrafts(
   crafts: readonly CraftAnnotation[],
@@ -713,11 +843,24 @@ export function renderCrafts(
   lookups: CraftLookups | undefined
 ): RenderedCraft[] {
   let caps: StackingCaps = {};
-  return crafts.map((craft) => {
-    const next = renderWithCaps(craft, target, lookups, caps);
+  return crafts.map((craft, index) => {
+    const order = lookups === undefined ? undefined : anointmentOrderReason(crafts, index, target);
+    const next =
+      order === undefined || craftUnfitReason(craft, target, lookups) !== undefined
+        ? renderWithCaps(craft, target, lookups, caps)
+        : { rendered: { title: unfitTitle(craft, lookups), lines: [], stale: false, unfit: order }, caps };
     caps = next.caps;
-    return next.rendered;
+    return isSecondAnointment(crafts, index) ? asSecondAnointment(next.rendered, craft, target) : next.rendered;
   });
+}
+
+/** A rendered anointment as the item's second: "Second anointment · of Fury", with the perk it needs */
+function asSecondAnointment(rendered: RenderedCraft, craft: CraftAnnotation, target: EnhancementTarget): RenderedCraft {
+  const title = rendered.title.startsWith('Anointment')
+    ? `${SECOND_ANOINTMENT}${rendered.title.slice('Anointment'.length)}`
+    : rendered.title;
+  const perk = rendered.unfit === undefined ? secondAnointmentPerk(target, 'itemType' in craft ? craft.itemType : undefined) : undefined;
+  return { ...rendered, title, ...(perk === undefined ? {} : { perk, note: secondAnointmentNote(perk) }) };
 }
 
 function renderWithCaps(
@@ -764,7 +907,8 @@ function unfitTitle(craft: CraftAnnotation, lookups: CraftLookups | undefined): 
  * adds for these uses from `caps` (the item's type and tier when its base is known, else the untiered rows), the uses
  * that add nothing are said (`unused`), a craft that adds nothing at all has no bonus lines, and the note says when
  * later uses add another bonus than the first use's lines; without the rows, the per-use level requirement times the
- * uses.
+ * uses. On a target whose added level requirement was removed (`mapled`) the level line says so ("+12 Level Required:
+ * removed with Maple Leaves").
  */
 function renderStacking(
   craft: Extract<CraftAnnotation, { kind: 'dstone' | 'meld' }>,
@@ -804,9 +948,11 @@ function renderStacking(
       ? step.levelReq * craft.uses
       : total.stats.filter(([stat]) => stat === LEVEL_REQ_STAT).reduce((sum, [, , value]) => sum + value, 0);
   const unused = total === null ? undefined : unusedUsesText(total.applied, craft.uses);
+  // Maple Leaves took the added level requirement off again (the item's flag): the line says so
+  const level = target.mapled === true ? `${levelLine(levelReq)}: ${MAPLED_TEXT}` : levelLine(levelReq);
   const rendered: RenderedCraft = {
     title,
-    lines: total?.applied === 0 ? [] : [...step.lines, levelLine(levelReq)],
+    lines: total?.applied === 0 ? [] : [...step.lines, level],
     ...(fullNote !== '' ? { note: fullNote } : {}),
     ...(unused !== undefined ? { unused } : {}),
     stale: false,
@@ -889,9 +1035,20 @@ function withUses(craft: CraftAnnotation, uses: number): CraftAnnotation {
 
 /**
  * Adds an annotation: a D-stoning / meld already in the list gets its uses incremented, another
- * corruption / anointment / forging replaces the existing one; a new entry past the cap is ignored.
+ * corruption / anointment / forging replaces the existing one (an anointment the first one); a new entry past the cap
+ * is ignored. `second` (an anointment picked as the second one, CraftPickerOption.second): added after the first, or
+ * replacing the second when there are two.
  */
-export function addCraft(list: readonly CraftAnnotation[], craft: CraftAnnotation): readonly CraftAnnotation[] {
+export function addCraft(
+  list: readonly CraftAnnotation[],
+  craft: CraftAnnotation,
+  options: { readonly second?: boolean } = {}
+): readonly CraftAnnotation[] {
+  if (options.second === true && craft.kind === 'anointment') {
+    const second = list.findIndex((_, position) => isSecondAnointment(list, position));
+    if (second >= 0) return replaceCraft(list, second, craft);
+    return list.length >= CRAFTS_MAX_PER_SLOT ? list : [...list, craft];
+  }
   const identity = craftIdentity(craft);
   const index = list.findIndex((entry) => craftIdentity(entry) === identity);
   if (index >= 0) {
@@ -904,6 +1061,11 @@ export function addCraft(list: readonly CraftAnnotation[], craft: CraftAnnotatio
 
 export function removeCraft(list: readonly CraftAnnotation[], index: number): readonly CraftAnnotation[] {
   return list.filter((_, position) => position !== index);
+}
+
+/** Puts `craft` in place of the annotation at `index` (the Item Planner's Replace of one of two anointments) */
+export function replaceCraft(list: readonly CraftAnnotation[], index: number, craft: CraftAnnotation): readonly CraftAnnotation[] {
+  return list.map((entry, position) => (position === index ? craft : entry));
 }
 
 /** Sets the uses of the D-stoning / meld entry at `index` (clamped to 1..CRAFT_USES_MAX); other kinds are unchanged. */
@@ -937,6 +1099,8 @@ export interface CraftPickerOption {
   readonly craft: CraftAnnotation | null;
   /** The anointment pool (item type) the option picks, for an item whose base is unknown */
   readonly pool?: string;
+  /** A second anointment (secondAnointmentGroups): add it with `addCraft(list, craft, { second: true })` */
+  readonly second?: true;
 }
 
 export interface CraftPickerGroup {
@@ -981,6 +1145,62 @@ function termMatches(search: string, term: string): boolean {
   return term.length === 1 ? search.split(/[^\p{L}\p{N}]+/u).includes(term) : search.includes(term);
 }
 
+/** The crafting family of an anointment pool's equipment group (`gloves` for the Gloves pool) */
+const familyOfGroup = (group: string) =>
+  (Object.keys(ANOINTMENT_GROUP_BY_FAMILY) as CraftingSlot[]).find((family) => ANOINTMENT_GROUP_BY_FAMILY[family] === group);
+
+/** A picker option for an anointment outcome: its first line as the label, its name and other lines as the detail */
+function anointmentOption(pool: AnointmentSlot, outcome: AnointmentOutcome, idPrefix: string, idSuffix: string, kindSearch: string) {
+  return option(
+    `${idPrefix}:${String(outcome.roll)}${idSuffix}`,
+    outcomeLabel(outcome),
+    [...(outcome.label !== undefined ? [outcome.label] : []), ...outcome.lines.slice(1)],
+    { kind: 'anointment', itemType: pool.slot, roll: outcome.roll },
+    kindSearch
+  );
+}
+
+/**
+ * The second anointment's picker groups (the Blacksmith perk Sanctimonious) for an item with one anointment (`existing`:
+ * the item's annotations; [] unless exactly one anointment fits the target): the first one's pool when it has a second
+ * anointment (cubemain rolls the same pool and range again: the "- Sanctimonious" dummy rows match the plain ones), headed
+ * "Second anointment · Sword"; on a transformed item every pool of the target that has one ("Second anointment: as
+ * Belt"; whether a transformed item can take its second anointment from another type's pool is not verified). A first
+ * anointment that is its pool's Socketed outcome leaves out the Socketed outcome (a socketed item cannot roll it). Each
+ * option has `second: true`.
+ */
+export function secondAnointmentGroups(
+  target: EnhancementTarget,
+  lookups: CraftLookups,
+  existing: readonly CraftAnnotation[]
+): CraftPickerGroup[] {
+  const anointments = existing.filter(
+    (craft): craft is Extract<CraftAnnotation, { kind: 'anointment' }> =>
+      craft.kind === 'anointment' && anointmentFits(craft, target) && craftUnfitReason(craft, target, lookups) === undefined
+  );
+  const first = anointments.at(0);
+  if (first === undefined || anointments.length !== 1) return [];
+  const firstPool = anointmentPoolOf(first, target);
+  const pools = (target.transformed ? target.anointmentPools : firstPool === undefined ? [] : [firstPool]).filter(
+    (pool) => pool.secondPerk !== undefined
+  );
+  const firstSocketed = isSocketOutcome(first, target);
+  return pools
+    .map((pool) => {
+      const family = familyOfGroup(pool.group);
+      const as = target.transformed && isTransformFamily(family) ? TRANSFORM_FAMILY_LABELS[family] : undefined;
+      const range = pool.socketedRollRange;
+      const options = (lookups.anointmentByPool.get(pool.slot) ?? [])
+        .filter((outcome) => !(firstSocketed && range !== null && outcome.roll > range))
+        .map((outcome): CraftPickerOption => ({
+          ...anointmentOption(pool, outcome, 'anointment2', `:${pool.slot}`, `${SECOND_ANOINTMENT}${as === undefined ? '' : ` as ${as}`}`),
+          second: true,
+        }));
+      return { heading: as === undefined ? `${SECOND_ANOINTMENT} · ${pool.label}` : `${SECOND_ANOINTMENT}: as ${as}`, options };
+    })
+    .filter((group) => group.options.length > 0);
+}
+
 /**
  * The picker groups for an item (its enhancement target): Corruption (the target's corruption outcomes), Anointment
  * (the pool of the item's base type, headed with its name; with an unknown base and several pools first a choice of the
@@ -989,7 +1209,8 @@ function termMatches(search: string, term: string): boolean {
  * this item, forgingBonus), D-stoning and Gem melding (options with a row for the target's family; none for a target
  * without one, a quiver). Corruption, Anointment and the forging groups are left out once the item has
  * one that fits (an anointment the item cannot roll or a corruption for another kind of item does not count: a new pick
- * replaces it); empty groups are dropped.
+ * replaces it); empty groups are dropped. With one anointment that fits, the second anointment's groups follow
+ * (secondAnointmentGroups; options with `second: true`).
  *
  * A transformed item (`target.transformed`) gets those groups once per type, the item's own first, headed "Corruption:
  * as Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt" (D-stoning once: the same rows
@@ -1027,20 +1248,15 @@ export function craftPickerGroups(
           )
         );
   const outcomes = (entry: AnointmentSlot) => lookups.anointmentByPool.get(entry.slot) ?? [];
-  const familyOfGroup = (group: string) =>
-    (Object.keys(ANOINTMENT_GROUP_BY_FAMILY) as CraftingSlot[]).find((family) => ANOINTMENT_GROUP_BY_FAMILY[family] === group);
   const anointmentOptions = (pool: AnointmentSlot, idSuffix: string) =>
     has('anointment')
       ? []
       : outcomes(pool).map((outcome) =>
-          option(
-            `anointment:${String(outcome.roll)}${idSuffix}`,
-            outcomeLabel(outcome),
-            [...(outcome.label !== undefined ? [outcome.label] : []), ...outcome.lines.slice(1)],
-            { kind: 'anointment', itemType: pool.slot, roll: outcome.roll },
-            kindSearch('Anointment', familyOfGroup(pool.group))
-          )
+          anointmentOption(pool, outcome, 'anointment', idSuffix, kindSearch('Anointment', familyOfGroup(pool.group)))
         );
+  // the second anointment's groups once the item has one that fits (the Blacksmith perk Sanctimonious)
+  const fitting = existing.filter((craft) => craft.kind === 'anointment' && fits(craft));
+  const second = fitting.length === 1 ? secondAnointmentGroups(target, lookups, fitting) : [];
   // One group per forging kind, in FORGING_KIND_LABELS order; the option's lines are the bonus on this item (made as `as`)
   const forging = (kind: ForgingKind, family: TransformFamily | undefined) =>
     has('forge') || own === undefined || (target.runeword !== undefined && forgingBlocksRuneword(kind, target.runeword))
@@ -1092,6 +1308,7 @@ export function craftPickerGroups(
         heading: `Anointment${asHeading(familyOfPool(pool))}`,
         options: anointmentOptions(pool, `:${pool.slot}`),
       })),
+      ...second,
       ...forgingKinds.flatMap((kind) =>
         types.map((family) => ({ heading: `${FORGING_KIND_LABELS[kind]}${asHeading(family)}`, options: forging(kind, family) }))
       ),
@@ -1115,6 +1332,7 @@ export function craftPickerGroups(
   return [
     { heading: 'Corruption', options: corruptionOptions(target.corruptionSlot, '') },
     { heading: pool === undefined ? 'Anointment: pick the item type' : `Anointment · ${pool.label}`, options: anointment },
+    ...second,
     ...forgingKinds.map((kind) => ({ heading: FORGING_KIND_LABELS[kind], options: forging(kind, undefined) })),
     { heading: 'D-stoning', options: stacking('dstone', undefined) },
     { heading: 'Gem melding', options: stacking('meld', undefined) },
