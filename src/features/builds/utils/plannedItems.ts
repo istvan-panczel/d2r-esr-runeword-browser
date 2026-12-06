@@ -76,16 +76,26 @@ export async function loadPlannerTextData(): Promise<PlannerTextData | null> {
   }
 }
 
-/** What of a planned item the current game data no longer has: its base, or affixes (their stored names). */
+/**
+ * What of a planned item the current game data no longer has: its base, or affixes (their stored names), its own or a
+ * planned jewel's in its sockets (a jewel no longer in bases.json counts as one of its affixes: its stats are not what
+ * was saved, while the item itself still exists).
+ */
 export interface PlannedItemIssues {
   readonly unknownBase: boolean;
   readonly outdatedAffixes: readonly string[];
 }
 
 export function plannedItemIssues(item: PlannedItem, data: Pick<PlannerTextData, 'bases' | 'affixes'>): PlannedItemIssues {
+  const outdated = (affixes: PlannedItem['affixes']) =>
+    affixes.filter((affix) => resolvePlannedAffix(affix, data.affixes) === undefined).map((affix) => affix.name);
+  const jewels = (item.socketed ?? []).filter((entry) => typeof entry !== 'string');
   return {
     unknownBase: !data.bases.some((base) => base.code === item.base),
-    outdatedAffixes: item.affixes.filter((affix) => resolvePlannedAffix(affix, data.affixes) === undefined).map((affix) => affix.name),
+    outdatedAffixes: [
+      ...outdated(item.affixes),
+      ...jewels.flatMap((jewel) => (data.bases.some((base) => base.code === jewel.base) ? outdated(jewel.affixes) : [jewel.base])),
+    ],
   };
 }
 
