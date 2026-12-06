@@ -16,6 +16,12 @@ export const JEWEL_BASE_CODES: readonly string[] = ['jew', 'mjw'];
 /** itemtypes.txt `jewl` (Jewel): the type of every jewel base */
 export const JEWEL_TYPE = 'jewl';
 
+/** The jewel bases' names (bases.json; plannerJewels.data.test.ts pins them), for texts without the game data */
+export const JEWEL_BASE_NAMES: Readonly<Record<string, string>> = { jew: 'Jewel', mjw: 'Mythical Jewel' };
+
+/** A jewel base's name: "Jewel", "Mythical Jewel" (the code itself for another code) */
+export const jewelBaseName = (code: string): string => JEWEL_BASE_NAMES[code] ?? code;
+
 /** A jewel base code (`jew`, `mjw`): a runeword recipe's jewel ingredient, a planned jewel's base */
 export const isJewelCode = (code: string): boolean => JEWEL_BASE_CODES.includes(code);
 
@@ -37,4 +43,9 @@ export function socketedFillers(socketed: readonly (string | object)[] | undefin
 /** The code of a socket entry: the filler's code, or the planned jewel's base code */
 export function socketEntryCode(entry: string | { readonly base: string }): string {
   return typeof entry === 'string' ? entry : entry.base;
+}
+
+/** The base codes of the planned jewels of a socket list, in socket order (filler codes left out) */
+export function socketedJewelBases(socketed: readonly (string | { readonly base: string })[] | undefined): string[] {
+  return (socketed ?? []).flatMap((entry) => (typeof entry === 'string' ? [] : [entry.base]));
 }

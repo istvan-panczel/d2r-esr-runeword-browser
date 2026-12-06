@@ -13,6 +13,32 @@ export function rowRunes(row: { readonly codes: readonly string[] }): string[] {
   return row.codes.filter((code) => !isJewelCode(code));
 }
 
+/** The jewel codes of a row in recipe order (`jew` / `mjw`; ESR lists them before the runes) */
+export function rowJewels(row: { readonly codes: readonly string[] }): string[] {
+  return row.codes.filter(isJewelCode);
+}
+
+/**
+ * Whether planned jewels (their base codes, in socket order) fit a row's jewel sockets: the n-th planned jewel is of the
+ * row's n-th jewel code, and there are no more jewels than the row has jewel sockets (empty jewel sockets fit any row).
+ */
+export function jewelsFitRow(row: { readonly codes: readonly string[] }, jewels: readonly string[]): boolean {
+  const wanted = rowJewels(row);
+  return jewels.length <= wanted.length && jewels.every((code, i) => code === wanted[i]);
+}
+
+/**
+ * The row that applies among the rows that fit the item's base, sockets and runes (file order): the first whose jewel
+ * sockets take the planned jewels, else the first (a jewel of the wrong kind is a problem of the item, not another row).
+ * Without planned jewels that is the first row, as before jewels were planned.
+ */
+export function rowForJewels<Row extends { readonly codes: readonly string[] }>(
+  rows: readonly Row[],
+  jewels: readonly string[]
+): Row | undefined {
+  return rows.find((row) => jewelsFitRow(row, jewels)) ?? rows.at(0);
+}
+
 export const sameRunes = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((code, i) => code === b[i]);
 
 /**

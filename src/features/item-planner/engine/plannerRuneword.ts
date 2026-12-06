@@ -11,38 +11,81 @@
  * item's socket count and runes: the order the game's runeword check reads runes.txt in (assumed, not verified).
  *
  * Jewels: ESR rows with jewel sockets list the jewels first (`jew` / `mjw` before the runes). The item's `socketed` holds
- * the runes from socket 1 on (setRuneword), so a jewel recipe's jewel sockets are the last, empty ones; the runes are
- * read from `socketed` without its planned jewels (socketedFillers), so a planned jewel anywhere in it never changes
- * which row applies.
+ * the runes from socket 1 on (setRuneword) and then the planned jewels of the recipe's jewel sockets (the last sockets);
+ * the runes are read from `socketed` without its planned jewels (socketedFillers). Among the rows that fit the base,
+ * the sockets and the runes, the one that applies is the first whose jewel codes take the planned jewels in order
+ * (runewordResolve.ts `rowForJewels`: the n-th planned jewel is of the row's n-th jewel code), else the first: rows
+ * that differ only by jewel kind (Jewel `jew` / Mythical Jewel `mjw`, every order of them) have the same mods in ESR
+ * 3.3.04, so the jewels decide which kind each jewel socket takes, not the stats.
  */
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
 import type { AffixMod, BaseItem, TxtRuneword, TxtRunewordRow } from '@/features/game-data/engine/schema';
 import type { StashStat } from '@/features/stash/parser/types';
 import type { PlannedItem, PlannedRuneword } from '../model/plannedItem';
 import { clampRoll, modRange, modStats } from './plannerStats';
-import { isJewelCode, resolvePlannedRuneword, rowRunes, sameRunes } from './runewordResolve';
-import { socketedFillers } from './plannerJewels';
+import { isJewelCode, jewelsFitRow, resolvePlannedRuneword, rowForJewels, rowJewels, rowRunes, sameRunes } from './runewordResolve';
+import { JEWEL_BASE_CODES, socketedFillers, socketedJewelBases } from './plannerJewels';
 
 /** Rune codes: r01…r99 (runes.txt ingredient codes of the rune item type) */
 const RUNE_CODE = /^r\d{2}$/;
 
-export { isJewelCode, resolvePlannedRuneword, rowRunes } from './runewordResolve';
+export { isJewelCode, jewelsFitRow, resolvePlannedRuneword, rowJewels, rowRunes } from './runewordResolve';
 
 /** A row with an ingredient that is no rune and no jewel (a gem, skull or crystal): the perk excludes it. */
 export function isGemRow(row: Pick<TxtRunewordRow, 'codes'>): boolean {
   return row.codes.some((code) => !isJewelCode(code) && !RUNE_CODE.test(code));
 }
 
-/** The row of `runeword` that applies: the first (file order) without gems that fits the base with these sockets and runes. */
-export function runewordRowFor(
+/** The rows of `runeword` without gems that fit the base with these sockets and runes, in file order */
+function fittingRows(
   runeword: Pick<TxtRuneword, 'rows'>,
   base: Pick<BaseItem, 'ancestors'>,
   sockets: number,
   runes: readonly string[]
-): TxtRunewordRow | undefined {
-  return runeword.rows.find(
+): TxtRunewordRow[] {
+  return runeword.rows.filter(
     (row) => !isGemRow(row) && row.sockets === sockets && fitsItemTypes(base, row) && sameRunes(rowRunes(row), runes)
   );
+}
+
+/**
+ * The row of `runeword` that applies: of the rows without gems that fit the base with these sockets and runes (file
+ * order), the first whose jewel sockets take the planned jewels (`jewels`: their base codes in socket order), else the
+ * first.
+ */
+export function runewordRowFor(
+  runeword: Pick<TxtRuneword, 'rows'>,
+  base: Pick<BaseItem, 'ancestors'>,
+  sockets: number,
+  runes: readonly string[],
+  jewels: readonly string[] = []
+): TxtRunewordRow | undefined {
+  return rowForJewels(fittingRows(runeword, base, sockets, runes), jewels);
+}
+
+/**
+ * The jewel bases the n-th jewel socket of the item's runeword takes (`position`: 0 for the first jewel socket), with
+ * the item's other planned jewels where they are: the n-th jewel codes of the fitting rows whose other jewel sockets take
+ * those jewels (both kinds where the recipe has a Jewel and a Mythical Jewel row). Empty when the runeword has no such
+ * jewel socket. When the other jewels fit no row (a loaded item), the n-th jewel codes of every fitting row.
+ */
+export function runewordJewelChoices(
+  runeword: Pick<TxtRuneword, 'rows'>,
+  base: Pick<BaseItem, 'ancestors'>,
+  sockets: number,
+  runes: readonly string[],
+  jewels: readonly string[],
+  position: number
+): string[] {
+  const rows = fittingRows(runeword, base, sockets, runes).filter((row) => position < rowJewels(row).length);
+  const others = (row: TxtRunewordRow) =>
+    jewelsFitRow(
+      row,
+      jewels.map((code, i) => (i === position ? (rowJewels(row)[i] ?? code) : code))
+    );
+  const matching = rows.filter(others);
+  const codes = new Set((matching.length > 0 ? matching : rows).map((row) => rowJewels(row)[position]));
+  return JEWEL_BASE_CODES.filter((code) => codes.has(code));
 }
 
 /** Why a runeword row cannot be made in the item */
@@ -113,7 +156,7 @@ export function runewordState(
   const runes = socketedFillers(item.socketed);
   const runeword = resolvePlannedRuneword(rw, runes, runewords);
   if (runeword === undefined) return { status: 'outdated', rw };
-  const row = base === undefined ? undefined : runewordRowFor(runeword, base, item.sockets ?? 0, runes);
+  const row = base === undefined ? undefined : runewordRowFor(runeword, base, item.sockets ?? 0, runes, socketedJewelBases(item.socketed));
   if (row === undefined) return { status: 'unfit', rw, runeword, rows: runeword.rows.filter((entry) => !isGemRow(entry)) };
   return { status: 'ok', rw, runeword, row };
 }
@@ -142,4 +185,33 @@ export function runewordRollProblems(rw: PlannedRuneword, mods: readonly AffixMo
     if (range === null || (roll >= range[0] && roll <= range[1])) return [];
     return [`roll ${String(roll)} is outside its range (${String(range[0])} to ${String(range[1])})`];
   });
+}
+
+/** The jewel sockets of the item's runeword: how many the row has, and which jewel bases each takes */
+export interface RunewordJewelSockets {
+  /** The row's jewel sockets (the item's last sockets, after the runes) */
+  readonly count: number;
+  /**
+   * The jewel bases (`jew`, `mjw`) the n-th jewel socket takes with the item's other planned jewels as they are, for the
+   * filled jewel sockets and the first empty one (`runewordJewelChoices`)
+   */
+  readonly choices: readonly (readonly string[])[];
+}
+
+/** The jewel sockets of the item's runeword; null without a runeword that applies (`ok`) or when its row has none. */
+export function runewordJewelSockets(
+  item: Pick<PlannedItem, 'rw' | 'sockets' | 'socketed'>,
+  base: Pick<BaseItem, 'ancestors'> | undefined,
+  runewords: readonly TxtRuneword[]
+): RunewordJewelSockets | null {
+  const state = runewordState(item, base, runewords);
+  if (state.status !== 'ok' || base === undefined) return null;
+  const count = rowJewels(state.row).length;
+  if (count === 0) return null;
+  const runes = socketedFillers(item.socketed);
+  const jewels = socketedJewelBases(item.socketed);
+  const choices = Array.from({ length: Math.min(count, jewels.length + 1) }, (_, position) =>
+    runewordJewelChoices(state.runeword, base, item.sockets ?? 0, runes, jewels, position)
+  );
+  return { count, choices };
 }

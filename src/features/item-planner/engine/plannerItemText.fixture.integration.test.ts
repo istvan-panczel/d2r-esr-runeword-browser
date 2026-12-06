@@ -23,6 +23,12 @@
  *    on a rare one, 3 of a kind) and renders like the stash engine (name, stat lines, required level); a socketed one
  *    gives its host the same stat lines and required level as the real one.
  *
+ * 5. Every real runeword with magic or rare jewels in its jewel sockets (a normal Tourbillion on SpinToWin.d2s with two
+ *    rare jewels): rebuilt as a magic item without affixes holding the runeword, its runes and the jewels (planned
+ *    jewels through the save import), and compared with the stash engine's text of the real item: the row the jewels
+ *    choose, the runeword lines, each jewel's lines in its host, the required level and the added-up lines. The save has
+ *    the jewels in sockets 1 and 2 (the recipe lists them first); the planner keeps the runes first.
+ *
  * Known differences are pinned by name below; a new kind of difference fails the test.
  */
 import { existsSync, readdirSync, readFileSync } from 'fs';
@@ -57,10 +63,10 @@ import { readStash } from '@/features/stash/engine/readStash';
 import { walkStashItems } from '@/features/stash/engine/walk';
 import type { StashItem } from '@/features/stash/parser/types';
 import { plannedFromSave } from '@/features/character/engine/plannedFromSave';
-import type { PlannedItem } from '../model/plannedItem';
+import { asPlannedJewel, type PlannedItem, type PlannedJewel } from '../model/plannedItem';
 import { isPlannerBase, itemProblems } from './plannerLegality';
 import { isJewelCode } from './plannerJewels';
-import { runewordRowFor } from './plannerRuneword';
+import { rowJewels, runewordRowFor } from './plannerRuneword';
 import { plannedToStashItem, renderPlannedItem, type PlannerTextData } from './plannerItemText';
 
 const ROOT = resolve(__dirname, '../../../..');
@@ -562,6 +568,105 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
     );
     expect(counts.jewels).toBeGreaterThan(100);
     expect(counts.socketed).toBeGreaterThan(0);
+    expect(mismatches).toEqual([]);
+  });
+
+  /**
+   * The runewords with magic or rare jewels in their jewel sockets (part 5). The stash engine adds a socketed jewel's
+   * own stats to its host like a rune's (it reads the save, not the game's rules): this shows the planner adds them
+   * the same way in a runeword's jewel socket; whether the game counts them there is not verified (docs: game facts).
+   */
+  it('rebuilds the real runewords with magic or rare jewels in their jewel sockets like the stash engine', () => {
+    const rebuilt: string[] = [];
+    const mismatches: string[] = [];
+    for (const { file, item } of items) {
+      if (item.runewordId === null) continue;
+      const realJewels = item.socketed.filter(
+        (child) => isJewelCode(child.code) && (child.quality === 'magic' || child.quality === 'rare')
+      );
+      if (realJewels.length === 0) continue;
+      const base = baseByCode.get(item.code);
+      const key = stashNames.runewords.find((entry) => entry.id === item.runewordId)?.key;
+      const runeword = runewords.find((entry) => entry.key === key);
+      const label = `${file} ${item.code} ${String(item.quality)} runeword ${runeword?.name ?? String(key)}`;
+      if (base === undefined || runeword === undefined) {
+        mismatches.push(`${label}: runeword or base not in the data`);
+        continue;
+      }
+      const jewels: PlannedJewel[] = [];
+      for (const child of realJewels) {
+        const jewel = asPlannedJewel(plannedFromSave(child, data)?.item);
+        if (jewel === undefined) mismatches.push(`${label}: jewel ${child.code} not converted`);
+        else jewels.push(jewel);
+      }
+      const runes = item.socketed.filter((child) => !isJewelCode(child.code)).map((child) => child.code);
+      // the save's socket order: the jewels first, as the recipe lists them
+      const saveOrder = item.socketed.map((child) => (isJewelCode(child.code) ? 'jewel' : 'rune'));
+      const row = runewordRowFor(
+        runeword,
+        base,
+        item.sockets ?? 0,
+        runes,
+        jewels.map((jewel) => jewel.base)
+      );
+      if (row === undefined) {
+        mismatches.push(`${label}: no row for ${runes.join(',')} in ${String(item.sockets)} sockets`);
+        continue;
+      }
+      const rwRolls = (row.mods ?? []).map((mod) => {
+        const ranged = (mod.stats ?? []).find(([, , min, max]) => min !== max);
+        if (ranged === undefined) return mod.max;
+        return item.runewordStats.find((stat) => stat.id === ranged[0] && stat.param === ranged[1])?.value ?? mod.max;
+      });
+      const planned: PlannedItem = {
+        v: 1,
+        base: base.code,
+        q: 'magic',
+        ilvl: item.level ?? 99,
+        affixes: [],
+        sockets: item.sockets ?? 0,
+        socketed: [...runes, ...jewels],
+        rw: { key: runeword.key, name: runeword.name, rolls: rwRolls },
+      };
+      const view = renderPlannedItem(planned, { ...data, runewords });
+      const text = renderItemText(item, ctx);
+      const compare = (what: string, mine: unknown, real: unknown) => {
+        if (JSON.stringify(mine) !== JSON.stringify(real))
+          mismatches.push(`${label} ${what}:\n      planned ${JSON.stringify(mine)}\n      real    ${JSON.stringify(real)}`);
+      };
+      compare(
+        'jewels first in the save',
+        saveOrder.slice(0, realJewels.length),
+        realJewels.map(() => 'jewel')
+      );
+      compare(
+        "the row's jewels",
+        rowJewels(row),
+        realJewels.map((child) => child.code)
+      );
+      compare('runeword lines', view.runeword?.lines ?? [], text.runeword);
+      compare('problems', itemProblems(planned, base, data.affixes, types, runewords, fullData), []);
+      const jewelViews = view.socketed.filter((entry) => entry.kind === 'jewel');
+      realJewels.forEach((child, i) => {
+        compare(`jewel ${String(i + 1)} lines in its host`, jewelViews[i]?.lines, statLines(socketStats(child, item, textData), textData));
+      });
+      // KNOWN: the real item's own stats (the Tourbillion's are enhancements: +36 required level, its cap stats …) are
+      // not on the planned one: the required level and the added-up lines are compared only for an item without any
+      const own = item.stats.length === 0;
+      if (own) {
+        compare('required level', view.requiredLevel, requiredLevel(item, textData));
+        compare('added-up lines', view.addedUp.lines, statLines(totalStats(item, textData), textData));
+      }
+      rebuilt.push(
+        `${label}: ${realJewels.map((child) => `${String(child.quality)} ${child.code}`).join(' + ')} in sockets 1-${String(realJewels.length)}, ` +
+          `row ${rowJewels(row).join(' + ')}; runeword lines and each jewel's lines in its host match` +
+          (own ? ', required level and added-up lines too' : `; ${String(item.stats.length)} own stats (enhancements), totals not compared`)
+      );
+    }
+    console.log(
+      `Planner ground truth (runeword jewel sockets): ${String(rebuilt.length)} rebuilt\n  ${[...rebuilt, ...mismatches].join('\n  ')}`
+    );
+    expect(rebuilt.length).toBeGreaterThan(0);
     expect(mismatches).toEqual([]);
   });
 

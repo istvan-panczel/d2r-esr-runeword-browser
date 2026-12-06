@@ -14,11 +14,11 @@ import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
 import type { Affix, BaseItem, ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
 import { plannerSocketCap } from './plannerSockets';
-import { isJewelBase, isJewelEntry } from './plannerJewels';
+import { isJewelBase, isJewelEntry, jewelBaseName, socketedFillers } from './plannerJewels';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
-import { plural, runewordRollProblems, runewordState } from './plannerRuneword';
+import { plural, rowJewels, rowRunes, runewordRollProblems, runewordState } from './plannerRuneword';
 import { affixSignature, clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
 
 export type AffixBlock =
@@ -355,8 +355,9 @@ export function affixBlockText(block: AffixBlock, ctx: AffixBlockTextContext): s
 
 /**
  * What is wrong with the item's runeword (a magic runeword, Power Overwhelming), in plain sentences: not in the game
- * data ("Outdated runeword: <name>"), no row of it fits the base or the item's sockets and runes, a roll out of range.
- * The socket cap and a Socketed affix that sets another count are the socket checks' problems.
+ * data ("Outdated runeword: <name>"), no row of it fits the base or the item's sockets and runes (a rune or gem in a
+ * jewel socket named as such), a roll out of range, a planned jewel of another kind than the recipe takes in its jewel
+ * socket. The socket cap and a Socketed affix that sets another count are the socket checks' problems.
  */
 export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: readonly TxtRuneword[]): string[] {
   const state = runewordState(item, base, runewords);
@@ -369,11 +370,47 @@ export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: r
       const label = `Runeword "${state.rw.name}"`;
       const fitting = state.rows.filter((row) => fitsItemTypes(base, row));
       if (fitting.length === 0) return [`${label} cannot be made in ${base.name}`];
+      // the runes are there, but a rune or gem fills a jewel socket of the recipe (a loaded item)
+      const fillers = socketedFillers(item.socketed);
+      const extra = fitting.find((row) => {
+        const runes = rowRunes(row);
+        return (
+          row.sockets === (item.sockets ?? 0) &&
+          fillers.length > runes.length &&
+          fillers.length - runes.length <= rowJewels(row).length &&
+          runes.every((code, i) => fillers[i] === code)
+        );
+      });
+      if (extra !== undefined) {
+        // the socket of the first filler past the recipe's runes
+        const fillerSockets = (item.socketed ?? []).flatMap((entry, i) => (typeof entry === 'string' ? [i] : []));
+        const index = fillerSockets[rowRunes(extra).length] ?? 0;
+        return [
+          `${label}: socket ${String(index + 1)} holds a rune or gem, but it is a jewel socket of the recipe (only a jewel goes there)`,
+        ];
+      }
       const recipes = [...new Set(fitting.map((row) => plural(row.sockets, 'socket')))].join(' or ');
       return [`${label}: the item's sockets and runes do not match its recipe (${recipes})`];
     }
-    case 'ok':
-      return runewordRollProblems(state.rw, state.row.mods ?? []).map((text) => `Runeword "${state.rw.name}": ${text}`);
+    case 'ok': {
+      const label = `Runeword "${state.rw.name}"`;
+      const rolls = runewordRollProblems(state.rw, state.row.mods ?? []).map((text) => `${label}: ${text}`);
+      // each planned jewel against the row's jewel code at its place (the row that applies takes them when any row does)
+      const wanted = rowJewels(state.row);
+      let position = 0;
+      const jewels = (item.socketed ?? []).flatMap((entry, index) => {
+        if (!isJewelEntry(entry)) return [];
+        const code = wanted.at(position);
+        position += 1;
+        if (code === entry.base) return [];
+        return [
+          code === undefined
+            ? `${label}: socket ${String(index + 1)} holds a jewel, but its recipe has no jewel socket for it`
+            : `${label}: socket ${String(index + 1)} holds a ${jewelBaseName(entry.base)}, but its recipe takes a ${jewelBaseName(code)} there`,
+        ];
+      });
+      return [...rolls, ...jewels];
+    }
   }
 }
 

@@ -17,12 +17,13 @@ import type {
 } from '@/features/game-data/engine/schema';
 import { asPlannedItem, asPlannedJewel, type PlannedAffix, type PlannedItem, type PlannedJewel } from '../model/plannedItem';
 import { decodePlannedItem, encodePlannedItem, PLANNED_ITEM_CODE_MAX_LENGTH } from './plannerCode';
-import { isJewelBase, isJewelCode, JEWEL_BASE_CODES, socketedFillers } from './plannerJewels';
+import { isJewelBase, isJewelCode, JEWEL_BASE_CODES, JEWEL_BASE_NAMES, socketedFillers } from './plannerJewels';
 import { affixStatuses, hasFreeSlot, isPlannerBase, itemProblems, slotLimits } from './plannerLegality';
 import { kindSlots } from './plannerAffixList';
 import { renderPlannedItem, type PlannerTextData } from './plannerItemText';
 import { plannerActions as act, reducePlanner, type PlannerRules } from './plannerReducer';
-import { runewordState } from './plannerRuneword';
+import { rowJewels, rowRunes, runewordJewelSockets, runewordState } from './plannerRuneword';
+import { baseChangeMessage, runewordJewelsMessage, runewordRemovedMessage } from './plannerPreview';
 import { affixSignature } from './plannerStats';
 
 const json = <T>(file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf8')) as T;
@@ -82,6 +83,8 @@ describe('jewel bases', () => {
       expect(isPlannerBase(baseOf(code), types)).toBe(true);
     }
     expect(isJewelCode('r19')).toBe(false);
+    // the names the texts use without the game data
+    for (const code of JEWEL_BASE_CODES) expect(JEWEL_BASE_NAMES[code]).toBe(baseOf(code).name);
   });
 });
 
@@ -263,5 +266,210 @@ describe('a planned jewel in a socket', () => {
     console.log(`Worst-case share code: ${String(code.length)} characters (limit ${String(PLANNED_ITEM_CODE_MAX_LENGTH)})`);
     expect(code.length).toBeLessThanOrEqual(PLANNED_ITEM_CODE_MAX_LENGTH);
     expect(decodePlannedItem(code)).toEqual({ ok: true, item: asPlannedItem(worst) });
+  });
+});
+
+/**
+ * Runeword jewel sockets (owner decision: a magic or rare planned jewel of the recipe's kind fills a runeword's jewel
+ * socket; its stats count). Gold Scarab (Runeword967, body armour, Ko + Metal + Mu + Shi): rows with no jewel (4
+ * sockets), one Jewel or one Mythical Jewel (5), and two jewels in every order of kinds (6). Sunlight (Runeword972,
+ * shields, Sun + Ko + U): one Jewel or one Mythical Jewel (4 sockets).
+ */
+describe('runeword jewel sockets', () => {
+  const runewordNamed = (name: string) => {
+    const runeword = runewords.find((entry) => entry.name === name);
+    if (runeword === undefined) throw new Error(name);
+    return runeword;
+  };
+  const SCARAB = runewordNamed('Gold Scarab');
+  const SUNLIGHT = runewordNamed('Sunlight');
+  const MYTHIC: PlannedJewel = { ...GLOOM_EYE, base: 'mjw', name: 'Dread Star' };
+  const ARMOUR = baseOf('scl'); // Scale Mail: 6 sockets at item level 99
+  const rowIndex = (runeword: typeof SCARAB, codes: string) => runeword.rows.findIndex((row) => row.codes.join(',') === codes);
+  /** A magic Scale Mail with Gold Scarab in 6 sockets (row 2 picked: two Jewels), its jewel sockets empty */
+  const scarab = (): PlannedItem => {
+    const bare: PlannedItem = { v: 1, base: 'scl', q: 'magic', ilvl: 99, def: 77, affixes: [] };
+    const made = reducePlanner(bare, act.setRuneword(SCARAB.key, rowIndex(SCARAB, 'jew,jew,r19,r88,r40,r03')), RULES);
+    if (made === null || made.rw === undefined) throw new Error('Gold Scarab');
+    return made;
+  };
+  const row = (item: PlannedItem | null) => {
+    const state = item === null ? undefined : runewordState(item, ARMOUR, runewords);
+    return state?.status === 'ok' ? rowJewels(state.row).join(',') : state?.status;
+  };
+
+  it('the data: rows that differ only by jewel kind have the same mods, and every order of kinds has a row', () => {
+    let groups = 0;
+    for (const runeword of runewords) {
+      const byRecipe = new Map<string, (typeof runeword.rows)[number][]>();
+      for (const entry of runeword.rows) {
+        if (rowJewels(entry).length === 0) continue;
+        const key = JSON.stringify([rowRunes(entry), entry.sockets, entry.itypes, entry.etypes]);
+        byRecipe.set(key, [...(byRecipe.get(key) ?? []), entry]);
+      }
+      for (const [key, rows] of byRecipe) {
+        groups++;
+        const first = rows[0];
+        for (const entry of rows)
+          expect(JSON.stringify([entry.mods, entry.reqLvl]), `${runeword.name} ${key}`).toBe(JSON.stringify([first?.mods, first?.reqLvl]));
+        const count = rowJewels(first ?? { codes: [] }).length;
+        expect(rows.length, `${runeword.name} ${key}: ${rows.map((entry) => entry.codes.join(',')).join(' / ')}`).toBe(2 ** count);
+      }
+    }
+    expect(groups).toBeGreaterThan(20);
+  });
+
+  it('picking a runeword with jewel sockets: the runes from socket 1, the jewel sockets empty after them, the first row', () => {
+    const item = scarab();
+    expect(item.sockets).toBe(6);
+    expect(item.socketed).toEqual(['r19', 'r88', 'r40', 'r03']);
+    expect(row(item)).toBe('jew,jew');
+    expect(runewordJewelSockets(item, ARMOUR, runewords)).toEqual({ count: 2, choices: [['jew', 'mjw']] });
+    expect(runewordJewelSockets({ ...item, socketed: [...(item.socketed ?? []), GLOOM_EYE] }, ARMOUR, runewords)).toEqual({
+      count: 2,
+      choices: [
+        ['jew', 'mjw'],
+        ['jew', 'mjw'],
+      ],
+    });
+  });
+
+  it('a jewel goes into the first empty jewel socket, of either kind; the row follows the jewels in order', () => {
+    const item = scarab();
+    const one = reducePlanner(item, act.setSocketJewel(4, MYTHIC), RULES);
+    expect(one?.socketed).toEqual([...(item.socketed ?? []), MYTHIC]);
+    expect(row(one)).toBe('mjw,mjw');
+    const two = reducePlanner(one, act.setSocketJewel(5, GLOOM_EYE), RULES);
+    expect(row(two)).toBe('mjw,jew');
+    expect(two?.rw?.rolls).toEqual(item.rw?.rolls); // the rows have the same mods: the rolls stay
+    expect(itemProblems(two as PlannedItem, ARMOUR, DATA.affixes, types, runewords, DATA)).toEqual([]);
+    // editing a jewel in place, either kind
+    const edited = reducePlanner(two, act.setSocketJewel(4, GLOOM_EYE), RULES);
+    expect(row(edited)).toBe('jew,jew');
+    // not into a rune socket, not past the first empty socket, not past the sockets; no filler into a jewel socket
+    expect(reducePlanner(item, act.setSocketJewel(3, GLOOM_EYE), RULES)).toBe(item);
+    expect(reducePlanner(item, act.setSocketJewel(5, GLOOM_EYE), RULES)).toBe(item);
+    expect(reducePlanner(two, act.setSocketJewel(6, GLOOM_EYE), RULES)).toBe(two);
+    expect(reducePlanner(item, act.setFiller(4, 'r01'), RULES)).toBe(item);
+  });
+
+  it('removing a jewel empties its socket, the later one moves up; the runes stay', () => {
+    const two = reducePlanner(reducePlanner(scarab(), act.setSocketJewel(4, MYTHIC), RULES), act.setSocketJewel(5, GLOOM_EYE), RULES);
+    const removed = reducePlanner(two, act.clearFiller(4), RULES);
+    expect(removed?.socketed).toEqual(['r19', 'r88', 'r40', 'r03', GLOOM_EYE]);
+    expect(row(removed)).toBe('jew,jew');
+    expect(reducePlanner(two, act.clearFiller(0), RULES)).toBe(two); // a rune
+  });
+
+  it('a recipe with one jewel socket takes one jewel of the kind its rows ask for', () => {
+    const shield: PlannedItem = { v: 1, base: 'kit', q: 'magic', ilvl: 99, def: 45, affixes: [] };
+    const made = reducePlanner(shield, act.setRuneword(SUNLIGHT.key, rowIndex(SUNLIGHT, 'jew,r90,r19,r02')), RULES);
+    expect(made?.socketed).toEqual(['r90', 'r19', 'r02']);
+    const withJewel = reducePlanner(made, act.setSocketJewel(3, MYTHIC), RULES);
+    expect(runewordState(withJewel as PlannedItem, baseOf('kit'), runewords)).toMatchObject({ status: 'ok' });
+    expect(runewordJewelSockets(withJewel as PlannedItem, baseOf('kit'), runewords)).toEqual({ count: 1, choices: [['jew', 'mjw']] });
+    // with only the Jewel row in the data, a Mythical Jewel is not taken, and a loaded one is a problem
+    const jewOnly = runewords.map((entry) =>
+      entry === SUNLIGHT ? { ...entry, rows: entry.rows.filter((r) => !r.codes.includes('mjw')) } : entry
+    );
+    const rules = { ...RULES, runewords: jewOnly };
+    expect(reducePlanner(made, act.setSocketJewel(3, MYTHIC), rules)).toBe(made);
+    expect(runewordJewelSockets(made as PlannedItem, baseOf('kit'), jewOnly)).toEqual({ count: 1, choices: [['jew']] });
+    expect(itemProblems(withJewel as PlannedItem, baseOf('kit'), DATA.affixes, types, jewOnly, DATA)).toEqual([
+      'Runeword "Sunlight": socket 4 holds a Mythical Jewel, but its recipe takes a Jewel there',
+    ]);
+    // a rune or gem in the jewel socket (a loaded item)
+    expect(
+      itemProblems(
+        { ...(made as PlannedItem), socketed: ['r90', 'r19', 'r02', 'r01'] },
+        baseOf('kit'),
+        DATA.affixes,
+        types,
+        runewords,
+        DATA
+      )
+    ).toEqual(['Runeword "Sunlight": socket 4 holds a rune or gem, but it is a jewel socket of the recipe (only a jewel goes there)']);
+  });
+
+  it("a jewel's stats and required level count in a runeword's jewel socket", () => {
+    const item = reducePlanner(scarab(), act.setSocketJewel(4, GLOOM_EYE), RULES) as PlannedItem;
+    const without = renderPlannedItem(scarab(), DATA);
+    const view = renderPlannedItem(item, DATA);
+    expect(view.runeword?.status).toBe('ok');
+    expect(view.socketed.map((entry) => [entry.index, entry.kind, entry.name])).toEqual([
+      [0, 'filler', 'Ko Rune'],
+      [1, 'filler', 'Metal Rune'],
+      [2, 'filler', 'Mu Rune'],
+      [3, 'filler', 'Shi Rune'],
+      [4, 'jewel', 'Gloom Eye'],
+    ]);
+    expect(view.socketSlots.map((slot) => slot.kind)).toEqual(['filler', 'filler', 'filler', 'filler', 'jewel', 'empty']);
+    expect(view.addedUp.sources).toEqual(['Runeword Gold Scarab', 'Ko Rune', 'Metal Rune', 'Mu Rune', 'Shi Rune', 'Gloom Eye']);
+    expect(view.addedUp.lines).toContain('All Resists +15');
+    expect(without.addedUp.lines).not.toContain('All Resists +15');
+    expect(view.requiredLevel).toBeGreaterThanOrEqual(58);
+  });
+
+  it('removing the runeword, a change to rare, an item level or base that drops it: every socket empty, jewels too', () => {
+    const two = reducePlanner(
+      reducePlanner(scarab(), act.setSocketJewel(4, MYTHIC), RULES),
+      act.setSocketJewel(5, GLOOM_EYE),
+      RULES
+    ) as PlannedItem;
+    const removed = reducePlanner(two, act.removeRuneword(), RULES) as PlannedItem;
+    expect(removed).toMatchObject({ sockets: 6 });
+    expect(removed.socketed).toBeUndefined();
+    expect(runewordRemovedMessage(two, removed)).toBe(
+      'Removed the runeword Gold Scarab. The sockets are empty now (the 2 planned jewels were removed too).'
+    );
+    const rare = reducePlanner(two, act.setQuality('rare'), RULES) as PlannedItem;
+    expect([rare.rw, rare.socketed]).toEqual([undefined, undefined]);
+    const low = reducePlanner(two, act.setItemLevel(20), RULES) as PlannedItem;
+    expect([low.rw, low.socketed]).toEqual([undefined, undefined]);
+    expect(runewordRemovedMessage(two, low)).toContain('(the 2 planned jewels were removed too)');
+    // Ring Mail has at most 5 sockets: Gold Scarab stays in its 5-socket recipe with the first jewel
+    const ring = reducePlanner(two, act.setBase('rng'), RULES) as PlannedItem;
+    expect([ring.rw?.name, ring.sockets, ring.socketed]).toEqual(['Gold Scarab', 5, [...(two.socketed ?? []).slice(0, 5)]]);
+    expect(baseChangeMessage(two, ring, 'Ring Mail')).toBe(
+      'Changed the base to Ring Mail: removed 1 socket past its limit with 1 planned jewel.'
+    );
+    // a shield: no row fits, the runeword goes and the sockets are emptied; Plate Mail (6 sockets) keeps it all
+    const shield = reducePlanner(two, act.setBase('kit'), RULES) as PlannedItem;
+    expect([shield.rw, shield.socketed]).toEqual([undefined, undefined]);
+    expect(baseChangeMessage(two, shield, 'Kite Shield')).toContain('the sockets are empty now, its planned jewels too');
+    const kept = reducePlanner(two, act.setBase('plt'), RULES) as PlannedItem;
+    expect(kept.rw?.name).toBe('Gold Scarab');
+    expect(kept.socketed).toEqual(two.socketed);
+  });
+
+  it('replacing the runeword keeps the jewels where the new recipe has jewel sockets of their kinds, else drops them', () => {
+    const two = reducePlanner(
+      reducePlanner(scarab(), act.setSocketJewel(4, MYTHIC), RULES),
+      act.setSocketJewel(5, GLOOM_EYE),
+      RULES
+    ) as PlannedItem;
+    // Gold Scarab in 5 sockets: one jewel socket, two jewels: both dropped
+    const five = reducePlanner(two, act.setRuneword(SCARAB.key, rowIndex(SCARAB, 'jew,r19,r88,r40,r03')), RULES) as PlannedItem;
+    expect(five.socketed).toEqual(['r19', 'r88', 'r40', 'r03']);
+    expect(runewordJewelsMessage(two, five)).toBe(
+      'Removed the 2 planned jewels: the recipe of Gold Scarab has no jewel sockets of their kind for them.'
+    );
+    // one Mythical Jewel into the 5-socket recipe: kept, the Mythical Jewel row applies
+    const one = { ...two, socketed: [...(two.socketed ?? []).slice(0, 5)] };
+    const keptOne = reducePlanner(one, act.setRuneword(SCARAB.key, rowIndex(SCARAB, 'jew,r19,r88,r40,r03')), RULES) as PlannedItem;
+    expect(keptOne.socketed).toEqual(['r19', 'r88', 'r40', 'r03', MYTHIC]);
+    expect(row(keptOne)).toBe('mjw');
+    expect(runewordJewelsMessage(one, keptOne)).toBeNull();
+    // an item without a runeword: its planned jewel goes into the recipe's jewel socket, its fillers are replaced
+    const plain: PlannedItem = { v: 1, base: 'scl', q: 'magic', ilvl: 99, def: 77, affixes: [], sockets: 5, socketed: ['r01', GLOOM_EYE] };
+    const made = reducePlanner(plain, act.setRuneword(SCARAB.key, rowIndex(SCARAB, 'jew,r19,r88,r40,r03')), RULES) as PlannedItem;
+    expect(made.socketed).toEqual(['r19', 'r88', 'r40', 'r03', GLOOM_EYE]);
+  });
+
+  it('a stored runeword without jewels keeps its row; load makes the nested jewel ids current', () => {
+    const item = scarab();
+    const loaded = reducePlanner(null, act.load(item), RULES);
+    expect(loaded).toEqual(item);
+    expect(row(loaded)).toBe('jew,jew');
   });
 });
