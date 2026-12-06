@@ -1894,7 +1894,7 @@ and the HTM runewords from Dexie (`useLiveQuery(() => db.runewords.toArray())`).
 recipes therefore show up as "unmatched txt".
 
 Top row: a cmdk **runeword picker** (`components/ComboPicker.tsx`, every query term must appear in name, recipe or
-allowed items; variant number shown for multi-variant names; first 100 hits) and the Copy Link button. Second row: the
+allowed items; variant number shown for multi-variant names; first 100 hits, then a last row "Showing 100 of N: type to narrow.") and the Copy Link button. Second row: the
 **character form** (`components/CharacterForm.tsx`): class (Any + the 8 classes from `types.json`), level 1–110 (the ESR cap, `maxLevel` of skills.json),
 Strength and Dexterity 0–999, and the toggles "Include bases I can't use yet" and "Ethereal (estimate)".
 
