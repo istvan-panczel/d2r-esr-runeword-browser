@@ -12,6 +12,7 @@ import {
   craftIdentity,
   craftPickerGroups,
   filterPickerGroups,
+  onlyCorruptionText,
   removeCraft,
   renderCrafts,
   setCraftUses,
@@ -35,67 +36,74 @@ interface CraftsEditorProps {
 export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: CraftsEditorProps) {
   // In the slot's order: a D-stoning or meld starts from the caps / meld count the earlier ones left
   const renderedList = renderCrafts(crafts, target, craftData.lookups);
+  // "Quivers can only be corrupted." (as the planner says); no "Add…" once nothing is left to add (a corrupted quiver)
+  const only = onlyCorruptionText(target);
+  const canAdd = craftData.status !== 'ready' || craftPickerGroups(target, craftData.lookups, crafts).length > 0;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-xs font-medium text-muted-foreground">Crafting</span>
       {crafts.map((craft, index) => {
         const rendered = renderedList[index];
         const stacking = craft.kind === 'dstone' || craft.kind === 'meld';
+        // The reason an enhancement does not fit stays visible text under its chip (not only the tooltip)
         return (
-          <Badge
-            key={`${String(index)}:${craftIdentity(craft)}`}
-            variant="secondary"
-            className={cn(
-              'max-w-full gap-1 pr-1',
-              ((rendered.stale && craftData.status === 'ready') || rendered.unfit !== undefined) && 'text-muted-foreground'
-            )}
-            title={
-              [...rendered.lines, ...[rendered.note, rendered.unused, rendered.unfit].filter((text) => text !== undefined)].join('\n') ||
-              undefined
-            }
-          >
-            <span className="truncate">{rendered.title}</span>
-            {stacking && (
-              <>
-                <button
-                  type="button"
-                  disabled={disabled || craft.uses <= 1}
-                  className="rounded-full p-0.5 hover:bg-muted-foreground/20 disabled:opacity-40"
-                  aria-label={`Fewer uses of ${rendered.title}`}
-                  onClick={() => {
-                    onChange(setCraftUses(crafts, index, craft.uses - 1));
-                  }}
-                >
-                  <Minus className="size-3" />
-                </button>
-                <button
-                  type="button"
-                  disabled={disabled || craft.uses >= CRAFT_USES_MAX}
-                  className="rounded-full p-0.5 hover:bg-muted-foreground/20 disabled:opacity-40"
-                  aria-label={`More uses of ${rendered.title}`}
-                  onClick={() => {
-                    onChange(setCraftUses(crafts, index, craft.uses + 1));
-                  }}
-                >
-                  <Plus className="size-3" />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              disabled={disabled}
-              className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-              aria-label={`Remove ${rendered.title}`}
-              onClick={() => {
-                onChange(removeCraft(crafts, index));
-              }}
+          <span key={`${String(index)}:${craftIdentity(craft)}`} className="inline-flex max-w-full flex-col">
+            <Badge
+              variant="secondary"
+              className={cn(
+                'max-w-full gap-1 pr-1',
+                ((rendered.stale && craftData.status === 'ready') || rendered.unfit !== undefined) && 'text-muted-foreground'
+              )}
+              title={
+                [...rendered.lines, ...[rendered.note, rendered.unused, rendered.unfit].filter((text) => text !== undefined)].join('\n') ||
+                undefined
+              }
             >
-              <X className="size-3" />
-            </button>
-          </Badge>
+              <span className="truncate">{rendered.title}</span>
+              {stacking && (
+                <>
+                  <button
+                    type="button"
+                    disabled={disabled || craft.uses <= 1}
+                    className="rounded-full p-0.5 hover:bg-muted-foreground/20 disabled:opacity-40"
+                    aria-label={`Fewer uses of ${rendered.title}`}
+                    onClick={() => {
+                      onChange(setCraftUses(crafts, index, craft.uses - 1));
+                    }}
+                  >
+                    <Minus className="size-3" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={disabled || craft.uses >= CRAFT_USES_MAX}
+                    className="rounded-full p-0.5 hover:bg-muted-foreground/20 disabled:opacity-40"
+                    aria-label={`More uses of ${rendered.title}`}
+                    onClick={() => {
+                      onChange(setCraftUses(crafts, index, craft.uses + 1));
+                    }}
+                  >
+                    <Plus className="size-3" />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                disabled={disabled}
+                className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+                aria-label={`Remove ${rendered.title}`}
+                onClick={() => {
+                  onChange(removeCraft(crafts, index));
+                }}
+              >
+                <X className="size-3" />
+              </button>
+            </Badge>
+            {rendered.unfit !== undefined && <span className="px-1 text-[11px] text-muted-foreground italic">{rendered.unfit}</span>}
+          </span>
         );
       })}
-      {crafts.length < CRAFTS_MAX_PER_SLOT && (
+      {only !== undefined && <span className="text-xs text-muted-foreground">{only}</span>}
+      {crafts.length < CRAFTS_MAX_PER_SLOT && canAdd && (
         <CraftPicker
           target={target}
           crafts={crafts}
