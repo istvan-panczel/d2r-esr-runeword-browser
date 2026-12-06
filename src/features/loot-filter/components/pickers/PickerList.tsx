@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import { Check, Plus } from 'lucide-react';
+import { ListCapNote } from '@/components/ListCapNote';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { filterPickerOptions, groupPickerOptions, type PickerOption } from '../../utils/pickerSearch';
@@ -101,11 +102,7 @@ export function PickerList({
             </CommandItem>
           </CommandGroup>
         )}
-        {total > matches.length && (
-          <p className="px-3 py-2 text-xs text-muted-foreground">
-            Showing {matches.length} of {total}: type to narrow.
-          </p>
-        )}
+        <ListCapNote shown={matches.length} total={total} />
       </CommandList>
     </Command>
   );

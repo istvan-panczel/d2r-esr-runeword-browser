@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ChevronsUpDown, Pencil, Plus, Sparkles, X } from 'lucide-react';
+import { ListCapNote } from '@/components/ListCapNote';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { BaseItem, TxtRunewordRow } from '@/features/game-data/engine/schema';
 import { KIND_NAME_CLASS } from '@/features/stash/components/items/itemClasses';
+import { capList } from '@/lib/listCap';
 import { cn } from '@/lib/utils';
 import {
   ITEM_CHOICE_MAX_LENGTH,
@@ -28,8 +30,8 @@ import { baseSummary, rowsForBase } from '../utils/runewordBases';
 import { slotSocketCap } from '../utils/sockets';
 import { PlannedItemDialog } from './PlannedItemDialog';
 
+/** Nothing is virtualised: a long base list shows its first 60 matches and a last "type to narrow" row */
 const MAX_BASE_RESULTS = 60;
-const MAX_FILLERS_PER_GROUP = 12;
 
 interface ItemChoicesEditorProps {
   readonly item: ItemRef;
@@ -241,7 +243,7 @@ function BasePicker({ candidates, typeNames, unmatched, currentLabel, disabled, 
   const matches = candidates.filter(
     (base) => q === '' || base.name.toLowerCase().includes(q) || (typeNames.get(base.type) ?? base.type).toLowerCase().includes(q)
   );
-  const shown = matches.slice(0, MAX_BASE_RESULTS);
+  const { shown, total } = capList(matches, MAX_BASE_RESULTS);
 
   const select = (base: RunewordBaseChoice | undefined) => {
     onSelect(base);
@@ -295,11 +297,7 @@ function BasePicker({ candidates, typeNames, unmatched, currentLabel, disabled, 
               )}
               {shown.length === 0 && <div className="py-6 text-center text-sm text-muted-foreground">No matching base.</div>}
               {shown.length > 0 && (
-                <CommandGroup
-                  heading={
-                    matches.length > shown.length ? `${String(shown.length)} of ${String(matches.length)} — type to narrow` : undefined
-                  }
-                >
+                <CommandGroup>
                   {shown.map((base) => (
                     <CommandItem
                       key={base.code}
@@ -311,6 +309,7 @@ function BasePicker({ candidates, typeNames, unmatched, currentLabel, disabled, 
                       <span className="truncate text-xs">{baseSummary(base, typeNames)}</span>
                     </CommandItem>
                   ))}
+                  <ListCapNote shown={shown.length} total={total} />
                 </CommandGroup>
               )}
             </CommandList>
@@ -401,8 +400,7 @@ function FillerPicker({ disabled, onSelect }: { readonly disabled?: boolean; rea
         ];
   const visible = groups
     .map((group) => ({ ...group, options: group.options.filter((option) => q === '' || option.name.toLowerCase().includes(q)) }))
-    .filter((group) => group.options.length > 0)
-    .map((group) => ({ ...group, options: group.options.slice(0, MAX_FILLERS_PER_GROUP) }));
+    .filter((group) => group.options.length > 0);
 
   const select = (name: string) => {
     onSelect(name);

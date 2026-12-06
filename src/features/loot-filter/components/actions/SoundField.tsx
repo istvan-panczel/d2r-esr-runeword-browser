@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronsUpDown, Play, Square, X } from 'lucide-react';
+import { ListCapNote } from '@/components/ListCapNote';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { capList } from '@/lib/listCap';
 import { cn } from '@/lib/utils';
 import { SOUND_FILE_EXTENSIONS } from '../../engine/validate';
 import { useLootFilterData } from '../../hooks/useLootFilterData';
@@ -13,6 +15,7 @@ import { BUNDLED_SOUND_ASSETS, BUNDLED_SOUNDS, bundledSoundUrl, findBundledSound
 import { Field } from '../Field';
 import { NumberInput } from '../NumberInput';
 
+/** The game has about 12 000 sounds and nothing is virtualised: the first 100 matches, then a "type to narrow" row */
 const MAX_RESULTS = 100;
 
 interface SoundFieldProps {
@@ -80,7 +83,10 @@ export function SoundField({
   // Every bundled file shows with an empty search (it matches its name, label or use anywhere); the game's sounds by name.
   const bundledMatches = BUNDLED_SOUND_ASSETS.filter((asset) => `${asset.file} ${asset.label} ${asset.use}`.toLowerCase().includes(lower));
   const gameSounds = [...new Set(soundNames.filter((name) => name !== ''))];
-  const gameMatches = gameSounds.filter((name) => name.toLowerCase().includes(lower)).slice(0, MAX_RESULTS);
+  const { shown: gameMatches, total: gameTotal } = capList(
+    gameSounds.filter((name) => name.toLowerCase().includes(lower)),
+    MAX_RESULTS
+  );
   const exact = [...BUNDLED_SOUNDS, ...gameSounds].some((name) => name.toLowerCase() === lower);
   const currentText = sound === undefined ? undefined : String(sound).toLowerCase();
 
@@ -226,6 +232,7 @@ export function SoundField({
                           <span className="truncate font-mono">{name}</span>
                         </CommandItem>
                       ))}
+                      <ListCapNote shown={gameMatches.length} total={gameTotal} />
                     </CommandGroup>
                   )}
                 </CommandList>
