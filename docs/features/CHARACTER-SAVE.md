@@ -474,7 +474,8 @@ jewel's problem listed once) and its sentences join the notes (the real items br
 
 **Jewels in the sockets of uniques, mythicals, set items and runewords** (`buildDraftItems.ts` `draftFillers`): a magic or
 rare jewel becomes a planned jewel in its place in the ref's `socketed` (the same `plannedFromSave`; its notes and
-estimated rolls join the row's review message as "Socket 2 jewel: …", "Jewel socket 1: …" on a runeword, whose
+estimated rolls join the row's review message as "Socket 2, jewel: …", "Jewel socket 1: …" on a runeword (the socket
+it is stored in: a filler the validation drops takes none), whose
 `socketed` holds its jewels only); a unique jewel, a rune or a gem keeps its name, as does a jewel that does not convert
 or every jewel when the planner bundles did not load. A magic runeword's `magicBase` stays without fillers (its jewels are
 the ref's `socketed`). The real saves' equipped items hold 3 magic / rare jewels, all in uniques (SpinToWin's ring, two
