@@ -166,6 +166,10 @@ function SourceStats({ view }: { readonly view: PlannedItemView }) {
             {view.socketed.map((filler, index) => (
               <li key={`${String(index)}:${filler.code}`}>
                 <span className={cn('font-medium', filler.jewel !== null && KIND_NAME_CLASS[filler.jewel.quality])}>{filler.name}</span>
+                {/* a rare jewel's own name does not say which jewel it is */}
+                {filler.jewel?.quality === 'rare' && filler.name !== filler.jewel.baseName && (
+                  <span className="ml-1 text-xs text-muted-foreground">{filler.jewel.baseName}</span>
+                )}
                 <PlannedLines lines={filler.lines} className={cn('text-xs', STAT_LINE_CLASS)} />
               </li>
             ))}

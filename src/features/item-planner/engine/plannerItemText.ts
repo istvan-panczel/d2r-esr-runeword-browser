@@ -136,7 +136,7 @@ export interface PlannedRunewordView {
   /** The row's mods and the rolls aligned with them (the crafter's roll inputs); [] unless `ok` */
   readonly mods: readonly AffixMod[];
   readonly rolls: readonly number[];
-  /** The row's jewel sockets (left empty: jewels are not part of the planner yet) */
+  /** The row's jewel sockets (the item's last sockets, after the runes: planned jewels go there) */
   readonly jewels: number;
   /** The row's runes and jewels in recipe order (jewels as `jew` / `mjw`); [] unless `ok` */
   readonly codes: readonly string[];

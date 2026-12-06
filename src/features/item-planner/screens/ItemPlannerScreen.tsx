@@ -54,18 +54,25 @@ function Intro() {
           <li>The automatic modifier is an optional pick: whether an item always gets one is not modelled.</li>
           <li>Sockets go up to the base&apos;s limit at the item level; which counts each way of socketing can reach is not checked.</li>
           <li>
-            Enhancements are listed under the item but not added into its numbers, and whether a rare item can take each one is not checked.
+            Enhancements are added into the item&apos;s numbers; whether a rare item or a magic runeword can take each one is not checked,
+            and the cap and counter stats a real item keeps for them are not shown.
+          </li>
+          <li>
+            A stat summed past what an item can store is shown held at that limit; whether the game holds it there or wraps it around is not
+            known.
           </li>
           <li>Random class skills on class bases are not included.</li>
           <li>
-            Durability, inferior and superior quality, and the different required level of class affixes for their class are not shown.
+            Durability, inferior and superior quality, a quiver&apos;s quantity and the different required level of class affixes for their
+            class are not shown.
           </li>
           <li>
-            A runeword in a magic item keeps the item&apos;s magic name: how the game names it is not known. The jewels of a runeword with
-            jewel sockets are not planned yet.
+            A runeword in a magic item keeps the item&apos;s magic name: how the game names it is not known. Whether a magic or rare
+            jewel&apos;s own stats count in a runeword&apos;s jewel socket is not verified: the planner adds them.
           </li>
           <li>
-            Jewels: Brilliant Quality (the Jeweler perk that doubles a modifier), Primordial Jewels and Amplification are not modelled.
+            Jewels: Brilliant Quality (the Jeweler perk that doubles a modifier), Primordial Jewels and Amplification are not modelled. A
+            socketed jewel&apos;s stats and required level count in the item as they are.
           </li>
           <li>Crafted items and charms are not covered.</li>
         </ul>

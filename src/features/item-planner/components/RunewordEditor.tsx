@@ -132,8 +132,8 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
           )}
           {jewels > 0 && (
             <p className="text-xs text-muted-foreground">
-              Its recipe takes {jewels === 1 ? 'a jewel' : `${String(jewels)} jewels`} too: jewels are not part of the planner yet, so{' '}
-              {jewels === 1 ? 'that socket stays' : 'those sockets stay'} empty.
+              Its recipe takes {jewels === 1 ? 'a jewel' : `${String(jewels)} jewels`} too: add {jewels === 1 ? 'it' : 'them'} in the
+              Sockets section above.
             </p>
           )}
         </div>

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,10 +31,10 @@ import {
   type PickedAffixStatus,
 } from '../engine/plannerLegality';
 import { renderPlannedItem, type PlannedItemView } from '../engine/plannerItemText';
-import { rowRunes } from '../engine/plannerRuneword';
-import { isJewelBase, socketEntryCode } from '../engine/plannerJewels';
+import { rowRunes, runewordJewelSockets } from '../engine/plannerRuneword';
+import { isJewelBase } from '../engine/plannerJewels';
 import { plannerBaseOptions } from '../engine/plannerOptions';
-import { baseChangeMessage, runewordRemovedMessage } from '../engine/plannerPreview';
+import { baseChangeMessage, runewordJewelsMessage, runewordRemovedMessage } from '../engine/plannerPreview';
 import { plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
 import type { PlannerData } from '../hooks/usePlannerData';
 import { AffixRollInputs } from './AffixRollInputs';
@@ -62,7 +62,15 @@ export interface ItemCrafterProps {
   /** Leaves out the Sockets and Runeword sections (a magic runeword base: the runeword sets the sockets) */
   readonly hideSockets?: boolean;
   readonly hideRuneword?: boolean;
+  /**
+   * The prefix of the crafter's element ids (default `planner`): a crafter inside another one's dialog (a socket's
+   * jewel) needs its own, or its labels and focus targets would find the outer crafter's elements
+   */
+  readonly idPrefix?: string;
 }
+
+/** The crafter's element id prefix (ItemCrafterProps.idPrefix) */
+const IdPrefix = createContext('planner');
 
 /** The quiver's socket (plannerSockets.ts; the cube recipes page says the quantity is not shown) */
 const QUIVER_SOCKET_NOTE =
@@ -79,14 +87,30 @@ const perkLabel = (perk: ExtraAffixPerk) => `${EXTRA_AFFIX_PERKS[perk].title} ($
  * the next item through `onChange`. Self-contained (no store, no route) so a dialog can host it too.
  */
 export function ItemCrafter(props: ItemCrafterProps) {
-  const { value, onChange, data, slot, hideEnhancements = false, lock, hideSockets = false, hideRuneword = false } = props;
+  const {
+    value,
+    onChange,
+    data,
+    slot,
+    hideEnhancements = false,
+    lock,
+    hideSockets = false,
+    hideRuneword = false,
+    idPrefix = 'planner',
+  } = props;
   const dispatch = (action: PlannerAction) => {
     const next = reducePlanner(value, action, data);
     if (next === value) return;
     onChange(next);
-    // a quality or item level change can remove the runeword: say so (the base change has its own message)
-    if (value !== null && next !== null && (action.type === 'setQuality' || action.type === 'setItemLevel')) {
+    // a quality or item level change can remove the runeword, Remove does (the base change has its own message), and
+    // a new runeword can leave out the planned jewels: say so
+    if (value === null || next === null) return;
+    if (action.type === 'setQuality' || action.type === 'setItemLevel' || action.type === 'removeRuneword') {
       const message = runewordRemovedMessage(value, next);
+      if (message !== null) toast.info(message);
+    }
+    if (action.type === 'setRuneword') {
+      const message = runewordJewelsMessage(value, next);
       if (message !== null) toast.info(message);
     }
   };
@@ -97,7 +121,7 @@ export function ItemCrafter(props: ItemCrafterProps) {
       <div className="flex items-center gap-3">
         {base !== undefined && <ItemIcon item={{ kind: 'base', code: base.code }} size={48} />}
         <ComboPicker
-          id="planner-base"
+          id={`${idPrefix}-base`}
           className="min-w-0 flex-1"
           options={plannerBaseOptions(data.bases, data.types, slot)}
           selectedId={base?.code ?? null}
@@ -146,19 +170,21 @@ export function ItemCrafter(props: ItemCrafterProps) {
   const baseSection = lock?.base === true && value !== null ? <LockedBase code={value.base} base={base} /> : basePicker;
   if (value === null || base === undefined) return <div className="space-y-4">{baseSection}</div>;
   return (
-    <div className="space-y-4">
-      {baseSection}
-      <CrafterBody
-        item={value}
-        base={base}
-        data={data}
-        dispatch={dispatch}
-        hideEnhancements={hideEnhancements}
-        lockQuality={lock?.quality}
-        hideSockets={hideSockets}
-        hideRuneword={hideRuneword}
-      />
-    </div>
+    <IdPrefix value={idPrefix}>
+      <div className="space-y-4">
+        {baseSection}
+        <CrafterBody
+          item={value}
+          base={base}
+          data={data}
+          dispatch={dispatch}
+          hideEnhancements={hideEnhancements}
+          lockQuality={lock?.quality}
+          hideSockets={hideSockets}
+          hideRuneword={hideRuneword}
+        />
+      </div>
+    </IdPrefix>
   );
 }
 
@@ -193,6 +219,7 @@ interface CrafterBodyProps {
 type PickerTarget = { readonly kind: Affix['kind']; readonly replaceIndex?: number } | null;
 
 function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality, hideSockets, hideRuneword }: CrafterBodyProps) {
+  const idPrefix = use(IdPrefix);
   const [picker, setPicker] = useState<PickerTarget>(null);
   // The affix row to focus once the picker has closed after a pick (the button that opened it may be gone)
   const focusRow = useRef<number | null>(null);
@@ -283,11 +310,11 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           )}
           {item.q === 'rare' && (
             <div className="min-w-48 flex-1 space-y-1">
-              <Label htmlFor="planner-name" className="text-xs font-normal text-muted-foreground">
+              <Label htmlFor={`${idPrefix}-name`} className="text-xs font-normal text-muted-foreground">
                 Name (optional)
               </Label>
               <Input
-                id="planner-name"
+                id={`${idPrefix}-name`}
                 className="h-8"
                 maxLength={PLANNED_NAME_MAX_LENGTH}
                 placeholder={base.name}
@@ -365,16 +392,21 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           socketed={item.socketed ?? []}
           socketViews={view.socketed}
           fillers={data.fillers}
+          data={data}
+          idPrefix={idPrefix}
           onSockets={(count) => {
             dispatch(plannerActions.setSockets(count));
           }}
           onFiller={(index, code) => {
             dispatch(plannerActions.setFiller(index, code));
           }}
+          onJewel={(index, jewel) => {
+            dispatch(plannerActions.setSocketJewel(index, jewel));
+          }}
           onClearFiller={(index) => {
             dispatch(plannerActions.clearFiller(index));
           }}
-          lock={socketLock(view, item)}
+          lock={socketLock(view, item, base, data)}
         />
       </Section>
 
@@ -449,7 +481,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
             const index = focusRow.current;
             focusRow.current = null;
             if (index === null) return;
-            const control = document.getElementById(`planner-affix-row-${String(index)}`)?.querySelector<HTMLElement>('button, input');
+            const control = document.getElementById(`${idPrefix}-affix-row-${String(index)}`)?.querySelector<HTMLElement>('button, input');
             if (control == null) return;
             event.preventDefault();
             control.focus();
@@ -460,13 +492,20 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   );
 }
 
-/** The runeword's hold on the sockets: its recipe (with the rune names), else the stored runes; null without a runeword */
-function socketLock(view: PlannedItemView, item: PlannedItem): SocketLock | null {
+/**
+ * The runeword's hold on the sockets: its name, the rune names of its recipe and its jewel sockets (when it applies);
+ * null without a runeword
+ */
+function socketLock(view: PlannedItemView, item: PlannedItem, base: BaseItem, data: PlannerData): SocketLock | null {
   const runeword = view.runeword;
   if (runeword === null) return null;
-  if (runeword.status !== 'ok') return { name: runeword.name, codes: (item.socketed ?? []).map(socketEntryCode) };
+  if (runeword.status !== 'ok') return { name: runeword.name, jewels: null };
   const runes = rowRunes({ codes: runeword.codes });
-  return { name: runeword.name, codes: runeword.codes, runeNames: new Map(runes.map((code, i) => [code, runeword.runeNames[i] ?? code])) };
+  return {
+    name: runeword.name,
+    runeNames: new Map(runes.map((code, i) => [code, runeword.runeNames[i] ?? code])),
+    jewels: runewordJewelSockets(item, base, data.runewords),
+  };
 }
 
 function Section({ title, hidden = false, children }: { readonly title: string; readonly hidden?: boolean; readonly children: ReactNode }) {
@@ -538,6 +577,7 @@ function AffixRow({
   onReplace,
 }: RowProps & { readonly status: PickedAffixStatus; readonly extra: boolean }) {
   const { affix, planned, index } = status;
+  const idPrefix = use(IdPrefix);
   const remove = (
     <Button
       variant="ghost"
@@ -551,7 +591,7 @@ function AffixRow({
       <X className="size-4" />
     </Button>
   );
-  const rowId = `planner-affix-row-${String(index)}`;
+  const rowId = `${idPrefix}-affix-row-${String(index)}`;
   if (affix === null) {
     return (
       <div id={rowId} className="flex items-center justify-between gap-2 rounded-md border border-amber-500/50 px-3 py-2 text-sm">
@@ -590,7 +630,7 @@ function AffixRow({
         mods={affix.mods}
         rolls={planned.rolls}
         itemText={data.itemText}
-        idPrefix={`planner-affix-${String(index)}-${item.base}`}
+        idPrefix={`${idPrefix}-affix-${String(index)}-${item.base}`}
         onRoll={(mod, value) => {
           dispatch(plannerActions.setRoll(index, mod, value));
         }}
@@ -612,20 +652,21 @@ function DefenceInput({
   readonly fromEnhanced: number | null;
   readonly onCommit: (def: number) => void;
 }) {
+  const id = `${use(IdPrefix)}-def`;
   if (fromEnhanced !== null) {
     return (
       <div className="space-y-1">
-        <Label htmlFor="planner-def" className="text-xs font-normal text-muted-foreground">
+        <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
           Base defence
         </Label>
-        <Input id="planner-def" className="h-8 w-20" value={fromEnhanced} disabled readOnly />
+        <Input id={id} className="h-8 w-20" value={fromEnhanced} disabled readOnly />
         <p className="max-w-64 text-xs text-muted-foreground">Enhanced Defense sets the base defence to the base&apos;s maximum + 1.</p>
       </div>
     );
   }
   return (
     <div className="flex items-end gap-2">
-      <StatInput id="planner-def" label="Base defence" value={def} range={{ min: range[0], max: range[1] }} onCommit={onCommit} />
+      <StatInput id={id} label="Base defence" value={def} range={{ min: range[0], max: range[1] }} onCommit={onCommit} />
       <span className="mb-2 text-xs text-muted-foreground tabular-nums">
         {range[0]} to {range[1]}
       </span>
@@ -639,6 +680,7 @@ function DefenceInput({
  * (typing "9" on the way to "99").
  */
 function ItemLevelControl({ ilvl, onCommit }: { readonly ilvl: number; readonly onCommit: (ilvl: number) => void }) {
+  const id = `${use(IdPrefix)}-ilvl`;
   const [text, setText] = useState<string | null>(null);
   const [dragged, setDragged] = useState<number | null>(null);
   const typed = text === null ? null : Number(text);
@@ -653,11 +695,11 @@ function ItemLevelControl({ ilvl, onCommit }: { readonly ilvl: number; readonly 
   return (
     <>
       <div className="w-20 space-y-1">
-        <Label htmlFor="planner-ilvl" className="text-xs font-normal text-muted-foreground">
+        <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
           Item level
         </Label>
         <Input
-          id="planner-ilvl"
+          id={id}
           type="number"
           inputMode="numeric"
           min={PLANNED_ILVL_MIN}
