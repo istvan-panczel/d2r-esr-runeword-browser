@@ -19,6 +19,8 @@ interface SocketEditorProps {
   readonly cap: number;
   /** The base's limit at any item level (plannerMaxSockets): 0 says the base never takes sockets */
   readonly maxCap: number;
+  /** Whether the limit changes with the item level (plannerSocketCapByLevel); the note leaves the level out when not */
+  readonly capByLevel: boolean;
   /** A muted note under the count (a quiver: how its socket is added) */
   readonly note?: string;
   /** The count a Socketed affix sets (the count buttons are disabled); null without one */
@@ -37,6 +39,7 @@ export function SocketEditor({
   sockets,
   cap,
   maxCap,
+  capByLevel,
   note,
   fromAffix,
   socketed,
@@ -77,7 +80,9 @@ export function SocketEditor({
               ? 'This base takes no sockets.'
               : cap === 0
                 ? 'This base takes no sockets at this item level.'
-                : `Up to the base's limit at this item level (${String(cap)}).`}
+                : capByLevel
+                  ? `Up to the base's limit at this item level (${String(cap)}).`
+                  : `Up to the base's limit (${String(cap)}).`}
         </p>
         {note !== undefined && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>

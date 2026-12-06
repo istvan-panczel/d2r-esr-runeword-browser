@@ -33,3 +33,8 @@ export function plannerMaxSockets(base: SocketBase): number {
   const cap = Math.max(...base.socketCaps);
   return isQuiverBase(base) ? Math.max(cap, QUIVER_SOCKETS) : cap;
 }
+
+/** Whether the base's socket limit changes with the item level (a quiver's does not; nor does a base with one limit) */
+export function plannerSocketCapByLevel(base: SocketBase): boolean {
+  return !isQuiverBase(base) && Math.min(...base.socketCaps) !== Math.max(...base.socketCaps);
+}
