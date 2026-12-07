@@ -10,7 +10,8 @@ const plural = (count: number, noun: string) => `${String(count)} ${noun}${count
 function Marker({ title, className, children }: { readonly title: string; readonly className?: string; readonly children: ReactNode }) {
   return (
     <span title={title} className={className ?? MUTED}>
-      {children}
+      {/* the glyph and count are for the eye; a screen reader gets the words only */}
+      <span aria-hidden>{children}</span>
       <span className="sr-only">{`, ${title}`}</span>
     </span>
   );

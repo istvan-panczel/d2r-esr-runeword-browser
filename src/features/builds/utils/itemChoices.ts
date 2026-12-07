@@ -35,6 +35,16 @@ export function socketedOf(item: ItemRef): readonly SocketFiller[] {
   return supportsSocketed(item) ? (item.socketed ?? []) : [];
 }
 
+/**
+ * How many socket fillers a slot's ⬢ count shows: the ref's `socketed`, or a planned item's own socketed entries (its
+ * runes and planned jewels; with a runeword in it only the jewels, as a runeword ref counts only its jewel sockets)
+ */
+export function socketFillerCount(item: ItemRef): number {
+  if (item.type !== 'planned') return socketedOf(item).length;
+  const entries = item.item.socketed ?? [];
+  return item.item.rw === undefined ? entries.length : entries.filter((entry) => typeof entry !== 'string').length;
+}
+
 /** Whether a ref carries any author choice (a runeword base or socket fillers). */
 export function hasItemChoices(item: ItemRef): boolean {
   return (item.type === 'runeword' && item.base !== undefined) || socketedOf(item).length > 0;

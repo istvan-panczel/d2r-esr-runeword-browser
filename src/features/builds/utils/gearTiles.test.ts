@@ -184,6 +184,18 @@ describe('slotMarkers', () => {
     expect(hasSlotMarkers(markers)).toBe(true);
   });
 
+  it("counts a planned item's own socketed entries (with a runeword in it: its jewels only)", () => {
+    const jewel = { v: 1, base: 'jew', q: 'magic', ilvl: 80, affixes: [] } as const;
+    const socketed = { ...rareRef, item: { ...rareRef.item, sockets: 2, socketed: ['r01', jewel] } };
+    expect(slotMarkers({ ref: socketed }).socketed).toBe(2);
+    const withRuneword = {
+      ...magicRef,
+      item: { ...magicRef.item, sockets: 3, socketed: ['r01', 'r02', jewel], rw: { key: 'Runeword1', name: 'X', rolls: [] } },
+    };
+    expect(slotMarkers({ ref: withRuneword }).socketed).toBe(1);
+    expect(slotMarkers({ ref: rareRef }).socketed).toBe(0);
+  });
+
   it('has no socket fillers on refs that cannot carry them', () => {
     expect(slotMarkers({ ref: gemword }).socketed).toBe(0);
     expect(slotMarkers({ ref: freetext }).socketed).toBe(0);

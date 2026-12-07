@@ -9,7 +9,7 @@ import { usePlannedItemContext } from '../hooks/usePlannedItemData';
 import type { ItemDiff } from '../utils/itemDiff';
 import { itemBase } from '../utils/crafts';
 import { slotFlagsAfterItemChange, slotItemTarget } from '../utils/slotFlags';
-import { socketedOf } from '../utils/itemChoices';
+import { socketFillerCount } from '../utils/itemChoices';
 import { itemRefKey } from '../utils/resolveItem';
 import { BuildItemCard } from './BuildItemCard';
 import { CraftsDisplay } from './CraftsDisplay';
@@ -150,7 +150,7 @@ export function SlotCell({
   // to the saved snapshot when the item is missing from the current ESR data).
   const status = diff?.status;
   const noteText = note?.trim();
-  const socketCount = item === null ? 0 : socketedOf(item).length;
+  const socketCount = item === null ? 0 : socketFillerCount(item);
 
   return (
     <div className="flex flex-col gap-1.5">
