@@ -441,13 +441,20 @@ type CraftAnnotation =
   `jeweler_11` is 0; enhance.json `sanctification.perkItems`), so a ring or amulet slot's `CraftsEditor` offers a
   Sanctification group (`EnhancementTarget.sanctification` `perk`, from the base's types or the slot family's corruption
   slot type) and the entry carries the linked note "Sanctifying a ring or amulet needs the Jeweler perk Hallowed
-  Accessories." (`RenderedCraft.sanctifyPerk`), or "This variant's specialization does not have Hallowed Accessories"
-  when the variant lacks it (`hasHallowedAccessories`, `hallowedAccessories.ts`, pinned by its test;
-  `PlannedItemContext.hallowedAccessories`). One per item (`craftIdentity`); a second one adds nothing ("An item can be
+  Accessories." (`RenderedCraft.sanctifyPerk`, `SanctificationPerkNote`), the same note as a warning ("…Hallowed
+  Accessories; this variant's specialization does not have it.", `missing`) when the variant's specialization lacks it
+  and the plain note without a specialization (`hasHallowedAccessories` undefined; `hallowedAccessories.ts`, pinned by
+  its test; `PlannedItemContext.hallowedAccessories`), as for Sanctimonious and Power Overwhelming. The note is in the
+  picker's Sanctification group and the planner's empty block before a pick too. A planned item's card
+  (`PlannedItemTooltip` `missingPerks`) shows the three perks' warnings the same way. One per item (`craftIdentity`); a second one adds nothing ("An item can be
   sanctified once, so nothing is added.", cubemain "Check if already Sanctified": the marker stat = 1 → `void`). On any
   other item it is unfit ("Only jewels, rings and amulets can be sanctified, so nothing is added."). A variant whose only
   enhancement is a jewel's sanctification loads the craft data too (`variantHasCrafts` → `refHasJewelCrafts`), and
-  `PlannedJewelFiller` lists the jewel's sanctification under its stat lines.
+  `PlannedJewelFiller` lists the jewel's sanctification under its stat lines (a loading state while the craft data
+  loads, the jewel's notes when it is not there). After an ESR update, an outcome the data no longer has, a `rolls`
+  list of another length and a roll out of range are the planner's problems (`outcomeDataProblems`, every corruption,
+  anointment and sanctification), and a planned jewel's stale sanctification makes its ref's version diff `changed`
+  (`plannedItemIssues`, with the enhancement bundles `loadPlannerTextData` loads).
 
 - **`as` (forge and meld, optional, the last key).** The crafting family a transformed glove, belt or boot was when the
   forging or meld was made (the Ancient Scrolls 31–36 turn them into each other keeping their modifiers, so one item can

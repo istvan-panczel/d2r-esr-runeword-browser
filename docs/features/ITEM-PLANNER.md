@@ -664,7 +664,11 @@ picker over the 217 outcomes (searchable by stat text) and a roll row per ranged
 added into the jewel's numbers. Set what each bonus rolled." `PlannedJewelDialog` shows it (it does not pass
 `hideEnhancements`; ids use its `planner-jewel` prefix). A sanctified jewel in a socket adds its sanctification to its
 host through `composeItem` (the nested jewel's own stats include it): the socket's lines, Added up and "Includes" (the
-jewel's name) count it (`plannerSanctification.data.test.ts`). In a build the jewel keeps it (`plannedItemForBuild`
+jewel's name) count it (`plannerSanctification.data.test.ts`). A base change keeps a sanctification among jewels, rings
+and amulets (Jewel ↔ Mythical Jewel, Ring ↔ Amulet: the same outcomes; "removed 1 enhancement (they depend on the item
+type; the sanctification stays)"), and the reducer refuses any other kind on a jewel. A stored corruption, anointment or
+sanctification whose outcome the data no longer has, whose `rolls` count differs from the outcome's mods or whose roll
+is out of range is listed by `itemProblems` ("Sanctification: not in the current game data, so nothing is added."). In a build the jewel keeps it (`plannedItemForBuild`
 strips the host's crafts only) and `PlannedJewelFiller` lists it. No item of the fixture saves is sanctified (none of
 3 797 items carries stat 234, 236 or 1057; `plannerItemText.fixture.integration.test.ts` says so), so there is no ground
 truth yet.
