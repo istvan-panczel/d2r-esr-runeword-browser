@@ -42,7 +42,7 @@ import {
   sameRunes,
 } from '../../../src/features/item-planner/engine/runewordResolve.ts';
 import { plannerSocketCap } from '../../../src/features/item-planner/engine/plannerSockets.ts';
-import { transformProblem } from '../../../src/features/item-planner/engine/plannerTransform.ts';
+import { isTransformedItem, transformProblem } from '../../../src/features/item-planner/engine/plannerTransform.ts';
 import { forgeKey, recipeKey, rollKey, stackingKey, type CurrentData, type HtmLookups, type HtmRecipe } from './currentData.ts';
 
 /** One reference that no longer resolves */
@@ -570,9 +570,9 @@ const CATEGORY_KINDS: Readonly<Partial<Record<string, string>>> = { gloves: 'glo
  * crafts.ts): a unique or set glove, belt or boot in another kind's slot is transformed, and its base (bases.json by
  * the snapshot's `baseItem`) must still have a counterpart of the slot's kind for its quality (`transform`; unchecked
  * for a base bases.json does not have, the unique-only bases); one in its own slot is transformed with its flag
- * `transformed`, a planned item with `rolledAs`. A forging or meld made `as` a type on an item that is not transformed
- * adds nothing (`craft as`); a runeword takes no corruption, no anointment and not every forging (`craft runeword`,
- * runewordBlocks).
+ * `transformed`, a planned item with a valid `rolledAs` (isTransformedItem). A forging or meld made `as` a type other
+ * than the item's own on an item that is not transformed adds nothing (`craft as`); a runeword (a gemword too) takes no
+ * corruption, no anointment and not every forging (`craft runeword`, runewordBlocks).
  */
 function checkSlotTransform(
   collector: Collector,
@@ -606,27 +606,40 @@ function checkSlotTransform(
     );
   }
   const item = isRecord(ref.item) ? ref.item : {};
-  const transformed =
-    placed || (type === 'planned' && item.rolledAs !== undefined) || (kind === slot && isRecord(flags) && flags.transformed === true);
-  // a runeword ref (magic with a magicBase), or a planned item with its own runeword (always magic)
+  // a planned item is transformed only with a valid rolledAs (the app's isTransformedItem: rare, its base or a rare
+  // counterpart of it); an invalid one is its 'planned transform' line
+  const plannedCode = asString(item.base);
+  const plannedBase = plannedCode === undefined ? undefined : data.baseByCode.get(plannedCode);
+  const rolledAs = asString(item.rolledAs);
+  const plannedTransformed =
+    type === 'planned' &&
+    plannedCode !== undefined &&
+    plannedBase !== undefined &&
+    isTransformedItem({ rolledAs, q: asString(item.q) ?? '' }, { code: plannedCode, transforms: plannedBase.transforms });
+  const transformed = placed || plannedTransformed || (kind === slot && isRecord(flags) && flags.transformed === true);
+  // a runeword ref (magic with a magicBase), a gemword ref (a runes.txt runeword too), or a planned item with its own
+  // runeword (always magic)
   const runeword =
     type === 'runeword'
       ? ref.magicBase === undefined
         ? 'normal'
         : 'magic'
-      : type === 'planned' && item.rw !== undefined
-        ? 'magic'
-        : undefined;
+      : type === 'gemword'
+        ? 'normal'
+        : type === 'planned' && item.rw !== undefined
+          ? 'magic'
+          : undefined;
   if (!Array.isArray(crafts)) return;
   for (const craft of crafts as readonly unknown[]) {
     if (!isRecord(craft)) continue;
     const craftKind = asString(craft.kind);
     if ((craftKind === 'forge' || craftKind === 'meld') && craft.as !== undefined) {
       const as = asString(craft.as) ?? '';
+      // `as` the item's own kind (the slot's, for an item in its own kind's slot) is the same as no `as`
       collector.add(
         'craft as',
         `${craftsPath} ${craftKind} as ${as}`,
-        transformed ? null : `made as ${as}, and the item is not transformed`
+        transformed || as === slot ? null : `made as ${as}, and the item is not transformed`
       );
     }
     if (runeword !== undefined && runewordBlocks(craft, runeword))

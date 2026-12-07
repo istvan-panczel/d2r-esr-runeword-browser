@@ -3,9 +3,11 @@
  * game-data/engine/affixEligibility.ts) plus the item's own picks: one affix per group, the quality's slot limits and
  * the extra-affix perk (Scribe's Blessing / Hidden Potential: one more affix that follows every other rule).
  */
+import type { CraftAnnotation } from '@/features/builds/buildData';
 import {
   anointmentFits,
   baseEnhancementTarget,
+  baseMapleLeafStep,
   craftMadeAs,
   craftUnfitReasonAt,
   jewelEnhancementTarget,
@@ -16,7 +18,7 @@ import {
 import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
 import type { Affix, BaseItem, ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
-import { plannerSocketCap } from './plannerSockets';
+import { isQuiverBase, plannerSocketCap } from './plannerSockets';
 import { isJewelBase, isJewelEntry, jewelBaseName, socketedFillers, socketJewelPrefix } from './plannerJewels';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
@@ -462,11 +464,11 @@ export function plannerEnhancementTarget(
   base: BaseItem,
   typeByCode: ReadonlyMap<string, SlotTypeInfo>,
   lookups: CraftLookups | undefined,
-  item: Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled'>
+  item: Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled' | 'q'>
 ): EnhancementTarget | undefined {
   // a jewel takes only Sanctification (the model's JEWEL_CRAFT_KINDS)
   if (isJewelBase(base)) return jewelEnhancementTarget(base);
-  return baseEnhancementTarget(base, typeByCode, lookups, plannedTargetOptions(item));
+  return baseEnhancementTarget(base, typeByCode, lookups, plannedTargetOptions(item, base));
 }
 
 const ENHANCEMENT_KIND_LABELS = {
@@ -481,9 +483,9 @@ const ENHANCEMENT_KIND_LABELS = {
 /**
  * The item's enhancements that do not fit its base (builds `craftUnfitReasonAt`: a corruption for another kind of item, a
  * kind the item cannot take, a third anointment or a second one the item cannot have; an anointment of another pool),
- * one sentence each; they add nothing. On a transformed item whose added level requirement is not marked as removed
- * (`mapled`), a gem meld made as another type than the item's own (MELD_BEFORE_TRANSFORM). A corruption, anointment or
- * sanctification the current data no longer matches (plannerEnhancementStats `outcomeDataProblems`). Empty without the
+ * one sentence each; they add nothing (a meld made before a transform is no problem: meldBeforeTransformHint). A
+ * corruption, anointment or sanctification the current data no longer matches (plannerEnhancementStats
+ * `outcomeDataProblems`). Empty without the
  * enhancement data or for a base without a gear slot (the item's notes say the enhancements are not included then).
  */
 export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
@@ -500,21 +502,31 @@ export function enhancementProblems(item: PlannedItem, base: BaseItem, data: Enh
     if (reason !== undefined) return [`${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`];
     // an outcome the current data no longer has, a rolls list of another length, a roll out of range (an ESR update)
     const stale = data.craftLookups === undefined ? [] : outcomeDataProblems(craft, item.q, data.craftLookups);
-    if (stale.length > 0)
-      return stale.map((problem) => `${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${problem.charAt(0).toLowerCase()}${problem.slice(1)}`);
-    // a meld made as another type: the item was transformed into its own type after it, and the transform rows need
-    // item_levelreq 0, so its level requirement was removed (certain; the planner counts it until `mapled` is set)
-    const madeAs = craft.kind === 'meld' && item.mapled !== true ? craftMadeAs(craft, target) : undefined;
-    return madeAs === undefined ? [] : [meldBeforeTransform(TRANSFORM_FAMILY_LABELS[madeAs].toLowerCase())];
+    return stale.map((problem) => `${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${problem.charAt(0).toLowerCase()}${problem.slice(1)}`);
   });
 }
 
 /**
- * A transformed item with a gem meld made as another type and its added level requirement not marked as removed: the
- * Ancient Scroll rows (`item_levelreq` = 0) mean it was removed before the item became its own type again
+ * The hint for a transformed item with a gem meld made as another type while its added level requirement is not marked
+ * as removed (`mapled`): the item was transformed after the meld, and the Ancient Scroll rows need `item_levelreq` = 0,
+ * so the level requirement was removed before (certain); only the Required Level shown is too high. "A meld made as
+ * Belt means …: tick Maple Leaves to leave it out of the Required Level." Undefined otherwise (the first such meld
+ * names the type). Shown next to the Maple Leaves switch and as a preview note, never as a problem.
  */
-export const meldBeforeTransform = (type: string) =>
-  `Gem melding as ${type}: the item was transformed after it, and the transform recipes need an item without added level requirement, so it was removed with Maple Leaves (the Required Level shown counts it: tick "Added level requirement removed with Maple Leaves")`;
+export function meldBeforeTransformHint(
+  crafts: readonly CraftAnnotation[],
+  target: EnhancementTarget,
+  mapled: boolean
+): string | undefined {
+  if (mapled) return undefined;
+  const madeAs = crafts.map((craft) => (craft.kind === 'meld' ? craftMadeAs(craft, target) : undefined)).find((type) => type !== undefined);
+  return madeAs === undefined
+    ? undefined
+    : `A meld made as ${TRANSFORM_FAMILY_LABELS[madeAs]} means the item was transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of the Required Level.`;
+}
+
+/** "Maple Leaves cannot be used on a quiver.": a stored `mapled` on a base no Maple Leaf recipe takes */
+export const mapleLeavesCannot = (base: BaseItem) => `Maple Leaves cannot be used on ${isQuiverBase(base) ? 'a quiver' : base.name}.`;
 
 /**
  * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when
@@ -552,6 +564,7 @@ export function itemProblems(
 
   const perk = extraAffixPerk(base);
   if (item.extra === true && perk === null) problems.push(`The extra-affix perk does not apply to ${base.name}`);
+  if (item.mapled === true && baseMapleLeafStep(base) === undefined) problems.push(mapleLeavesCannot(base));
 
   // Slot limits
   const limits = slotLimits(item.q, base);
@@ -567,7 +580,8 @@ export function itemProblems(
       problems.push(`Too many affixes: ${String(prefixes + suffixes)} (${RARE_JEWEL_RULE})`);
   }
 
-  // a transformed item: the affixes are judged on the base they were rolled on
+  // a transformed item: the affixes are judged on the base they were rolled on (an invalid `rolledAs`: its one problem
+  // here, and the affixes on the item's own base)
   const bases = enhancements?.bases;
   if (bases !== undefined) {
     const problem = transformProblem(item, base, bases);

@@ -13,6 +13,7 @@ import {
   type TypesBundle,
 } from '../engine/schema.ts';
 import type { BuildResult } from './bundleTypes.ts';
+import { secretNumber } from './cube/cubeCatalog.ts';
 import type { CubeRow } from './cube/cubeRows.ts';
 import type { ItemRow, ItemTypeRow } from './model.ts';
 import { familyPosition, MYTHICAL_MIN_QLVL } from './tiers.ts';
@@ -172,10 +173,34 @@ const transformType = (base: Pick<BaseItem, 'ancestors'>) => TRANSFORM_TYPES.fin
 
 const isEnhanceQuality = (value: string): value is EnhanceQuality => (ENHANCE_QUALITIES as readonly string[]).includes(value);
 
+/** The transform recipes' numbers (cubemain `[SECRET31]`–`[SECRET36]`, the Ancient Scrolls 31–36) */
+const TRANSFORM_SECRETS: readonly number[] = [31, 32, 33, 34, 35, 36];
+
+/** itemstatcost `item_levelreq`: every transform row needs it at 0 (op 18: the stat equals the value) */
+const LEVEL_REQ_STAT = 92;
+
+/**
+ * Whether a cube row is one of the transform recipes: a `[SECRET31]`–`[SECRET36]` row (secretNumber, as the cube
+ * bundle numbers the secret recipes) with the `item_levelreq = 0` condition. Another `"<code>,mod"` recipe between two
+ * of the kinds (none in ESR 3.3.04) is no transform.
+ */
+function isTransformRow(row: CubeRow): boolean {
+  const secret = secretNumber(row.description);
+  const condition = row.condition;
+  return (
+    secret !== null &&
+    TRANSFORM_SECRETS.includes(secret) &&
+    condition !== null &&
+    condition.op === 18 &&
+    condition.param === LEVEL_REQ_STAT &&
+    condition.value === 0
+  );
+}
+
 /**
  * Adds `BaseItem.transforms` from the cube rows that turn a glove, belt or boot base into one of the other two kinds
- * keeping its modifiers (cubemain `[SECRET31]`–`[SECRET36]`, the Ancient Scrolls: `input 1` `"<code>,<quality>"`,
- * output `"<code>,mod"`). One entry per counterpart in cubemain order, with the qualities of all its rows. Pairs with a
+ * keeping its modifiers (cubemain `[SECRET31]`–`[SECRET36]`, the Ancient Scrolls, isTransformRow: `input 1`
+ * `"<code>,<quality>"`, output `"<code>,mod"`). One entry per counterpart in cubemain order, with the qualities of all its rows. Pairs with a
  * code that is not in the bundle (the unique-only bases 2lg / ulg …) are left out: they are no planner or build bases.
  */
 export function attachTransforms(bases: readonly BaseItem[], cubeRows: readonly CubeRow[]): BuildResult<BaseItem[]> {
@@ -183,6 +208,7 @@ export function attachTransforms(bases: readonly BaseItem[], cubeRows: readonly 
   const byCode = new Map(bases.map((base) => [base.code, base]));
   const transforms = new Map<string, Map<string, Set<EnhanceQuality>>>();
   for (const row of cubeRows) {
+    if (!isTransformRow(row)) continue;
     const input = /^([^,]+),([a-z]+)$/.exec(row.inputs[0] ?? '');
     const output = /^([^,]+),mod$/.exec(row.outputs[0]?.spec ?? '');
     if (input === null || output === null) continue;

@@ -185,23 +185,42 @@ export function runewordJewelsMessage(before: PlannedItem, after: PlannedItem): 
 
 /**
  * What a change of "affixes rolled as" (the reducer's setRolledAs, a transformed item) removed: the affixes that cannot
- * roll on the new affix base ("Affixes rolled as a belt: removed 2 affixes that cannot roll on a belt."); null when it
- * kept them all.
+ * roll on the new affix base ("Affixes rolled as a belt: removed 2 affixes that cannot roll on a belt.") and, when the
+ * item is no longer transformed, the enhancements made as another type that now add nothing (`stopped`, builds
+ * craftsStoppedFitting / stoppedFittingText); null when nothing changed for either.
  */
 export function rolledAsChangeMessage(
   before: PlannedItem,
   after: PlannedItem,
-  affixBase: Pick<BaseItem, 'ancestors' | 'name'>
+  affixBase: Pick<BaseItem, 'ancestors' | 'name'>,
+  stopped?: string
 ): string | null {
   const removed = before.affixes.length - after.affixes.length;
-  if (removed <= 0) return null;
+  if (removed <= 0 && stopped === undefined) return null;
   const word = transformKindWord(affixBase) ?? affixBase.name;
   const head = after.rolledAs === undefined ? 'Not transformed' : `Affixes rolled as ${word}`;
-  return `${head}: removed ${count(removed, 'affix', 'affixes')} that cannot roll on ${word}.`;
+  const affixes = removed > 0 ? `removed ${count(removed, 'affix', 'affixes')} that cannot roll on ${word}.` : undefined;
+  return `${head}: ${[affixes, stopped].filter((part) => part !== undefined).join(' ')}`;
 }
 
-/** Said when a switch to magic ended a transform (magic items cannot be transformed); null otherwise */
-export function transformEndedMessage(before: PlannedItem, after: PlannedItem): string | null {
+/**
+ * Said when a switch to magic ended a transform: the transform recipes take no magic items, the affixes the magic
+ * quality kept (`kept`, the reducer's magicAffixes) that cannot roll on the item's own base (`ownBase`) were removed,
+ * and the enhancements made as another type now add nothing (`stopped`); null when no transform ended
+ */
+export function transformEndedMessage(
+  before: PlannedItem,
+  after: PlannedItem,
+  kept: number,
+  ownBase: Pick<BaseItem, 'ancestors' | 'name'>,
+  stopped?: string
+): string | null {
   if (before.rolledAs === undefined || after.rolledAs !== undefined || after.q !== 'magic') return null;
-  return "Magic items cannot be transformed: the affixes are judged on the item's own base again.";
+  const removed = kept - after.affixes.length;
+  const word = transformKindWord(ownBase) ?? ownBase.name;
+  return [
+    'Not transformed any more: the transform recipes take rare, set, crafted and unique items, not magic ones.',
+    ...(removed > 0 ? [`Removed ${count(removed, 'affix', 'affixes')} that cannot roll on ${word}.`] : []),
+    ...(stopped === undefined ? [] : [stopped]),
+  ].join(' ');
 }

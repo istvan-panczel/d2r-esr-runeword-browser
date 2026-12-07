@@ -96,7 +96,7 @@ describe('the model', () => {
 });
 
 describe('the jewel on its own', () => {
-  const target = plannerEnhancementTarget(byCode('jew'), planner.typeByCode, lookups, {});
+  const target = plannerEnhancementTarget(byCode('jew'), planner.typeByCode, lookups, GLOOM_EYE);
 
   it('has one Enhancements block, Sanctification, with every outcome, and roll inputs for its ranged mods', () => {
     if (target === undefined) throw new Error('no jewel target');

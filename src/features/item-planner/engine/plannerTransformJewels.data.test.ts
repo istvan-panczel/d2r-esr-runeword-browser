@@ -94,8 +94,8 @@ describe('transformed items with planned jewels: the data', () => {
 
 describe('one enhancement target for the planner (plannerEnhancementTarget)', () => {
   it('passes the transformed, runeword and mapled options of the item', () => {
-    const target = (item: Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled'>) =>
-      plannerEnhancementTarget(gloves, planner.typeByCode, lookups, item);
+    const target = (item: Partial<Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled'>>) =>
+      plannerEnhancementTarget(gloves, planner.typeByCode, lookups, { q: 'rare', ...item });
     expect(target({})?.families).toEqual(['gloves']);
     expect(target({ rolledAs: 'zvb' })?.families).toEqual(['gloves', 'belt', 'boots']);
     expect(target({ rolledAs: 'zvb', mapled: true })?.mapled).toBe(true);
@@ -105,7 +105,7 @@ describe('one enhancement target for the planner (plannerEnhancementTarget)', ()
   });
 
   it('gives a jewel its own target (Sanctification only), whatever it carries: never transformed or mapled', () => {
-    for (const item of [{}, { rolledAs: 'zvb', mapled: true as const }]) {
+    for (const item of [{ q: 'rare' as const }, { q: 'rare' as const, rolledAs: 'zvb', mapled: true as const }]) {
       const target = plannerEnhancementTarget(jewelBase, planner.typeByCode, lookups, item);
       expect(target?.sanctification).toBe('jewel');
       expect(target?.transformed).toBe(false);
@@ -140,7 +140,7 @@ describe('a jewel is never transformed, mapled or twice-anointed', () => {
   it('the crafter offers a jewel no transform choices and no Maple Leaves step (its target is Sanctification only)', () => {
     expect(canBeTransformed(jewelBase)).toBe(false);
     expect(transformOptions(jewelBase, bases)).toEqual([]);
-    const target = plannerEnhancementTarget(byCode('mjw'), planner.typeByCode, lookups, {});
+    const target = plannerEnhancementTarget(byCode('mjw'), planner.typeByCode, lookups, { q: 'rare' });
     expect(target?.sanctification).toBe('jewel');
     expect(target === undefined ? 'none' : mapleLeafStep(target)).toBeUndefined();
   });

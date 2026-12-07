@@ -6,6 +6,7 @@
  */
 import type { CraftAnnotation, CraftAnnotationKind } from '@/features/builds/buildData';
 import {
+  anointmentFits,
   craftPickerGroups,
   isSecondAnointment,
   removeCraft,
@@ -46,7 +47,11 @@ const KIND_TITLE_PREFIXES: readonly string[] = ['Corruption', 'Anointment', 'D-s
 export function entryTitle(title: string): string | null {
   for (const prefix of KIND_TITLE_PREFIXES) {
     if (title === prefix) return null;
-    if (title.startsWith(`${prefix} · `)) return title.slice(prefix.length + 3);
+    if (title.startsWith(`${prefix} · `)) {
+      const rest = title.slice(prefix.length + 3);
+      // a transformed item's corruption has only its type left ("Corruption · as Belt"): "Corruption as Belt"
+      return rest.startsWith('as ') ? `${prefix} ${rest}` : rest;
+    }
   }
   return title;
 }
@@ -121,9 +126,12 @@ export function anointmentReplacePicker(
   crafts: readonly CraftAnnotation[],
   index: number
 ): readonly CraftPickerGroup[] {
-  const before = crafts.slice(0, index).filter((craft) => craft.kind === 'anointment').length;
+  // an anointment that does not fit the item (and so is no first or second one) is replaced from the first's picker
+  const craft = crafts.at(index);
+  if (craft?.kind === 'anointment' && !anointmentFits(craft, target)) return block.picker;
+  const before = crafts.slice(0, index).filter((entry) => entry.kind === 'anointment' && anointmentFits(entry, target)).length;
   if (before === 0) return block.picker;
-  return isSecondAnointment(crafts, index) ? secondAnointmentGroups(target, lookups, removeCraft(crafts, index)) : [];
+  return isSecondAnointment(crafts, index, target) ? secondAnointmentGroups(target, lookups, removeCraft(crafts, index)) : [];
 }
 
 type OutcomeMod = Pick<EnhanceMod, 'min' | 'max' | 'stats' | 'chance'>;

@@ -44,6 +44,8 @@ import {
   SECOND_SOCKETED,
   secondAnointmentGroups,
   THIRD_ANOINTMENT,
+  isSecondAnointment,
+  craftIdentity,
 } from './crafts';
 
 const gameData = <T>(file: string): T => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf-8')) as T;
@@ -747,6 +749,22 @@ describe('forging on a runeword (committed bundles)', () => {
     const sword = { type: 'unique', id: 1, snapshot: { baseItem: 'Crystal Sword' } } as unknown as ItemRef;
     expect(craftUnfitReason(corruption, itemEnhancementTarget('weapon', sword, lookups), lookups)).toBeUndefined();
   });
+
+  it('a gemword is a runeword (runes.txt): no corruption, no anointment, no nru forging, none of them offered', () => {
+    const gemword = { type: 'gemword', id: 1, name: 'Holy', variant: 1 } as unknown as ItemRef;
+    const target = itemEnhancementTarget('weapon', gemword, lookups);
+    expect(target.runeword).toBe('normal');
+    expect(craftUnfitReason({ kind: 'corruption', slot: 'weapon', roll: 1 }, target, lookups)).toBe(RUNEWORD_FORGING);
+    expect(craftUnfitReason({ kind: 'anointment', itemType: 'swor', roll: 1 }, target, lookups)).toBe(RUNEWORD_FORGING);
+    for (const kind of ['rune', 'skill', 'all', 'stat'] as const) {
+      expect(craftUnfitReason(forge(kind), target, lookups), kind).toBe(RUNEWORD_FORGING);
+    }
+    const headings = craftPickerGroups(target, lookups, []).map((group) => group.heading);
+    expect(
+      headings.some((heading) => heading.startsWith('Corruption') || heading.includes('nointment') || heading.includes('Forging'))
+    ).toBe(false);
+    expect(headings).toContain('D-stoning');
+  });
 });
 
 describe('forging groups and weapon subtypes (committed bundles)', () => {
@@ -891,7 +909,7 @@ describe('a transformed glove, belt or boot (committed bundles)', () => {
     const anointment = renderCraft({ kind: 'anointment', itemType: 'glov', roll: 1 }, target, lookups);
     expect(anointment.stale).toBe(false);
     expect(anointment.title).toMatch(/ · as Gloves$/);
-    expect(craftUnfitReason(forge, plain)).toBe('Made as gloves, and this item is not transformed, so nothing is added.');
+    expect(craftUnfitReason(forge, plain)).toBe('Made as Gloves, and this item is not transformed, so nothing is added.');
     expect(craftUnfitReason({ kind: 'corruption', slot: 'boots', roll: 1 }, plain)).toBe(OTHER_KIND_CORRUPTION);
     expect(craftUnfitReason({ kind: 'corruption', slot: 'helm', roll: 1 }, target)).toBe(OTHER_KIND_CORRUPTION);
     expect(renderCraft(forge, plain, lookups)).toMatchObject({ title: 'Rune Forging · Ko Rune · as Gloves', lines: [] });
@@ -1097,6 +1115,55 @@ describe('second anointment (committed bundles)', () => {
     expect(addCraft(full, anoint(2), { second: true })).toBe(full);
   });
 
+  describe('only anointments that fit the item count as first and second', () => {
+    // an anointment of another item's pool (left from an untransformed item, another base)
+    const otherPool = lookups.anointmentSlots.find((entry) => entry.slot !== pool.slot && entry.group !== pool.group);
+    if (otherPool === undefined) throw new Error('no other pool');
+    const unfit = anoint(1, otherPool.slot);
+    const fitting = anoint(2);
+    const titles = (crafts: readonly CraftAnnotation[]) => renderCrafts(crafts, target, lookups).map((entry) => entry.title);
+    const anointmentHeadings = (crafts: readonly CraftAnnotation[]) =>
+      craftPickerGroups(target, lookups, crafts)
+        .map((group) => group.heading)
+        .filter((heading) => /anointment/i.test(heading));
+
+    it('[unfit, fitting]: the fitting one is the first; the second pick is added, the unfit one stays', () => {
+      const list = [unfit, fitting];
+      expect(isSecondAnointment(list, 1, target)).toBe(false);
+      expect(isSecondAnointment(list, 0, target)).toBe(false);
+      expect(titles(list)[1]?.startsWith('Anointment')).toBe(true);
+      expect(renderCrafts(list, target, lookups)[1]?.perk).toBeUndefined();
+      expect(anointmentHeadings(list)).toEqual([`Second anointment · ${pool.label}`]);
+      expect(addCraft(list, anoint(3), { second: true, target })).toEqual([unfit, fitting, anoint(3)]);
+      // a first pick replaces the fitting one, never the unfit one
+      expect(addCraft(list, anoint(3), { target })).toEqual([unfit, anoint(3)]);
+    });
+
+    it('[fitting, unfit]: the unfit one is no second anointment', () => {
+      const list = [fitting, unfit];
+      expect(isSecondAnointment(list, 1, target)).toBe(false);
+      expect(titles(list)[1]?.startsWith('Second')).toBe(false);
+      expect(anointmentOrderReason(list, 1, target)).toBeUndefined();
+      expect(addCraft(list, anoint(3), { second: true, target })).toEqual([fitting, unfit, anoint(3)]);
+    });
+
+    it('[unfit, unfit]: no first anointment; a first pick is added after them', () => {
+      const list = [unfit, unfit];
+      expect(anointmentHeadings(list)).toEqual([`Anointment · ${pool.label}`]);
+      expect(addCraft(list, fitting, { target })).toEqual([unfit, unfit, fitting]);
+      expect(titles([...list, fitting])[2]?.startsWith('Anointment')).toBe(true);
+    });
+
+    it('three entries: [fitting, unfit, fitting] has its second at index 2, a second pick replaces it', () => {
+      const list = [fitting, unfit, anoint(3)];
+      expect(isSecondAnointment(list, 2, target)).toBe(true);
+      expect(titles(list)[2]?.startsWith('Second anointment')).toBe(true);
+      expect(addCraft(list, anoint(4), { second: true, target })).toEqual([fitting, unfit, anoint(4)]);
+      // a third fitting one is the third
+      expect(anointmentOrderReason([...list, anoint(5)], 3, target)).toBe(THIRD_ANOINTMENT);
+    });
+  });
+
   it('titles the second "Second anointment" with the perk note, and both add', () => {
     const [first, second] = renderCrafts([anoint(1), anoint(2)], target, lookups);
     expect(first?.title.startsWith('Anointment')).toBe(true);
@@ -1134,5 +1201,43 @@ describe('second anointment (committed bundles)', () => {
     const belt = gloves.anointmentPools[1]?.slot ?? '';
     expect(anointmentOrderReason([anoint(1, own), anoint(1, belt)], 1, gloves)).toBeUndefined();
     expect(renderCrafts([anoint(1, own), anoint(1, belt)], gloves, lookups)[1]?.title).toMatch(/^Second anointment.* · as Belt$/);
+  });
+});
+
+describe('one meld, one identity: `as` the own family is no `as` (committed bundles)', () => {
+  const sash = { type: 'unique', id: 1, snapshot: { baseItem: 'Sash', category: 'Belt' } } as unknown as ItemRef;
+  const belt = itemEnhancementTarget('belt', sash, lookups, { transformed: true });
+  const meld = (as?: 'belt' | 'boots'): CraftAnnotation => ({
+    kind: 'meld',
+    material: 'ggb',
+    uses: 1,
+    ...(as === undefined ? {} : { as }),
+  });
+
+  it('keys a meld as the target own family like one without `as`; another type stays its own entry', () => {
+    expect(belt.families).toEqual(['belt', 'gloves', 'boots']);
+    expect(craftIdentity(meld('belt'), belt)).toBe(craftIdentity(meld(), belt));
+    expect(craftIdentity(meld('boots'), belt)).not.toBe(craftIdentity(meld(), belt));
+    // without the target, as stored
+    expect(craftIdentity(meld('belt'))).not.toBe(craftIdentity(meld()));
+  });
+
+  it('adds a use to the entry made as the own family, whichever way it was stored', () => {
+    expect(addCraft([meld('belt')], meld(), { target: belt })).toEqual([{ ...meld('belt'), uses: 2 }]);
+    expect(addCraft([meld()], meld('boots'), { target: belt })).toEqual([meld(), meld('boots')]);
+    // the picker never writes the own family
+    const melds = craftPickerGroups(belt, lookups, []).find((group) => group.heading === 'Gem melding: as Belt');
+    expect(melds?.options.every((option) => option.craft?.kind === 'meld' && option.craft.as === undefined)).toBe(true);
+  });
+});
+
+describe('an unfit corruption keeps its type in the title (committed bundles)', () => {
+  it('a boots corruption on a belt that is no longer transformed: "Corruption · as Boots", nothing added', () => {
+    const sash = { type: 'unique', id: 1, snapshot: { baseItem: 'Sash', category: 'Belt' } } as unknown as ItemRef;
+    const plain = itemEnhancementTarget('belt', sash, lookups);
+    const corruption: CraftAnnotation = { kind: 'corruption', slot: 'boots', roll: 1 };
+    expect(renderCraft(corruption, plain, lookups)).toMatchObject({ title: 'Corruption · as Boots', unfit: OTHER_KIND_CORRUPTION });
+    // a weapon corruption on the belt is of no glove, belt or boot type: no type in the title
+    expect(renderCraft({ kind: 'corruption', slot: 'weapon', roll: 1 }, plain, lookups).title).toBe('Corruption');
   });
 });

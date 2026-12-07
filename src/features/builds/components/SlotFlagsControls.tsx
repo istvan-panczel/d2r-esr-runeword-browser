@@ -1,13 +1,16 @@
+import { useId } from 'react';
 import { Repeat2, TriangleAlert } from 'lucide-react';
+import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
 import { MapleLeavesSwitch } from '@/features/item-planner/components/MapleLeavesSwitch';
 import type { CraftAnnotation, ItemRef, SlotFlags } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
-import type { EnhancementTarget } from '../utils/crafts';
+import { craftsStoppedFitting, stoppedFittingText, type EnhancementTarget } from '../utils/crafts';
 import {
   canMarkTransformed,
   compactSlotFlags,
   slotFlagLines,
+  slotItemTarget,
   transformedPlacementText,
   transformPlacementProblem,
 } from '../utils/slotFlags';
@@ -34,6 +37,7 @@ export function SlotFlagsEditor({ slot, item, flags, crafts, target, craftData, 
   const placed = transformedPlacementText(slot, item);
   const problem = transformPlacementProblem(slot, item, craftData.lookups);
   const markable = canMarkTransformed(slot, item);
+  const transformedHelpId = useId();
   const set = (patch: SlotFlags) => {
     onChange(compactSlotFlags({ ...flags, ...patch }));
   };
@@ -47,13 +51,20 @@ export function SlotFlagsEditor({ slot, item, flags, crafts, target, craftData, 
             <Checkbox
               checked={flags?.transformed === true}
               disabled={disabled}
+              aria-describedby={transformedHelpId}
               onCheckedChange={(checked) => {
                 set({ transformed: checked === true ? true : undefined });
+                // unticked: say how many enhancements made as another type stop counting
+                if (checked !== true && craftData.status === 'ready') {
+                  const after = slotItemTarget(slot, item, craftData.lookups, compactSlotFlags({ ...flags, transformed: undefined }));
+                  const text = stoppedFittingText(craftsStoppedFitting(crafts, target, after, craftData.lookups));
+                  if (text !== undefined) toast.info(`Not transformed: ${text}`);
+                }
               }}
             />
             <span className="text-sm">This item was transformed</span>
           </label>
-          <p className="text-xs text-muted-foreground">
+          <p id={transformedHelpId} className="text-xs text-muted-foreground">
             The Ancient Scrolls 31–36 turn rare, set, crafted and unique gloves, belts and boots into each other, keeping their modifiers.
             Tick it for an item turned into another of the three and back: its crafting can then be made as any of them.
           </p>

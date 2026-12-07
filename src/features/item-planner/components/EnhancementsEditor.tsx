@@ -10,6 +10,7 @@ import type { CraftDataState } from '@/features/builds/hooks/useCraftData';
 import {
   addCraft,
   filterPickerGroups,
+  isFittingAnointment,
   onlyCorruptionText,
   removeCraft,
   renderCrafts,
@@ -118,8 +119,10 @@ function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPoo
   // anointments are replaced per entry (there can be two), the block only picks the first and adds the second
   const anointment = block.kind === 'anointment';
   // A one-choice kind replaces its entry (no new entry); a stacking kind or an empty block adds one
-  const canPick = block.picker.length > 0 && (anointment ? !hasEntry && !full : !full || (!stacking && hasEntry));
-  const pickLabel = stacking ? 'Add' : hasEntry ? 'Replace' : 'Pick';
+  // an anointment that does not fit the item is no first one: the first can still be picked (it stays listed as unfit)
+  const hasFirstAnointment = block.entries.some((entry) => isFittingAnointment(entry.craft, target));
+  const canPick = block.picker.length > 0 && (anointment ? !hasFirstAnointment && !full : !full || (!stacking && hasEntry));
+  const pickLabel = anointment ? 'Pick' : stacking ? 'Add' : hasEntry ? 'Replace' : 'Pick';
   const canAddSecond = anointment && !full && block.second.length > 0;
   // a transformed item may take its second anointment from another type's pool: offered, not verified
   const otherTypeSecond = anointment && target.transformed && (canAddSecond || block.entries.length > 1);
@@ -136,7 +139,7 @@ function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPoo
               groups={block.picker}
               onPool={onPool}
               onSelect={(craft) => {
-                onChange(addCraft(crafts, craft));
+                onChange(addCraft(crafts, craft, { target }));
                 onPool(undefined);
               }}
             />
@@ -149,7 +152,7 @@ function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPoo
               groups={block.second}
               onPool={onPool}
               onSelect={(craft) => {
-                onChange(addCraft(crafts, craft, { second: true }));
+                onChange(addCraft(crafts, craft, { second: true, target }));
               }}
             />
           )}
@@ -180,7 +183,7 @@ function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPoo
       )}
       {otherTypeSecond && (
         <p className="text-[11px] text-muted-foreground">
-          Whether a transformed item can take its second anointment as another type than its first is not verified.
+          Whether a transformed item can take its second anointment from another type's pool than its first is not verified.
         </p>
       )}
     </section>

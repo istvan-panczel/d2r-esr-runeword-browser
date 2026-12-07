@@ -700,14 +700,15 @@ describe('checkBuild with planned items', () => {
         },
         mercenary: { gloves: unique('Magefist', 'Leather Gloves', 'Gloves'), belt: unique('Goldwrap', 'Sash', 'Belt') },
         mercenaryFlags: { gloves: { transformed: true } },
-        mercenaryCrafts: { gloves: [asBelt], belt: [asBelt] },
+        // the belt's meld as belt is its own kind (the same as no `as`); as gloves it needs a transformed belt
+        mercenaryCrafts: { gloves: [asBelt], belt: [asBelt, { ...asBelt, as: 'gloves' }] },
         itemAlternatives: { gloves: [{ ref: unique('Goldwrap', 'Sash', 'Belt'), crafts: [{ ...asBelt, as: 'boots' }] }] },
       };
       // (the unique names are not on the test's HTM pages: those problems are left out here)
       const problems = checkBuild('Paladin', build, named).problems.filter((problem) => problem.kind !== 'unique');
       expect(problems).toEqual([
         { kind: 'transform', ref: 'items.boots "Goldwrap" as boots', reason: 'Sash cannot be transformed into boots' },
-        { kind: 'craft as', ref: 'mercenaryCrafts.belt meld as belt', reason: 'made as belt, and the item is not transformed' },
+        { kind: 'craft as', ref: 'mercenaryCrafts.belt meld as gloves', reason: 'made as gloves, and the item is not transformed' },
       ]);
     });
 
@@ -743,6 +744,25 @@ describe('checkBuild with planned items', () => {
         },
         { kind: 'craft', ref: 'itemCrafts.gloves meld:gpv: as belt', reason: 'crafting.json has no belt row for it' },
         { kind: 'craft', ref: 'itemCrafts.gloves forge rune:r19 as helm', reason: 'made as an unknown item type' },
+        // an invalid rolledAs leaves the item untransformed, as in the app (isTransformedItem)
+        { kind: 'craft as', ref: 'itemCrafts.gloves meld as belt', reason: 'made as belt, and the item is not transformed' },
+        { kind: 'craft as', ref: 'itemCrafts.gloves forge as helm', reason: 'made as helm, and the item is not transformed' },
+      ]);
+    });
+
+    it('a gemword is a runeword: no corruption, no anointment, no nru forging', () => {
+      const build = {
+        items: { weapon: { type: 'gemword', name: 'Holy', variant: 1, snapshot: {} } },
+        itemCrafts: {
+          weapon: [
+            { kind: 'corruption', slot: 'weapon', roll: 1 },
+            { kind: 'dstone', material: 'ppp', uses: 1 },
+          ],
+        },
+      };
+      const problems = checkBuild('Paladin', build, data).problems.filter((problem) => problem.kind === 'craft runeword');
+      expect(problems).toEqual([
+        { kind: 'craft runeword', ref: 'itemCrafts.weapon corruption', reason: 'a runeword cannot take it (cubemain nru)' },
       ]);
     });
   });

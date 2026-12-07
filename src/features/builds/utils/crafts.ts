@@ -28,6 +28,7 @@ import {
   type ItemRef,
   type TransformFamily,
 } from '../buildData';
+import { isTransformedItem } from '@/features/item-planner/engine/plannerTransform';
 import { baseSlot, isTransformedPlacement, slotGroup, slotTransformKind, type PickerSlot, type SlotTypeInfo } from './slotFit';
 
 // Structured crafting annotations (BuildData *Crafts): rendering from the game-data bundles,
@@ -259,7 +260,8 @@ export interface EnhancementTarget {
   /**
    * A glove, belt or boot that the Ancient Scrolls 31–36 (cubemain `[SECRET31]`–`[SECRET36]`) turned into another of
    * the three and maybe back: each enhancement may have been made while it was any of the three types, so the lists
-   * above hold all three (one corruption and one anointment in all, as on any item). False for every other item.
+   * above hold all three (one corruption and one forging in all, and up to two anointments with Sanctimonious, as on
+   * any item). False for every other item.
    */
   readonly transformed: boolean;
   /**
@@ -439,10 +441,12 @@ export function transformedBase(own: BaseItem | undefined, kind: TransformFamily
 
 /**
  * The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown). The item
- * sets `runeword`: a runeword ref is one (`magic` with a magicBase), a planned item with `rw` a magic one; `options`
- * gives `transformed` (which a runeword ignores) and `mapled` (the slot's flags, slotTargetOptions). A unique or set
- * glove, belt or boot in another kind's slot (isTransformedPlacement: a belt worn as boots) is transformed, on the
- * counterpart of its base of the slot's kind (transformedBase; the slot family when that is unknown).
+ * sets `runeword`: a runeword ref is one (`magic` with a magicBase), a gemword ref a normal one (gemwords are runes.txt
+ * runewords: completed rows whose recipe is gems), a planned item with `rw` a magic one; `options` gives `transformed`
+ * (which a runeword ignores; a planned item's only with a valid `rolledAs`, plannerTransform isTransformedItem) and
+ * `mapled` (the slot's flags, slotTargetOptions). A unique or set glove, belt or boot in another kind's slot
+ * (isTransformedPlacement: a belt worn as boots) is transformed, on the counterpart of its base of the slot's kind
+ * (transformedBase; the slot family when that is unknown).
  */
 export function itemEnhancementTarget(
   slot: PickerSlot,
@@ -460,11 +464,24 @@ export function itemEnhancementTarget(
       ? item.magicBase === undefined
         ? 'normal'
         : 'magic'
-      : // a planned item with its own runeword (`rw`) is a magic one
-        item?.type === 'planned' && item.item.rw !== undefined
-        ? 'magic'
-        : undefined;
-  return slotEnhancementTarget(slot, itemBase(item, lookups), lookups, { ...options, ...(runeword === undefined ? {} : { runeword }) });
+      : // a gemword is a runeword (runes.txt), never a magic one
+        item?.type === 'gemword'
+        ? 'normal'
+        : // a planned item with its own runeword (`rw`) is a magic one
+          item?.type === 'planned' && item.item.rw !== undefined
+          ? 'magic'
+          : undefined;
+  const base = itemBase(item, lookups);
+  // a planned item's `rolledAs` counts only when it is valid (an invalid one is the item's transform problem)
+  const transformed =
+    item?.type === 'planned' && base !== undefined
+      ? options.transformed === true && isTransformedItem(item.item, base)
+      : options.transformed;
+  return slotEnhancementTarget(slot, base, lookups, {
+    ...options,
+    ...(transformed === undefined ? {} : { transformed }),
+    ...(runeword === undefined ? {} : { runeword }),
+  });
 }
 
 /**
@@ -727,7 +744,7 @@ export const NOT_SANCTIFIABLE = 'Only jewels, rings and amulets can be sanctifie
 
 /** Said of a forging or meld made as another type (`as`) on an item that is not a transformed glove, belt or boot */
 const madeAsOtherType = (as: TransformFamily) =>
-  `Made as ${TRANSFORM_FAMILY_LABELS[as].toLowerCase()}, and this item is not transformed, so nothing is added.`;
+  `Made as ${TRANSFORM_FAMILY_LABELS[as]}, and this item is not transformed, so nothing is added.`;
 
 /**
  * Whether an anointment fits the target: an ESR 3.3 one whose pool is among the target's. Not an ESR 3.2 one (per-slot
@@ -768,13 +785,22 @@ function isSocketOutcome(craft: CraftAnnotation | undefined, target: Enhancement
   return range !== null && craft.roll > range;
 }
 
-/** How many anointments come before the one at `index` in the item's craft order (0: it is the first) */
-const anointmentOrdinal = (crafts: readonly CraftAnnotation[], index: number) =>
-  crafts.slice(0, index).filter((craft) => craft.kind === 'anointment').length;
+/**
+ * Whether an annotation is an anointment that fits the target (anointmentFits, craftUnfitReason): only these count as
+ * the item's first and second anointment. One that does not fit (another item's pool, a runeword's) stays listed as
+ * such and never counts.
+ */
+export function isFittingAnointment(craft: CraftAnnotation | undefined, target: EnhancementTarget): boolean {
+  return craft?.kind === 'anointment' && anointmentFits(craft, target) && craftUnfitReason(craft, target) === undefined;
+}
 
-/** Whether the annotation at `index` is the item's second anointment (by craft order) */
-export function isSecondAnointment(crafts: readonly CraftAnnotation[], index: number): boolean {
-  return crafts.at(index)?.kind === 'anointment' && anointmentOrdinal(crafts, index) === 1;
+/** How many fitting anointments come before the one at `index` in the item's craft order (0: it is the first) */
+const anointmentOrdinal = (crafts: readonly CraftAnnotation[], index: number, target: EnhancementTarget) =>
+  crafts.slice(0, index).filter((craft) => isFittingAnointment(craft, target)).length;
+
+/** Whether the annotation at `index` is the item's second anointment (by craft order, fitting anointments only) */
+export function isSecondAnointment(crafts: readonly CraftAnnotation[], index: number, target: EnhancementTarget): boolean {
+  return isFittingAnointment(crafts.at(index), target) && anointmentOrdinal(crafts, index, target) === 1;
 }
 
 /**
@@ -802,14 +828,15 @@ export const SECOND_SOCKETED =
  */
 export function anointmentOrderReason(crafts: readonly CraftAnnotation[], index: number, target: EnhancementTarget): string | undefined {
   const craft = crafts.at(index);
-  if (craft?.kind !== 'anointment') return undefined;
-  const ordinal = anointmentOrdinal(crafts, index);
+  // an anointment that does not fit has its own reason (craftUnfitReason, outdated) and no place among the others
+  if (craft?.kind !== 'anointment' || !isFittingAnointment(craft, target)) return undefined;
+  const ordinal = anointmentOrdinal(crafts, index, target);
   if (ordinal === 0) return undefined;
   if (ordinal >= ANOINTMENTS_MAX) return THIRD_ANOINTMENT;
   const pool = anointmentPoolOf(craft, target);
   if (pool === undefined) return undefined;
   if (pool.secondPerk === undefined) return NO_SECOND_ANOINTMENT;
-  const first = crafts.find((entry) => entry.kind === 'anointment');
+  const first = crafts.find((entry) => isFittingAnointment(entry, target));
   return isSocketOutcome(first, target) && isSocketOutcome(craft, target) ? SECOND_SOCKETED : undefined;
 }
 
@@ -842,6 +869,33 @@ export function craftUnfitReasonAt(
   return (
     craftUnfitReason(craft, target, lookups) ?? anointmentOrderReason(crafts, index, target) ?? sanctificationOrderReason(crafts, index)
   );
+}
+
+/**
+ * How many of the item's annotations fit `before` and do not fit `after` (craftUnfitReasonAt; an anointment of a pool
+ * `after` lacks too): what ending a transform stops counting (the enhancements made as another type)
+ */
+export function craftsStoppedFitting(
+  crafts: readonly CraftAnnotation[],
+  before: EnhancementTarget,
+  after: EnhancementTarget,
+  lookups: CraftLookups
+): number {
+  const fits = (index: number, target: EnhancementTarget) => {
+    const craft = crafts[index];
+    return (
+      craftUnfitReasonAt(crafts, index, target, lookups) === undefined && (craft.kind !== 'anointment' || anointmentFits(craft, target))
+    );
+  };
+  return crafts.filter((_, index) => fits(index, before) && !fits(index, after)).length;
+}
+
+/** "3 enhancements made as another type now add nothing." (craftsStoppedFitting); undefined for none */
+export function stoppedFittingText(count: number): string | undefined {
+  if (count <= 0) return undefined;
+  return count === 1
+    ? '1 enhancement made as another type now adds nothing.'
+    : `${String(count)} enhancements made as another type now add nothing.`;
 }
 
 /**
@@ -905,6 +959,11 @@ export const MAPLED_TEXT = 'removed with Maple Leaves';
 export function mapleLeafStep(target: EnhancementTarget): 1 | 2 | undefined {
   const base = target.base;
   if (base === undefined) return target.families.at(0) === 'weapon' ? 1 : 2;
+  return baseMapleLeafStep(base);
+}
+
+/** mapleLeafStep of a known base: 1 for a weapon, 2 for armour, rings and amulets, undefined for others (a quiver) */
+export function baseMapleLeafStep(base: Pick<BaseItem, 'ancestors'>): 1 | 2 | undefined {
   if (base.ancestors.includes('weap')) return 1;
   return ['armo', 'ring', 'amul'].some((type) => base.ancestors.includes(type)) ? 2 : undefined;
 }
@@ -956,9 +1015,9 @@ export function renderCrafts(
     const next =
       order === undefined || craftUnfitReason(craft, target, lookups) !== undefined
         ? renderWithCaps(craft, target, lookups, caps)
-        : { rendered: { title: unfitTitle(craft, lookups), lines: [], stale: false, unfit: order }, caps };
+        : { rendered: { title: unfitTitle(craft, lookups, target), lines: [], stale: false, unfit: order }, caps };
     caps = next.caps;
-    return isSecondAnointment(crafts, index) ? asSecondAnointment(next.rendered, craft, target) : next.rendered;
+    return isSecondAnointment(crafts, index, target) ? asSecondAnointment(next.rendered, craft, target) : next.rendered;
   });
 }
 
@@ -979,16 +1038,25 @@ function renderWithCaps(
 ): RenderedWithCaps {
   // without the bundles every annotation is stale (no target data to judge the fit by)
   const unfit = lookups === undefined ? undefined : craftUnfitReason(craft, target, lookups);
-  if (unfit !== undefined) return { rendered: { title: unfitTitle(craft, lookups), lines: [], stale: false, unfit }, caps };
+  if (unfit !== undefined) return { rendered: { title: unfitTitle(craft, lookups, target), lines: [], stale: false, unfit }, caps };
   if (craft.kind === 'dstone' || craft.kind === 'meld') return renderStacking(craft, target, lookups, caps);
   return { rendered: renderOther(craft, target, lookups), caps };
 }
 
-/** The title of an annotation that does not fit the item: its kind and, where the bundles know it, its choice */
-function unfitTitle(craft: CraftAnnotation, lookups: CraftLookups | undefined): string {
+/**
+ * The title of an annotation that does not fit the item: its kind and, where the bundles know it, its choice; a
+ * corruption of a glove, belt or boot table that is not the item's own keeps its type ("Corruption · as Belt", also on
+ * an item no longer transformed)
+ */
+function unfitTitle(craft: CraftAnnotation, lookups: CraftLookups | undefined, target: EnhancementTarget): string {
   switch (craft.kind) {
-    case 'corruption':
-      return 'Corruption';
+    case 'corruption': {
+      const family = familyOfCorruptionSlot(craft.slot);
+      const own = target.families.at(0);
+      return isTransformFamily(own) && isTransformFamily(family) && family !== own
+        ? `Corruption · as ${TRANSFORM_FAMILY_LABELS[family]}`
+        : 'Corruption';
+    }
     case 'sanctification':
       return 'Sanctification';
     case 'anointment': {
@@ -1132,10 +1200,13 @@ function renderOther(
 
 /**
  * One annotation per identity in a slot: a single corruption, anointment and forging (on a transformed item too: one
- * in all, whatever type it was made as), and one D-stoning / meld entry per (material, switch item) whose `uses` grows
- * instead; melds made as different types (`as`, a transformed item) are different entries.
+ * corruption and one forging in all, whatever type it was made as; anointments: see addCraft), and one D-stoning / meld
+ * entry per (material, switch item) whose `uses` grows instead; melds made as different types (`as`, a transformed
+ * item) are different entries. With the item's `target`, a meld's `as` equal to the target's own family (its first) is
+ * the same as no `as` (the picker writes none for it): "as Belt" stored on a belt worn as boots and a plain belt meld
+ * made once it is a belt again are one entry.
  */
-export function craftIdentity(craft: CraftAnnotation): string {
+export function craftIdentity(craft: CraftAnnotation, target?: EnhancementTarget): string {
   switch (craft.kind) {
     case 'corruption':
     case 'anointment':
@@ -1146,7 +1217,8 @@ export function craftIdentity(craft: CraftAnnotation): string {
       return stackingId('dstone', craft.material, craft.switchItem);
     case 'meld': {
       const id = stackingId('meld', craft.material, undefined);
-      return craft.as === undefined ? id : `${id}:${craft.as}`;
+      const as = target !== undefined && craft.as === target.families.at(0) ? undefined : craft.as;
+      return as === undefined ? id : `${id}:${as}`;
     }
   }
 }
@@ -1159,22 +1231,33 @@ function withUses(craft: CraftAnnotation, uses: number): CraftAnnotation {
 
 /**
  * Adds an annotation: a D-stoning / meld already in the list gets its uses incremented, another
- * corruption / anointment / forging replaces the existing one (an anointment the first one); a new entry past the cap
- * is ignored. `second` (an anointment picked as the second one, CraftPickerOption.second): added after the first, or
- * replacing the second when there are two.
+ * corruption / anointment / forging replaces the existing one; a new entry past the cap is ignored. An anointment
+ * replaces the item's first one, `second` (picked as the second one, CraftPickerOption.second) its second one, or is
+ * added when there is none. `target` (the item's enhancement target; pass it where it is known): only anointments that
+ * fit it count as the first and second (an unfit one is never replaced by a pick, it stays listed), and meld
+ * identities read it (craftIdentity).
  */
 export function addCraft(
   list: readonly CraftAnnotation[],
   craft: CraftAnnotation,
-  options: { readonly second?: boolean } = {}
+  options: { readonly second?: boolean; readonly target?: EnhancementTarget } = {}
 ): readonly CraftAnnotation[] {
-  if (options.second === true && craft.kind === 'anointment') {
-    const second = list.findIndex((_, position) => isSecondAnointment(list, position));
-    if (second >= 0) return replaceCraft(list, second, craft);
+  const { second = false, target } = options;
+  if (craft.kind === 'anointment' && target !== undefined) {
+    const fitting = list.flatMap((entry, position) => (isFittingAnointment(entry, target) ? [position] : []));
+    const at = second ? fitting.at(1) : fitting.at(0);
+    if (at !== undefined) return replaceCraft(list, at, craft);
     return list.length >= CRAFTS_MAX_PER_SLOT ? list : [...list, craft];
   }
-  const identity = craftIdentity(craft);
-  const index = list.findIndex((entry) => craftIdentity(entry) === identity);
+  if (second && craft.kind === 'anointment') {
+    const index = list.findIndex(
+      (entry, position) => entry.kind === 'anointment' && list.slice(0, position).some((e) => e.kind === 'anointment')
+    );
+    if (index >= 0) return replaceCraft(list, index, craft);
+    return list.length >= CRAFTS_MAX_PER_SLOT ? list : [...list, craft];
+  }
+  const identity = craftIdentity(craft, target);
+  const index = list.findIndex((entry) => craftIdentity(entry, target) === identity);
   if (index >= 0) {
     const existing = list[index];
     const next = existing.kind === 'dstone' || existing.kind === 'meld' ? withUses(existing, existing.uses + 1) : craft;
@@ -1289,7 +1372,9 @@ function anointmentOption(pool: AnointmentSlot, outcome: AnointmentOutcome, idPr
  * the item's annotations; [] unless exactly one anointment fits the target): the first one's pool when it has a second
  * anointment (cubemain rolls the same pool and range again: the "- Sanctimonious" dummy rows match the plain ones), headed
  * "Second anointment · Sword"; on a transformed item every pool of the target that has one ("Second anointment: as
- * Belt"; whether a transformed item can take its second anointment from another type's pool is not verified). A first
+ * Belt"). Whether a transformed item can take its second anointment from another type's pool is not verified: the
+ * Sanctimonious rows are keyed by the item's current type (from the files), but whether its anointed marker survives
+ * the `,mod` transform is not known (what `mod` keeps is itself unverified). A first
  * anointment that is its pool's Socketed outcome leaves out the Socketed outcome (a socketed item cannot roll it). Each
  * option has `second: true`.
  */
@@ -1339,7 +1424,7 @@ export function secondAnointmentGroups(
  * A transformed item (`target.transformed`) gets those groups once per type, the item's own first, headed "Corruption:
  * as Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt" (D-stoning once: the same rows
  * for the three); a forging or meld of another type than the item's own carries that type as its `as`. Still one
- * corruption, one anointment and one forging in all. A runeword gets no corruption, no anointment and only the
+ * corruption and one forging in all, and up to two anointments (the second with Sanctimonious). A runeword gets no corruption, no anointment and only the
  * forgings it can take (craftUnfitReason).
  */
 export function craftPickerGroups(

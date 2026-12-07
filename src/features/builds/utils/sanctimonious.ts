@@ -8,10 +8,11 @@ import type { VariantData } from '../buildData';
  */
 export const SANCTIMONIOUS_PERK = 'blacksmithing_15';
 
-/** Whether the variant's stored specialization has Sanctimonious (the perk stat names are unique across trees). */
-export function hasSanctimonious(variant: Pick<VariantData, 'specialization'>): boolean {
-  return variant.specialization?.perks.includes(SANCTIMONIOUS_PERK) ?? false;
+/**
+ * Whether the variant's stored specialization has Sanctimonious (the perk stat names are unique across trees);
+ * undefined when the variant has no specialization (nothing to judge: the second anointment shows the plain note, as a
+ * magic runeword base does for Power Overwhelming).
+ */
+export function hasSanctimonious(variant: Pick<VariantData, 'specialization'>): boolean | undefined {
+  return variant.specialization === undefined ? undefined : variant.specialization.perks.includes(SANCTIMONIOUS_PERK);
 }
-
-/** The warning under a second anointment when the variant lacks the perk (the note itself: crafts.ts secondAnointmentNote) */
-export const SANCTIMONIOUS_MISSING = "This variant's specialization does not have Sanctimonious";

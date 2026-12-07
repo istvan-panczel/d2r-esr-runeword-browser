@@ -5,13 +5,13 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
-import { baseEnhancementTarget, craftLookups } from '@/features/builds/utils/crafts';
+import { baseEnhancementTarget, craftLookups, craftsStoppedFitting, stoppedFittingText } from '@/features/builds/utils/crafts';
 import type { AffixesBundle, BaseItem, BasesBundle, CraftingBundle, EnhanceBundle, TypesBundle } from '@/features/game-data/engine/schema';
 import { asPlannedItem, type PlannedItem } from '../model/plannedItem';
 import { decodePlannedItem, encodePlannedItem } from './plannerCode';
-import { affixStatuses, canAddAffix, itemProblems, toPlannedAffix } from './plannerLegality';
+import { affixStatuses, canAddAffix, itemProblems, meldBeforeTransformHint, toPlannedAffix } from './plannerLegality';
 import { rolledAsChangeMessage, transformEndedMessage, baseChangeMessage } from './plannerPreview';
-import { plannerActions, reducePlanner, type PlannerRules } from './plannerReducer';
+import { magicAffixes, plannerActions, reducePlanner, type PlannerRules } from './plannerReducer';
 import { affixBaseOf, plannedTargetOptions, rareCounterparts, transformNote, transformOptions, transformProblem } from './plannerTransform';
 
 const read = <T>(file: string) => JSON.parse(readFileSync(resolve(process.cwd(), 'public/game-data', file), 'utf8')) as T;
@@ -112,6 +112,40 @@ describe('transformed items: the affix rules follow the rolled-as base', () => {
     expect(transformProblem({ rolledAs: 'cap', q: 'rare' }, byCode('cap'), bases)).toBe('Cap cannot be transformed');
     expect(transformProblem({ rolledAs: 'ytb', q: 'rare' }, boots, bases)).toBeUndefined();
   });
+
+  it('an invalid rolledAs leaves the affixes on the own base and the item untransformed: one problem line', () => {
+    // Sharkskin Gloves (xvg) "rolled as" a Crystal Sword (9cr), with a suffix gloves roll and swords do not
+    const glovesOnly = affixes.find(
+      (entry) =>
+        entry.kind === 's' &&
+        entry.rare &&
+        entry.freq > 0 &&
+        entry.text.length > 0 &&
+        entry.lvl <= 50 &&
+        entry.maxLvl === 0 &&
+        entry.itypes.includes('glov') &&
+        !entry.itypes.some((code) => ['armo', 'weap', 'swor', 'mele'].includes(code))
+    );
+    expect(glovesOnly).toBeDefined();
+    if (glovesOnly === undefined) return;
+    const sharkskin = byCode('xvg');
+    const sword = item({ base: 'xvg', rolledAs: '9cr', affixes: [toPlannedAffix(glovesOnly, affixes)] });
+    expect(affixBaseOf(sword, sharkskin, bases)).toBe(sharkskin);
+    expect(itemProblems(sword, sharkskin, affixes, types, [], data)).toEqual([
+      transformProblem(sword, sharkskin, bases) ?? 'a transform problem',
+    ]);
+    expect(plannedTargetOptions(sword, sharkskin)).toEqual({ transformed: false });
+    // a magic item with rolledAs: its own base, its own type's enhancements (a belt corruption adds nothing)
+    const magic = item({ q: 'magic', rolledAs: 'atb', crafts: [{ kind: 'corruption', slot: 'belt', roll: 1 }] });
+    expect(affixBaseOf(magic, boots, bases)).toBe(boots);
+    expect(plannedTargetOptions(magic, boots)).toEqual({ transformed: false });
+    expect(baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions(magic, boots))?.families).toEqual(['boots']);
+    expect(itemProblems(magic, boots, affixes, types, [], data)).toEqual([
+      'Only rare items can be transformed (affixes rolled as another item type)',
+      'Corruption: made for another kind of item, so nothing is added.',
+    ]);
+    expect(transformNote(magic, boots, bases)).toBeUndefined();
+  });
 });
 
 describe('transformed items: the reducer', () => {
@@ -134,6 +168,16 @@ describe('transformed items: the reducer', () => {
     expect(back).toMatchObject({ rolledAs: 'ytb', affixes: [], crafts });
     const cleared = back === null ? null : reduce(back, null);
     expect(cleared).not.toHaveProperty('rolledAs');
+    // un-transforming: the meld made as gloves now adds nothing, and the message says so
+    const target = (state: PlannedItem) => baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions(state, boots));
+    const before = back === null ? undefined : target(back);
+    const after = cleared === null ? undefined : target(cleared);
+    if (back === null || cleared === null || before === undefined || after === undefined) throw new Error('no targets');
+    const stopped = stoppedFittingText(craftsStoppedFitting(crafts, before, after, lookups));
+    expect(stopped).toBe('1 enhancement made as another type now adds nothing.');
+    expect(rolledAsChangeMessage(back, cleared, boots, stopped)).toBe(
+      'Not transformed: 1 enhancement made as another type now adds nothing.'
+    );
     // a code that is no counterpart, and a magic item: nothing changes
     expect(reduce(start, 'lbl')).toBe(start);
     const magic = item({ q: 'magic' });
@@ -145,9 +189,12 @@ describe('transformed items: the reducer', () => {
     const magic = reducePlanner(asBelt, plannerActions.setQuality('magic'), rules);
     expect(magic).toMatchObject({ q: 'magic', affixes: [] });
     expect(magic).not.toHaveProperty('rolledAs');
-    expect(magic === null ? null : transformEndedMessage(asBelt, magic)).toBe(
-      "Magic items cannot be transformed: the affixes are judged on the item's own base again."
+    expect(magic === null ? null : transformEndedMessage(asBelt, magic, magicAffixes(asBelt, boots).length, boots)).toBe(
+      'Not transformed any more: the transform recipes take rare, set, crafted and unique items, not magic ones. Removed 1 affix that cannot roll on boots.'
     );
+    expect(
+      magic === null ? null : transformEndedMessage(asBelt, magic, 1, boots, '1 enhancement made as another type now adds nothing.')
+    ).toMatch(/boots\. 1 enhancement made as another type now adds nothing\.$/);
     // to the gloves of the tier: Military Belt is their counterpart too, the belt affix stays
     const gloves = reducePlanner(asBelt, plannerActions.setBase('ytg'), rules);
     expect(gloves).toMatchObject({ base: 'ytg', rolledAs: 'atb', affixes: [{ id: shielding.id }] });
@@ -173,7 +220,7 @@ describe('transformed items: enhancement target, preview notes, share code', () 
   it('says how the item was rolled', () => {
     expect(transformNote(item({ rolledAs: 'atb' }), boots, bases)).toBe('Transformed: affixes rolled as a belt (Military Belt).');
     expect(transformNote(item({ rolledAs: 'ytb' }), boots, bases)).toBe(
-      'Transformed and turned back: affixes rolled as boots (Gladiator Boots), enhancements of gloves, belts and boots.'
+      'Transformed item: its affixes are its own (boots); its enhancements can be those of gloves, belts or boots.'
     );
     expect(transformNote(item({}), boots, bases)).toBeUndefined();
   });
@@ -215,9 +262,33 @@ describe('Maple Leaves (mapled): model, reducer, target, share code', () => {
   });
 
   it('marks the enhancement target', () => {
-    expect(plannedTargetOptions({ ...melded, mapled: true })).toEqual({ transformed: true, mapled: true });
-    expect(plannedTargetOptions(melded)).toEqual({ transformed: true });
-    expect(baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions({ ...melded, mapled: true }))?.mapled).toBe(true);
+    expect(plannedTargetOptions({ ...melded, mapled: true }, boots)).toEqual({ transformed: true, mapled: true });
+    expect(plannedTargetOptions(melded, boots)).toEqual({ transformed: true });
+    expect(baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions({ ...melded, mapled: true }, boots))?.mapled).toBe(true);
+  });
+
+  it('cannot be set on a quiver; a stored one is a problem and can be cleared', () => {
+    const arrows = item({ base: 'aq2', q: 'magic', ilvl: 30 });
+    expect(reducePlanner(arrows, plannerActions.setMapled(true), rules)).toBe(arrows);
+    const stored = asPlannedItem({ ...arrows, mapled: true });
+    expect(stored?.mapled).toBe(true);
+    if (stored === undefined) return;
+    expect(itemProblems(stored, byCode('aq2'), affixes, types, [], data)).toEqual(['Maple Leaves cannot be used on a quiver.']);
+    expect(reducePlanner(stored, plannerActions.setMapled(false), rules)).toEqual(arrows);
+    // a base change to a quiver clears it
+    const on = reducePlanner(melded, plannerActions.setMapled(true), rules);
+    expect(reducePlanner(on, plannerActions.setBase('aq2'), rules)).not.toHaveProperty('mapled');
+  });
+
+  it('a meld made as another type is a hint (switch and preview), not a problem', () => {
+    const target = baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions(melded, boots));
+    if (target === undefined) throw new Error('no target');
+    const hint =
+      'A meld made as Gloves means the item was transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of the Required Level.';
+    expect(meldBeforeTransformHint(melded.crafts ?? [], target, false)).toBe(hint);
+    expect(meldBeforeTransformHint(melded.crafts ?? [], target, true)).toBeUndefined();
+    expect(meldBeforeTransformHint([{ kind: 'meld', material: 'grb', uses: 2 }], target, false)).toBeUndefined();
+    expect(itemProblems(melded, boots, affixes, types, [], data)).toEqual([]);
   });
 
   it('round-trips through the share code', () => {
