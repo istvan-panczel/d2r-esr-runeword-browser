@@ -46,6 +46,8 @@ import {
   THIRD_ANOINTMENT,
   isSecondAnointment,
   craftIdentity,
+  craftChipTitle,
+  otherTypeSecondAnointment,
 } from './crafts';
 
 const gameData = <T>(file: string): T => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf-8')) as T;
@@ -1201,6 +1203,12 @@ describe('second anointment (committed bundles)', () => {
     const belt = gloves.anointmentPools[1]?.slot ?? '';
     expect(anointmentOrderReason([anoint(1, own), anoint(1, belt)], 1, gloves)).toBeUndefined();
     expect(renderCrafts([anoint(1, own), anoint(1, belt)], gloves, lookups)[1]?.title).toMatch(/^Second anointment.* · as Belt$/);
+    // the "not verified" line: offered (one anointment) or chosen (two); never without the flag or an anointment
+    expect(otherTypeSecondAnointment(gloves, lookups, [anoint(1, own)])).toBe(true);
+    expect(otherTypeSecondAnointment(gloves, lookups, [anoint(1, own), anoint(1, belt)])).toBe(true);
+    expect(otherTypeSecondAnointment(gloves, lookups, [])).toBe(false);
+    const plainGloves = enhancementTarget(sharkGloves, 'gloves', lookups);
+    expect(otherTypeSecondAnointment(plainGloves, lookups, [anoint(1, own)])).toBe(false);
   });
 });
 
@@ -1239,5 +1247,19 @@ describe('an unfit corruption keeps its type in the title (committed bundles)', 
     expect(renderCraft(corruption, plain, lookups)).toMatchObject({ title: 'Corruption · as Boots', unfit: OTHER_KIND_CORRUPTION });
     // a weapon corruption on the belt is of no glove, belt or boot type: no type in the title
     expect(renderCraft({ kind: 'corruption', slot: 'weapon', roll: 1 }, plain, lookups).title).toBe('Corruption');
+  });
+});
+
+describe('craftChipTitle', () => {
+  it("adds a corruption's or sanctification's first line; other kinds keep their title", () => {
+    const rendered = { title: 'Corruption', lines: ['+1 to All Skills', '+10% FCR'] };
+    expect(craftChipTitle({ kind: 'corruption', slot: 'weapon', roll: 1 }, rendered)).toBe('Corruption · +1 to All Skills');
+    expect(craftChipTitle({ kind: 'sanctification', roll: 3 }, { title: 'Sanctification', lines: ['+5 to Life'] })).toBe(
+      'Sanctification · +5 to Life'
+    );
+    expect(craftChipTitle({ kind: 'corruption', slot: 'weapon', roll: 1 }, { title: 'Corruption', lines: [] })).toBe('Corruption');
+    expect(craftChipTitle({ kind: 'anointment', itemType: 'jave', roll: 1 }, { title: 'Anointment · of Storms', lines: ['x'] })).toBe(
+      'Anointment · of Storms'
+    );
   });
 });

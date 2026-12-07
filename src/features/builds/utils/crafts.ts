@@ -812,6 +812,20 @@ export function secondAnointmentPerk(target: EnhancementTarget, pool?: string): 
   return target.anointmentPools.find((entry) => (pool === undefined || entry.slot === pool) && entry.secondPerk !== undefined)?.secondPerk;
 }
 
+/** Said where a transformed item is offered, or has, a second anointment that may come from another type's pool */
+export const OTHER_TYPE_SECOND_ANOINTMENT =
+  "Whether a transformed item can take its second anointment from a different type's pool than its first is not verified.";
+
+/**
+ * Whether OTHER_TYPE_SECOND_ANOINTMENT applies: a transformed item that is offered a second anointment
+ * (secondAnointmentGroups: every pool of the target) or has two fitting anointments
+ */
+export function otherTypeSecondAnointment(target: EnhancementTarget, lookups: CraftLookups, crafts: readonly CraftAnnotation[]): boolean {
+  if (!target.transformed) return false;
+  if (crafts.filter((craft) => isFittingAnointment(craft, target)).length > 1) return true;
+  return secondAnointmentGroups(target, lookups, crafts).length > 0;
+}
+
 /** Said of a third anointment */
 export const THIRD_ANOINTMENT = 'An item can be anointed twice at most, so nothing is added.';
 /** Said of a second anointment on an item whose pool has no second one (rings, amulets) */
@@ -1194,6 +1208,16 @@ function renderOther(
       };
     }
   }
+}
+
+/**
+ * A craft chip's one-line text: the rendered title, and for a corruption or sanctification (whose title is only the
+ * kind) the outcome's first line ("Corruption · +1 to All Skills"), as an anointment or forging names its pick
+ */
+export function craftChipTitle(craft: CraftAnnotation, rendered: Pick<RenderedCraft, 'title' | 'lines'>): string {
+  const first = rendered.lines.at(0);
+  if ((craft.kind !== 'corruption' && craft.kind !== 'sanctification') || first === undefined) return rendered.title;
+  return `${rendered.title} · ${first}`;
 }
 
 // --- Editing ------------------------------------------------------------------------------------------------------

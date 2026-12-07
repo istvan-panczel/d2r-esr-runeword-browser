@@ -8,8 +8,8 @@ import { craftIdentity, renderCrafts, type EnhancementTarget } from '../utils/cr
 
 interface CraftsDisplayProps {
   /**
-   * What the slot's item takes (`itemEnhancementTarget(slot, item, craftData.lookups)`): an anointment the item cannot
-   * roll reads as outdated, an annotation it cannot take says why
+   * What the slot's item takes with the slot's flags (`slotItemTarget(slot, item, craftData.lookups, flags)`): an
+   * anointment the item cannot roll reads as outdated, an annotation it cannot take says why
    */
   readonly target: EnhancementTarget;
   readonly crafts: readonly CraftAnnotation[];

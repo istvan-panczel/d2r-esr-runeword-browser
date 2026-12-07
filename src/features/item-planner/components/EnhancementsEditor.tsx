@@ -12,6 +12,7 @@ import {
   filterPickerGroups,
   isFittingAnointment,
   onlyCorruptionText,
+  OTHER_TYPE_SECOND_ANOINTMENT,
   removeCraft,
   renderCrafts,
   replaceCraft,
@@ -49,7 +50,7 @@ export interface EnhancementsItem {
 }
 
 interface EnhancementsEditorProps {
-  /** What the base takes (builds `baseEnhancementTarget`; build it from the loaded craft data) */
+  /** What the base takes (the crafter's `plannerEnhancementTarget`; build it from the loaded craft data) */
   readonly target: EnhancementTarget;
   /** Without it, corruption and anointment rolls are not editable (their lines show the ranges) */
   readonly item?: EnhancementsItem;
@@ -181,11 +182,7 @@ function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPoo
       {block.kind === 'sanctification' && !hasEntry && target.sanctification === 'perk' && lookups.sanctificationPerk !== undefined && (
         <SanctificationPerkNote perk={lookups.sanctificationPerk.perk} />
       )}
-      {otherTypeSecond && (
-        <p className="text-[11px] text-muted-foreground">
-          Whether a transformed item can take its second anointment from another type's pool than its first is not verified.
-        </p>
-      )}
+      {otherTypeSecond && <p className="text-[11px] text-muted-foreground">{OTHER_TYPE_SECOND_ANOINTMENT}</p>}
     </section>
   );
 }
@@ -390,8 +387,8 @@ function KindPicker({ kind, label, title, groups, onSelect, onPool }: KindPicker
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[min(28rem,calc(100vw-2rem))] p-0" align="end">
-        <Command shouldFilter={false}>
+      <PopoverContent className="w-[min(28rem,calc(100vw-2rem))] p-0" align="end" aria-label={title}>
+        <Command shouldFilter={false} label={`Search ${title.toLowerCase()}`}>
           <CommandInput placeholder={`Search ${title.toLowerCase()}…`} value={query} onValueChange={setQuery} />
           <CommandList>
             {shown.length === 0 ? (
