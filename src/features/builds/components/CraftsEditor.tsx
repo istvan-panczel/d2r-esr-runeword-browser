@@ -112,7 +112,7 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
           craftData={craftData}
           disabled={disabled}
           onSelect={(craft, second) => {
-            onChange(addCraft(crafts, craft, { second }));
+            onChange(addCraft(crafts, craft, { second, target }));
           }}
         />
       )}

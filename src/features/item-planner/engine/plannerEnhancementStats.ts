@@ -161,7 +161,7 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
         return {
           index,
           craft,
-          name: anointmentName(outcome.label, isSecondAnointment(crafts, index)),
+          name: anointmentName(outcome.label, isSecondAnointment(crafts, index, target)),
           ...outcomeStats(outcome, 'rolls' in craft ? craft.rolls : undefined),
         };
       }

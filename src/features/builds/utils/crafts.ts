@@ -726,13 +726,22 @@ function isSocketOutcome(craft: CraftAnnotation | undefined, target: Enhancement
   return range !== null && craft.roll > range;
 }
 
-/** How many anointments come before the one at `index` in the item's craft order (0: it is the first) */
-const anointmentOrdinal = (crafts: readonly CraftAnnotation[], index: number) =>
-  crafts.slice(0, index).filter((craft) => craft.kind === 'anointment').length;
+/**
+ * Whether an annotation is an anointment that fits the target (anointmentFits, craftUnfitReason): only these count as
+ * the item's first and second anointment. One that does not fit (another item's pool, a runeword's) stays listed as
+ * such and never counts.
+ */
+export function isFittingAnointment(craft: CraftAnnotation | undefined, target: EnhancementTarget): boolean {
+  return craft?.kind === 'anointment' && anointmentFits(craft, target) && craftUnfitReason(craft, target) === undefined;
+}
 
-/** Whether the annotation at `index` is the item's second anointment (by craft order) */
-export function isSecondAnointment(crafts: readonly CraftAnnotation[], index: number): boolean {
-  return crafts.at(index)?.kind === 'anointment' && anointmentOrdinal(crafts, index) === 1;
+/** How many fitting anointments come before the one at `index` in the item's craft order (0: it is the first) */
+const anointmentOrdinal = (crafts: readonly CraftAnnotation[], index: number, target: EnhancementTarget) =>
+  crafts.slice(0, index).filter((craft) => isFittingAnointment(craft, target)).length;
+
+/** Whether the annotation at `index` is the item's second anointment (by craft order, fitting anointments only) */
+export function isSecondAnointment(crafts: readonly CraftAnnotation[], index: number, target: EnhancementTarget): boolean {
+  return isFittingAnointment(crafts.at(index), target) && anointmentOrdinal(crafts, index, target) === 1;
 }
 
 /**
@@ -760,14 +769,15 @@ export const SECOND_SOCKETED =
  */
 export function anointmentOrderReason(crafts: readonly CraftAnnotation[], index: number, target: EnhancementTarget): string | undefined {
   const craft = crafts.at(index);
-  if (craft?.kind !== 'anointment') return undefined;
-  const ordinal = anointmentOrdinal(crafts, index);
+  // an anointment that does not fit has its own reason (craftUnfitReason, outdated) and no place among the others
+  if (craft?.kind !== 'anointment' || !isFittingAnointment(craft, target)) return undefined;
+  const ordinal = anointmentOrdinal(crafts, index, target);
   if (ordinal === 0) return undefined;
   if (ordinal >= ANOINTMENTS_MAX) return THIRD_ANOINTMENT;
   const pool = anointmentPoolOf(craft, target);
   if (pool === undefined) return undefined;
   if (pool.secondPerk === undefined) return NO_SECOND_ANOINTMENT;
-  const first = crafts.find((entry) => entry.kind === 'anointment');
+  const first = crafts.find((entry) => isFittingAnointment(entry, target));
   return isSocketOutcome(first, target) && isSocketOutcome(craft, target) ? SECOND_SOCKETED : undefined;
 }
 
@@ -894,7 +904,7 @@ export function renderCrafts(
         ? renderWithCaps(craft, target, lookups, caps)
         : { rendered: { title: unfitTitle(craft, lookups), lines: [], stale: false, unfit: order }, caps };
     caps = next.caps;
-    return isSecondAnointment(crafts, index) ? asSecondAnointment(next.rendered, craft, target) : next.rendered;
+    return isSecondAnointment(crafts, index, target) ? asSecondAnointment(next.rendered, craft, target) : next.rendered;
   });
 }
 
@@ -1053,10 +1063,13 @@ function renderOther(
 
 /**
  * One annotation per identity in a slot: a single corruption, anointment and forging (on a transformed item too: one
- * in all, whatever type it was made as), and one D-stoning / meld entry per (material, switch item) whose `uses` grows
- * instead; melds made as different types (`as`, a transformed item) are different entries.
+ * corruption and one forging in all, whatever type it was made as; anointments: see addCraft), and one D-stoning / meld
+ * entry per (material, switch item) whose `uses` grows instead; melds made as different types (`as`, a transformed
+ * item) are different entries. With the item's `target`, a meld's `as` equal to the target's own family (its first) is
+ * the same as no `as` (the picker writes none for it): "as Belt" stored on a belt worn as boots and a plain belt meld
+ * made once it is a belt again are one entry.
  */
-export function craftIdentity(craft: CraftAnnotation): string {
+export function craftIdentity(craft: CraftAnnotation, target?: EnhancementTarget): string {
   switch (craft.kind) {
     case 'corruption':
     case 'anointment':
@@ -1066,7 +1079,8 @@ export function craftIdentity(craft: CraftAnnotation): string {
       return stackingId('dstone', craft.material, craft.switchItem);
     case 'meld': {
       const id = stackingId('meld', craft.material, undefined);
-      return craft.as === undefined ? id : `${id}:${craft.as}`;
+      const as = target !== undefined && craft.as === target.families.at(0) ? undefined : craft.as;
+      return as === undefined ? id : `${id}:${as}`;
     }
   }
 }
@@ -1079,22 +1093,33 @@ function withUses(craft: CraftAnnotation, uses: number): CraftAnnotation {
 
 /**
  * Adds an annotation: a D-stoning / meld already in the list gets its uses incremented, another
- * corruption / anointment / forging replaces the existing one (an anointment the first one); a new entry past the cap
- * is ignored. `second` (an anointment picked as the second one, CraftPickerOption.second): added after the first, or
- * replacing the second when there are two.
+ * corruption / anointment / forging replaces the existing one; a new entry past the cap is ignored. An anointment
+ * replaces the item's first one, `second` (picked as the second one, CraftPickerOption.second) its second one, or is
+ * added when there is none. `target` (the item's enhancement target; pass it where it is known): only anointments that
+ * fit it count as the first and second (an unfit one is never replaced by a pick, it stays listed), and meld
+ * identities read it (craftIdentity).
  */
 export function addCraft(
   list: readonly CraftAnnotation[],
   craft: CraftAnnotation,
-  options: { readonly second?: boolean } = {}
+  options: { readonly second?: boolean; readonly target?: EnhancementTarget } = {}
 ): readonly CraftAnnotation[] {
-  if (options.second === true && craft.kind === 'anointment') {
-    const second = list.findIndex((_, position) => isSecondAnointment(list, position));
-    if (second >= 0) return replaceCraft(list, second, craft);
+  const { second = false, target } = options;
+  if (craft.kind === 'anointment' && target !== undefined) {
+    const fitting = list.flatMap((entry, position) => (isFittingAnointment(entry, target) ? [position] : []));
+    const at = second ? fitting.at(1) : fitting.at(0);
+    if (at !== undefined) return replaceCraft(list, at, craft);
     return list.length >= CRAFTS_MAX_PER_SLOT ? list : [...list, craft];
   }
-  const identity = craftIdentity(craft);
-  const index = list.findIndex((entry) => craftIdentity(entry) === identity);
+  if (second && craft.kind === 'anointment') {
+    const index = list.findIndex(
+      (entry, position) => entry.kind === 'anointment' && list.slice(0, position).some((e) => e.kind === 'anointment')
+    );
+    if (index >= 0) return replaceCraft(list, index, craft);
+    return list.length >= CRAFTS_MAX_PER_SLOT ? list : [...list, craft];
+  }
+  const identity = craftIdentity(craft, target);
+  const index = list.findIndex((entry) => craftIdentity(entry, target) === identity);
   if (index >= 0) {
     const existing = list[index];
     const next = existing.kind === 'dstone' || existing.kind === 'meld' ? withUses(existing, existing.uses + 1) : craft;
