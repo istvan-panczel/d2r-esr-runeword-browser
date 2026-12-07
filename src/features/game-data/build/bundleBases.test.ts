@@ -244,9 +244,9 @@ describe('attachAutomods', () => {
 describe('attachTransforms', () => {
   const base = (code: string, type: string) => ({ code, ancestors: [type, 'armo'] }) as unknown as BaseItem;
   const bases = [base('lgl', 'glov'), base('lbl', 'belt'), base('lbt', 'boot'), base('vgl', 'glov'), base('cap', 'helm')];
-  const row = (line: number, input: string, output: string): CubeRow => ({
+  const row = (line: number, input: string, output: string, description = '[SECRET31] Gloves: Rare Belt + Elixir'): CubeRow => ({
     line,
-    description: '',
+    description,
     cls: '',
     minDiff: 0,
     inputs: [input, 'elx,qty=2', 'gcr', '31a'],
@@ -283,5 +283,15 @@ describe('attachTransforms', () => {
     expect(attachTransforms(bases, [row(11, 'lbl,xyz', 'lgl,mod')]).warnings).toEqual([
       'bases: cubemain line 11 has an unknown quality "xyz" for lbl; skipped',
     ]);
+  });
+
+  it('reads only the [SECRET31]-[SECRET36] rows with the item_levelreq = 0 condition', () => {
+    const other = (cube: CubeRow[]) => attachTransforms(bases, cube).bundle.find((entry) => entry.code === 'lbl')?.transforms;
+    // another recipe, another secret number, no condition, another condition
+    expect(other([row(12, 'lbl,rar', 'lgl,mod', 'Belt Swap: Rare Belt + Elixir')])).toBeUndefined();
+    expect(other([row(13, 'lbl,rar', 'lgl,mod', '[SECRET37] Gloves: Rare Belt + Elixir')])).toBeUndefined();
+    expect(other([{ ...row(14, 'lbl,rar', 'lgl,mod'), condition: null }])).toBeUndefined();
+    expect(other([{ ...row(15, 'lbl,rar', 'lgl,mod'), condition: { op: 18, param: 92, value: 1 } }])).toBeUndefined();
+    expect(other([row(16, 'lbl,rar', 'lgl,mod', '[SECRET36] Boots: Rare Belt + Elixir')])).toEqual([{ to: 'lgl', qualities: ['rar'] }]);
   });
 });
