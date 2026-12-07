@@ -1,4 +1,4 @@
-import { createContext, use, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useId, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDeleteDialog } from '@/features/loot-filter/components/ConfirmDeleteDialog';
 import { toast } from 'sonner';
 import { Plus, RefreshCw, X } from 'lucide-react';
@@ -318,7 +318,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   return (
     <>
       {/* a jewel is never transformed */}
-      {!jewel && <TransformSection item={item} base={base} data={data} dispatch={dispatch} />}
+      {!jewel && <TransformSection item={item} base={base} data={data} dispatch={dispatch} qualityLocked={lockQuality !== undefined} />}
       <Section title="Quality and level">
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div className="space-y-1">
@@ -585,26 +585,29 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
 /**
  * "Transformed item" (Ancient Scrolls 31–36, plannerTransform.ts): for a rare glove, belt or boot base with rare
  * counterparts, a switch and the choice of the base the affixes were rolled as (the item's own first); for a magic one a
- * muted line. Nothing for other bases.
+ * muted line, left out when the quality cannot change (`qualityLocked`: the build editor's magic runeword base).
+ * Nothing for other bases.
  */
 function TransformSection({
   item,
   base,
   data,
   dispatch,
+  qualityLocked,
 }: {
   readonly item: PlannedItem;
   readonly base: BaseItem;
   readonly data: PlannerData;
   readonly dispatch: (action: PlannerAction) => void;
+  readonly qualityLocked: boolean;
 }) {
+  const helpId = useId();
   const options = transformOptions(base, data.bases);
   if (options.length === 0 || transformKindLabel(base) === undefined) return null;
   if (item.q !== 'rare') {
+    if (qualityLocked) return null;
     return (
-      <p className="px-1 text-xs text-muted-foreground">
-        Magic items cannot be transformed: the Ancient Scroll recipes take rare, set, crafted and unique gloves, belts and boots.
-      </p>
+      <p className="px-1 text-xs text-muted-foreground">The transform recipes take rare, set, crafted and unique items, not magic ones.</p>
     );
   }
   const on = item.rolledAs !== undefined;
@@ -613,13 +616,14 @@ function TransformSection({
       <label className="flex cursor-pointer items-center gap-1.5">
         <Checkbox
           checked={on}
+          aria-describedby={helpId}
           onCheckedChange={() => {
             dispatch(plannerActions.setRolledAs(on ? null : base.code));
           }}
         />
         <span className="text-sm">This item was transformed</span>
       </label>
-      <p className="text-xs text-muted-foreground">
+      <p id={helpId} className="text-xs text-muted-foreground">
         The Ancient Scrolls 31–36 turn rare, set, crafted and unique gloves, belts and boots into each other in the cube and keep their
         modifiers. Here the affixes are those of the type the item was rolled as, and each enhancement can be made as any of the three
         types.

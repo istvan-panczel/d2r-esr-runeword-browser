@@ -891,7 +891,7 @@ describe('a transformed glove, belt or boot (committed bundles)', () => {
     const anointment = renderCraft({ kind: 'anointment', itemType: 'glov', roll: 1 }, target, lookups);
     expect(anointment.stale).toBe(false);
     expect(anointment.title).toMatch(/ · as Gloves$/);
-    expect(craftUnfitReason(forge, plain)).toBe('Made as gloves, and this item is not transformed, so nothing is added.');
+    expect(craftUnfitReason(forge, plain)).toBe('Made as Gloves, and this item is not transformed, so nothing is added.');
     expect(craftUnfitReason({ kind: 'corruption', slot: 'boots', roll: 1 }, plain)).toBe(OTHER_KIND_CORRUPTION);
     expect(craftUnfitReason({ kind: 'corruption', slot: 'helm', roll: 1 }, target)).toBe(OTHER_KIND_CORRUPTION);
     expect(renderCraft(forge, plain, lookups)).toMatchObject({ title: 'Rune Forging · Ko Rune · as Gloves', lines: [] });

@@ -178,7 +178,7 @@ function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPoo
       )}
       {otherTypeSecond && (
         <p className="text-[11px] text-muted-foreground">
-          Whether a transformed item can take its second anointment as another type than its first is not verified.
+          Whether a transformed item can take its second anointment from another type's pool than its first is not verified.
         </p>
       )}
     </section>

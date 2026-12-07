@@ -118,7 +118,7 @@ describe('the enhancement target of a transformed slot item (committed bundles)'
     const plain = slotItemTarget('belt', GOLDWRAP, lookups, undefined);
     const asGloves: CraftAnnotation = { ...MELD_AS_BELT, as: 'gloves' };
     expect(renderCrafts([asGloves], plain, lookups)[0]?.unfit).toBe(
-      'Made as gloves, and this item is not transformed, so nothing is added.'
+      'Made as Gloves, and this item is not transformed, so nothing is added.'
     );
     const planned = {
       type: 'planned',

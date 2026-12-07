@@ -437,7 +437,7 @@ type CraftAnnotation =
   carry a gloves corruption, a belt forging and boots melds); absent = the item's own family. Corruption and anointment
   need none (their `slot` / `itemType` name the type), D-stoning none (cubemain has the same rows for the three:
   `crafts.test.ts`). `asCraftAnnotation` keeps it and rejects any other value. It counts only on a transformed target
-  (below); elsewhere the entry adds nothing and says "Made as gloves, and this item is not transformed, so nothing is
+  (below); elsewhere the entry adds nothing and says "Made as Gloves, and this item is not transformed, so nothing is
   added." Melds made as different types are different entries (`craftIdentity`), on the one meld counter; still one
   forging per slot whatever its type. Example: `{ "kind": "meld", "material": "grb", "uses": 2, "as": "boots" }`.
 - **Transformed target** (`EnhancementTarget.transformed`, `corruptionSlots`). `enhancementTarget`,
@@ -569,7 +569,7 @@ mapled)`: the item with the slot's crafts and `mapled`). A planned item placed w
   plain line "Transformed item (a belt worn as boots)" for one worn as another kind; "This item was transformed" (a
   checkbox with two plain sentences) for a unique or set glove, belt or boot in its own slot; the Item Planner's
   `MapleLeavesSwitch` once the slot's crafts add level requirement (or while it is on), with the recipe count. Turning
-  `transformed` off keeps the crafts made as another type: they add nothing and say "Made as gloves, and this item is
+  `transformed` off keeps the crafts made as another type: they add nothing and say "Made as Gloves, and this item is
   not transformed, so nothing is added." **Page** (`SlotFlagsDisplay`): "Transformed item (a belt worn as boots)" /
   "Transformed item (turned into another of gloves, belt and boots and back)" and "Level requirement removed with Maple
   Leaves" under the slot's crafting box (`slotFlagLines`; a planned item gets the Maple Leaves line only, its card notes

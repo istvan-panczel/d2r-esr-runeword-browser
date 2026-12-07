@@ -685,7 +685,7 @@ export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarg
 
 /** Said of a forging or meld made as another type (`as`) on an item that is not a transformed glove, belt or boot */
 const madeAsOtherType = (as: TransformFamily) =>
-  `Made as ${TRANSFORM_FAMILY_LABELS[as].toLowerCase()}, and this item is not transformed, so nothing is added.`;
+  `Made as ${TRANSFORM_FAMILY_LABELS[as]}, and this item is not transformed, so nothing is added.`;
 
 /**
  * Whether an anointment fits the target: an ESR 3.3 one whose pool is among the target's. Not an ESR 3.2 one (per-slot
