@@ -18,7 +18,15 @@ import type {
   TypesBundle,
 } from '@/features/game-data/engine/schema';
 import { asSocketed, plannedItemForBuild, refHasJewelCrafts, type CraftAnnotation, type ItemRef } from '@/features/builds/buildData';
-import { craftLookups, NOT_SANCTIFIABLE, SECOND_SANCTIFICATION, type CraftLookups } from '@/features/builds/utils/crafts';
+import {
+  addCraft,
+  craftLookups,
+  craftPickerGroups,
+  enhancementTarget,
+  NOT_SANCTIFIABLE,
+  SECOND_SANCTIFICATION,
+  type CraftLookups,
+} from '@/features/builds/utils/crafts';
 import { variantHasCrafts } from '@/features/builds/utils/buildVariants';
 import { plannerDataOf } from '../hooks/usePlannerData';
 import { asPlannedItem, asPlannedJewel, type PlannedItem, type PlannedJewel } from '../model/plannedItem';
@@ -272,5 +280,87 @@ describe('review fixes', () => {
       perk: { title: 'Hallowed Accessories', tree: 'Jeweler' },
     });
     expect(renderPlannedItem(GLOOM_EYE, planner).enhancements[0]?.perk).toBeUndefined();
+  });
+});
+
+describe('with the transform and anointment rules (merged with feat/item-transforms)', () => {
+  const amuletTarget = (item: PlannedItem) => {
+    const target = plannerEnhancementTarget(byCode('amu'), planner.typeByCode, lookups, item);
+    if (target === undefined) throw new Error('no amulet target');
+    return target;
+  };
+
+  it('a sanctified amulet with a corruption and an anointment: three entries in order, all summed, no second anointment', () => {
+    const base: PlannedItem = { v: 1, base: 'amu', q: 'rare', ilvl: 99, affixes: [] };
+    const target = amuletTarget(base);
+    // the amulet's own pool (`amul`; the class amulets have their own)
+    const pool = target.anointmentPools.at(0);
+    if (pool === undefined) throw new Error('no amulet pool');
+    let crafts: readonly CraftAnnotation[] = [];
+    for (const craft of [
+      { kind: 'corruption', slot: 'amulet', roll: 1 },
+      { kind: 'anointment', itemType: pool.slot, roll: 1 },
+      SANCTIFIED,
+    ] as CraftAnnotation[])
+      crafts = addCraft(crafts, craft, { target });
+    expect(crafts.map((craft) => craft.kind)).toEqual(['corruption', 'anointment', 'sanctification']);
+    // a pick replaces the sanctification, the others stay
+    expect(addCraft(crafts, { kind: 'sanctification', roll: 1 }, { target }).map((craft) => craft.kind)).toEqual([
+      'corruption',
+      'anointment',
+      'sanctification',
+    ]);
+    const amulet: PlannedItem = { ...base, crafts };
+    const view = renderPlannedItem(amulet, planner);
+    expect(view.enhancements.map((entry) => [entry.kind, entry.stale])).toEqual([
+      ['corruption', false],
+      ['anointment', false],
+      ['sanctification', false],
+    ]);
+    expect(view.addedUp.lines).toContain('+1 to All Skills');
+    expect(problemsOf(amulet)).toEqual([]);
+    // rings and amulets take no second anointment
+    expect(craftPickerGroups(target, lookups, crafts).map((group) => group.heading)).not.toContain(
+      expect.stringContaining('Second anointment')
+    );
+  });
+
+  it('a transformed glove is never sanctified: the stored one is unfit and a problem', () => {
+    const gloves: PlannedItem = { v: 1, base: 'xvg', rolledAs: 'zvb', q: 'rare', ilvl: 99, affixes: [], crafts: [SANCTIFIED] };
+    const target = plannerEnhancementTarget(byCode('xvg'), planner.typeByCode, lookups, gloves);
+    expect(target?.transformed).toBe(true);
+    expect(target?.sanctification).toBeUndefined();
+    expect(problemsOf(gloves)).toContain(`Sanctification: ${NOT_SANCTIFIABLE.charAt(0).toLowerCase()}${NOT_SANCTIFIABLE.slice(1)}`);
+  });
+
+  it("the runeword flag does not hide a ring's sanctification (its rows have no nru; rings are never runewords anyway)", () => {
+    const ring = enhancementTarget(byCode('rin'), 'ring', lookups, { runeword: 'magic' });
+    expect(ring.sanctification).toBe('perk');
+    expect(craftPickerGroups(ring, lookups, []).map((group) => group.heading)).toContain('Sanctification');
+  });
+
+  it('a base change keeps the sanctification with the transform and Maple Leaves rules', () => {
+    // a mapled ring with a sanctification and a meld to an amulet: the sanctification stays, the meld and mapled go
+    const ring: PlannedItem = {
+      v: 1,
+      base: 'rin',
+      q: 'rare',
+      ilvl: 99,
+      affixes: [],
+      crafts: [{ kind: 'meld', material: 'grb', uses: 1 }, SANCTIFIED],
+      mapled: true,
+    };
+    const amulet = reducePlanner(ring, plannerActions.setBase('amu'), rules) as PlannedItem;
+    expect(amulet.crafts).toEqual([SANCTIFIED]);
+    expect(amulet.mapled).toBeUndefined();
+    // a jewel takes no Maple Leaves and no transform, before or after
+    const mythical = reducePlanner(GLOOM_EYE, plannerActions.setBase('mjw'), rules) as PlannedItem;
+    expect(reducePlanner(mythical, plannerActions.setMapled(true), rules)).toBe(mythical);
+    expect(reducePlanner(mythical, plannerActions.setRolledAs('zvb'), rules)).toBe(mythical);
+    // transformed gloves to a ring: the transform and every enhancement go (a glove takes no sanctification)
+    const gloves: PlannedItem = { v: 1, base: 'xvg', rolledAs: 'zvb', q: 'rare', ilvl: 99, affixes: [], crafts: [SANCTIFIED] };
+    const toRing = reducePlanner(gloves, plannerActions.setBase('rin'), rules) as PlannedItem;
+    expect(toRing.rolledAs).toBeUndefined();
+    expect(toRing.crafts).toBeUndefined();
   });
 });
