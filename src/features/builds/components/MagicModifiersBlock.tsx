@@ -6,7 +6,8 @@ import { outdatedAffixes } from '@/features/item-planner/engine/plannerPreview';
 import type { PlannedItem } from '@/features/item-planner/model/plannedItem';
 import { KIND_NAME_CLASS, STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
-import { PowerOverwhelmingNote } from '@/features/item-planner/components/PowerOverwhelmingNote';
+import { PerkNote } from '@/features/item-planner/components/PerkNote';
+import { PERK_LEADS, POWER_OVERWHELMING } from '../utils/crafts';
 
 /**
  * Under a runeword made in a planned magic item (`RunewordItemRef.magicBase`): the magic item's own stat lines
@@ -44,7 +45,7 @@ export function MagicModifiersBlock({ magicBase }: { readonly magicBase: Planned
         </>
       )}
       {/* the perk note; a warning when the variant's specialization lacks it (none chosen: the note) */}
-      <PowerOverwhelmingNote missing={powerOverwhelming === false} />
+      <PerkNote lead={PERK_LEADS.powerOverwhelming} perk={POWER_OVERWHELMING} missing={powerOverwhelming === false} className="text-xs" />
       <p className="text-xs text-muted-foreground">The base numbers above do not include the magic modifiers.</p>
     </section>
   );

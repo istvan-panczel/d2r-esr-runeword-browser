@@ -13,9 +13,8 @@ import { isMeldBeforeTransformHint, itemProblems } from '../engine/plannerLegali
 import { ENHANCEMENT_KINDS, ENHANCEMENT_LABELS, entryTitle } from '../engine/plannerEnhancements';
 import { renderPlannedItem, type PlannedEnhancementPerk, type PlannedItemView, type PlannerTextData } from '../engine/plannerItemText';
 import { outdatedAffixes } from '../engine/plannerPreview';
-import { PowerOverwhelmingNote } from './PowerOverwhelmingNote';
-import { SanctificationPerkNote } from './SanctificationPerkNote';
-import { SecondAnointmentNote } from './SecondAnointmentNote';
+import { POWER_OVERWHELMING, PERK_LEADS } from '@/features/builds/utils/crafts';
+import { PerkNote } from './PerkNote';
 
 const VIEW_TITLES: Readonly<Record<ItemStatsViewMode, string>> = {
   source: "The item's own lines, the runeword, each socket filler and each enhancement apart",
@@ -31,9 +30,9 @@ export interface MissingPerks {
 /** The linked note of the perk an enhancement needs, a warning when the variant lacks it */
 function EnhancementPerkNote({ entry, missing }: { readonly entry: PlannedEnhancementPerk; readonly missing?: MissingPerks }) {
   return entry.kind === 'anointment' ? (
-    <SecondAnointmentNote perk={entry.perk} missing={missing?.sanctimonious === true} />
+    <PerkNote lead={PERK_LEADS.secondAnointment} perk={entry.perk} missing={missing?.sanctimonious === true} />
   ) : (
-    <SanctificationPerkNote perk={entry.perk} missing={missing?.hallowedAccessories === true} />
+    <PerkNote lead={PERK_LEADS.sanctification} perk={entry.perk} missing={missing?.hallowedAccessories === true} />
   );
 }
 
@@ -195,7 +194,12 @@ function SourceStats({ view, missingPerks }: { readonly view: PlannedItemView; r
           </p>
           <RunewordProblem view={view} />
           <PlannedLines lines={view.runeword.lines} className={STAT_LINE_CLASS} />
-          <PowerOverwhelmingNote missing={missingPerks?.powerOverwhelming === true} />
+          <PerkNote
+            lead={PERK_LEADS.powerOverwhelming}
+            perk={POWER_OVERWHELMING}
+            missing={missingPerks?.powerOverwhelming === true}
+            className="text-xs"
+          />
         </div>
       )}
       {view.socketed.length > 0 && (
@@ -292,7 +296,14 @@ function AddedUpStats({ view, missingPerks }: { readonly view: PlannedItemView; 
               ))}
             </ul>
           )}
-          {view.runeword?.status === 'ok' && <PowerOverwhelmingNote missing={missingPerks?.powerOverwhelming === true} />}
+          {view.runeword?.status === 'ok' && (
+            <PerkNote
+              lead={PERK_LEADS.powerOverwhelming}
+              perk={POWER_OVERWHELMING}
+              missing={missingPerks?.powerOverwhelming === true}
+              className="text-xs"
+            />
+          )}
         </div>
       )}
     </>

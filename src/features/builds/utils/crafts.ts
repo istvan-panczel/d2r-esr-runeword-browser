@@ -768,8 +768,21 @@ export const SECOND_ANOINTMENT = 'Second anointment';
 /** The perk a second anointment needs (enhance.json `AnointmentSlot.secondPerk`) */
 export type AnointmentPerk = NonNullable<AnointmentSlot['secondPerk']>;
 
+/** The Archaeologist perk a runeword in a magic item needs (its stat: powerOverwhelming.ts `POWER_OVERWHELMING_PERK`) */
+export const POWER_OVERWHELMING: AnointmentPerk = { tree: 'Archaeologist', title: 'Power Overwhelming' };
+
+/** What needs a perk, the start of its note: PerkNote (linked) and the plain sentences below share them */
+export const PERK_LEADS = {
+  secondAnointment: 'A second anointment needs',
+  sanctification: 'Sanctifying a ring or amulet needs',
+  powerOverwhelming: 'Making a runeword in a magic item needs',
+} as const;
+
+/** "<lead> the <tree> perk <title>." */
+const perkSentence = (lead: string, perk: AnointmentPerk) => `${lead} the ${perk.tree} perk ${perk.title}.`;
+
 /** "A second anointment needs the Blacksmith perk Sanctimonious." */
-export const secondAnointmentNote = (perk: AnointmentPerk) => `A second anointment needs the ${perk.tree} perk ${perk.title}.`;
+export const secondAnointmentNote = (perk: AnointmentPerk) => perkSentence(PERK_LEADS.secondAnointment, perk);
 
 /** The pool of an ESR 3.3 anointment among the target's; undefined for an ESR 3.2 one or another item's */
 const anointmentPoolOf = (craft: Extract<CraftAnnotation, { kind: 'anointment' }>, target: EnhancementTarget) =>
@@ -866,7 +879,7 @@ export function sanctificationOrderReason(crafts: readonly CraftAnnotation[], in
 }
 
 /** "Sanctifying a ring or amulet needs the Jeweler perk Hallowed Accessories." */
-export const sanctificationPerkNote = (perk: AnointmentPerk) => `Sanctifying a ring or amulet needs the ${perk.tree} perk ${perk.title}.`;
+export const sanctificationPerkNote = (perk: AnointmentPerk) => perkSentence(PERK_LEADS.sanctification, perk);
 
 /**
  * Why the annotation at `index` of the item's list does not fit (craftUnfitReason, then its place among the

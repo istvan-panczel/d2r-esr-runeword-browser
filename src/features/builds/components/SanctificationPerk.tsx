@@ -1,6 +1,6 @@
-import type { AnointmentPerk } from '../utils/crafts';
+import { PERK_LEADS, type AnointmentPerk } from '../utils/crafts';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
-import { SanctificationPerkNote } from '@/features/item-planner/components/SanctificationPerkNote';
+import { PerkNote } from '@/features/item-planner/components/PerkNote';
 
 /**
  * Under a ring's or amulet's sanctification in a slot: the perk note (linked), a warning when the variant's
@@ -9,5 +9,5 @@ import { SanctificationPerkNote } from '@/features/item-planner/components/Sanct
  */
 export function SanctificationPerk({ perk }: { readonly perk: AnointmentPerk }) {
   const { hallowedAccessories } = usePlannedItemContext();
-  return <SanctificationPerkNote perk={perk} missing={hallowedAccessories === false} className="px-1" />;
+  return <PerkNote lead={PERK_LEADS.sanctification} perk={perk} missing={hallowedAccessories === false} className="px-1" />;
 }

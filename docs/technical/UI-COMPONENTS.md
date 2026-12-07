@@ -308,6 +308,13 @@ Location: `src/features/[feature-name]/components/`
 
 Feature-specific components that build on top of base components. These are not reusable across features.
 
+- `features/item-planner/components/PerkNote.tsx` - "<lead> the <tree> perk <title>." with the perk linked to the
+  Specializations page in a new tab (`specializationHref`), muted; with `missing` an amber warning ending "…; this
+  variant's specialization does not have it." The leads are `PERK_LEADS` in `builds/utils/crafts.ts` (a second
+  anointment, a ring's or amulet's sanctification, a runeword in a magic item with `POWER_OVERWHELMING`), shared with
+  the plain `note` sentences (`secondAnointmentNote`, `sanctificationPerkNote`). Used by the planner's enhancements,
+  runeword editor and tooltip and by the builds' slot crafting and Magic modifiers block.
+
 ## Theming
 
 ### Two Themes
