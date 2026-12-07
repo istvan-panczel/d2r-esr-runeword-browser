@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
+import { upperFirst } from '@/lib/text';
 import { cn } from '@/lib/utils';
 import type { PickerSlot } from '@/features/builds/utils/slotFit';
 import { StatInput } from '@/features/game-data/components/CharacterForm';
@@ -88,9 +89,6 @@ const IdPrefix = createContext('planner');
 const QUIVER_SOCKET_NOTE =
   "A quiver gets its socket in the cube: a Blemished Gem and a Socket Donut for a magic quiver, Lucion's Essence for a rare one. " +
   'Gems and runes in it give their weapon bonuses. A socketed quiver does not show its quantity.';
-
-/** A text with its first letter upper case */
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const perkLabel = (perk: ExtraAffixPerk) => `${EXTRA_AFFIX_PERKS[perk].title} (${EXTRA_AFFIX_PERKS[perk].treeName}): one more affix`;
 
@@ -409,7 +407,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
             <span className="text-sm">{perkLabel(perk)}</span>
           </label>
         )}
-        {jewel && item.q === 'rare' && <p className="text-xs text-muted-foreground">{sentence(RARE_JEWEL_RULE)}.</p>}
+        {jewel && item.q === 'rare' && <p className="text-xs text-muted-foreground">{upperFirst(RARE_JEWEL_RULE)}.</p>}
         <KindBlock
           title="Prefixes"
           kind="p"
@@ -729,7 +727,7 @@ function KindBlock({
       {slots.canAddExtra && <AddButton label={`Add an extra ${word} (perk)`} onClick={onAdd} />}
       {/* the total is the only total below both kinds' limits (slotLimits) */}
       {slots.totalFull && slots.total !== null && (
-        <p className="text-xs text-muted-foreground">A rare jewel has at most {slots.total.limit} affixes.</p>
+        <p className="text-xs text-muted-foreground">The planner allows a rare jewel at most {slots.total.limit} affixes.</p>
       )}
     </div>
   );

@@ -39,7 +39,7 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      (1 + 1 or 3 + 3; a rare jewel's free slots also count its total of 4: with 3 prefixes it shows 1 free suffix slot). Each block heading shows the real count ("Prefixes (3 of 1)" for a loaded magic
      item with three prefixes, in the warning colour when past the limit; `kindSlotsHeading`), a rare jewel's with its
      total too ("Prefixes (2 of 3 · 4 of 4 in total)"); when the total is reached while a block still has room of its
-     own, a muted "A rare jewel has at most 4 affixes." stands where its Add button would be (`kindSlots` `totalFull`). A filled slot shows the affix name (a
+     own, a muted "The planner allows a rare jewel at most 4 affixes." stands where its Add button would be (`kindSlots` `totalFull`). A filled slot shows the affix name (a
      nameless automatic modifier is "Automatic modifier": its stat line follows), its level span and required level, one
      line per mod at its roll, and for a rollable mod (`isRollableMod`) a number input and a slider limited to
      `modRange`; Replace and Remove. After a pick, focus moves to the new row's first control; closing the picker
@@ -119,7 +119,7 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      anointment" below; Replace and Remove on each entry, the second one's picker being the second-anointment picker;
      the second entry is titled "Second anointment · …" with "A second anointment needs the Blacksmith perk
      Sanctimonious." and the perk linked, `SecondAnointmentNote`; on a transformed item the muted line "Whether a
-     transformed item can take its second anointment from another type's pool than its first is not verified."); only
+     transformed item can take its second anointment from a different type's pool than its first is not verified."); only
      anointments that fit the item count as the first and second (`isFittingAnointment`): one of another pool (left
      after the item stopped being transformed) stays listed as unfit, never titled first or second and never replaced
      by a pick, and Pick stays offered while no fitting one is there), D-stoning and
@@ -455,7 +455,7 @@ makes the stored value unreadable, which is backed up instead of being overwritt
   suffixes, `not-rare`, `class`, `slots-full`, `automod-pool`) and every picked affix the reasons it is not legal
   (`outdated` too); `itemProblems` lists the whole item's problems as sentences. The affix level is the vanilla
   `affixLevel` of the Affixes page. Slot limits (`slotLimits`): 1 + 1 / 3 + 3; a rare jewel at most 4 in total, at
-  most 3 of a kind (`RARE_JEWEL_AFFIXES`; "Too many affixes: 5 (a rare jewel has at most 4 affixes: up to 3 prefixes
+  most 3 of a kind (`RARE_JEWEL_AFFIXES`; "Too many affixes: 5 (the planner allows a rare jewel at most 4 affixes: up to 3 prefixes
   and 3 suffixes)"); with the perk one affix past them in total. The reducer, `hasFreeSlot` / `canAddAffix`, the
   picker's `slots-full`, the blocks' free slots (`kindSlots`) and `itemProblems` all read `slotLimits`.
 - Numbers (`engine/plannerItemText.ts`): the item becomes a synthetic saved item (`plannedToStashItem`) and the stash
@@ -1131,7 +1131,7 @@ Power Overwhelming (`builds/utils/powerOverwhelming.test.ts`).
 | `src/features/item-planner/engine/plannerOptions.ts`                                           | bases per slot, socket filler options                                                                                                                                                                                                                                                                                                    |
 | `src/features/item-planner/engine/plannerPreview.ts`                                           | outdated affixes, decode error texts, the base-change, socket-loss, runeword-jewel and rolled-as messages                                                                                                                                                                                                                                |
 | `src/features/item-planner/engine/plannerEnhancementStats.ts`                                  | the enhancements' saved stats (`enhancementSources`), corruption variant by quality, chance rolls, `outcomeMods`                                                                                                                                                                                                                         |
-| `src/features/item-planner/engine/plannerJewels.ts`                                            | jewel bases (`JEWEL_BASE_CODES`, `JEWEL_BASE_NAMES`, `isJewelCode`, `isJewelBase`), socket entries (`isJewelEntry`, `socketedFillers`, `socketedJewelBases`, `socketEntryCode`); no imports                                                                                                                                              |
+| `src/features/item-planner/engine/plannerJewels.ts`                                            | jewel bases (`JEWEL_BASE_CODES`, `JEWEL_BASE_NAMES`, `isJewelCode`, `isJewelBase`), socket entries (`isJewelEntry`, `socketedFillers`, `socketedJewelBases`); no imports                                                                                                                                                                 |
 | `src/features/item-planner/engine/plannerJewelPicker.ts`                                       | the jewel dialog's saved jewels (`jewelLibraryMatches`) and pasted code (`pastedJewel`, also the build editor's filler search), `jewelKindsText`                                                                                                                                                                                         |
 | `src/features/item-planner/engine/plannerTransform.ts`                                         | transformed gloves, belts and boots: `rareCounterparts`, `affixBaseOf`, `transformProblem`, options, notes (no path aliases)                                                                                                                                                                                                             |
 | `src/features/item-planner/engine/plannerSockets.ts`                                           | the planner's socket limit (`plannerSocketCap`, the quiver rule), `isQuiverBase` (no path aliases: the user-data scan imports it)                                                                                                                                                                                                        |

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { upperFirst } from '@/lib/text';
 import { cn } from '@/lib/utils';
 import { PlannedLines } from '@/features/item-planner/components/PlannedItemTooltip';
 import { renderPlannedItem } from '@/features/item-planner/engine/plannerItemText';
@@ -12,8 +13,6 @@ import { jewelQuickName } from '../utils/socketJewels';
 
 interface PlannedJewelFillerProps {
   readonly jewel: PlannedJewel;
-  /** More problems than the jewel's own (a runeword socket that takes another jewel base) */
-  readonly extraProblems?: readonly string[];
   /** Buttons after the name (the editor's Edit / Remove) */
   readonly actions?: ReactNode;
   /** The socket it is in, before the name ("socket 2", a runeword's "jewel socket 1") */
@@ -29,7 +28,7 @@ interface PlannedJewelFillerProps {
  * screen's planner data (PlannedItemContext); while it loads the quick name and a skeleton, when it failed the quick name
  * and "Jewel details unavailable".
  */
-export function PlannedJewelFiller({ jewel, extraProblems = [], actions, place }: PlannedJewelFillerProps) {
+export function PlannedJewelFiller({ jewel, actions, place }: PlannedJewelFillerProps) {
   const { data, craftLookups, craftStatus } = usePlannedItemContext();
   // its own enhancements wait for the screen's craft data (a sanctification is listed once it is in)
   const craftsLoading = (jewel.crafts?.length ?? 0) > 0 && craftLookups === undefined && craftStatus === 'loading';
@@ -47,14 +46,11 @@ export function PlannedJewelFiller({ jewel, extraProblems = [], actions, place }
           textData.runewords,
           textData
         );
-  const allProblems = [...problems, ...extraProblems];
 
   return (
     <div className="min-w-0">
       <div className="flex min-w-0 flex-wrap items-center gap-x-1">
-        {place !== undefined && (
-          <span className="mr-1 text-xs text-muted-foreground">{place.charAt(0).toUpperCase() + place.slice(1)}</span>
-        )}
+        {place !== undefined && <span className="mr-1 text-xs text-muted-foreground">{upperFirst(place)}</span>}
         <span className={cn('min-w-0 font-medium break-words', KIND_NAME_CLASS[jewel.q])}>{view?.name ?? jewelQuickName(jewel)}</span>
         {/* the quality in words, not by colour only */}
         <span className="text-xs text-muted-foreground">{jewelKindLabel(jewel)}</span>
@@ -98,7 +94,7 @@ export function PlannedJewelFiller({ jewel, extraProblems = [], actions, place }
             ))}
         </div>
       )}
-      {allProblems.map((problem) => (
+      {problems.map((problem) => (
         <p key={problem} className="text-xs text-amber-700 dark:text-amber-400">
           {problem}
         </p>

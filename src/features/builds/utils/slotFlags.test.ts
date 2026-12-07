@@ -86,6 +86,19 @@ describe('transformed gloves, belts and boots in the slot picker (real data)', (
     ].flatMap((ref) => (['gloves', 'belt', 'boots'] as const).flatMap((slot) => transformPlacementProblem(slot, ref, lookups) ?? []));
     expect(problems).toEqual([]);
   });
+
+  it('names the slot kind with its article when a base lost its counterparts', () => {
+    const stripped = {
+      ...lookups,
+      baseByName: new Map([...lookups.baseByName].map(([name, base]) => [name, { ...base, transforms: [] }])),
+    };
+    expect(transformPlacementProblem('belt', MAGEFIST, stripped)).toBe(
+      'Light Gauntlets cannot be transformed into a belt in the current game data.'
+    );
+    expect(transformPlacementProblem('boots', MAGEFIST, stripped)).toBe(
+      'Light Gauntlets cannot be transformed into boots in the current game data.'
+    );
+  });
 });
 
 describe('the enhancement target of a transformed slot item (committed bundles)', () => {

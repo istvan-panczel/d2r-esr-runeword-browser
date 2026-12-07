@@ -598,12 +598,12 @@ mapled)`: the item with the slot's crafts and `mapled`). A planned item placed w
   `MapleLeavesSwitch` once the slot's crafts add level requirement (or while it is on), with the recipe count. Turning
   `transformed` off keeps the crafts made as another type: they add nothing and say "Made as Gloves, and this item is
   not transformed, so nothing is added." **Page** (`SlotFlagsDisplay`): "Transformed item (a belt worn as boots)" /
-  "Transformed item (turned into another of gloves, belt and boots and back)" and "Level requirement removed with Maple
+  "Transformed item (turned into gloves, a belt or boots and back)" and "Added level requirement removed with Maple
   Leaves" under the slot's crafting box (`slotFlagLines`; a planned item gets the Maple Leaves line only, its card notes
   its own transform).
 - **After an ESR update** a unique or set item worn as another kind whose base (bases.json by `baseItem`) has no
   counterpart of the slot's kind for its quality any more shows a warning on the page and in the editor
-  (`transformPlacementProblem`: "Sash cannot be transformed into boots in the current game data."); a base bases.json does
+  (`transformPlacementProblem`: "Sash cannot be transformed into boots in the current game data.", "… into a belt …"); a base bases.json does
   not have (the unique-only bases) is never flagged. `esr:review` (`planner.bases`) reports a base that lost a unique or
   set counterpart; `esr:user-data` reports such slots (`transform`), crafts made `as` a type on an item that is not
   transformed (`craft as`; a planned item only with a valid `rolledAs`, `isTransformedItem`; an `as` equal to the slot's

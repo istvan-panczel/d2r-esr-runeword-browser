@@ -97,7 +97,7 @@ interface SlotFlagsDisplayProps {
   readonly craftData: CraftDataState;
 }
 
-/** Read-only: "Transformed item (a belt worn as boots)", "Level requirement removed with Maple Leaves" (slotFlagLines) */
+/** Read-only: "Transformed item (a belt worn as boots)", "Added level requirement removed with Maple Leaves" (slotFlagLines) */
 export function SlotFlagsDisplay({ slot, item, flags, craftData }: SlotFlagsDisplayProps) {
   const lines = slotFlagLines(slot, item, flags, craftData.lookups);
   const problem = transformPlacementProblem(slot, item, craftData.lookups);

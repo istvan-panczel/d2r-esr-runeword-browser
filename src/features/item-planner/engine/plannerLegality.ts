@@ -65,8 +65,8 @@ export const SLOT_LIMITS: Readonly<Record<PlannedQuality, number>> = { magic: 1,
 /** Most affixes (prefixes and suffixes together) on a rare jewel: the vanilla rule, matching every real rare jewel */
 export const RARE_JEWEL_AFFIXES = 4;
 
-/** The rare jewel rule in words (the crafter's line, the problems list) */
-export const RARE_JEWEL_RULE = 'a rare jewel has at most 4 affixes: up to 3 prefixes and 3 suffixes';
+/** The rare jewel rule in words (the crafter's line, the problems list): the planner's rule, not a verified game fact */
+export const RARE_JEWEL_RULE = 'the planner allows a rare jewel at most 4 affixes: up to 3 prefixes and 3 suffixes';
 
 /** How many prefixes and suffixes an item has room for, before the extra-affix perk */
 export interface SlotLimits {

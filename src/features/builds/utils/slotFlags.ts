@@ -85,9 +85,9 @@ export function transformedPlacementText(slot: PickerSlot, ref: ItemRef | null |
 }
 
 /** Said of a slot's item marked transformed in its own slot */
-export const TRANSFORMED_BACK_TEXT = 'Transformed item (turned into another of gloves, belt and boots and back)';
+export const TRANSFORMED_BACK_TEXT = 'Transformed item (turned into gloves, a belt or boots and back)';
 /** Said of a slot whose added level requirement was removed */
-export const MAPLED_SLOT_TEXT = 'Level requirement removed with Maple Leaves';
+export const MAPLED_SLOT_TEXT = 'Added level requirement removed with Maple Leaves';
 
 /**
  * The read-only lines of a slot's flags: the transform (worn as another kind, or marked transformed) and Maple Leaves
@@ -112,7 +112,7 @@ export function slotFlagLines(
 
 /**
  * Why a unique or set item worn as another kind cannot be (after an ESR update): its base is in bases.json but has no
- * counterpart of the slot's kind for its quality ("Sash cannot be transformed into boots in the current game data.");
+ * counterpart of the slot's kind for its quality ("Sash cannot be transformed into boots in the current game data.", "… into a belt …");
  * undefined when it can, when its base is unknown (the unique-only bases: cubemain has their rows, bases.json not their
  * counterparts) and for every other item.
  */
@@ -130,5 +130,5 @@ export function transformPlacementProblem(
   const fits = (own.transforms ?? []).some(
     (entry) => entry.qualities.includes(quality) && lookups.baseByCode.get(entry.to)?.ancestors.includes(kindType) === true
   );
-  return fits ? undefined : `${own.name} cannot be transformed into ${slotKind} in the current game data.`;
+  return fits ? undefined : `${own.name} cannot be transformed into ${KIND_NOUNS[slotKind]} in the current game data.`;
 }
