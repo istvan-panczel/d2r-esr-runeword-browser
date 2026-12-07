@@ -12,9 +12,12 @@ import { SanctificationPerk } from './SanctificationPerk';
 import {
   addCraft,
   craftIdentity,
+  craftChipTitle,
   craftPickerGroups,
   filterPickerGroups,
   onlyCorruptionText,
+  OTHER_TYPE_SECOND_ANOINTMENT,
+  otherTypeSecondAnointment,
   removeCraft,
   renderCrafts,
   setCraftUses,
@@ -24,10 +27,13 @@ import {
 
 interface CraftsEditorProps {
   /**
-   * What the slot's item takes (`itemEnhancementTarget(slot, item, craftData.lookups)`): from its base when known (a
-   * quiver in the off-hand slot only its corruptions), else the slot family's lists (the pools to choose from)
+   * What the slot's item takes with the slot's flags (`slotItemTarget(slot, item, craftData.lookups, flags)`): from its
+   * base when known (a quiver in the off-hand slot only its corruptions), else the slot family's lists (the pools to
+   * choose from)
    */
   readonly target: EnhancementTarget;
+  /** The slot's name for accessible names ("Mercenary · Weapon") */
+  readonly slotName: string;
   readonly crafts: readonly CraftAnnotation[];
   readonly craftData: CraftDataState;
   readonly onChange: (crafts: readonly CraftAnnotation[]) => void;
@@ -35,18 +41,22 @@ interface CraftsEditorProps {
 }
 
 /** "Crafting": a chip per annotation (− / + uses on D-stoning and melds) and an "Add…" picker. */
-export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: CraftsEditorProps) {
+export function CraftsEditor({ target, slotName, crafts, craftData, onChange, disabled }: CraftsEditorProps) {
   // In the slot's order: a D-stoning or meld starts from the caps / meld count the earlier ones left
   const renderedList = renderCrafts(crafts, target, craftData.lookups);
   // "Quivers can only be corrupted." (as the planner says); no "Add…" once nothing is left to add (a corrupted quiver)
   const only = onlyCorruptionText(target);
   const canAdd = craftData.status !== 'ready' || craftPickerGroups(target, craftData.lookups, crafts).length > 0;
+  // a transformed item offered or holding a second anointment, maybe of another type's pool (as the planner says)
+  const otherTypeSecond = craftData.status === 'ready' && otherTypeSecondAnointment(target, craftData.lookups, crafts);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-xs font-medium text-muted-foreground">Crafting</span>
       {crafts.map((craft, index) => {
         const rendered = renderedList[index];
         const stacking = craft.kind === 'dstone' || craft.kind === 'meld';
+        // a corruption's or sanctification's title is only its kind: the chip adds the outcome's first line
+        const chipTitle = craftChipTitle(craft, rendered);
         // The reason an enhancement does not fit stays visible text under its chip (not only the tooltip)
         return (
           <span key={`${String(index)}:${craftIdentity(craft)}`} className="inline-flex max-w-full flex-col">
@@ -61,7 +71,7 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
                 undefined
               }
             >
-              <span className="truncate">{rendered.title}</span>
+              <span className="truncate">{chipTitle}</span>
               {stacking && (
                 <>
                   <button
@@ -92,7 +102,7 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
                 type="button"
                 disabled={disabled}
                 className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-                aria-label={`Remove ${rendered.title}`}
+                aria-label={`Remove ${chipTitle}`}
                 onClick={() => {
                   onChange(removeCraft(crafts, index));
                 }}
@@ -107,9 +117,11 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
         );
       })}
       {only !== undefined && <span className="text-xs text-muted-foreground">{only}</span>}
+      {otherTypeSecond && <span className="w-full text-[11px] text-muted-foreground">{OTHER_TYPE_SECOND_ANOINTMENT}</span>}
       {crafts.length < CRAFTS_MAX_PER_SLOT && canAdd && (
         <CraftPicker
           target={target}
+          slotName={slotName}
           crafts={crafts}
           craftData={craftData}
           disabled={disabled}
@@ -124,6 +136,7 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
 
 interface CraftPickerProps {
   readonly target: EnhancementTarget;
+  readonly slotName: string;
   readonly crafts: readonly CraftAnnotation[];
   readonly craftData: CraftDataState;
   readonly disabled?: boolean;
@@ -131,7 +144,7 @@ interface CraftPickerProps {
   readonly onSelect: (craft: CraftAnnotation, second: boolean) => void;
 }
 
-function CraftPicker({ target, crafts, craftData, disabled, onSelect }: CraftPickerProps) {
+function CraftPicker({ target, slotName, crafts, craftData, disabled, onSelect }: CraftPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   // The anointment pool picked first when the item's base is unknown (several item type pools)
@@ -156,13 +169,19 @@ function CraftPicker({ target, crafts, craftData, disabled, onSelect }: CraftPic
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled} className="h-6 gap-1 px-2 text-xs">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          className="h-6 gap-1 px-2 text-xs"
+          aria-label={`Add crafting to ${slotName}`}
+        >
           <Plus className="size-3" />
           Add…
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[min(26rem,calc(100vw-2rem))] p-0" align="start">
-        <Command shouldFilter={false}>
+      <PopoverContent className="w-[min(26rem,calc(100vw-2rem))] p-0" align="start" aria-label={`Crafting: ${slotName}`}>
+        <Command shouldFilter={false} label="Search crafting options">
           <CommandInput placeholder="Forging, D-stone, meld, corruption..." value={query} onValueChange={setQuery} />
           <CommandList>
             {craftData.status === 'ready' ? (

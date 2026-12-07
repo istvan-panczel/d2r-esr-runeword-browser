@@ -18,6 +18,8 @@ import type { PickerSlot } from '../utils/slotFit';
 
 interface SlotFlagsEditorProps {
   readonly slot: PickerSlot;
+  /** The slot's name for accessible names ("Mercenary · Weapon") */
+  readonly slotName: string;
   readonly item: ItemRef;
   readonly flags: SlotFlags | undefined;
   readonly crafts: readonly CraftAnnotation[];
@@ -33,7 +35,7 @@ interface SlotFlagsEditorProps {
  * "This item was transformed" for one in its own slot) and the Maple Leaves switch (once the slot's crafts add level
  * requirement, or while it is on). A planned item's transform is its own (the crafter's "Affixes rolled as").
  */
-export function SlotFlagsEditor({ slot, item, flags, crafts, target, craftData, disabled, onChange }: SlotFlagsEditorProps) {
+export function SlotFlagsEditor({ slot, slotName, item, flags, crafts, target, craftData, disabled, onChange }: SlotFlagsEditorProps) {
   const placed = transformedPlacementText(slot, item);
   const problem = transformPlacementProblem(slot, item, craftData.lookups);
   const markable = canMarkTransformed(slot, item);
@@ -77,6 +79,8 @@ export function SlotFlagsEditor({ slot, item, flags, crafts, target, craftData, 
           on={flags?.mapled === true}
           target={target}
           lookups={craftData.lookups}
+          disabled={disabled}
+          slotName={slotName}
           onChange={(on) => {
             set({ mapled: on ? true : undefined });
           }}

@@ -49,6 +49,8 @@ const TRANSFORMED_HEADINGS = {
 
 interface EquipmentSlotPickerProps {
   readonly label: string;
+  /** The slot's name for the picker button's accessible name ("Mercenary · Weapon slot"); default `label` */
+  readonly name?: string;
   /** The slot being filled; results are filtered to items that fit it unless "Show all items" is on. */
   readonly slot: PickerSlot;
   readonly value: ItemRef | null;
@@ -88,7 +90,7 @@ interface SlotPickerProps extends EquipmentSlotPickerProps {
 /** The crafter dialog: a new item, or the planned item in the slot */
 type DialogState = { readonly initial: PlannedItem | null } | null;
 
-function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPickerProps) {
+function SlotPicker({ label, name = label, slot, value, onChange, disabled, data }: SlotPickerProps) {
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -150,7 +152,7 @@ function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPicker
             variant="outline"
             disabled={disabled === true || placing}
             className="w-full justify-between font-normal"
-            aria-label={`${label} slot`}
+            aria-label={`${name} slot`}
           >
             <span className={cn('truncate', value === null && 'text-muted-foreground')}>
               {placing ? 'Adding the item…' : value !== null ? itemRefName(value) : 'Empty'}
@@ -297,7 +299,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
   const mythicalHints = items !== undefined ? mythicalVariantHints(items.mythicals) : undefined;
 
   return (
-    <Command shouldFilter={false}>
+    <Command shouldFilter={false} label="Search items">
       <CommandInput placeholder="Search items or paste an item code..." value={query} onValueChange={setQuery} />
       <label className="flex cursor-pointer items-center gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
         <Checkbox

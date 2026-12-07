@@ -179,6 +179,7 @@ export function CompactGearEditor({ draft, index, craftData, disabled, dispatch,
         <SlotCell
           key={selection.key}
           label="Main item"
+          slotName={gearSelectionTitle(selection)}
           slot={slot}
           item={item}
           setPieces={setPieces}

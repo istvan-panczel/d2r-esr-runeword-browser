@@ -103,8 +103,13 @@ export function dollPartsOf(selection: GearSelection): readonly DollPart[] {
 /** The panel heading of the selected slot: "Helmet", "Weapon · Set II", "Mercenary · Shield". */
 export function gearSelectionTitle(selection: GearSelection): string {
   const ref = selectedSlotOf(selection);
-  const label = GEAR_SLOT_LABELS[ref.slot];
-  if (ref.section === 'merc') return `Mercenary · ${label}`;
-  if (ref.section === 'swap') return `${label} · Set II`;
-  return isHand(ref.slot) ? `${label} · Set I` : label;
+  return gearSlotTitle(ref.section, ref.slot);
+}
+
+/** A slot's name with its section, for headings and accessible names: "Helmet", "Weapon · Set II", "Mercenary · Shield" */
+export function gearSlotTitle(section: GearSection, slot: EquipmentSlot | WeaponSwapSlot): string {
+  const label = GEAR_SLOT_LABELS[slot];
+  if (section === 'merc') return `Mercenary · ${label}`;
+  if (section === 'swap') return `${label} · Set II`;
+  return isHand(slot) ? `${label} · Set I` : label;
 }

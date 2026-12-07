@@ -10,6 +10,7 @@ import { itemRefName } from '../utils/buildSnapshot';
 import { itemBase } from '../utils/crafts';
 import { slotFlagsAfterItemChange, slotItemTarget } from '../utils/slotFlags';
 import { setPieceCounts } from '../utils/setBonuses';
+import { gearSlotTitle } from '../utils/gearEditorSelection';
 import { addAlternativeAction, type AlternativePatch, type SlotTarget, type VariantDraftAction } from '../utils/variantDrafts';
 import type { DraftAlternative } from './buildFormModel';
 import { BuildItemCard } from './BuildItemCard';
@@ -82,6 +83,8 @@ export function SlotAlternativesEditor({
         const note = alternative.note.trim();
         const excerpt = note.length > NOTE_EXCERPT_LENGTH ? `${note.slice(0, NOTE_EXCERPT_LENGTH)}…` : note;
         const rowLabel = name ?? `Alternative ${String(position + 1)}`;
+        // The slot and the row, for the editors' accessible names ("Mercenary · Weapon, Alternative 2")
+        const slotName = `${gearSlotTitle(target.section, slot)}, Alternative ${String(position + 1)}`;
         const ref = alternative.ref;
         const setPieces =
           ref?.type === 'set' && sectionItems !== undefined
@@ -153,6 +156,7 @@ export function SlotAlternativesEditor({
               <div className="flex flex-col gap-2">
                 <EquipmentSlotPicker
                   label={`Alternative ${String(position + 1)}`}
+                  name={slotName}
                   slot={slot}
                   value={ref}
                   disabled={disabled}
@@ -181,6 +185,7 @@ export function SlotAlternativesEditor({
                     <ItemChoicesEditor
                       item={ref}
                       slot={slot}
+                      slotName={slotName}
                       base={itemBase(ref, craftData.lookups)}
                       disabled={disabled}
                       onChange={(next) => {
@@ -197,6 +202,7 @@ export function SlotAlternativesEditor({
                     />
                     <CraftsEditor
                       target={slotItemTarget(slot, ref, craftData.lookups, alternative.flags)}
+                      slotName={slotName}
                       crafts={alternative.crafts}
                       craftData={craftData}
                       disabled={disabled}
@@ -206,6 +212,7 @@ export function SlotAlternativesEditor({
                     />
                     <SlotFlagsEditor
                       slot={slot}
+                      slotName={slotName}
                       item={ref}
                       flags={alternative.flags}
                       crafts={alternative.crafts}

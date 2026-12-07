@@ -21,6 +21,8 @@ import { SlotFlagsDisplay, SlotFlagsEditor } from './SlotFlagsControls';
 
 interface SlotCellProps {
   readonly label: string;
+  /** Editable only: the slot's name with its section for accessible names ("Mercenary · Weapon"); default `label` */
+  readonly slotName?: string;
   readonly slot: EquipmentSlot | WeaponSwapSlot;
   readonly item: ItemRef | null;
   /** When provided, the cell is an editable picker; otherwise read-only. */
@@ -60,6 +62,7 @@ const NO_CRAFT_DATA: CraftDataState = { status: 'idle', lookups: undefined };
 /** One equipment slot — editable (picker + rich card preview + note) or read-only. */
 export function SlotCell({
   label,
+  slotName = label,
   slot,
   item,
   onChange,
@@ -96,6 +99,7 @@ export function SlotCell({
       <div id={anchorId} className="flex scroll-mt-24 flex-col gap-2">
         <EquipmentSlotPicker
           label={label}
+          name={slotName}
           slot={slot}
           value={item}
           disabled={disabled}
@@ -108,17 +112,32 @@ export function SlotCell({
           }}
         />
         {item !== null && (
-          <ItemChoicesEditor item={item} slot={slot} base={itemBase(item, craftData.lookups)} disabled={disabled} onChange={onChange} />
+          <ItemChoicesEditor
+            item={item}
+            slot={slot}
+            slotName={slotName}
+            base={itemBase(item, craftData.lookups)}
+            disabled={disabled}
+            onChange={onChange}
+          />
         )}
         {item !== null && (
           <BuildItemCard item={item} slot={slot} setPieces={setPieces} showChoices={false} crafts={crafts} mapled={mapled} />
         )}
         {item !== null && onCraftsChange !== undefined && (
-          <CraftsEditor target={target} crafts={crafts} craftData={craftData} disabled={disabled} onChange={onCraftsChange} />
+          <CraftsEditor
+            target={target}
+            slotName={slotName}
+            crafts={crafts}
+            craftData={craftData}
+            disabled={disabled}
+            onChange={onCraftsChange}
+          />
         )}
         {item !== null && onFlagsChange !== undefined && (
           <SlotFlagsEditor
             slot={slot}
+            slotName={slotName}
             item={item}
             flags={flags}
             crafts={crafts}

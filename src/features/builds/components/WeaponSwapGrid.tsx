@@ -33,6 +33,8 @@ interface WeaponSwapGridProps {
   readonly renderSlotLabelExtra?: (slot: WeaponSwapSlot) => ReactNode;
   /** Editable only: the DOM id of a slot's cell. */
   readonly slotAnchorId?: (slot: WeaponSwapSlot) => string;
+  /** Editable only: a slot's name with its section for accessible names (gearSlotTitle) */
+  readonly slotName?: (slot: WeaponSwapSlot) => string;
 }
 
 export function WeaponSwapGrid({
@@ -50,6 +52,7 @@ export function WeaponSwapGrid({
   renderSlotFooter,
   renderSlotLabelExtra,
   slotAnchorId,
+  slotName,
 }: WeaponSwapGridProps) {
   return (
     <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
@@ -57,6 +60,7 @@ export function WeaponSwapGrid({
         <SlotCell
           key={slot}
           label={GEAR_SLOT_LABELS[slot]}
+          slotName={slotName?.(slot)}
           slot={slot}
           item={items[slot] ?? null}
           disabled={disabled}
