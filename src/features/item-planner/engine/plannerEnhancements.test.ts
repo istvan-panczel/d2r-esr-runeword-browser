@@ -2,9 +2,18 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import type { CraftAnnotation } from '@/features/builds/buildData';
-import { craftLookups, enhancementTarget } from '@/features/builds/utils/crafts';
+import { craftLookups, enhancementTarget, type CraftPickerGroup } from '@/features/builds/utils/crafts';
 import type { BasesBundle, CraftingBundle, EnhanceBundle } from '@/features/game-data/engine/schema';
-import { enhancementBlocks, entryTitle, groupEnhancements, isStackingKind, setOutcomeChance, setOutcomeRoll } from './plannerEnhancements';
+import {
+  anointmentReplacePicker,
+  enhancementBlocks,
+  entryTitle,
+  groupEnhancements,
+  isStackingKind,
+  setOutcomeChance,
+  setOutcomeRoll,
+  type EnhancementBlock,
+} from './plannerEnhancements';
 
 const gameData = <T>(file: string): T => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf-8')) as T;
 const bases = gameData<BasesBundle>('bases.json').bases;
@@ -140,5 +149,23 @@ describe('setOutcomeRoll / setOutcomeChance', () => {
   it('leaves an ESR 3.2 anointment alone (it has no rolls)', () => {
     const legacy: CraftAnnotation[] = [{ kind: 'anointment', pool: 'weapon', roll: 1 }];
     expect(setOutcomeRoll(legacy, 0, [ranged], 0, 160)).toEqual(legacy);
+  });
+});
+
+describe('anointmentReplacePicker', () => {
+  const armour = bases.find((base) => base.code === 'xtp'); // Mage Plate
+  const pool = enhancementTarget(armour, 'armor', lookups).anointmentPools[0]?.slot ?? '';
+  const anoint = (roll: number): CraftAnnotation => ({ kind: 'anointment', itemType: pool, roll });
+  const picker: CraftPickerGroup[] = [{ heading: 'Anointment', options: [] }];
+
+  it('counts only fitting anointments before the entry (isFittingAnointment)', () => {
+    // on a runeword every anointment fits its pool but cannot be applied (craftUnfitReason): none is a first one,
+    // so the second entry is replaced from the first's picker, not left without one
+    const runeword = enhancementTarget(armour, 'armor', lookups, { runeword: 'normal' });
+    const block: EnhancementBlock = { kind: 'anointment', label: 'Anointment', entries: [], picker, second: [] };
+    expect(anointmentReplacePicker(block, runeword, lookups, [anoint(1), anoint(2)], 1)).toBe(picker);
+    // a plain item: the second entry gets the second anointment's picker (or none), never the first's
+    const plain = enhancementTarget(armour, 'armor', lookups);
+    expect(anointmentReplacePicker(block, plain, lookups, [anoint(1), anoint(2)], 1)).not.toBe(picker);
   });
 });
