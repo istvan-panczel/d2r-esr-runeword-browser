@@ -13,7 +13,7 @@ describe('outdatedAffixes', () => {
 
 describe('codeErrorText', () => {
   it('has a plain sentence for every reason', () => {
-    for (const reason of ['format', 'newer', 'invalid'] as const) expect(codeErrorText(reason)).toMatch(/^[A-Z].*\.$/);
+    for (const reason of ['format', 'damaged', 'newer', 'invalid'] as const) expect(codeErrorText(reason)).toMatch(/^[A-Z].*\.$/);
   });
 });
 

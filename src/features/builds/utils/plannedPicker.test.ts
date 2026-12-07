@@ -132,7 +132,7 @@ describe('looksLikeItemCode / pastedOffer', () => {
   });
 
   it('gives the decode error for a broken or newer code', () => {
-    expect(pastedOffer('ESRI1-@@@', 'weapon', DATA)).toEqual({ kind: 'error', text: codeErrorText('format') });
+    expect(pastedOffer('ESRI1-@@@', 'weapon', DATA)).toEqual({ kind: 'error', text: codeErrorText('damaged') });
     expect(pastedOffer('ESRI2-abc', 'weapon', DATA)).toEqual({ kind: 'error', text: codeErrorText('newer') });
     expect(pastedOffer(encodePlannedItem({ ...MAGIC_BLADE, ilvl: 500 } as PlannedItem), 'weapon', DATA).kind).toBe('error');
   });

@@ -8,7 +8,14 @@ export const PLANNED_ITEM_CODE_PREFIX = 'ESRI1-';
 /** Longest text decodePlannedItem looks at; a real item's code is well under 2 000 characters */
 export const PLANNED_ITEM_CODE_MAX_LENGTH = 8000;
 
-export type DecodeResult = { ok: true; item: PlannedItem } | { ok: false; reason: 'format' | 'newer' | 'invalid' };
+/**
+ * Why a code does not load: `format` no item code at all (no `ESRI<n>-` prefix), `damaged` the prefix is there but the
+ * rest cannot be read (cut off, mistyped, too long), `newer` a later code or item version, `invalid` it reads but the
+ * item is not valid
+ */
+export type DecodeFailure = 'format' | 'damaged' | 'newer' | 'invalid';
+
+export type DecodeResult = { ok: true; item: PlannedItem } | { ok: false; reason: DecodeFailure };
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
@@ -48,21 +55,21 @@ function codeOf(text: string): string {
 }
 
 export function decodePlannedItem(text: string): DecodeResult {
-  if (text.length > PLANNED_ITEM_CODE_MAX_LENGTH) return { ok: false, reason: 'format' };
-  const code = codeOf(text);
+  const code = codeOf(text.slice(0, PLANNED_ITEM_CODE_MAX_LENGTH + 1));
 
   const prefix = /^ESRI(\d+)-/.exec(code);
   if (prefix === null) return { ok: false, reason: 'format' };
   if (Number(prefix[1]) > 1) return { ok: false, reason: 'newer' };
   if (!code.startsWith(PLANNED_ITEM_CODE_PREFIX)) return { ok: false, reason: 'format' };
+  if (text.length > PLANNED_ITEM_CODE_MAX_LENGTH) return { ok: false, reason: 'damaged' };
 
   const bytes = fromBase64Url(code.slice(PLANNED_ITEM_CODE_PREFIX.length));
-  if (bytes === undefined || bytes.length === 0) return { ok: false, reason: 'format' };
+  if (bytes === undefined || bytes.length === 0) return { ok: false, reason: 'damaged' };
   let payload: unknown;
   try {
     payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
-    return { ok: false, reason: 'format' };
+    return { ok: false, reason: 'damaged' };
   }
 
   if (payload !== null && typeof payload === 'object' && 'v' in payload) {

@@ -49,7 +49,7 @@ describe('the socket jewel picker', () => {
       text: 'This code holds a planned item, not a jewel: only a jewel goes in this socket.',
     });
     expect(pastedJewel(encodePlannedItem(MYTHIC))).toEqual({ kind: 'jewel', jewel: MYTHIC });
-    expect(pastedJewel('ESRI1-!!!', ['jew'], baseName)).toEqual({ kind: 'error', text: codeErrorText('format') });
+    expect(pastedJewel('ESRI1-!!!', ['jew'], baseName)).toEqual({ kind: 'error', text: codeErrorText('damaged') });
     expect(pastedJewel('ESRI2-abc', ['jew'], baseName)).toEqual({ kind: 'error', text: codeErrorText('newer') });
   });
 });

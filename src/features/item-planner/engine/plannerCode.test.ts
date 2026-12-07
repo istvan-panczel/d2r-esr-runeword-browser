@@ -52,17 +52,22 @@ describe('plannerCode', () => {
     ['empty text', ''],
     ['no prefix', 'hello'],
     ['another prefix', 'ESRB1-abc'],
-    ['bad base64', 'ESRI1-***'],
-    ['an empty payload', 'ESRI1-'],
-    ['a payload that is not JSON', `ESRI1-${btoa('not json')}`],
     ['a link without a code', 'https://example.org/item-planner?item='],
-    ['a too long text', `ESRI1-${'A'.repeat(9000)}`],
+    ['a too long text without the prefix', 'A'.repeat(9000)],
   ])('rejects %s as format', (_, text) => {
     expect(decodePlannedItem(text)).toEqual({ ok: false, reason: 'format' });
   });
 
-  it('rejects invalid UTF-8 as format', () => {
-    expect(decodePlannedItem(`ESRI1-${btoa('\xff\xfe').replace(/=+$/, '')}`)).toEqual({ ok: false, reason: 'format' });
+  it.each([
+    ['bad base64', 'ESRI1-***'],
+    ['garbage after the prefix', 'ESRI1-garbage'],
+    ['an empty payload', 'ESRI1-'],
+    ['a payload that is not JSON', `ESRI1-${btoa('not json')}`],
+    ['a cut-off code', encodeJson(ITEM).slice(0, 30)],
+    ['a too long code', `ESRI1-${'A'.repeat(9000)}`],
+    ['invalid UTF-8', `ESRI1-${btoa('\xff\xfe').replace(/=+$/, '')}`],
+  ])('rejects %s (the prefix is there) as damaged', (_, text) => {
+    expect(decodePlannedItem(text)).toEqual({ ok: false, reason: 'damaged' });
   });
 
   it('reports a newer payload version or code prefix as newer', () => {
