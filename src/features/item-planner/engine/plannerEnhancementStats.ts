@@ -27,6 +27,7 @@ import {
   anointmentOutcomeOf,
   corruptionOutcomeOf,
   craftFamilyOf,
+  craftMadeAs,
   craftUnfitReasonAt,
   FORGING_KIND_LABELS,
   forgingBonus,
@@ -37,6 +38,7 @@ import {
   renderCrafts,
   stackingItemOf,
   stackingOf,
+  TRANSFORM_FAMILY_LABELS,
   unusedUsesText,
   type CraftLookups,
   type EnhancementTarget,
@@ -148,11 +150,15 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
     // a corruption for another kind of item, a kind the item cannot take, a third anointment (renderCrafts says the same)
     const unfit = craftUnfitReasonAt(crafts, index, target, lookups);
     if (unfit !== undefined) return unknown(unfit);
+    // " as Belt": made as another type of a transformed item (Includes and the notes name it, so melds of one gem made
+    // as two types stay two sources)
+    const madeAs = craftMadeAs(craft, target);
+    const as = madeAs === undefined ? '' : ` as ${TRANSFORM_FAMILY_LABELS[madeAs]}`;
     switch (craft.kind) {
       case 'corruption': {
         const outcome = corruptionOutcomeOf(craft, lookups);
         if (outcome === undefined) return unknown('Not in the current game data, so nothing is added.');
-        return { index, craft, name: 'Corruption', ...outcomeStats(corruptionBonusFor(outcome, item.quality), craft.rolls) };
+        return { index, craft, name: `Corruption${as}`, ...outcomeStats(corruptionBonusFor(outcome, item.quality), craft.rolls) };
       }
       case 'anointment': {
         const outcome = anointmentOutcomeOf(craft, lookups);
@@ -161,7 +167,7 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
         return {
           index,
           craft,
-          name: anointmentName(outcome.label, isSecondAnointment(crafts, index, target)),
+          name: `${anointmentName(outcome.label, isSecondAnointment(crafts, index, target))}${as}`,
           ...outcomeStats(outcome, 'rolls' in craft ? craft.rolls : undefined),
         };
       }
@@ -174,7 +180,7 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
         return {
           index,
           craft,
-          name: `${FORGING_KIND_LABELS[option.kind]}: ${option.label}`,
+          name: `${FORGING_KIND_LABELS[option.kind]}: ${option.label}${as}`,
           stats: (stats ?? []).map(([id, param, , max]) => ({ id, param, value: max })),
           text,
           notAdded: text.map((line) => `${line}: not added to the numbers.`),
@@ -207,7 +213,7 @@ export function enhancementSources(crafts: readonly CraftAnnotation[], item: Enh
         return {
           index,
           craft,
-          name: `${option.material.label}${switchLabel} ×${String(craft.uses)}`,
+          name: `${option.material.label}${switchLabel} ×${String(craft.uses)}${as}`,
           stats: total.stats.filter(([id]) => !mapled || id !== LEVEL_REQ_STAT).map(([id, param, value]) => ({ id, param, value })),
           text: total.text,
           notAdded,

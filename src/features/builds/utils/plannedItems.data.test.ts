@@ -132,6 +132,16 @@ describe("a build's planned item card and the Item Planner", () => {
       'D-stoning · Dragon Stone ×2',
     ]);
     expect(shown.enhancements.every((entry) => !entry.stale)).toBe(true);
+    // Added up names the type each was made as, so the two Perfect Ruby melds stay apart
+    expect(shown.addedUp.sources).toEqual([
+      'Corruption as Boots',
+      expect.stringMatching(/^Anointment .+$/),
+      'Rune Forging: Ko Rune as Belt',
+      'Perfect Ruby ×6',
+      'Perfect Ruby ×6 as Boots',
+      'Dragon Stone ×2',
+    ]);
+    expect(shown.addedUp.sources[1]).not.toMatch(/ as /);
     // 6 + 4 melds reach the counter (10 on a non-weapon); +4 level requirement per meld and D-stone use
     expect(shown.enhancements[4]?.notAdded).toContain('Only 4 of the 6 uses add anything: after that no cube recipe applies to this item.');
     expect(shown.notes).toContain('Transformed: affixes rolled as a belt (Sharkskin Belt).');
