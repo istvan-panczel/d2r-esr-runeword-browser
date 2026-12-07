@@ -26,8 +26,13 @@ export interface HtmRecipe {
   readonly name: string;
   readonly variant: number;
   readonly sockets?: number;
+  /** The parsers' socket range (runewords); with `ingredients` and the item types, what matches a variant to its rows */
+  readonly socketsMax?: number;
   readonly runes?: readonly string[];
   readonly gems: readonly string[];
+  readonly ingredients?: readonly string[];
+  readonly allowedItems?: readonly string[];
+  readonly excludedItems?: readonly string[];
 }
 
 /** What the HTM parsers yield, reduced to the fields user data references. */
@@ -92,6 +97,8 @@ export interface CurrentData {
    * base (its snapshot `baseItem`) for the transform check; absent in hand-written test data
    */
   readonly baseCodeByName?: ReadonlyMap<string, string>;
+  /** types.json type names by code: the runeword match's tie-break by item types (matchRunewords `typeNames`) */
+  readonly typeNames: ReadonlyMap<string, string>;
   /** types.json types by code: a base's quality flags and socket thresholds */
   readonly typeByCode: ReadonlyMap<string, Partial<Pick<TypesBundle['types'][number], 'thresholds' | 'rare' | 'normal'>>>;
   /** itemtext.json socket filler codes, null when not read */
@@ -181,6 +188,7 @@ export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null)
         .reverse()
         .flatMap((base) => (typeof base.name === 'string' ? [[base.name.toLowerCase(), base.code] as const] : []))
     ),
+    typeNames: new Map(bundles.types.types.flatMap((type) => (typeof type.name === 'string' ? [[type.code, type.name] as const] : []))),
     typeByCode: new Map(bundles.types.types.map((type) => [type.code, type])),
     socketables: bundles.socketables === undefined ? null : new Set(bundles.socketables),
     affixes: bundles.affixes?.affixes ?? null,

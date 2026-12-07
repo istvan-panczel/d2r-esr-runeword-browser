@@ -41,7 +41,13 @@ import {
   rowRunes,
   sameRunes,
 } from '../../../src/features/item-planner/engine/runewordResolve.ts';
-import { plannerSocketCap } from '../../../src/features/item-planner/engine/plannerSockets.ts';
+import { plannerMaxSockets, plannerSocketCap } from '../../../src/features/item-planner/engine/plannerSockets.ts';
+import {
+  htmRunewordId,
+  matchRunewords,
+  rowsForSockets,
+  type HtmRunewordLike,
+} from '../../../src/features/game-data/engine/matchRunewords.ts';
 import { isTransformedItem, transformProblem } from '../../../src/features/item-planner/engine/plannerTransform.ts';
 import { forgeKey, recipeKey, rollKey, stackingKey, type CurrentData, type HtmLookups, type HtmRecipe } from './currentData.ts';
 
@@ -388,10 +394,42 @@ function checkSocketedJewels(collector: Collector, ref: string, value: UnknownRe
 }
 
 /**
+ * The runewords.json rows of a runeword ref's own variant, as the app's `runewordBaseCandidates` finds them: the HTM
+ * recipes of the name (the ref's own from its snapshot when the HTM pages are not read or lack it) matched with
+ * `matchRunewords` (item types breaking ties), then narrowed to the recipe's socket range (`rowsForSockets`, all of
+ * the match when that leaves none). Undefined when the variant does not match (the app then has no rows either).
+ */
+function variantRows(name: string, variant: number, snapshot: UnknownRecord, data: CurrentData): readonly TxtRunewordRow[] | undefined {
+  if (data.runewords === null) return undefined;
+  const fromSnapshot: HtmRunewordLike = {
+    name,
+    variant,
+    sockets: asNumber(snapshot.sockets) ?? 0,
+    ...(asNumber(snapshot.socketsMax) === undefined ? {} : { socketsMax: asNumber(snapshot.socketsMax) }),
+    ingredients: [...asStrings(snapshot.runes), ...asStrings(snapshot.gems)],
+    allowedItems: asStrings(snapshot.allowedItems),
+  };
+  const toLike = (recipe: HtmRecipe): HtmRunewordLike => ({
+    ...recipe,
+    sockets: recipe.sockets ?? 0,
+    ingredients: recipe.ingredients ?? [...(recipe.runes ?? []), ...recipe.gems],
+  });
+  const sameName = [...(data.htm?.runewords.values() ?? [])].filter((recipe) => recipe.name === name).map(toLike);
+  const own = sameName.find((recipe) => recipe.variant === variant) ?? fromSnapshot;
+  const recipes = sameName.some((recipe) => recipe.variant === variant) ? sameName : [...sameName, own];
+  const match = matchRunewords(recipes, { runewords: [...data.runewords] }, { typeNames: data.typeNames }).byHtm.get(htmRunewordId(own));
+  if (match === undefined) return undefined;
+  const socketRows = rowsForSockets(match.rows, own);
+  return socketRows.length > 0 ? socketRows : match.rows;
+}
+
+/**
  * A build's runeword ref with planned jewels among its fillers (its jewel sockets, in the recipe's jewel order): some
- * row of the runeword (runewords.json, by name; narrowed to the chosen base's item types and the recipe's socket range
- * when they leave any) must take them socket by socket (the app's `runewordJewelProblem`, `jewelsFitRow`; a named
- * filler fits any jewel socket). Unchecked without runewords.json or a runeword of that name in it.
+ * row must take them socket by socket (the app's `runewordJewelProblem`, `jewelsFitRow`; a named filler fits any jewel
+ * socket). The rows are the app's: the ref's own variant (variantRows), narrowed to the chosen base like `rowsForBase`
+ * (its item types fit and `plannerMaxSockets(base)` reaches the row's sockets; all of them when that leaves none). A
+ * variant that does not match falls back to every row of the name, narrowed to the base's item types and the
+ * snapshot's socket range. Unchecked without runewords.json or a runeword of that name in it.
  */
 function checkRunewordJewelSockets(
   collector: Collector,
@@ -414,11 +452,29 @@ function checkRunewordJewelSockets(
     return kept.length > 0 ? kept : rows;
   };
   const baseCode = isRecord(value.base) ? asString(value.base.code) : undefined;
-  const ancestors = baseCode === undefined ? undefined : data.baseByCode.get(baseCode)?.ancestors;
-  const sockets = asNumber(snapshot.sockets);
-  const socketsMax = asNumber(snapshot.socketsMax) ?? sockets;
-  let rows = narrow(all, (row) => ancestors === undefined || fitsItemTypes({ ancestors: [...ancestors] }, row));
-  rows = narrow(rows, (row) => sockets === undefined || socketsMax === undefined || (row.sockets >= sockets && row.sockets <= socketsMax));
+  const base = baseCode === undefined ? undefined : data.baseByCode.get(baseCode);
+  const ancestors = base?.ancestors;
+  const fitsBase = (row: TxtRunewordRow) => ancestors === undefined || fitsItemTypes({ ancestors: [...ancestors] }, row);
+  const variant = asNumber(value.variant);
+  const own = variant === undefined ? undefined : variantRows(name, variant, snapshot, data);
+  let rows: readonly TxtRunewordRow[];
+  if (own !== undefined) {
+    // the app's rowsForBase: the base's types and its socket limit
+    const socketCaps = base?.socketCaps;
+    rows = narrow(own, (row) =>
+      ancestors === undefined || socketCaps === undefined
+        ? fitsBase(row)
+        : fitsBase(row) && plannerMaxSockets({ ancestors, socketCaps }) >= row.sockets
+    );
+  } else {
+    const sockets = asNumber(snapshot.sockets);
+    const socketsMax = asNumber(snapshot.socketsMax) ?? sockets;
+    rows = narrow(all, fitsBase);
+    rows = narrow(
+      rows,
+      (row) => sockets === undefined || socketsMax === undefined || (row.sockets >= sockets && row.sockets <= socketsMax)
+    );
+  }
   const codes = fills.map((code) => code ?? 'a named filler').join(', ');
   collector.add(
     'runeword jewels',
