@@ -238,7 +238,8 @@ export interface EnhancementTarget {
   /**
    * A glove, belt or boot that the Ancient Scrolls 31–36 (cubemain `[SECRET31]`–`[SECRET36]`) turned into another of
    * the three and maybe back: each enhancement may have been made while it was any of the three types, so the lists
-   * above hold all three (one corruption and one anointment in all, as on any item). False for every other item.
+   * above hold all three (one corruption and one forging in all, and up to two anointments with Sanctimonious, as on
+   * any item). False for every other item.
    */
   readonly transformed: boolean;
   /**
@@ -1275,7 +1276,9 @@ function anointmentOption(pool: AnointmentSlot, outcome: AnointmentOutcome, idPr
  * the item's annotations; [] unless exactly one anointment fits the target): the first one's pool when it has a second
  * anointment (cubemain rolls the same pool and range again: the "- Sanctimonious" dummy rows match the plain ones), headed
  * "Second anointment · Sword"; on a transformed item every pool of the target that has one ("Second anointment: as
- * Belt"; whether a transformed item can take its second anointment from another type's pool is not verified). A first
+ * Belt"). Whether a transformed item can take its second anointment from another type's pool is not verified: the
+ * Sanctimonious rows are keyed by the item's current type (from the files), but whether its anointed marker survives
+ * the `,mod` transform is not known (what `mod` keeps is itself unverified). A first
  * anointment that is its pool's Socketed outcome leaves out the Socketed outcome (a socketed item cannot roll it). Each
  * option has `second: true`.
  */
@@ -1325,7 +1328,7 @@ export function secondAnointmentGroups(
  * A transformed item (`target.transformed`) gets those groups once per type, the item's own first, headed "Corruption:
  * as Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt" (D-stoning once: the same rows
  * for the three); a forging or meld of another type than the item's own carries that type as its `as`. Still one
- * corruption, one anointment and one forging in all. A runeword gets no corruption, no anointment and only the
+ * corruption and one forging in all, and up to two anointments (the second with Sanctimonious). A runeword gets no corruption, no anointment and only the
  * forgings it can take (craftUnfitReason).
  */
 export function craftPickerGroups(

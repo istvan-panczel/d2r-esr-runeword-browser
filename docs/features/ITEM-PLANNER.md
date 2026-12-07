@@ -20,9 +20,12 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      be made as any of the three types." and, when on, "Affixes rolled as" with one button per base, the item's own
      first ("Boots: Gladiator Boots (this item)", "Gloves: Gladiator Gauntlets", "Belt: Military Belt";
      `transformOptions`). A change keeps the affixes that still fit and a toast says what it removed
-     (`rolledAsChangeMessage`: "Affixes rolled as a belt: removed 2 affixes that cannot roll on a belt."). A magic item
-     of those bases gets one muted line: "Magic items cannot be transformed: the Ancient Scroll recipes take rare, set,
-     crafted and unique gloves, belts and boots."
+     (`rolledAsChangeMessage`: "Affixes rolled as a belt: removed 2 affixes that cannot roll on a belt."; unticked, also
+     the enhancements made as another type that now add nothing: "Not transformed: 3 enhancements made as another type
+     now add nothing.", builds `craftsStoppedFitting` / `stoppedFittingText`). The paragraph describes the checkbox
+     (`aria-describedby`). A magic item of those bases gets one muted line: "The transform recipes take rare, set,
+     crafted and unique items, not magic ones." (left out when the quality is locked: the build editor's magic runeword
+     base).
   2. Quality and level: Magic | Rare (only what `baseQualities` allows), item level 1–99 (default 99) with a field and a
      slider that show what is typed or dragged at once but change the item only when done (the field on blur or Enter,
      the slider on release), so a value on the way ("9" on the way to "99") never cuts sockets; the affix level shown as on
@@ -114,7 +117,10 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      anointment" below; Replace and Remove on each entry, the second one's picker being the second-anointment picker;
      the second entry is titled "Second anointment · …" with "A second anointment needs the Blacksmith perk
      Sanctimonious." and the perk linked, `SecondAnointmentNote`; on a transformed item the muted line "Whether a
-     transformed item can take its second anointment as another type than its first is not verified."), D-stoning and
+     transformed item can take its second anointment from another type's pool than its first is not verified."); only
+     anointments that fit the item count as the first and second (`isFittingAnointment`): one of another pool (left
+     after the item stopped being transformed) stays listed as unfit, never titled first or second and never replaced
+     by a pick, and Pick stays offered while no fitting one is there), D-stoning and
      gem melds stack (Add, − / + uses, remove; the lines come from `renderCrafts`, so uses past the cube's cap say they
      add nothing, from the caps the earlier entries left). A corruption or anointment with a range or a chance shows its mods at
      their rolls instead of the range lines (`outcomeMods`; the annotation's `rolls`, see Data model): a ranged mod gets
@@ -129,18 +135,29 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      Under the blocks, **Maple Leaves** (`MapleLeavesSwitch`): for a weapon, armour, ring or amulet base
      (`mapleLeafStep`) whose enhancements add level requirement (`enhancementLevelReq` > 0), or while it is on, the
      checkbox "Added level requirement removed with Maple Leaves" (`setMapled`, `PlannedItem.mapled`) and "The cube takes
-     it off with a Perfect Gem and a Maple Leaf (Ancient Scroll 50 comes back): 1 per recipe on a weapon, 2 on armor,
-     rings and amulets. The enhancements here add +48, so 24 recipes remove it." (the count is arithmetic from the rows,
-     `mapleLeafCount`; `MapleLeavesSwitch` takes the crafts, the quality and whether it is on, so the build editor uses
-     it for a slot's flag too).
+     it off with a Perfect Gem and a Maple Leaf (Ancient Scroll 50 comes back). Each recipe removes 1 level of the
+     requirement on a weapon, 2 on armour, rings and amulets. The enhancements here add +48, so 24 recipes remove it."
+     (the count is arithmetic from the rows, `mapleLeafCount`; the text describes the checkbox; `MapleLeavesSwitch` takes
+     the crafts, the quality and whether it is on, so the build editor uses it for a slot's flag too). On a transformed
+     item with a gem meld made as another type and the switch off, the hint "A meld made as Belt means the item was
+     transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of
+     the Required Level." (`meldBeforeTransformHint`; the preview's notes say the same once, instead of the general
+     transform note). The reducer refuses `setMapled(true)` on a base no Maple Leaf row takes (`baseMapleLeafStep`: a
+     quiver); a stored `mapled` there is a problem ("Maple Leaves cannot be used on a quiver.") and the switch stays,
+     ticked, with "No Maple Leaf recipe takes this item (they take weapons, armour, rings and amulets), so nothing is
+     removed.", so it can be unticked.
      The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "A
      runeword cannot be corrupted or anointed. Whether a magic runeword can take All Skills or Stat Forging is not
      verified." Corruption, anointment, Rune Forging and Skill Forging are not offered for an item with a runeword and a
      stored one says "Cannot be applied to a runeword." (`EnhancementTarget.runeword`, `craftUnfitReason`: every such
      cubemain row for gear has `nru`, "not a runeword": the corruption and anointment dummy-stat rows and every outcome
      row, the Rune and Skill Forging rows for weapons and armour; `itemProblems` lists it); in a build slot a
-     normal-quality runeword loses All Skills and Stat Forging too (their normal, superior and low quality rows have
-     `nru`). D-stoning and gem melds have no `nru` row and stay.
+     normal-quality runeword, and a gemword, loses All Skills and Stat Forging too (their normal, superior and low
+     quality rows have `nru`). D-stoning and gem melds have no `nru` row and stay. A gemword is a runeword for this
+     rule: in runes.txt the gemwords are ordinary completed rows (`complete` 1) whose recipe is gems (737 of the 1243
+     completed rows in ESR 3.3.04, 123 more mix runes and gems), and a completed runes.txt recipe is what makes an item
+     a runeword item in the game, so `nru` keeps a gemword item out too (`itemEnhancementTarget`: a gemword ref is
+     `runeword: 'normal'`; the user-data scan's `craft runeword` the same).
 - **Affix picker** (`AffixSlotPicker`, a dialog): search over name and stat text; the affixes that can roll first, then
   the blocked ones greyed out and not selectable (`aria-disabled`: still focusable, so keyboard and screen reader users
   reach their reasons; activating them does nothing), each with its reasons in plain words (`affixBlockText`). Affixes
@@ -428,7 +445,7 @@ makes the stored value unreadable, which is backed up instead of being overwritt
   stats for the base's gem apply type. Enhanced Defense sets the base defence to the base's maximum + 1 (checked against
   the fixture saves: every magic / rare / crafted armour with Enhanced Defense has it).
 - **Enhancement target** (builds `utils/crafts.ts` `EnhancementTarget`, `baseEnhancementTarget(base, typeByCode,
-lookups, plannedTargetOptions(item))`; undefined for a base without a gear slot): what the base's enhancements are chosen and summed by, from the
+lookups, plannedTargetOptions(item, base))`; undefined for a base without a gear slot): what the base's enhancements are chosen and summed by, from the
   base, not the gear slot: `corruptionSlot`, the enhance.json corruption slot whose item type is the base's most
   specific type (`quiver` for Arrows and Bolts, type `misl`; the Unique Charm table never), `families`, the crafting
   families whose forging, D-stoning and meld rows apply (the corruption slot's family; none for a quiver), and
@@ -513,8 +530,13 @@ item can go back and forth, so one item can carry a gloves corruption, a belt an
 
 - `rolledAs` (rare only): the base the affixes were rolled on, a rare counterpart of `base` (`rareCounterparts`: bases.json
   `transforms` whose `qualities` hold `rar`), or `base` itself: an item turned back to its own type that keeps
-  enhancements made as another type ("Transformed and turned back"). Absent: not transformed. `asPlannedItem` checks the
-  shape only (a code); `v` stays 1 and codes `ESRI1-` (an optional field; an older app drops it).
+  enhancements made as another type ("Transformed item: its affixes are its own (gloves); its enhancements can be
+  those of gloves, belts or boots."). Absent: not transformed. `asPlannedItem` checks the shape only (a code); `v`
+  stays 1 and codes `ESRI1-` (an optional field; an older app drops it). The item counts as transformed only while
+  `rolledAs` is valid (`isTransformedItem(item, base)`: a rare item, the base itself or a rare counterpart): an invalid
+  one (a magic item, a sword code on gloves, a counterpart an ESR update removed) is its one transform problem and
+  otherwise ignored: the affixes are judged on the item's own base and the enhancement target is the item's own type
+  (`affixBaseOf`, `plannedTargetOptions(item, base)`; builds `itemEnhancementTarget` and the user-data scan the same).
 - Affix rules (`affixBaseOf(item, base, bases)`): the affixes' item types and class, the affix level (qlvl, magicLvl) and
   the automod pool come from the rolled-as base: `affixStatuses`, `canAddAffix`, `affixPickerSource` take it as their
   last argument, `itemProblems` finds it through its `enhancements` data's `bases`, the crafter passes it. So "of
@@ -528,30 +550,39 @@ item can go back and forth, so one item can carry a gloves corruption, a belt an
   one of its rare counterparts (Military Belt affixes on Gladiator Boots → Gladiator Gauntlets: kept; → the belt itself:
   rolled as itself), else clears it ("… and the transform (the affixes were rolled on a base it cannot be turned into)");
   the enhancements are cleared as on any base change. A switch to magic clears it and keeps the affixes that fit the own
-  base, with the toast "Magic items cannot be transformed: the affixes are judged on the item's own base again."
+  base, with the toast "Not transformed any more: the transform recipes take rare, set, crafted and unique items, not
+  magic ones. Removed 1 affix that cannot roll on boots. 3 enhancements made as another type now add nothing."
+  (`transformEndedMessage`; the affixes counted against those the magic quality keeps, the reducer's `magicAffixes`).
 - Problems (`transformProblem`, in `itemProblems`): "Only rare items can be transformed (affixes rolled as another item
   type)", "Cap cannot be transformed", `Affixes rolled as "zzz": that base is not in the current game data`, and after an
   ESR update a base that is no rare counterpart any more: "Sash cannot be transformed into Heavy Boots".
-- Enhancements: the item's target is `plannerEnhancementTarget(base, typeByCode, lookups, item)` (plannerLegality.ts, the planner's one call of `baseEnhancementTarget`, with `plannedTargetOptions(item)`: `{ transformed: true }`, plus `runeword: 'magic'` for an item with `rw` and `mapled`)
+- Enhancements: the item's target is `plannerEnhancementTarget(base, typeByCode, lookups, item)` (plannerLegality.ts, the planner's one call of `baseEnhancementTarget`, with `plannedTargetOptions(item, base)`: `{ transformed: true }` for a valid `rolledAs`, plus `runeword: 'magic'` for an item with `rw` and `mapled`)
   (FEATURE-BUILD-SHARING.md, "Transformed target"): the three types' corruption tables and anointment pools and the three
   crafting families, the item's own first. The Enhancements blocks' pickers group the options by type ("Corruption: as
   Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt"; D-stoning once: the same rows for the
-  three); a forging or meld of another type stores `as`. Still one corruption, one anointment and one forging in all;
+  three); a forging or meld of another type stores `as` (never the target's own family: a meld's `as` equal to it keys
+  like no `as`, `craftIdentity(craft, target)`, so the same meld stored both ways is one entry). One corruption and one
+  forging in all, and up to two anointments (the second with Sanctimonious, see "Second anointment");
   melds of the three types are separate entries on the one meld counter (cubemain 14246 gloves, 14262 boots, 14270 belt:
   each `meldflag` ≤ 9 and +1, so 10 melds in all, +4 level requirement each), applied in craft order. An entry of another
-  type says so in its title ("Perfect Ruby ×2 · as Belt", "as Gloves" for a corruption). The sums use each entry's type:
+  type says so in its title ("Perfect Ruby ×2 · as Belt", "Corruption as Gloves" in the blocks; an unfit glove, belt or
+  boot corruption keeps its type too) and in Added up's "Includes:" and notes ("Perfect Ruby ×2 as Belt", "Rune
+  Forging: Ko Rune as Belt", "Corruption as Gloves"). The sums use each entry's type:
   a forging's bonus is its `as` family's row, a meld's rows its `as` family's (the cube rows of a meld are matched with
   the item's type swapped for that type, `stackingItemOf`).
-- Preview notes: "Transformed: affixes rolled as a belt (Military Belt)." (`transformNote`); with any D-stoning or meld
+- Preview notes: "Transformed: affixes rolled as a belt (Military Belt)." (`transformNote`); with a gem meld made as
+  another type and no `mapled` the hint `meldBeforeTransformHint` (below); else with any D-stoning or meld
   also "The transform recipes need an item without added level requirement (Maple Leaves remove it)." (the rows'
   `item_levelreq` = 0 condition; D-stones and melds add to it), or with `mapled` "The transform recipes need an item
   without added level requirement: it was removed with Maple Leaves, so it is not counted."
-- Problem (`enhancementProblems`, only what is certain): a gem meld made as another type than the item's own (`as`) on
-  an item without `mapled`: the item was transformed into its own type after that meld, and the transform rows need
-  `item_levelreq` = 0, so that level requirement was removed ("Gem melding as boots: the item was transformed after it,
-  …: tick "Added level requirement removed with Maple Leaves""). Melds of the item's own type and D-stonings (no `as`:
-  the same rows for the three types) can have come after the last transform, so they raise nothing; whether all of the
-  level requirement was removed is the user's choice (`mapled` removes all of it).
+- Hint, not a problem (`meldBeforeTransformHint`, only what is certain): a gem meld made as another type than the
+  item's own (`as`) on an item without `mapled`: the item was transformed into its own type after that meld, and the
+  transform rows need `item_levelreq` = 0, so that level requirement was removed; the item is possible, only the
+  Required Level shown is too high: "A meld made as Boots means the item was transformed after it, which needs its
+  added level requirement removed first: tick Maple Leaves to leave it out of the Required Level." (next to the Maple
+  Leaves switch, in the planner and the build editor, and once among the preview notes). Melds of the item's own type
+  and D-stonings (no `as`: the same rows for the three types) can have come after the last transform, so they raise
+  nothing; whether all of the level requirement was removed is the user's choice (`mapled` removes all of it).
 - Tests: `plannerTransform.data.test.ts` (rules, reducer, problems, target, notes, share code), `plannerTransformJewels.data.test.ts` (with planned jewels: the one target, a jewel never transformed or mapled, a transformed host's and its jewel's problems, sockets kept by a rolled-as change, Maple Leaves leaving a jewel's required level), `crafts.test.ts` ("a
   transformed glove, belt or boot"), `plannedItems.data.test.ts` (the build card equals the page for transformed
   Sharkskin Gloves with enhancements of three types: Required Level 73 = 25 + 10 melds and 2 D-stone uses at +4),
@@ -756,7 +787,10 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
 - A magic runeword's title (the magic name is kept).
 - For a transformed item: what the transform does to the item besides the base (sockets, ethereal, defence, item level)
   and whether its enhancements could be made in that order (the level requirement condition is noted, and a meld of
-  another type without `mapled` is a problem).
+  another type without `mapled` gets a hint to tick Maple Leaves).
+- The Socketed anointment outcome on an item that already has sockets by other means (a Socketed affix, a socket
+  recipe): the game rolls one less on a socketed item, so it never gets "Socketed (3)"; the planner only knows this
+  for a second anointment after a Socketed first one.
 - A partial Maple Leaves removal (some of the added level requirement removed): `mapled` removes all of it.
 - Jewels: Brilliant Quality (the Jeweler perk that doubles a modifier), Primordial Jewels, Amplification and the
   gem-effect stats (1041 / 1044); what `item_jewelflag` (stat 484, on class-skill and all-skills jewels) limits.
@@ -780,7 +814,9 @@ Never stated as fact in the UI; to check in game:
 10. Whether a magic runeword can be given All Skills or Stat Forging (the magic rows of those forgings have no `nru`;
     they still count in the numbers; the crafter says it is not verified). Settled by the files: corruption and
     anointment (every gear row that starts or rolls one has `nru`) and Rune and Skill Forging (every weapon and armour
-    row has `nru`) are rejected on any runeword; D-stoning and gem melds (no `nru` row) are allowed.
+    row has `nru`) are rejected on any runeword, a gemword included (a completed runes.txt row like any runeword; that
+    the game treats an item made from a completed runes.txt recipe as a runeword item is how `nru` works);
+    D-stoning and gem melds (no `nru` row) are allowed.
 11. That the runeword's row is the first matching row in runes.txt order (rows of one key with the same runes and
     socket count but other item types and mods: Grief, Unlawful, Plague).
 12. Whether a magic or rare jewel's own stats count in a runeword's jewel socket, also in a magic runeword made with
@@ -809,9 +845,11 @@ Never stated as fact in the UI; to check in game:
 21. Whether magic items are left out of the transform on purpose (no magic rows), and whether a set or unique item keeps
     its identity, its own properties and its set bonuses on the other base (builds place it in the other kind's slot and
     count its set pieces as worn there).
-22. Whether a transformed glove, belt or boot can take its second anointment (Sanctimonious) while it is another type
-    than at its first (the planner offers the three types' pools for the second; the rows do not say otherwise, but the
-    item's anointed markers across a transform are not verified, see 18).
+22. Whether a transformed glove, belt or boot can take its second anointment (Sanctimonious) from another type's pool
+    than its first (the planner offers the three types' pools for the second). From the files: the Sanctimonious rows
+    are keyed by the item's current type (`"<type>,nru[,sock]"` with `item_anointed` ≥ 2 → void), so a belt anointed
+    once and transformed into boots matches the boots rows, if it still carries its anointed marker. Not from the
+    files: that the marker (`item_anointed`) survives the `,mod` transform: what `mod` keeps is itself unverified (18).
 23. That the Sanctimonious rows' perk condition (`op 3` on the character's `blacksmithing_15`) is checked for the
     character using the cube, like the other perk rows (assumed).
 24. Transformed unique and set items in builds (see "In builds"): most unique gloves, belts and boots sit on
