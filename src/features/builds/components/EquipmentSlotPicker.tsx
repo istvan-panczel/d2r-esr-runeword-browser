@@ -35,6 +35,7 @@ import {
 import { fitsSlotTransformed, itemFitsSlot, slotTransformKind, type PickerSlot } from '../utils/slotFit';
 import { PlannedItemDialog } from './PlannedItemDialog';
 import { mythicalVariantHints, uniqueVariantHints } from '../utils/variantHints';
+import { wordVariantDetails } from '../utils/wordVariantLabels';
 
 /** Search results per group; a cut group ends with a "type to narrow" row */
 const MAX_PER_GROUP = 8;
@@ -286,11 +287,9 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
   ].slice(0, MAX_PER_GROUP);
   const slotKind = slotTransformKind(slot);
 
-  // Names with more than one variant get their allowed items appended to disambiguate.
-  const runewordVariantCounts = new Map<string, number>();
-  for (const rw of items?.runewords ?? []) runewordVariantCounts.set(rw.name, (runewordVariantCounts.get(rw.name) ?? 0) + 1);
-  const gemwordVariantCounts = new Map<string, number>();
-  for (const gw of items?.gemwords ?? []) gemwordVariantCounts.set(gw.name, (gemwordVariantCounts.get(gw.name) ?? 0) + 1);
+  // Names with more than one variant get their allowed items appended, plus sockets / recipe / jewels where rows still match
+  const runewordDetails = wordVariantDetails(fitRunewords, items?.runewords ?? []);
+  const gemwordDetails = wordVariantDetails(fitGemwords, items?.gemwords ?? []);
 
   // Same-name uniques/mythicals that look identical by base item (+ coupon flag) get their
   // distinguishing property lines. Computed over the full lists so sliced results stay consistent.
@@ -454,10 +453,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                   onSelect(runewordToRef(rw));
                 }}
               >
-                {rw.name}
-                {(runewordVariantCounts.get(rw.name) ?? 0) > 1 && (
-                  <span className="ml-1 text-xs text-muted-foreground">({rw.allowedItems.join(', ')})</span>
-                )}
+                <WordOptionLabel name={rw.name} detail={runewordDetails.get(rw)} />
               </CommandItem>
             ))}
             <ListCapNote shown={runewords.length} total={fitRunewords.length} />
@@ -474,10 +470,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                   onSelect(gemwordToRef(gw));
                 }}
               >
-                {gw.name}
-                {(gemwordVariantCounts.get(gw.name) ?? 0) > 1 && (
-                  <span className="ml-1 text-xs text-muted-foreground">({gw.allowedItems.join(', ')})</span>
-                )}
+                <WordOptionLabel name={gw.name} detail={gemwordDetails.get(gw)} />
               </CommandItem>
             ))}
             <ListCapNote shown={gemwords.length} total={fitGemwords.length} />
@@ -601,6 +594,16 @@ function ItemOptionLabel({ name, baseItem, isAncientCoupon = false, hints }: Ite
         </span>
       )}
     </div>
+  );
+}
+
+/** Picker row for a runeword or gemword: the name, then what tells its variants apart (muted, truncated) */
+function WordOptionLabel({ name, detail }: { readonly name: string; readonly detail: string | undefined }) {
+  return (
+    <span className="min-w-0 flex-1 truncate" title={detail === undefined ? name : `${name} (${detail})`}>
+      {name}
+      {detail !== undefined && <span className="ml-1 text-xs text-muted-foreground">({detail})</span>}
+    </span>
   );
 }
 
