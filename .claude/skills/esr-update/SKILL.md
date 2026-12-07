@@ -101,8 +101,10 @@ Apply what the findings call for; reference.md says how for each kind. Do not co
    saves, never add a known mismatch), refresh the counts and examples of `docs/features/ITEM-PLANNER.md` and
    GAME-DATA.md "Saved-stat ranges per mod", and list the patch-note lines that answer one of its "Game facts not
    verified" or change a magic / rare / runeword / enhancement rule (affix limits, the perks, corruption, Enhanced Damage
-   caps). Never rewrite stored planned items or add a saved-id migration: outdated affixes and runewords stay shown as
-   outdated.
+   caps). Read the cubemain rows the planner and builds hand-code (reference.md "Rules read from cubemain by hand":
+   quiver corruption and socket rows, rune forging subtypes, `nru`, the transform, Maple Leaves, Sanctimonious and
+   sanctification rows) and report what moved. Never rewrite stored planned items, rolls or affix ids, or add a
+   migration: outdated affixes, runewords and enhancements stay shown as outdated.
 10. Do **not** apply without asking: a `LOOT_FILTER_PLUGIN_VERSION` bump, generator or app code changes, skill edits.
 
 Then `npx prettier --write` on the touched files, `npm run guide:generate`, `npm run guide:check` and `npm run test`;

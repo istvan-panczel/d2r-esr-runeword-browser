@@ -497,7 +497,7 @@ the ref's `socketed`). The real saves' equipped items hold 3 magic / rare jewels
 in EleBowazon's belt): all three convert in place without a note (`buildDraft.fixture.integration.test.ts`); no equipped
 magic or rare item has one. Of the 5 socketed magic / rare jewels of all fixture saves (stash included) every one renders
 and gives its host the same lines and required level as the real one (`plannerItemText.fixture.integration.test.ts`).
-Loose jewels are not gear: nothing changes there.
+Loose jewels (not in a socket) are not gear and are not imported.
 
 What stays a custom item: crafted / tempered items, items on bases the planner does not cover (charms), and items
 with an affix `affixes.json` does not have (an old, no-longer-spawnable row: a planned item silently missing an affix would
