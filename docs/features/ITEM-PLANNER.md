@@ -607,7 +607,8 @@ item can go back and forth, so one item can carry a gloves corruption, a belt an
   transform rows need `item_levelreq` = 0, so that level requirement was removed; the item is possible, only the
   Required Level shown is too high: "A meld made as Boots means the item was transformed after it, which needs its
   added level requirement removed first: tick Maple Leaves to leave it out of the Required Level." (next to the Maple
-  Leaves switch, in the planner and the build editor, and once among the preview notes). Melds of the item's own type
+  Leaves switch, in the planner and the build editor, and once among the preview notes; the build editor's item card
+  leaves it out of its notes, `isMeldBeforeTransformHint`, so the editor shows it once, in the Maple Leaves box). Melds of the item's own type
   and D-stonings (no `as`: the same rows for the three types) can have come after the last transform, so they raise
   nothing; whether all of the level requirement was removed is the user's choice (`mapled` removes all of it).
 - Tests: `plannerTransform.data.test.ts` (rules, reducer, problems, target, notes, share code), `plannerTransformJewels.data.test.ts` (with planned jewels: the one target, a jewel never transformed or mapled, a transformed host's and its jewel's problems, sockets kept by a rolled-as change, Maple Leaves leaving a jewel's required level), `crafts.test.ts` ("a
