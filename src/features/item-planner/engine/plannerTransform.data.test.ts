@@ -5,13 +5,13 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
-import { baseEnhancementTarget, craftLookups } from '@/features/builds/utils/crafts';
+import { baseEnhancementTarget, craftLookups, craftsStoppedFitting, stoppedFittingText } from '@/features/builds/utils/crafts';
 import type { AffixesBundle, BaseItem, BasesBundle, CraftingBundle, EnhanceBundle, TypesBundle } from '@/features/game-data/engine/schema';
 import { asPlannedItem, type PlannedItem } from '../model/plannedItem';
 import { decodePlannedItem, encodePlannedItem } from './plannerCode';
 import { affixStatuses, canAddAffix, itemProblems, meldBeforeTransformHint, toPlannedAffix } from './plannerLegality';
 import { rolledAsChangeMessage, transformEndedMessage, baseChangeMessage } from './plannerPreview';
-import { plannerActions, reducePlanner, type PlannerRules } from './plannerReducer';
+import { magicAffixes, plannerActions, reducePlanner, type PlannerRules } from './plannerReducer';
 import { affixBaseOf, plannedTargetOptions, rareCounterparts, transformNote, transformOptions, transformProblem } from './plannerTransform';
 
 const read = <T>(file: string) => JSON.parse(readFileSync(resolve(process.cwd(), 'public/game-data', file), 'utf8')) as T;
@@ -168,6 +168,16 @@ describe('transformed items: the reducer', () => {
     expect(back).toMatchObject({ rolledAs: 'ytb', affixes: [], crafts });
     const cleared = back === null ? null : reduce(back, null);
     expect(cleared).not.toHaveProperty('rolledAs');
+    // un-transforming: the meld made as gloves now adds nothing, and the message says so
+    const target = (state: PlannedItem) => baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions(state, boots));
+    const before = back === null ? undefined : target(back);
+    const after = cleared === null ? undefined : target(cleared);
+    if (back === null || cleared === null || before === undefined || after === undefined) throw new Error('no targets');
+    const stopped = stoppedFittingText(craftsStoppedFitting(crafts, before, after, lookups));
+    expect(stopped).toBe('1 enhancement made as another type now adds nothing.');
+    expect(rolledAsChangeMessage(back, cleared, boots, stopped)).toBe(
+      'Not transformed: 1 enhancement made as another type now adds nothing.'
+    );
     // a code that is no counterpart, and a magic item: nothing changes
     expect(reduce(start, 'lbl')).toBe(start);
     const magic = item({ q: 'magic' });
@@ -179,9 +189,12 @@ describe('transformed items: the reducer', () => {
     const magic = reducePlanner(asBelt, plannerActions.setQuality('magic'), rules);
     expect(magic).toMatchObject({ q: 'magic', affixes: [] });
     expect(magic).not.toHaveProperty('rolledAs');
-    expect(magic === null ? null : transformEndedMessage(asBelt, magic)).toBe(
-      "Magic items cannot be transformed: the affixes are judged on the item's own base again."
+    expect(magic === null ? null : transformEndedMessage(asBelt, magic, magicAffixes(asBelt, boots).length, boots)).toBe(
+      'Not transformed any more: the transform recipes take rare, set, crafted and unique items, not magic ones. Removed 1 affix that cannot roll on boots.'
     );
+    expect(
+      magic === null ? null : transformEndedMessage(asBelt, magic, 1, boots, '1 enhancement made as another type now adds nothing.')
+    ).toMatch(/boots\. 1 enhancement made as another type now adds nothing\.$/);
     // to the gloves of the tier: Military Belt is their counterpart too, the belt affix stays
     const gloves = reducePlanner(asBelt, plannerActions.setBase('ytg'), rules);
     expect(gloves).toMatchObject({ base: 'ytg', rolledAs: 'atb', affixes: [{ id: shielding.id }] });

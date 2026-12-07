@@ -104,6 +104,9 @@ describe('entryTitle', () => {
     expect(entryTitle('Skill Forging · Amazon')).toBe('Skill Forging · Amazon');
     // stale titles keep their ids
     expect(entryTitle('Corruption (roll 3)')).toBe('Corruption (roll 3)');
+    // a transformed item's corruption keeps a title that reads as one; other kinds keep the type after their choice
+    expect(entryTitle('Corruption · as Belt')).toBe('Corruption as Belt');
+    expect(entryTitle('Gem melding · Perfect Ruby ×6 · as Boots')).toBe('Perfect Ruby ×6 · as Boots');
   });
 });
 

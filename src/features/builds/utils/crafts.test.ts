@@ -1212,3 +1212,14 @@ describe('one meld, one identity: `as` the own family is no `as` (committed bund
     expect(melds?.options.every((option) => option.craft?.kind === 'meld' && option.craft.as === undefined)).toBe(true);
   });
 });
+
+describe('an unfit corruption keeps its type in the title (committed bundles)', () => {
+  it('a boots corruption on a belt that is no longer transformed: "Corruption · as Boots", nothing added', () => {
+    const sash = { type: 'unique', id: 1, snapshot: { baseItem: 'Sash', category: 'Belt' } } as unknown as ItemRef;
+    const plain = itemEnhancementTarget('belt', sash, lookups);
+    const corruption: CraftAnnotation = { kind: 'corruption', slot: 'boots', roll: 1 };
+    expect(renderCraft(corruption, plain, lookups)).toMatchObject({ title: 'Corruption · as Boots', unfit: OTHER_KIND_CORRUPTION });
+    // a weapon corruption on the belt is of no glove, belt or boot type: no type in the title
+    expect(renderCraft({ kind: 'corruption', slot: 'weapon', roll: 1 }, plain, lookups).title).toBe('Corruption');
+  });
+});

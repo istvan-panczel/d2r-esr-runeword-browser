@@ -797,6 +797,33 @@ export function craftUnfitReasonAt(
 }
 
 /**
+ * How many of the item's annotations fit `before` and do not fit `after` (craftUnfitReasonAt; an anointment of a pool
+ * `after` lacks too): what ending a transform stops counting (the enhancements made as another type)
+ */
+export function craftsStoppedFitting(
+  crafts: readonly CraftAnnotation[],
+  before: EnhancementTarget,
+  after: EnhancementTarget,
+  lookups: CraftLookups
+): number {
+  const fits = (index: number, target: EnhancementTarget) => {
+    const craft = crafts[index];
+    return (
+      craftUnfitReasonAt(crafts, index, target, lookups) === undefined && (craft.kind !== 'anointment' || anointmentFits(craft, target))
+    );
+  };
+  return crafts.filter((_, index) => fits(index, before) && !fits(index, after)).length;
+}
+
+/** "3 enhancements made as another type now add nothing." (craftsStoppedFitting); undefined for none */
+export function stoppedFittingText(count: number): string | undefined {
+  if (count <= 0) return undefined;
+  return count === 1
+    ? '1 enhancement made as another type now adds nothing.'
+    : `${String(count)} enhancements made as another type now add nothing.`;
+}
+
+/**
  * Shown for an anointment the slot's item cannot roll: an ESR 3.2 one (one pool per slot, gone since ESR 3.3) or one
  * of another item type (the item changed); the picker offers the item's pools again
  */
@@ -907,7 +934,7 @@ export function renderCrafts(
     const next =
       order === undefined || craftUnfitReason(craft, target, lookups) !== undefined
         ? renderWithCaps(craft, target, lookups, caps)
-        : { rendered: { title: unfitTitle(craft, lookups), lines: [], stale: false, unfit: order }, caps };
+        : { rendered: { title: unfitTitle(craft, lookups, target), lines: [], stale: false, unfit: order }, caps };
     caps = next.caps;
     return isSecondAnointment(crafts, index, target) ? asSecondAnointment(next.rendered, craft, target) : next.rendered;
   });
@@ -930,16 +957,25 @@ function renderWithCaps(
 ): RenderedWithCaps {
   // without the bundles every annotation is stale (no target data to judge the fit by)
   const unfit = lookups === undefined ? undefined : craftUnfitReason(craft, target, lookups);
-  if (unfit !== undefined) return { rendered: { title: unfitTitle(craft, lookups), lines: [], stale: false, unfit }, caps };
+  if (unfit !== undefined) return { rendered: { title: unfitTitle(craft, lookups, target), lines: [], stale: false, unfit }, caps };
   if (craft.kind === 'dstone' || craft.kind === 'meld') return renderStacking(craft, target, lookups, caps);
   return { rendered: renderOther(craft, target, lookups), caps };
 }
 
-/** The title of an annotation that does not fit the item: its kind and, where the bundles know it, its choice */
-function unfitTitle(craft: CraftAnnotation, lookups: CraftLookups | undefined): string {
+/**
+ * The title of an annotation that does not fit the item: its kind and, where the bundles know it, its choice; a
+ * corruption of a glove, belt or boot table that is not the item's own keeps its type ("Corruption · as Belt", also on
+ * an item no longer transformed)
+ */
+function unfitTitle(craft: CraftAnnotation, lookups: CraftLookups | undefined, target: EnhancementTarget): string {
   switch (craft.kind) {
-    case 'corruption':
-      return 'Corruption';
+    case 'corruption': {
+      const family = familyOfCorruptionSlot(craft.slot);
+      const own = target.families.at(0);
+      return isTransformFamily(own) && isTransformFamily(family) && family !== own
+        ? `Corruption · as ${TRANSFORM_FAMILY_LABELS[family]}`
+        : 'Corruption';
+    }
     case 'anointment': {
       const label = lookups === undefined ? undefined : anointmentOutcomeOf(craft, lookups)?.label;
       return label === undefined ? 'Anointment' : `Anointment · ${label}`;

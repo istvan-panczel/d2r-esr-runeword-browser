@@ -242,12 +242,7 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       if (action.quality === item.q || !baseQualities(base, rules.types).includes(action.quality)) return item;
       // a runeword in a magic item needs magic quality
       if (action.quality === 'rare') return patchItem(withoutRuneword(item), { q: 'rare' });
-      // Magic: the first prefix, the first suffix, the automod and, with the perk, the next prefix or suffix in pick order
-      const firstP = item.affixes.findIndex((affix) => affix.k === 'p');
-      const firstS = item.affixes.findIndex((affix) => affix.k === 's');
-      const extra =
-        allowedOverflow(item, base) > 0 ? item.affixes.findIndex((affix, i) => affix.k !== 'a' && i !== firstP && i !== firstS) : -1;
-      const affixes = item.affixes.filter((affix, i) => affix.k === 'a' || i === firstP || i === firstS || i === extra);
+      const affixes = magicAffixes(item, base);
       const magic = patchItem(item, { q: 'magic', name: undefined, affixes });
       // magic items cannot be transformed: the affixes are judged on the item's own base again (those that fit stay)
       if (item.rolledAs !== undefined)
@@ -375,6 +370,18 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       return patchItem(item, { rw: { ...rw, rolls: rw.rolls.map((roll, i) => (i === action.mod ? clampRoll(mod, action.value) : roll)) } });
     }
   }
+}
+
+/**
+ * The affixes a switch to magic keeps: the first prefix, the first suffix, the automod and, with the perk, the next
+ * prefix or suffix in pick order (a transformed item then loses those that cannot roll on its own base too)
+ */
+export function magicAffixes(item: PlannedItem, base: BaseItem): PlannedAffix[] {
+  const firstP = item.affixes.findIndex((affix) => affix.k === 'p');
+  const firstS = item.affixes.findIndex((affix) => affix.k === 's');
+  const extra =
+    allowedOverflow(item, base) > 0 ? item.affixes.findIndex((affix, i) => affix.k !== 'a' && i !== firstP && i !== firstS) : -1;
+  return item.affixes.filter((affix, i) => affix.k === 'a' || i === firstP || i === firstS || i === extra);
 }
 
 /** `next`, unless the item has a runeword and `next` changed its socket count (a Socketed affix of another count): then `item`. */

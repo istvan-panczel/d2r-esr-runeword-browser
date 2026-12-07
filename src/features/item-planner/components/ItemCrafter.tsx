@@ -44,7 +44,8 @@ import {
   socketLossMessage,
   transformEndedMessage,
 } from '../engine/plannerPreview';
-import { plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
+import { magicAffixes, plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
+import { craftsStoppedFitting, stoppedFittingText } from '@/features/builds/utils/crafts';
 import { affixBaseOf, transformKindLabel, transformOptions } from '../engine/plannerTransform';
 import type { PlannerData } from '../hooks/usePlannerData';
 import { AffixRollInputs } from './AffixRollInputs';
@@ -120,17 +121,25 @@ export function ItemCrafter(props: ItemCrafterProps) {
     // a quality or item level change can remove the runeword, Remove does (the base change has its own message), a new
     // runeword can leave out the planned jewels, and any other action that cut the sockets says what went
     if (value === null || next === null) return;
+    const own = data.bases.find((entry) => entry.code === next.base);
+    // the enhancements made as another type that stop counting once the item is no longer transformed
+    const stopped = () => {
+      const lookups = data.craftData.lookups;
+      const before = own === undefined ? undefined : plannerEnhancementTarget(own, data.typeByCode, lookups, value);
+      const after = own === undefined ? undefined : plannerEnhancementTarget(own, data.typeByCode, lookups, next);
+      if (before === undefined || after === undefined || lookups === undefined) return undefined;
+      return stoppedFittingText(craftsStoppedFitting(next.crafts ?? [], before, after, lookups));
+    };
     if (action.type === 'setQuality' || action.type === 'setItemLevel' || action.type === 'removeRuneword') {
       const message = runewordRemovedMessage(value, next);
       if (message !== null) toast.info(message);
-      const transform = transformEndedMessage(value, next);
+      const transform = own === undefined ? null : transformEndedMessage(value, next, magicAffixes(value, own).length, own, stopped());
       if (transform !== null) toast.info(transform);
     }
     // a changed "affixes rolled as" keeps the affixes that still fit: say what it removed (never the sockets: no
     // socket loss message for it)
     if (action.type === 'setRolledAs') {
-      const own = data.bases.find((entry) => entry.code === next.base);
-      const message = own === undefined ? null : rolledAsChangeMessage(value, next, affixBaseOf(next, own, data.bases));
+      const message = own === undefined ? null : rolledAsChangeMessage(value, next, affixBaseOf(next, own, data.bases), stopped());
       if (message !== null) toast.info(message);
     }
     if (action.type === 'setRuneword') {

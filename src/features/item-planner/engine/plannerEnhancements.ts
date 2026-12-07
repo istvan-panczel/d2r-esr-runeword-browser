@@ -46,7 +46,11 @@ const KIND_TITLE_PREFIXES: readonly string[] = ['Corruption', 'Anointment', 'D-s
 export function entryTitle(title: string): string | null {
   for (const prefix of KIND_TITLE_PREFIXES) {
     if (title === prefix) return null;
-    if (title.startsWith(`${prefix} · `)) return title.slice(prefix.length + 3);
+    if (title.startsWith(`${prefix} · `)) {
+      const rest = title.slice(prefix.length + 3);
+      // a transformed item's corruption has only its type left ("Corruption · as Belt"): "Corruption as Belt"
+      return rest.startsWith('as ') ? `${prefix} ${rest}` : rest;
+    }
   }
   return title;
 }
