@@ -24,6 +24,8 @@ import {
 import { INITIAL_COMPACT_GEAR_STATE, type CompactGearState } from '../utils/gearSelection';
 import type { ItemDiff, VariantItemDiffs } from '../utils/itemDiff';
 import { hasPowerOverwhelming } from '../utils/powerOverwhelming';
+import { hasSanctimonious } from '../utils/sanctimonious';
+import { hasHallowedAccessories } from '../utils/hallowedAccessories';
 import { hasSetItems } from '../utils/setBonuses';
 import { hasSkillPoints } from '../utils/skillTree';
 import { AscendancyDisplay } from './AscendancyDisplay';
@@ -230,6 +232,7 @@ export function VariantDetail({
   const player = displayedSection<EquipmentSlot>({
     ...playerMain,
     crafts: variant.itemCrafts,
+    flags: variant.itemFlags,
     diffs: diffs?.items,
     alternatives: variant.itemAlternatives,
     alternativeDiffs: diffs?.alternatives.items,
@@ -238,6 +241,7 @@ export function VariantDetail({
   const swap = displayedSection<WeaponSwapSlot>({
     ...swapMain,
     crafts: variant.weaponSwapCrafts,
+    flags: variant.weaponSwapFlags,
     diffs: diffs?.weaponSwap,
     alternatives: variant.weaponSwapAlternatives,
     alternativeDiffs: diffs?.alternatives.weaponSwap,
@@ -246,6 +250,7 @@ export function VariantDetail({
   const merc = displayedSection<EquipmentSlot>({
     ...mercMain,
     crafts: variant.mercenaryCrafts,
+    flags: variant.mercenaryFlags,
     diffs: diffs?.mercenary,
     alternatives: variant.mercenaryAlternatives,
     alternativeDiffs: diffs?.alternatives.mercenary,
@@ -270,7 +275,14 @@ export function VariantDetail({
   const hasSkills = availableTabs.includes('skills');
   const hasMercTab = availableTabs.includes('mercenary');
   const activeTab = shownDetailTab(tab, availableTabs);
-  const plannedContext = { data: plannedData, powerOverwhelming: hasPowerOverwhelming(variant), craftLookups: craftData.lookups };
+  const plannedContext = {
+    data: plannedData,
+    powerOverwhelming: hasPowerOverwhelming(variant),
+    sanctimonious: hasSanctimonious(variant),
+    hallowedAccessories: hasHallowedAccessories(variant),
+    craftLookups: craftData.lookups,
+    craftStatus: craftData.status,
+  };
 
   return (
     <PlannedItemContext value={plannedContext}>
@@ -371,6 +383,7 @@ export function VariantDetail({
                             diffs={player.diffs}
                             notes={player.notes}
                             crafts={player.crafts}
+                            flags={player.flags}
                             craftData={craftData}
                             {...slotRenderers(
                               'items',
@@ -392,6 +405,7 @@ export function VariantDetail({
                             diffs={swap.diffs}
                             notes={swap.notes}
                             crafts={swap.crafts}
+                            flags={swap.flags}
                             craftData={craftData}
                             {...slotRenderers('weaponSwap', swapMain, variant.weaponSwapAlternatives, diffs?.alternatives.weaponSwap, swap)}
                           />
@@ -482,6 +496,7 @@ export function VariantDetail({
                     diffs={merc.diffs}
                     notes={merc.notes}
                     crafts={merc.crafts}
+                    flags={merc.flags}
                     craftData={craftData}
                     {...slotRenderers(
                       'mercenary',

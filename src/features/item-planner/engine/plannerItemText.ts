@@ -35,7 +35,7 @@
  * Enhanced Defense from the runeword does not set the base defence (only the item's own, as above).
  */
 import type { CraftAnnotationKind } from '@/features/builds/buildData';
-import { renderCraft, type CraftLookups } from '@/features/builds/utils/crafts';
+import { renderCraft, renderCrafts, type AnointmentPerk, type CraftLookups } from '@/features/builds/utils/crafts';
 import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import type {
   Affix,
@@ -54,12 +54,20 @@ import { createTextData, isPerLevel, type TextData } from '@/features/stash/engi
 import type { StashItem, StashStat } from '@/features/stash/parser/types';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedItem, PlannedQuality } from '../model/plannedItem';
-import { affixSocketCount, baseThresholds, itemProblems, plannerEnhancementTarget, type PlannerType } from './plannerLegality';
+import {
+  affixSocketCount,
+  baseThresholds,
+  itemProblems,
+  meldBeforeTransformHint,
+  plannerEnhancementTarget,
+  type PlannerType,
+} from './plannerLegality';
 import { socketJewelPrefix } from './plannerJewels';
 import { socketFillerName } from './plannerOptions';
 import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
 import { enhancementSources, type EnhancementSource } from './plannerEnhancementStats';
 import { isQuiverBase } from './plannerSockets';
+import { isTransformedItem, TRANSFORM_LEVEL_NOTE, TRANSFORM_MAPLED_NOTE, transformNote } from './plannerTransform';
 import { modStats, plannedStats, resolvePlannedAffix } from './plannerStats';
 
 /** itemstatcost `item_armor_percent` (Enhanced Defense) */
@@ -105,10 +113,22 @@ export interface PlannedEnhancementView {
   readonly hints?: readonly SkillHint[];
   /** renderCraft's muted note (D-stoning per-use steps and cap) */
   readonly note?: string;
+  /**
+   * The perk it needs (renderCraft `perk` / `sanctifyPerk`): a second anointment's Sanctimonious, a ring's or amulet's
+   * sanctification's Hallowed Accessories; `note` says the same as a plain sentence. A screen that knows the character's
+   * perks (a build) shows a warning instead when it lacks it.
+   */
+  readonly perk?: PlannedEnhancementPerk;
   /** What it does not add and why */
   readonly notAdded: readonly string[];
   /** Not in the current game data (or not for this item) */
   readonly stale: boolean;
+}
+
+/** The perk an enhancement needs and which kind it is for (PlannedEnhancementView.perk) */
+export interface PlannedEnhancementPerk {
+  readonly kind: 'anointment' | 'sanctification';
+  readonly perk: AnointmentPerk;
 }
 
 /** The whole item's stats in one list (the "Added up" view) */
@@ -332,10 +352,11 @@ export function storedStats(
 }
 
 /**
- * What the base's enhancements are chosen and summed by (builds `baseEnhancementTarget`); undefined without the type or
- * enhancement data, or for a base no gear slot takes
+ * What the item's enhancements are chosen and summed by (plannerLegality `plannerEnhancementTarget`; a transformed
+ * item's holds the three types); undefined without the type or enhancement data, or for a base no gear slot takes
+ * (jewels included)
  */
-function targetOf(base: BaseItem | undefined, data: PlannerTextData, item: PlannedItem) {
+function targetOf(item: PlannedItem, base: BaseItem | undefined, data: PlannerTextData) {
   if (base === undefined || data.typeByCode === undefined || data.craftLookups === undefined) return undefined;
   return plannerEnhancementTarget(base, data.typeByCode, data.craftLookups, item);
 }
@@ -390,7 +411,7 @@ function composeItem(item: PlannedItem, data: PlannerTextData): Composed {
     return { stash: { ...jewel.stash, mode: 6, x: socket }, hits: jewel.hits.own };
   });
   const rwState = runewordOf(item, base, data);
-  const target = targetOf(base, data, item);
+  const target = targetOf(item, base, data);
   const crafts = item.crafts ?? [];
   const sources =
     crafts.length === 0 || target === undefined || data.craftLookups === undefined
@@ -470,6 +491,19 @@ function notesOf(
   data: PlannerTextData
 ): string[] {
   const notes: string[] = [];
+  const transformed = base === undefined ? undefined : transformNote(item, base, data.bases);
+  if (transformed !== undefined) notes.push(transformed);
+  // the transform rows of cubemain need item_levelreq 0; D-stonings and melds add to it. A meld made as another type
+  // says more: the requirement was removed before the item became its own type again (meldBeforeTransformHint)
+  const target = targetOf(item, base, data);
+  const meldHint = target === undefined ? undefined : meldBeforeTransformHint(item.crafts ?? [], target, item.mapled === true);
+  if (meldHint !== undefined) notes.push(meldHint);
+  else if (
+    base !== undefined &&
+    isTransformedItem(item, base) &&
+    (item.crafts ?? []).some((craft) => craft.kind === 'dstone' || craft.kind === 'meld')
+  )
+    notes.push(item.mapled === true ? TRANSFORM_MAPLED_NOTE : TRANSFORM_LEVEL_NOTE);
   if (base?.staffMods !== undefined) notes.push(`Random ${CLASS_NAMES[base.staffMods]} skills that this base can add are not included.`);
   for (const affix of affixes) {
     if (affix.reqCls !== null)
@@ -486,7 +520,7 @@ function notesOf(
   if ((item.crafts?.length ?? 0) > 0) {
     if (data.craftLookups === undefined || data.typeByCode === undefined)
       notes.push('The enhancement data is not loaded here: the enhancements are not included in these numbers.');
-    else if (targetOf(base, data, item) === undefined)
+    else if (targetOf(item, base, data) === undefined)
       notes.push('This base takes no enhancements: they are not included in these numbers.');
   }
   if (item.rw !== undefined && data.runewords === undefined) notes.push("The runeword's stats are not loaded here.");
@@ -507,16 +541,18 @@ function displayName(item: PlannedItem, stash: StashItem, baseName: string, bund
 
 /** The enhancements as the "By source" view shows them (renderCraft's title, hints and note; the lines at the rolls) */
 function enhancementViews(
+  item: PlannedItem,
   sources: readonly EnhancementSource[],
   base: BaseItem | undefined,
   data: PlannerTextData,
-  text: TextData,
-  item: PlannedItem
+  text: TextData
 ) {
-  const target = targetOf(base, data, item);
+  const target = targetOf(item, base, data);
   if (target === undefined) return [];
+  // the whole list: a second anointment is titled so
+  const renderedList = renderCrafts(item.crafts ?? [], target, data.craftLookups);
   return sources.map((source): PlannedEnhancementView => {
-    const rendered = renderCraft(source.craft, target, data.craftLookups);
+    const rendered = renderedList.at(source.index) ?? renderCraft(source.craft, target, data.craftLookups);
     return {
       index: source.index,
       kind: source.craft.kind,
@@ -525,6 +561,11 @@ function enhancementViews(
       lines: [...statLines(source.stats, text), ...source.text],
       ...(rendered.hints === undefined ? {} : { hints: rendered.hints }),
       ...(rendered.note === undefined ? {} : { note: rendered.note }),
+      ...(rendered.perk !== undefined
+        ? { perk: { kind: 'anointment' as const, perk: rendered.perk } }
+        : rendered.sanctifyPerk !== undefined
+          ? { perk: { kind: 'sanctification' as const, perk: rendered.sanctifyPerk } }
+          : {}),
       notAdded: source.notAdded,
       // an annotation the item cannot take is muted too; its notAdded says why
       stale: rendered.stale || rendered.unfit !== undefined,
@@ -610,7 +651,7 @@ export function renderPlannedItem(item: PlannedItem, data: PlannerTextData): Pla
     })),
   ];
   const jewelText = socketed.flatMap((entry) => entry.jewel?.textMods ?? []);
-  const enhancements = enhancementViews(sources, base, data, text, item);
+  const enhancements = enhancementViews(item, sources, base, data, text);
   const baseLines = baseText(stash, text);
   const runewordText = runeword?.status === 'ok' ? runeword.lines.slice(statLines(stash.runewordStats, text).length) : [];
   const addedUp: PlannedAddedUpView = {

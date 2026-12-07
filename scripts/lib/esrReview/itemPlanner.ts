@@ -319,13 +319,15 @@ const outcomeMods = (outcome: Doc) => {
 };
 const modCount = (outcome: Doc) => (Array.isArray(outcome.mods) ? outcome.mods.length : 0);
 
-/** The saved numbers of every craft key: corruption / anointment outcome mods, forging statsBySlot, stacking crafts applied without an item. */
+/** The saved numbers of every craft key: corruption / anointment / sanctification outcome mods, forging statsBySlot, stacking crafts applied without an item. */
 export function enhancementNumbers(enhance: Doc | null, crafting: Doc | null): Map<string, { value: string; mods?: number }> {
   const map = new Map<string, { value: string; mods?: number }>();
   for (const outcome of rows(enhance, 'corruptionOutcomes'))
     map.set(`corruption ${String(outcome.slot)}:${String(outcome.roll)}`, { value: outcomeMods(outcome), mods: modCount(outcome) });
   for (const outcome of rows(enhance, 'anointmentOutcomes'))
     map.set(`anointment ${String(outcome.pool)}:${String(outcome.roll)}`, { value: outcomeMods(outcome), mods: modCount(outcome) });
+  for (const outcome of rows(enhance, 'sanctificationOutcomes'))
+    map.set(`sanctification ${String(outcome.roll)}`, { value: outcomeMods(outcome), mods: modCount(outcome) });
   for (const option of rows(crafting, 'forgings'))
     map.set(`forging ${String(option.kind)}:${String(option.key)}`, {
       value: json(
@@ -439,9 +441,26 @@ export interface PlannerBaseRules {
   baseQualities: (base: Doc, types: readonly Doc[]) => readonly string[];
 }
 
+/** The counterparts an item of the base and quality turns into (bases.json `transforms` whose qualities hold it) */
+function counterparts(base: Doc, quality: string): string[] {
+  const transforms = Array.isArray(base.transforms) ? (base.transforms as unknown[]).filter(isRecord) : [];
+  return transforms.filter((entry) => Array.isArray(entry.qualities) && entry.qualities.includes(quality)).map((entry) => String(entry.to));
+}
+
+/**
+ * The transform qualities a review follows: a rare planned item stores its counterpart (`rolledAs`); a unique or set
+ * glove, belt or boot in a build may be worn as another kind (the build shows a warning once its base lost that one)
+ */
+const TRANSFORM_QUALITIES = [
+  { quality: 'rar', one: 'a rare one', effect: 'planned items rolled as it list a problem' },
+  { quality: 'uni', one: 'a unique one', effect: 'unique items worn as that kind in builds show a warning' },
+  { quality: 'set', one: 'a set one', effect: 'set items worn as that kind in builds show a warning' },
+] as const;
+
 /**
  * The planner bases at HEAD against the working data (with the planner's own rules): gone, no longer plannable, lost a
- * quality, other socket caps or automod pool; socket fillers (itemtext.json socketables) gone or with other stats.
+ * quality or a rare, unique or set counterpart (Ancient Scrolls 31-36), other socket caps or automod pool; socket fillers (itemtext.json
+ * socketables) gone or with other stats.
  */
 export function plannerBaseCheck(
   head: { bases: Doc | null; types: Doc | null; itemtext: Doc | null },
@@ -472,6 +491,14 @@ export function plannerBaseCheck(
       continue;
     }
     if (now.qualities !== qualities) broken.push(`${label}: qualities ${qualities} → ${now.qualities}`);
+    // a transformed rare glove / belt / boot stores the counterpart its affixes rolled on (`rolledAs`); a unique or set
+    // one in a build may be worn as another kind
+    for (const { quality, one, effect } of TRANSFORM_QUALITIES) {
+      const lost = counterparts(base, quality).filter((code) => !counterparts(now.base, quality).includes(code));
+      const gained = counterparts(now.base, quality).filter((code) => !counterparts(base, quality).includes(code));
+      if (lost.length > 0) broken.push(`${label}: ${one} no longer turns into ${lost.join(', ')} (Ancient Scrolls 31-36; ${effect})`);
+      if (gained.length > 0) changed.push(`${label}: ${one} now also turns into ${gained.join(', ')}`);
+    }
     for (const field of [
       'socketCaps',
       'gemSockets',

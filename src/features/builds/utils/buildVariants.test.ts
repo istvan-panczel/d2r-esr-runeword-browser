@@ -115,6 +115,20 @@ describe('normalizeSlotAlternatives', () => {
     });
   });
 
+  it("promotes the alternative with its flags, replacing the slot's", () => {
+    const variant: VariantData = {
+      itemFlags: { helmet: { mapled: true }, armor: { mapled: true } },
+      items: { armor: item('Enigma') },
+      itemAlternatives: { helmet: [{ ref: item('Shako'), flags: { transformed: true } }] },
+    };
+    expect(normalizeSlotAlternatives(variant)).toEqual({
+      itemFlags: { helmet: { transformed: true }, armor: { mapled: true } },
+      items: { armor: item('Enigma'), helmet: item('Shako') },
+    });
+    const unflagged: VariantData = { itemFlags: { helmet: { mapled: true } }, itemAlternatives: { helmet: [{ ref: item('Shako') }] } };
+    expect(normalizeSlotAlternatives(unflagged)).toEqual({ items: { helmet: item('Shako') } });
+  });
+
   it('clears the slot note and crafts when the promoted alternative has none', () => {
     const variant: VariantData = {
       weaponSwapNotes: { weapon2: 'old' },

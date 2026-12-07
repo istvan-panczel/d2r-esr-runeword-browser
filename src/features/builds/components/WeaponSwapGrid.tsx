@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { CraftAnnotation, ItemRef, WeaponSwapSlot } from '../buildData';
+import type { CraftAnnotation, ItemRef, SlotFlags, WeaponSwapSlot } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { GEAR_SLOT_LABELS } from '../utils/gearTiles';
 import type { ItemDiff } from '../utils/itemDiff';
@@ -21,6 +21,10 @@ interface WeaponSwapGridProps {
   readonly crafts?: Partial<Record<WeaponSwapSlot, readonly CraftAnnotation[]>>;
   /** When provided, slot crafting annotations become editable. */
   readonly onCraftsChange?: (slot: WeaponSwapSlot, crafts: readonly CraftAnnotation[]) => void;
+  /** Per-slot flags (transformed, Maple Leaves). */
+  readonly flags?: Partial<Record<WeaponSwapSlot, SlotFlags>>;
+  /** When provided, slot flags become editable. */
+  readonly onFlagsChange?: (slot: WeaponSwapSlot, flags: SlotFlags | undefined) => void;
   /** The crafting / enhance bundles, loaded once by the screen. */
   readonly craftData?: CraftDataState;
   /** Extra content at the bottom of a slot's cell (its alternative items). */
@@ -40,6 +44,8 @@ export function WeaponSwapGrid({
   onNoteChange,
   crafts,
   onCraftsChange,
+  flags,
+  onFlagsChange,
   craftData,
   renderSlotFooter,
   renderSlotLabelExtra,
@@ -57,6 +63,7 @@ export function WeaponSwapGrid({
           diff={diffs?.[slot]}
           note={notes?.[slot]}
           crafts={crafts?.[slot]}
+          flags={flags?.[slot]}
           craftData={craftData}
           footer={renderSlotFooter?.(slot)}
           labelExtra={renderSlotLabelExtra?.(slot)}
@@ -73,6 +80,13 @@ export function WeaponSwapGrid({
               ? undefined
               : (list) => {
                   onCraftsChange(slot, list);
+                }
+          }
+          onFlagsChange={
+            onFlagsChange === undefined
+              ? undefined
+              : (next) => {
+                  onFlagsChange(slot, next);
                 }
           }
           onNoteChange={

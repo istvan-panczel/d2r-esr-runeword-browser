@@ -54,14 +54,18 @@ function Intro() {
           <li>The automatic modifier is an optional pick: whether an item always gets one is not modelled.</li>
           <li>Sockets go up to the base&apos;s limit at the item level; which counts each way of socketing can reach is not checked.</li>
           <li>
-            Enhancements are added into the item&apos;s numbers; whether a rare item or a magic runeword can take each one is not checked,
-            and the cap and counter stats a real item keeps for them are not shown.
+            Enhancements are added into the item&apos;s numbers; whether a rare item can take each one, or a magic runeword each forging, is
+            not checked, and the cap and counter stats a real item keeps for them are not shown.
           </li>
           <li>
             A stat summed past what an item can store is shown held at that limit; whether the game holds it there or wraps it around is not
             known.
           </li>
           <li>Random class skills on class bases are not included.</li>
+          <li>
+            For a transformed glove, belt or boot, what the transform keeps besides the modifiers (sockets, defence, item level) is not
+            confirmed: the planner keeps them as they are.
+          </li>
           <li>
             Durability, inferior and superior quality, a quiver&apos;s quantity and the different required level of class affixes for their
             class are not shown.

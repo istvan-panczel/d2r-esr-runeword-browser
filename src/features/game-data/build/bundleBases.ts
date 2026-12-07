@@ -1,16 +1,20 @@
 import { affixLevel, MAX_LEVEL } from '../engine/affixEligibility.ts';
 import { ancestorsOf, resolveClass } from '../engine/itemTypes.ts';
 import {
+  ENHANCE_QUALITIES,
   isClassCode,
   type Affix,
   type BaseAutomod,
   type BaseItem,
   type BasesBundle,
   type ClassCode,
+  type EnhanceQuality,
   type ItemTypeInfo,
   type TypesBundle,
 } from '../engine/schema.ts';
 import type { BuildResult } from './bundleTypes.ts';
+import { secretNumber } from './cube/cubeCatalog.ts';
+import type { CubeRow } from './cube/cubeRows.ts';
 import type { ItemRow, ItemTypeRow } from './model.ts';
 import { familyPosition, MYTHICAL_MIN_QLVL } from './tiers.ts';
 
@@ -159,6 +163,85 @@ export function buildBasesBundle(
 
   if (dropped.length > 0) warnings.push(`bases: dropped ${dropped.join(', ')}`);
   return { bundle: { bases }, warnings, duplicates: dropped.length };
+}
+
+/** The item types whose bases the transform recipes turn into each other (gloves, belts, boots) */
+const TRANSFORM_TYPES: readonly string[] = ['glov', 'belt', 'boot'];
+
+/** The transform type of a base (TRANSFORM_TYPES), undefined for other bases */
+const transformType = (base: Pick<BaseItem, 'ancestors'>) => TRANSFORM_TYPES.find((type) => base.ancestors.includes(type));
+
+const isEnhanceQuality = (value: string): value is EnhanceQuality => (ENHANCE_QUALITIES as readonly string[]).includes(value);
+
+/** The transform recipes' numbers (cubemain `[SECRET31]`–`[SECRET36]`, the Ancient Scrolls 31–36) */
+const TRANSFORM_SECRETS: readonly number[] = [31, 32, 33, 34, 35, 36];
+
+/** itemstatcost `item_levelreq`: every transform row needs it at 0 (op 18: the stat equals the value) */
+const LEVEL_REQ_STAT = 92;
+
+/**
+ * Whether a cube row is one of the transform recipes: a `[SECRET31]`–`[SECRET36]` row (secretNumber, as the cube
+ * bundle numbers the secret recipes) with the `item_levelreq = 0` condition. Another `"<code>,mod"` recipe between two
+ * of the kinds (none in ESR 3.3.04) is no transform.
+ */
+function isTransformRow(row: CubeRow): boolean {
+  const secret = secretNumber(row.description);
+  const condition = row.condition;
+  return (
+    secret !== null &&
+    TRANSFORM_SECRETS.includes(secret) &&
+    condition !== null &&
+    condition.op === 18 &&
+    condition.param === LEVEL_REQ_STAT &&
+    condition.value === 0
+  );
+}
+
+/**
+ * Adds `BaseItem.transforms` from the cube rows that turn a glove, belt or boot base into one of the other two kinds
+ * keeping its modifiers (cubemain `[SECRET31]`–`[SECRET36]`, the Ancient Scrolls, isTransformRow: `input 1`
+ * `"<code>,<quality>"`, output `"<code>,mod"`). One entry per counterpart in cubemain order, with the qualities of all its rows. Pairs with a
+ * code that is not in the bundle (the unique-only bases 2lg / ulg …) are left out: they are no planner or build bases.
+ */
+export function attachTransforms(bases: readonly BaseItem[], cubeRows: readonly CubeRow[]): BuildResult<BaseItem[]> {
+  const warnings: string[] = [];
+  const byCode = new Map(bases.map((base) => [base.code, base]));
+  const transforms = new Map<string, Map<string, Set<EnhanceQuality>>>();
+  for (const row of cubeRows) {
+    if (!isTransformRow(row)) continue;
+    const input = /^([^,]+),([a-z]+)$/.exec(row.inputs[0] ?? '');
+    const output = /^([^,]+),mod$/.exec(row.outputs[0]?.spec ?? '');
+    if (input === null || output === null) continue;
+    const [, from, quality] = input;
+    const [, to] = output;
+    const fromBase = byCode.get(from);
+    const toBase = byCode.get(to);
+    const fromType = fromBase === undefined ? undefined : transformType(fromBase);
+    const toType = toBase === undefined ? undefined : transformType(toBase);
+    // an upgrade (gloves into better gloves), a recipe from or to another kind of item or a code that is no base (the
+    // unique-only bases: "Belt Upgrade: LoD Unique Sash" 3lb into mbl)
+    if (fromType === undefined || toType === undefined || fromType === toType) continue;
+    if (!isEnhanceQuality(quality)) {
+      warnings.push(`bases: cubemain line ${String(row.line)} has an unknown quality "${quality}" for ${from}; skipped`);
+      continue;
+    }
+    const counterparts = transforms.get(from) ?? new Map<string, Set<EnhanceQuality>>();
+    transforms.set(from, counterparts);
+    const qualities = counterparts.get(to) ?? new Set<EnhanceQuality>();
+    counterparts.set(to, qualities);
+    qualities.add(quality);
+  }
+  return {
+    bundle: bases.map((base) => {
+      const counterparts = transforms.get(base.code);
+      if (counterparts === undefined) return base;
+      return {
+        ...base,
+        transforms: [...counterparts].map(([to, qualities]) => ({ to, qualities: ENHANCE_QUALITIES.filter((q) => qualities.has(q)) })),
+      };
+    }),
+    warnings,
+  };
 }
 
 /** Lowest and highest affix level a base can reach over item levels 1–99 (affixLevel is monotonic in ilvl). */

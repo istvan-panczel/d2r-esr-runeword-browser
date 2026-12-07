@@ -194,6 +194,18 @@ export function refHasPlannedItem(ref: ItemRef | null | undefined): boolean {
   return supportsSocketed(ref) && (ref.socketed ?? []).some(isPlannedJewelFiller);
 }
 
+/**
+ * Whether a ref holds a planned jewel with enhancements of its own (a sanctified jewel) in its sockets: a planned item's
+ * `socketed`, a unique's, mythical's, set item's or runeword's socket fillers (gates the crafting bundles like the
+ * slots' crafts: the jewel's sanctification is summed with them)
+ */
+export function refHasJewelCrafts(ref: ItemRef | null | undefined): boolean {
+  if (ref === null || ref === undefined) return false;
+  const entries: readonly (string | PlannedJewel)[] =
+    ref.type === 'planned' ? (ref.item.socketed ?? []) : supportsSocketed(ref) ? (ref.socketed ?? []) : [];
+  return entries.some((entry) => typeof entry !== 'string' && (entry.crafts?.length ?? 0) > 0);
+}
+
 export type EquipmentSlot = 'helmet' | 'armor' | 'weapon' | 'shield' | 'gloves' | 'boots' | 'belt' | 'amulet' | 'ring1' | 'ring2';
 export type WeaponSwapSlot = 'weapon2' | 'shield2';
 
@@ -211,15 +223,27 @@ export type WeaponSwapSlot = 'weapon2' | 'shield2';
  *   chance mod not rolled. Written only by the Item Planner; the build editor ignores it and keeps it.
  * - forge: crafting.json `forgings` (`forge` = the kind, `key` = the option key, e.g. rune / r19)
  * - dstone / meld: crafting.json `stacking` (`material` / `switchItem` item codes); `uses` = times applied
+ * - `as` (forge and meld, optional): the crafting family the item was when it was applied, for a glove, belt or boot
+ *   that the Ancient Scrolls 31–36 turned into another of the three (a transformed item); absent = the item's own family.
+ *   D-stoning needs none (the same rows for the three).
+ * - sanctification: enhance.json `sanctificationOutcomes` (`roll` = the row's dummy value, 1..rollRange): Lucion's Relic
+ *   of Sanctification on a jewel (rings and amulets with the Jeweler perk Hallowed Accessories); `rolls` as a
+ *   corruption's. Once per item.
  */
 export type CraftAnnotation =
   | { readonly kind: 'corruption'; readonly slot: string; readonly roll: number; readonly rolls?: readonly number[] }
   | { readonly kind: 'anointment'; readonly itemType: string; readonly roll: number; readonly rolls?: readonly number[] }
   /** ESR 3.2 anointment (per-slot pool): no longer resolves, shown as outdated */
   | { readonly kind: 'anointment'; readonly pool: string; readonly roll: number }
-  | { readonly kind: 'forge'; readonly forge: ForgingKind; readonly key: string }
+  | { readonly kind: 'forge'; readonly forge: ForgingKind; readonly key: string; readonly as?: TransformFamily }
   | { readonly kind: 'dstone'; readonly material: string; readonly switchItem?: string; readonly uses: number }
-  | { readonly kind: 'meld'; readonly material: string; readonly uses: number };
+  | { readonly kind: 'meld'; readonly material: string; readonly uses: number; readonly as?: TransformFamily }
+  | { readonly kind: 'sanctification'; readonly roll: number; readonly rolls?: readonly number[] };
+
+/** The crafting families the transform recipes (Ancient Scrolls 31–36) turn into each other, in this order */
+export const TRANSFORM_FAMILIES = ['gloves', 'belt', 'boots'] as const;
+export type TransformFamily = (typeof TRANSFORM_FAMILIES)[number];
+export const isTransformFamily = (value: unknown): value is TransformFamily => TRANSFORM_FAMILIES.some((family) => family === value);
 
 export type CraftAnnotationKind = CraftAnnotation['kind'];
 
@@ -229,7 +253,7 @@ export const CRAFTS_MAX_PER_SLOT = 8;
 export const CRAFT_USES_MAX = 99;
 /** Longest id string (slot, pool, key, material, switch item) accepted. */
 export const CRAFT_ID_MAX_LENGTH = 100;
-/** Most entries of a corruption / anointment `rolls` list (ESR 3.3.04 outcomes have at most 3 mods). */
+/** Most entries of a corruption / anointment / sanctification `rolls` list (ESR 3.3.04 outcomes have at most 3 mods). */
 export const CRAFT_ROLLS_MAX = 8;
 /** Largest roll magnitude accepted (charges are stored as `charges << 8 | charges`, up to 65 535). */
 export const CRAFT_ROLL_MAX_ABS = 1_000_000;
@@ -237,14 +261,28 @@ export const CRAFT_ROLL_MAX_ABS = 1_000_000;
 const FORGING_KINDS: readonly ForgingKind[] = ['skill', 'all', 'stat', 'rune', 'aura'];
 
 /**
+ * What a slot's item went through besides its crafts (stored per slot like the crafts; absent when neither applies):
+ * - `transformed`: a unique or set glove, belt or boot in its own slot that the Ancient Scrolls 31–36 turned into another
+ *   of the three and back, so its enhancements may have been made as any of the three. One worn in another kind's slot
+ *   (a belt in the boots slot) is transformed without it; a planned item is transformed by its own `rolledAs`.
+ * - `mapled`: the level requirement its enhancements added was removed with Maple Leaves (cubemain `[SECRET50]`).
+ */
+export interface SlotFlags {
+  readonly transformed?: true;
+  readonly mapled?: true;
+}
+
+/**
  * An alternative item for a slot, besides the main item in `items` / `weaponSwap` / `mercenary`. A wrapped entry
- * (not extra keys on the ref) so rebuilding a ref (withAuthorChoices) never strips it; it carries its own note and
- * crafts, while the main item keeps the slot-keyed ones.
+ * (not extra keys on the ref) so rebuilding a ref (withAuthorChoices) never strips it; it carries its own note,
+ * crafts and flags, while the main item keeps the slot-keyed ones.
  */
 export interface ItemAlternative {
   readonly ref: ItemRef;
   readonly note?: string;
   readonly crafts?: readonly CraftAnnotation[];
+  /** The last key, so alternatives saved without it keep their stored key order */
+  readonly flags?: SlotFlags;
 }
 
 /** Slot → alternatives in display order (at most ALTERNATIVES_MAX_PER_SLOT each). */
@@ -304,6 +342,11 @@ export interface VariantData {
   readonly stats?: BuildStats;
   // Optional specialization tree and perks. Absent on older builds; after `stats` for the same key-order reason.
   readonly specialization?: BuildSpecialization;
+  // Per-slot flags of the main items (transformed, Maple Leaves: SlotFlags), keyed by slot like the crafts; absent when
+  // no slot has one. The last keys, so builds saved without them keep their stored key order.
+  readonly itemFlags?: Partial<Record<EquipmentSlot, SlotFlags>>;
+  readonly weaponSwapFlags?: Partial<Record<WeaponSwapSlot, SlotFlags>>;
+  readonly mercenaryFlags?: Partial<Record<EquipmentSlot, SlotFlags>>;
 }
 
 /**
@@ -362,10 +405,13 @@ function isSocketableSnapshot(s: UnknownRecord, recipeKey: 'runes' | 'gems'): bo
 const isChoiceText = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.trim().length <= ITEM_CHOICE_MAX_LENGTH;
 
-/** A planned item as a build stores it: without its own `crafts` (the slot's crafts map holds a build's enhancements). */
+/**
+ * A planned item as a build stores it: without its own `crafts` (the slot's crafts map holds a build's enhancements)
+ * and `mapled` (the slot's flags hold it, SlotFlags).
+ */
 export function plannedItemForBuild(item: PlannedItem): PlannedItem {
-  if (item.crafts === undefined) return item;
-  const { crafts: _crafts, ...rest } = item;
+  if (item.crafts === undefined && item.mapled === undefined) return item;
+  const { crafts: _crafts, mapled: _mapled, ...rest } = item;
   return rest;
 }
 
@@ -521,6 +567,10 @@ function rollsField(value: unknown): { rolls?: readonly number[] } | undefined {
   return rolls.every(isRoll) ? { rolls: [...rolls] } : undefined;
 }
 
+/** A forge / meld `as`: absent or a transform family */
+const asOk = (value: unknown) => value === undefined || isTransformFamily(value);
+const asField = (value: unknown): { as?: TransformFamily } => (isTransformFamily(value) ? { as: value } : {});
+
 /** A stored crafting annotation rebuilt with only its known fields, or undefined when malformed. */
 export function asCraftAnnotation(value: unknown): CraftAnnotation | undefined {
   if (!isRecord(value)) return undefined;
@@ -538,7 +588,8 @@ export function asCraftAnnotation(value: unknown): CraftAnnotation | undefined {
       }
       return isCraftId(value.pool) ? { kind: 'anointment', pool: value.pool, roll: value.roll } : undefined;
     case 'forge':
-      return isForgingKind(value.forge) && isCraftId(value.key) ? { kind: 'forge', forge: value.forge, key: value.key } : undefined;
+      if (!isForgingKind(value.forge) || !isCraftId(value.key) || !asOk(value.as)) return undefined;
+      return { kind: 'forge', forge: value.forge, key: value.key, ...asField(value.as) };
     case 'dstone':
       if (!isCraftId(value.material) || !isUses(value.uses)) return undefined;
       if (value.switchItem !== undefined && !isCraftId(value.switchItem)) return undefined;
@@ -549,7 +600,13 @@ export function asCraftAnnotation(value: unknown): CraftAnnotation | undefined {
         uses: value.uses,
       };
     case 'meld':
-      return isCraftId(value.material) && isUses(value.uses) ? { kind: 'meld', material: value.material, uses: value.uses } : undefined;
+      if (!isCraftId(value.material) || !isUses(value.uses) || !asOk(value.as)) return undefined;
+      return { kind: 'meld', material: value.material, uses: value.uses, ...asField(value.as) };
+    case 'sanctification': {
+      const rolls = rollsField(value.rolls);
+      if (!isPositiveInt(value.roll) || rolls === undefined) return undefined;
+      return { kind: 'sanctification', roll: value.roll, ...rolls };
+    }
     default:
       return undefined;
   }
@@ -572,6 +629,25 @@ function craftSection(value: unknown): Record<string, readonly CraftAnnotation[]
     return crafts === undefined ? [] : [[slot, crafts] as const];
   });
   return Object.fromEntries(entries);
+}
+
+/** Stored slot flags rebuilt with only their known fields (each `true` or absent); undefined when none is left. */
+export function asSlotFlags(value: unknown): SlotFlags | undefined {
+  if (!isRecord(value)) return undefined;
+  const flags: SlotFlags = {
+    ...(value.transformed === true ? { transformed: true as const } : {}),
+    ...(value.mapled === true ? { mapled: true as const } : {}),
+  };
+  return Object.keys(flags).length > 0 ? flags : undefined;
+}
+
+function flagsSection(value: unknown): Record<string, SlotFlags> | undefined {
+  if (!isRecord(value)) return undefined;
+  const entries = Object.entries(value).flatMap(([slot, raw]) => {
+    const flags = asSlotFlags(raw);
+    return flags === undefined ? [] : [[slot, flags] as const];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 /** A stored character level, or undefined unless an integer in 1..LEVEL_MAX. */
@@ -621,10 +697,12 @@ export function asItemAlternative(value: unknown): ItemAlternative | undefined {
   if (!isRecord(value) || !isItemRef(value.ref)) return undefined;
   const note = typeof value.note === 'string' ? value.note.trim() : '';
   const crafts = asCraftList(value.crafts);
+  const flags = asSlotFlags(value.flags);
   return {
     ref: sanitizeItemRef(value.ref),
     ...(note.length > 0 ? { note } : {}),
     ...(crafts !== undefined ? { crafts } : {}),
+    ...(flags !== undefined ? { flags } : {}),
   };
 }
 
@@ -652,7 +730,8 @@ export function alternativesSection(value: unknown): Record<string, readonly Ite
  * A malformed `base` / `socketed` / `magicBase` drops just that field (a malformed planned item its whole ref), a
  * malformed crafting annotation just that entry, a malformed level or skill point entry just that value, a malformed
  * alternative just that alternative, a malformed stats block or stat number (asBuildStats) just that block or number, a
- * malformed specialization the whole block and a malformed perk id just that perk.
+ * malformed specialization the whole block and a malformed perk id just that perk, a flag that is not `true` just that
+ * flag (asSlotFlags).
  */
 export function asVariantData(value: unknown): VariantData {
   if (!isRecord(value)) return {};
@@ -678,6 +757,9 @@ export function asVariantData(value: unknown): VariantData {
     variantNote: cappedText(value.variantNote, VARIANT_NOTE_MAX_LENGTH),
     stats: asBuildStats(value.stats),
     specialization: asSpecialization(value.specialization),
+    itemFlags: flagsSection(value.itemFlags),
+    weaponSwapFlags: flagsSection(value.weaponSwapFlags),
+    mercenaryFlags: flagsSection(value.mercenaryFlags),
   };
 }
 

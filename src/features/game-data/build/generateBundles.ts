@@ -36,7 +36,7 @@ import { buildAreasBundle } from './bundleAreas.ts';
 import { buildCombatBundle } from './bundleCombat.ts';
 import { buildMapBosses } from './bundleMapBosses.ts';
 import { readBossSetRules } from './pluginUniques.ts';
-import { attachAutomods, buildBasesBundle, readStaffMods } from './bundleBases.ts';
+import { attachAutomods, attachTransforms, buildBasesBundle, readStaffMods } from './bundleBases.ts';
 import { assignCubeRows, buildCubeBundle, itemTypeCodes } from './bundleCube.ts';
 import { cubePageFamily } from './cube/cubeCatalog.ts';
 import { buildKillLedgerBundle } from './bundleKillLedger.ts';
@@ -213,7 +213,11 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     layers,
     skills: skillLookup,
   });
-  const withAutomods = attachAutomods(bases.bundle, affixes.bundle.affixes);
+  const cubeRows = readCube(table('cubemain'));
+  const automods = attachAutomods(bases.bundle, affixes.bundle.affixes);
+  // the glove / belt / boot counterparts (Ancient Scrolls 31-36), last on each base
+  const transforms = attachTransforms(automods.bases, cubeRows);
+  const withAutomods = { ...automods, bases: transforms.bundle };
   const superior = buildSuperiorAffixes({
     // Rows are addressed by number (row 0 = the first line under the header)
     qualityitems: rowTable('qualityitems'),
@@ -330,7 +334,6 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       .rows.filter((row) => row.str('Id') !== '')
       .map((row) => [row.num('Id'), resolveName(strings, row.str('LevelName'), row.str('Name'))])
   );
-  const cubeRows = readCube(table('cubemain'));
   const counterNames = stockerCounterNames(statTables.stats, statTables.properties, strings, cubeRows);
   const statNameById = new Map(rowTable('itemstatcost').rows.map((row, id) => [id, row.str('Stat')]));
   const cubePerks = perkChecks(cubeRows, (id) => statNameById.get(id), strings);
@@ -1076,6 +1079,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...types.warnings,
       ...staffMods.warnings,
       ...bases.warnings,
+      ...transforms.warnings,
       ...superior.warnings,
       ...runewords.warnings,
       ...runewordSavedWarnings,

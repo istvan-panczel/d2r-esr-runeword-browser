@@ -66,7 +66,7 @@ export interface EnhanceContext {
   skillIdOf?: SkillIdOf;
   /** propertygroups.txt by code (a Vessel transform's tinkering points can sit inside a group); omitted: no groups */
   propertyGroups?: ReadonlyMap<string, PropertyGroupDef>;
-  /** Fills the saved stats (`stats` / `text`) of the corruption and anointment outcome mods; omitted: none */
+  /** Fills the saved stats (`stats` / `text`) of the corruption, anointment and sanctification outcome mods; omitted: none */
   savedMods?: SavedModReader;
 }
 
@@ -918,7 +918,7 @@ export function buildEnhanceBundle(tables: EnhanceTables, ctx: EnhanceContext): 
   const sanctification = buildSanctification(recipes, ctx, renderLines, warnings);
   const standard = buildStandardOfHeroes(recipes, ctx, renderLines, warnings);
 
-  // The Item Planner sums these into an item: every corruption (and quality variant) and anointment outcome mod gets the
+  // The Item Planner sums these into an item: every corruption (and quality variant), anointment and sanctification outcome mod gets the
   // stats a save stores for it; a mod's `chance` stays (the planner decides whether it applies)
   const withSaved = <T extends EnhanceBonus>(bonus: T, where: string): T =>
     ctx.savedMods === undefined ? bonus : { ...bonus, mods: bonus.mods.map((mod) => ({ ...mod, ...ctx.savedMods?.(mod, where) })) };
@@ -929,6 +929,10 @@ export function buildEnhanceBundle(tables: EnhanceTables, ctx: EnhanceContext): 
   });
   const anointmentOutcomesWithStats = anointment.outcomes.map((outcome) =>
     withSaved(outcome, `anointment ${outcome.pool} roll ${String(outcome.roll)}`)
+  );
+  // a planned jewel's Sanctification is summed the same way (the bonuses list is counted from the plain mods)
+  const sanctificationOutcomesWithStats = (sanctification?.outcomes ?? []).map((outcome) =>
+    withSaved(outcome, `sanctification roll ${String(outcome.roll)}`)
   );
 
   const bundle: EnhanceBundle = {
@@ -944,7 +948,7 @@ export function buildEnhanceBundle(tables: EnhanceTables, ctx: EnhanceContext): 
       rollRange: 0,
       once: false,
     },
-    sanctificationOutcomes: sanctification?.outcomes ?? [],
+    sanctificationOutcomes: sanctificationOutcomesWithStats,
     sanctificationBonuses: sanctification?.bonuses ?? [],
     vessel: vessel.vessel,
     vesselTiers: vessel.tiers,

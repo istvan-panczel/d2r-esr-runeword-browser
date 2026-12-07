@@ -111,6 +111,20 @@ describe('conversions', () => {
     expect(fromVariantDraft(toVariantDraft(OLD_BUILD))).not.toHaveProperty('specialization');
   });
 
+  it('the slot flags round-trip as the last keys; a build without them saves exactly as before', () => {
+    const flagged: BuildData = {
+      ...OLD_BUILD,
+      itemAlternatives: { helmet: [{ ref: item('Cap'), crafts: [meld], flags: { mapled: true } }] },
+      specialization: { tree: 'blacksmith', perks: [] },
+      itemFlags: { armor: { transformed: true, mapled: true } },
+      mercenaryFlags: { weapon: { mapled: true } },
+    };
+    const stored = fromVariantDraft(toVariantDraft(flagged));
+    expect(JSON.stringify(stored)).toBe(JSON.stringify(flagged));
+    expect(Object.keys(stored).slice(-2)).toEqual(['itemFlags', 'mercenaryFlags']);
+    expect(JSON.stringify(fromVariantDraft(toVariantDraft(OLD_BUILD)))).toBe(JSON.stringify(OLD_BUILD));
+  });
+
   it('toVariantDraft of an empty variant is blank', () => {
     const draft = toVariantDraft({});
     expect(draft).toEqual({ ...emptyVariantDraft(draft.key), name: '', note: '' });
@@ -129,6 +143,7 @@ describe('conversions', () => {
         items: { helmet: item('Shako'), armor: null },
         notes: { helmet: '  socketed  ', armor: '' },
         crafts: { helmet: [], armor: [forge] },
+        flags: { helmet: {}, armor: { mapled: true } },
         alternatives: {},
       },
       charms: [
@@ -490,6 +505,31 @@ describe('alternative actions', () => {
         { ref: item('Shako'), note: 'main note', crafts: [forge] },
       ],
     });
+  });
+
+  it('the slot flags follow their item: set, promoted, swapped, cleared with the item', () => {
+    const MAPLED = { mapled: true } as const;
+    const flagged = run(withHelmet([{ ref: item('Cap') }]), { ...HELMET, type: 'setSlotFlags', flags: MAPLED });
+    expect(flagged[0].player.flags.helmet).toEqual(MAPLED);
+    // an empty flag object is not kept
+    expect(run(flagged, { ...HELMET, type: 'setSlotFlags', flags: {} })[0].player.flags).toEqual({});
+    // promoting the alternative swaps the flags with the main item
+    const promoted = run(flagged, { ...HELMET, type: 'promoteAlternative', position: 0 });
+    expect(promoted[0].player.flags.helmet).toBeUndefined();
+    expect(promoted[0].player.alternatives.helmet?.[0]?.flags).toEqual(MAPLED);
+    // clearing the main item promotes the alternative with its flags
+    const cleared = run(promoted, { ...HELMET, type: 'setSlot', ref: null });
+    expect(cleared[0].player.items.helmet).toEqual(item('Shako'));
+    expect(cleared[0].player.flags.helmet).toEqual(MAPLED);
+    // an alternative's flags go with its item
+    const withAlt = run(flagged, { ...HELMET, type: 'setAlternative', position: 0, patch: { flags: MAPLED } });
+    expect(withAlt[0].player.alternatives.helmet?.[0]?.flags).toEqual(MAPLED);
+    const altCleared = run(withAlt, { ...HELMET, type: 'setAlternative', position: 0, patch: { ref: null } });
+    expect(altCleared[0].player.alternatives.helmet?.[0]).not.toHaveProperty('flags');
+    // saved: the slot's and the alternative's
+    const saved = fromVariantDraft(withAlt[0]);
+    expect(saved.itemFlags).toEqual({ helmet: MAPLED });
+    expect(saved.itemAlternatives?.helmet?.[0]).toEqual({ ref: item('Cap'), flags: MAPLED });
   });
 
   it('promoteAlternative ignores an unpicked or unknown entry', () => {

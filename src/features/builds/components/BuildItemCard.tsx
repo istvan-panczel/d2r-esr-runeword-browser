@@ -55,6 +55,8 @@ interface BuildItemCardProps {
   readonly showChoices?: boolean;
   /** The slot's crafts: a planned item's card adds them into its numbers and lists them (other cards ignore them) */
   readonly crafts?: readonly CraftAnnotation[];
+  /** The slot's Maple Leaves flag: a planned item's card leaves the added level requirement out (other cards ignore it) */
+  readonly mapled?: boolean;
 }
 
 /**
@@ -64,13 +66,14 @@ interface BuildItemCardProps {
  * A planned item draws the Item Planner's tooltip (PlannedItemBuildCard); a runeword made in a planned magic item gets
  * its "Magic modifiers" block under the runeword card and its base line.
  */
-export function BuildItemCard({ item, slot, setPieces, showChoices = true, crafts }: BuildItemCardProps) {
+export function BuildItemCard({ item, slot, setPieces, showChoices = true, crafts, mapled }: BuildItemCardProps) {
   const magicBase = item.type === 'runeword' ? item.magicBase : undefined;
   const choices = showChoices && hasItemChoices(item);
-  if (!choices && magicBase === undefined) return <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} />;
+  if (!choices && magicBase === undefined)
+    return <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} mapled={mapled} />;
   return (
     <div className="flex h-full flex-col gap-1.5">
-      <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} />
+      <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} mapled={mapled} />
       {/* The base line first: the magic block's "base numbers above" then covers the card and the base */}
       {choices && <ItemChoicesDisplay item={item} slot={slot} />}
       {magicBase !== undefined && <MagicModifiersBlock magicBase={magicBase} />}
@@ -78,12 +81,12 @@ export function BuildItemCard({ item, slot, setPieces, showChoices = true, craft
   );
 }
 
-function ItemCard({ item, slot, setPieces, crafts }: Omit<BuildItemCardProps, 'showChoices'>) {
-  if (item.type === 'planned') return <PlannedItemBuildCard item={item} crafts={crafts} />;
+function ItemCard({ item, slot, setPieces, crafts, mapled }: Omit<BuildItemCardProps, 'showChoices'>) {
+  if (item.type === 'planned') return <PlannedItemBuildCard item={item} crafts={crafts} mapled={mapled} />;
   return <ResolvedItemCard item={item} slot={slot} setPieces={setPieces} />;
 }
 
-function ResolvedItemCard({ item, slot, setPieces }: Omit<BuildItemCardProps, 'showChoices' | 'crafts'>) {
+function ResolvedItemCard({ item, slot, setPieces }: Omit<BuildItemCardProps, 'showChoices' | 'crafts' | 'mapled'>) {
   const resolved = useLiveQuery(() => resolveFullItem(item), [itemRefKey(item)]);
 
   if (resolved) {

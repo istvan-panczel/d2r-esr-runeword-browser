@@ -279,6 +279,8 @@ export function craftOutcomes(enhance: Doc | null, crafting: Doc | null): Map<st
   for (const outcome of rows(enhance, 'anointmentOutcomes')) {
     map.set(`anointment ${text(outcome.pool)}:${text(outcome.roll)}`, `${text(outcome.label)}: ${linesOf(outcome)}`);
   }
+  // a planned jewel's sanctification (a ring's or amulet's slot crafts too), by roll
+  for (const outcome of rows(enhance, 'sanctificationOutcomes')) map.set(`sanctification ${text(outcome.roll)}`, linesOf(outcome));
   for (const option of rows(crafting, 'forgings'))
     // the wand / staff / orb bonuses (`subtypes`) with the slot ones, when the option has them
     map.set(

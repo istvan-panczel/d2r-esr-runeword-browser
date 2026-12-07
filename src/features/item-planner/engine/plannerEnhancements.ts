@@ -5,13 +5,22 @@
  * (`CraftsEditor`) and display (`CraftsDisplay`) do not use this.
  */
 import type { CraftAnnotation, CraftAnnotationKind } from '@/features/builds/buildData';
-import { craftPickerGroups, type CraftLookups, type CraftPickerGroup, type EnhancementTarget } from '@/features/builds/utils/crafts';
+import {
+  anointmentFits,
+  craftPickerGroups,
+  isSecondAnointment,
+  removeCraft,
+  secondAnointmentGroups,
+  type CraftLookups,
+  type CraftPickerGroup,
+  type EnhancementTarget,
+} from '@/features/builds/utils/crafts';
 import type { EnhanceMod } from '@/features/game-data/engine/schema';
 import { defaultOutcomeRolls } from './plannerEnhancementStats';
 import { clampRoll } from './plannerStats';
 
-/** The blocks' order */
-export const ENHANCEMENT_KINDS: readonly CraftAnnotationKind[] = ['corruption', 'anointment', 'forge', 'dstone', 'meld'];
+/** The blocks' order (Sanctification last: a jewel's only kind, a ring's or amulet's with the Jeweler perk) */
+export const ENHANCEMENT_KINDS: readonly CraftAnnotationKind[] = ['corruption', 'anointment', 'forge', 'dstone', 'meld', 'sanctification'];
 
 export const ENHANCEMENT_LABELS: Readonly<Record<CraftAnnotationKind, string>> = {
   corruption: 'Corruption',
@@ -19,6 +28,7 @@ export const ENHANCEMENT_LABELS: Readonly<Record<CraftAnnotationKind, string>> =
   forge: 'Forging',
   dstone: 'D-stoning (Dragon Stones)',
   meld: 'Gem melding',
+  sanctification: 'Sanctification',
 };
 
 /** D-stoning and gem melds stack (several entries, − / + uses); the other kinds hold one choice that a pick replaces */
@@ -27,7 +37,7 @@ export function isStackingKind(kind: CraftAnnotationKind): boolean {
 }
 
 /** renderCraft's title prefixes that repeat the kind (its block heading says it already) */
-const KIND_TITLE_PREFIXES: readonly string[] = ['Corruption', 'Anointment', 'D-stoning', 'Gem melding'];
+const KIND_TITLE_PREFIXES: readonly string[] = ['Corruption', 'Anointment', 'D-stoning', 'Gem melding', 'Sanctification'];
 
 /**
  * An entry's title under its kind's heading: renderCraft's title without the kind ("D-stoning · Spider's Silk ×2" →
@@ -37,7 +47,11 @@ const KIND_TITLE_PREFIXES: readonly string[] = ['Corruption', 'Anointment', 'D-s
 export function entryTitle(title: string): string | null {
   for (const prefix of KIND_TITLE_PREFIXES) {
     if (title === prefix) return null;
-    if (title.startsWith(`${prefix} · `)) return title.slice(prefix.length + 3);
+    if (title.startsWith(`${prefix} · `)) {
+      const rest = title.slice(prefix.length + 3);
+      // a transformed item's corruption has only its type left ("Corruption · as Belt"): "Corruption as Belt"
+      return rest.startsWith('as ') ? `${prefix} ${rest}` : rest;
+    }
   }
   return title;
 }
@@ -65,6 +79,11 @@ export function groupEnhancements(crafts: readonly CraftAnnotation[]): Enhanceme
 export interface EnhancementBlock extends EnhancementGroup {
   /** The picker of this kind: `craftPickerGroups` limited to it (an anointment's item-type step included) */
   readonly picker: readonly CraftPickerGroup[];
+  /**
+   * Anointment: the second anointment's picker (builds `secondAnointmentGroups`, the Blacksmith perk Sanctimonious) when
+   * the item has one anointment that fits and its pool has a second one; [] otherwise and for the other kinds
+   */
+  readonly second: readonly CraftPickerGroup[];
 }
 
 /** The kind a picker group offers: its options' annotation kind (an anointment item-type step has none but a pool) */
@@ -91,14 +110,34 @@ export function enhancementBlocks(
     const picker = groups.filter((group) => groupKind(group) === kind);
     const entries = entriesByKind.get(kind) ?? [];
     if (picker.length === 0 && entries.length === 0) return [];
-    return [{ kind, label: ENHANCEMENT_LABELS[kind], entries, picker }];
+    const second = kind === 'anointment' ? secondAnointmentGroups(target, lookups, crafts) : [];
+    return [{ kind, label: ENHANCEMENT_LABELS[kind], entries, picker, second }];
   });
+}
+
+/**
+ * The picker that replaces the anointment at `index`: the first anointment's (the block's `picker`, every pool of the
+ * item), the second's (secondAnointmentGroups with the other anointment, as when it was added); [] for a third one
+ */
+export function anointmentReplacePicker(
+  block: EnhancementBlock,
+  target: EnhancementTarget,
+  lookups: CraftLookups,
+  crafts: readonly CraftAnnotation[],
+  index: number
+): readonly CraftPickerGroup[] {
+  // an anointment that does not fit the item (and so is no first or second one) is replaced from the first's picker
+  const craft = crafts.at(index);
+  if (craft?.kind === 'anointment' && !anointmentFits(craft, target)) return block.picker;
+  const before = crafts.slice(0, index).filter((entry) => entry.kind === 'anointment' && anointmentFits(entry, target)).length;
+  if (before === 0) return block.picker;
+  return isSecondAnointment(crafts, index, target) ? secondAnointmentGroups(target, lookups, removeCraft(crafts, index)) : [];
 }
 
 type OutcomeMod = Pick<EnhanceMod, 'min' | 'max' | 'stats' | 'chance'>;
 
 /**
- * The crafts with the roll entries of the corruption / anointment at `index` changed by `update` (all entries written,
+ * The crafts with the roll entries of the corruption / anointment / sanctification at `index` changed by `update` (all entries written,
  * aligned with `mods`: a missing one at its default, `defaultOutcomeRolls`). Other entries and kinds are unchanged; an
  * ESR 3.2 anointment has no rolls.
  */

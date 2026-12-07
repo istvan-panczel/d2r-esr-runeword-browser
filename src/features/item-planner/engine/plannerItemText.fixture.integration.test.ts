@@ -582,6 +582,19 @@ describe.skipIf(saves.length === 0)('planned items against the real saves', () =
   });
 
   /**
+   * Sanctification: no item of the saves carries a sanctification marker (itemstatcost `item_sanctification` 234 on
+   * jewels, `item_sanctification_jewelry` 1057 on rings and amulets, `item_sanctification_dummy` 236), so the planner's
+   * sanctification sums (plannerSanctification.data.test.ts) have no ground truth yet. When a save brings one, rebuild it
+   * as a planned jewel with its `sanctification` annotation (the outcome whose mods match its extra stats) and compare
+   * its lines with the stash engine's here.
+   */
+  it('finds no sanctified item in the saves yet (ground truth to add when one comes)', () => {
+    const marked = (item: StashItem): boolean =>
+      item.stats.some((stat) => stat.id === 234 || stat.id === 236 || stat.id === 1057) || item.socketed.some(marked);
+    expect(items.filter(({ item }) => marked(item)).map(({ file, item }) => `${file} ${item.code}`)).toEqual([]);
+  });
+
+  /**
    * The runewords with magic or rare jewels in their jewel sockets (part 5). The stash engine adds a socketed jewel's
    * own stats to its host like a rune's (it reads the save, not the game's rules): this shows the planner adds them
    * the same way in a runeword's jewel socket; whether the game counts them there is not verified (docs: game facts).

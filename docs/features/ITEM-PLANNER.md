@@ -13,10 +13,23 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      build slot, `slot`, only that slot's gear, never a jewel) with the item icon, and Clear. Changing the base
      keeps what still fits (see Rules and numbers) and a toast says what it removed (`baseChangeMessage`: "Changed the
      base to Dragon Shield: removed 1 affix that cannot roll on it and the enhancements (they depend on the item type).").
+     Under it, **Transformed item** (`TransformSection`; only for a glove, belt or boot base with rare counterparts, see
+     "Transformed gloves, belts and boots"): for a rare item the switch "This item was transformed", the two sentences
+     "The Ancient Scrolls 31–36 turn rare, set, crafted and unique gloves, belts and boots into each other in the cube
+     and keep their modifiers. Here the affixes are those of the type the item was rolled as, and each enhancement can
+     be made as any of the three types." and, when on, "Affixes rolled as" with one button per base, the item's own
+     first ("Boots: Gladiator Boots (this item)", "Gloves: Gladiator Gauntlets", "Belt: Military Belt";
+     `transformOptions`). A change keeps the affixes that still fit and a toast says what it removed
+     (`rolledAsChangeMessage`: "Affixes rolled as a belt: removed 2 affixes that cannot roll on a belt."; unticked, also
+     the enhancements made as another type that now add nothing: "Not transformed: 3 enhancements made as another type
+     now add nothing.", builds `craftsStoppedFitting` / `stoppedFittingText`). The paragraph describes the checkbox
+     (`aria-describedby`). A magic item of those bases gets one muted line: "The transform recipes take rare, set,
+     crafted and unique items, not magic ones." (left out when the quality is locked: the build editor's magic runeword
+     base).
   2. Quality and level: Magic | Rare (only what `baseQualities` allows), item level 1–99 (default 99) with a field and a
      slider that show what is typed or dragged at once but change the item only when done (the field on blur or Enter,
      the slider on release), so a value on the way ("9" on the way to "99") never cuts sockets; the affix level shown as on
-     the Affixes page, Ethereal (weapons and armour only, `canBeEthereal`), base
+     the Affixes page (on the rolled-as base for a transformed item: "Affix level 99 at ilvl 99 on Military Belt"), Ethereal (weapons and armour only, `canBeEthereal`), base
      defence (armour: the base's range; with Enhanced Defense the field shows the fixed value, disabled, with a note),
      the rare name (optional).
   3. Affixes: first the extra-affix perk checkbox when `extraAffixPerk(base)` applies ("Scribe's Blessing (Blacksmith):
@@ -88,18 +101,28 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      sockets, jewels, required level, the stat text; what can be made first, then the blocked ones greyed with their
      reason ("Needs 4 sockets: Crystal Sword has at most 3 at item level 1", "Needs 3 sockets: the Socketed affix sets
      4"); other item types behind "Show runewords for other item types" with the hidden count. 50 rows, Show more.
-  6. Enhancements (not for a jewel while `plannerEnhancementTarget` has none for it; `EnhancementsEditor`, on the builds' craft logic: `craftPickerGroups`, `renderCraft`, `addCraft` /
+  6. Enhancements (a jewel's holds only Sanctification, see "Sanctification"; `EnhancementsEditor`, on the builds' craft logic: `craftPickerGroups`, `renderCraft`, `addCraft` /
      `removeCraft` / `setCraftUses`, all on the base's enhancement target, see Rules and numbers): "Corruption,
      anointment, forging, Dragon Stones and gem melds are added into the item's numbers. Set what a random bonus
      rolled.", for a quiver the muted line "Quivers can only be corrupted." (its only block is Corruption, the 30 quiver
      outcomes), then one block per kind in a fixed order
-     (`plannerEnhancements.ts`): Corruption, Anointment, Forging, D-stoning (Dragon Stones), Gem melding. Each block has
+     (`plannerEnhancements.ts`): Corruption, Anointment, Forging, D-stoning (Dragon Stones), Gem melding, Sanctification
+     (rings and amulets: the note "Sanctifying a ring or amulet needs the Jeweler perk Hallowed Accessories" with the perk
+     linked, `SanctificationPerkNote`; a jewel's only block). Each block has
      its own picker limited to that kind (every option, no cut: the longest list is an anointment pool of about 120
      outcomes; the Forging picker has one group per forging kind: Skill Forging, All Skills Forging, Stat Forging, Rune
      Forging with all 60 runes, Aura Forging on amulets; each option's line is its bonus on this base, `forgingBonus`;
      the search matches every typed word over the kind (Corruption, Anointment, the forging kind, D-stoning, Gem melding), label and lines, `filterPickerGroups`: "ko rune", "rune fire"; a one-letter word only as a whole word, so "i rune" finds I Rune)
      and shows its current choices with their bonus lines (the title without the
-     kind, `entryTitle`); Corruption, Anointment and Forging hold one choice (Pick, then Replace and remove), D-stoning and
+     kind, `entryTitle`); Corruption and Forging hold one choice (Pick, then Replace and remove); Anointment one or two
+     (Pick; then "Add second" while the item's pool has a second anointment, the Blacksmith perk Sanctimonious, see "Second
+     anointment" below; Replace and Remove on each entry, the second one's picker being the second-anointment picker;
+     the second entry is titled "Second anointment · …" with "A second anointment needs the Blacksmith perk
+     Sanctimonious." and the perk linked, `SecondAnointmentNote`; on a transformed item the muted line "Whether a
+     transformed item can take its second anointment from another type's pool than its first is not verified."); only
+     anointments that fit the item count as the first and second (`isFittingAnointment`): one of another pool (left
+     after the item stopped being transformed) stays listed as unfit, never titled first or second and never replaced
+     by a pick, and Pick stays offered while no fitting one is there), D-stoning and
      gem melds stack (Add, − / + uses, remove; the lines come from `renderCrafts`, so uses past the cube's cap say they
      add nothing, from the caps the earlier entries left). A corruption or anointment with a range or a chance shows its mods at
      their rolls instead of the range lines (`outcomeMods`; the annotation's `rolls`, see Data model): a ranged mod gets
@@ -108,14 +131,35 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      (`setOutcomeRoll` / `setOutcomeChance`). A new pick starts at the best roll, chance bonuses not rolled. A kind that offers nothing for the base
      (and has no entry) is left out; a base without a gear slot (`baseSlot`) gets a note instead. At most 8 enhancements.
      A stored enhancement the base cannot take (a loaded or shared item: a shield corruption on a quiver, a forging on a
-     quiver) stays in its block with Remove, muted, without lines or roll inputs, and says why ("Made for another kind of
-     item, so nothing is added.", "Cannot be applied to a quiver.").
-     The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "Which
-     enhancements a magic runeword can take is not verified." Rune Forging and Skill Forging are not offered for an item
-     with a runeword and a stored one says "Cannot be applied to a runeword." (`EnhancementTarget.runeword`,
-     `craftUnfitReason`: every such cubemain row for weapons and armour has `nru`, "not a runeword"); in a build slot a
-     normal-quality runeword loses All Skills and Stat Forging too (their normal, superior and low quality rows have
-     `nru`).
+     quiver, a third anointment) stays in its block with Remove, muted, without lines or roll inputs, and says why ("Made
+     for another kind of item, so nothing is added.", "Cannot be applied to a quiver.", "An item can be anointed twice at
+     most, so nothing is added.").
+     Under the blocks, **Maple Leaves** (`MapleLeavesSwitch`): for a weapon, armour, ring or amulet base
+     (`mapleLeafStep`) whose enhancements add level requirement (`enhancementLevelReq` > 0), or while it is on, the
+     checkbox "Added level requirement removed with Maple Leaves" (`setMapled`, `PlannedItem.mapled`) and "The cube takes
+     it off with a Perfect Gem and a Maple Leaf (Ancient Scroll 50 comes back). Each recipe removes 1 level of the
+     requirement on a weapon, 2 on armour, rings and amulets. The enhancements here add +48, so 24 recipes remove it."
+     (the count is arithmetic from the rows, `mapleLeafCount`; the text describes the checkbox; `MapleLeavesSwitch` takes
+     the crafts, the quality and whether it is on, so the build editor uses it for a slot's flag too). On a transformed
+     item with a gem meld made as another type and the switch off, the hint "A meld made as Belt means the item was
+     transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of
+     the Required Level." (`meldBeforeTransformHint`; the preview's notes say the same once, instead of the general
+     transform note). The reducer refuses `setMapled(true)` on a base no Maple Leaf row takes (`baseMapleLeafStep`: a
+     quiver); a stored `mapled` there is a problem ("Maple Leaves cannot be used on a quiver.") and the switch stays,
+     ticked, with "No Maple Leaf recipe takes this item (they take weapons, armour, rings and amulets), so nothing is
+     removed.", so it can be unticked.
+     The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "A
+     runeword cannot be corrupted or anointed. Whether a magic runeword can take All Skills or Stat Forging is not
+     verified." Corruption, anointment, Rune Forging and Skill Forging are not offered for an item with a runeword and a
+     stored one says "Cannot be applied to a runeword." (`EnhancementTarget.runeword`, `craftUnfitReason`: every such
+     cubemain row for gear has `nru`, "not a runeword": the corruption and anointment dummy-stat rows and every outcome
+     row, the Rune and Skill Forging rows for weapons and armour; `itemProblems` lists it); in a build slot a
+     normal-quality runeword, and a gemword, loses All Skills and Stat Forging too (their normal, superior and low
+     quality rows have `nru`). D-stoning and gem melds have no `nru` row and stay. A gemword is a runeword for this
+     rule: in runes.txt the gemwords are ordinary completed rows (`complete` 1) whose recipe is gems (737 of the 1243
+     completed rows in ESR 3.3.04, 123 more mix runes and gems), and a completed runes.txt recipe is what makes an item
+     a runeword item in the game, so `nru` keeps a gemword item out too (`itemEnhancementTarget`: a gemword ref is
+     `runeword: 'normal'`; the user-data scan's `craft runeword` the same).
 - **Affix picker** (`AffixSlotPicker`, a dialog): search over name and stat text; the affixes that can roll first, then
   the blocked ones greyed out and not selectable (`aria-disabled`: still focusable, so keyboard and screen reader users
   reach their reasons; activating them does nothing), each with its reasons in plain words (`affixBlockText`). Affixes
@@ -180,6 +224,7 @@ interface PlannedAffix {
 interface PlannedItem {
   v: 1;
   base: string; // bases.json code
+  rolledAs?: string; // transformed glove / belt / boot: the base the affixes were rolled on (see below)
   q: 'magic' | 'rare';
   ilvl: number; // 1..99
   eth?: true;
@@ -189,6 +234,7 @@ interface PlannedItem {
   sockets?: number; // omitted when 0
   socketed?: (string | PlannedJewel)[]; // filler codes and planned jewels in socket order, at most `sockets`
   crafts?: CraftAnnotation[]; // the builds' enhancement annotations (corruption / anointment with optional `rolls`)
+  mapled?: true; // the level requirement the enhancements added was removed with Maple Leaves (see Rules and numbers)
   name?: string; // rare only, 1..60 characters
   rw?: PlannedRuneword; // magic only: a runeword made in the item (Power Overwhelming)
 }
@@ -197,8 +243,9 @@ interface PlannedRuneword {
   name: string; // the name when picked
   rolls: number[]; // one per mod of the runeword's row, affix roll rules
 }
-// a PlannedItem on a jewel base: never eth, def, extra, sockets, socketed or rw (one level deep)
-type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets' | 'socketed' | 'rw'>;
+// a PlannedItem on a jewel base: never eth, def, extra, sockets, socketed or rw (one level deep), rolledAs or mapled;
+// its `crafts` hold only a `sanctification` (JEWEL_CRAFT_KINDS)
+type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets' | 'socketed' | 'rw' | 'rolledAs' | 'mapled'>;
 ```
 
 A rare jewel on its own (the same shape in the library, a code or a socket):
@@ -214,6 +261,21 @@ A rare jewel on its own (the same shape in the library, a code or a socket):
     { "k": "p", "id": 220, "name": "Scintillating", "sig": "34:res-all|jewl|g116|r", "rolls": [15] },
     { "k": "s", "id": 73, "name": "of Fervor", "sig": "85:swing1|jewl|g7|r", "rolls": [30] }
   ],
+  "name": "Gloom Eye"
+}
+```
+
+The same jewel sanctified (roll 36: +1 to All Skills, +(2 to 3)% Bonus to All Attributes at 2, +1% to Maximum Fire
+Resist; `rolls` one per outcome mod, as a corruption's), alone or in a socket:
+
+```json
+{
+  "v": 1,
+  "base": "jew",
+  "q": "rare",
+  "ilvl": 90,
+  "affixes": ["…"],
+  "crafts": [{ "kind": "sanctification", "roll": 36, "rolls": [1, 2, 1] }],
   "name": "Gloom Eye"
 }
 ```
@@ -254,6 +316,26 @@ A magic Crystal Sword with Ice (runes in `socketed`, the socket count in `socket
 }
 ```
 
+A transformed rare Gladiator Boots whose affixes rolled on a Military Belt (an "of Shielding" belt suffix), with a gloves
+corruption, a belt rune forging and Perfect Ruby melds as gloves and as itself (boots):
+
+```json
+{
+  "v": 1,
+  "base": "ytb",
+  "rolledAs": "atb",
+  "q": "rare",
+  "ilvl": 99,
+  "affixes": [{ "k": "s", "id": 589, "name": "of Shielding", "sig": "…", "rolls": [5, 4] }],
+  "crafts": [
+    { "kind": "corruption", "slot": "gloves", "roll": 1 },
+    { "kind": "forge", "forge": "rune", "key": "r19", "as": "belt" },
+    { "kind": "meld", "material": "grb", "uses": 2, "as": "gloves" },
+    { "kind": "meld", "material": "grb", "uses": 1 }
+  ]
+}
+```
+
 A corruption or anointment in `crafts` may carry `rolls` (FEATURE-BUILD-SHARING.md, "Rolls"): one entry per outcome
 mod, a ranged mod's roll or, for a chance mod, 0 = did not roll. The owner's sword with its corruption at 175, and a
 helm corruption whose 25% All Skills bonus rolled 3:
@@ -283,7 +365,7 @@ runeword is kept for the problems list.
 `asPlannedItem(unknown)` is the only way in: it checks shape and ranges (no game data), drops unknown keys and rebuilds
 the item with a fixed key order, so its JSON is stable. A jewel item (base `jew` / `mjw`, `engine/plannerJewels.ts`
 `JEWEL_BASE_CODES`, pinned to every base of type `jewl`) with Ethereal, a base defence, the extra-affix perk, sockets,
-socketed items, a runeword or an enhancement kind outside `JEWEL_CRAFT_KINDS` (none yet) is malformed (rejected, like a
+socketed items, a runeword or an enhancement kind outside `JEWEL_CRAFT_KINDS` (only `sanctification`) is malformed (rejected, like a
 runeword on a rare item). A `socketed` entry is a filler code (1–32 characters) or a planned jewel, validated by the
 same function (`asPlannedJewel`: valid and on a jewel base, so one level deep) and rebuilt in the same key order. One roll per mod (`rolls[i]` for `affix.mods[i]`), default
 `mod.max`; the roll of a mod that is not rollable is stored but ignored. Affix identity is kind + id + the stored name +
@@ -324,8 +406,9 @@ this browser; duplicate checks compare resolved affixes.
   (`replace`), whether the item is opened or kept.
 - `decodePlannedItem(text)` trims, accepts a bare code or any pasted link containing `item=`, and returns
   `{ ok: false, reason }`: `format` (not a code, bad base64 or JSON, over 8 000 characters: the worst case, a rare
-  Phase Blade with 8 affixes, 8 enhancements, a 60-character name and six rare Mythical Jewels of the longest jewel
-  affixes, is 7 145 characters, `plannerJewels.test.ts`), `newer` (`ESRI2-`… or
+  Phase Blade with 8 affixes, 8 enhancements, a 60-character name and six sanctified rare Mythical Jewels of the
+  longest jewel affixes (each with a sanctification at roll 217 and three 4-digit rolls), is 7 729 characters,
+  `plannerJewels.test.ts`; without the sanctifications 7 145), `newer` (`ESRI2-`… or
   `v` > 1), `invalid` (JSON that `asPlannedItem` rejects).
 
 ## Storage (localStorage)
@@ -381,7 +464,7 @@ makes the stored value unreadable, which is backed up instead of being overwritt
   stats for the base's gem apply type. Enhanced Defense sets the base defence to the base's maximum + 1 (checked against
   the fixture saves: every magic / rare / crafted armour with Enhanced Defense has it).
 - **Enhancement target** (builds `utils/crafts.ts` `EnhancementTarget`, `baseEnhancementTarget(base, typeByCode,
-lookups)`; undefined for a base without a gear slot): what the base's enhancements are chosen and summed by, from the
+lookups, plannedTargetOptions(item, base))`; undefined for a base without a gear slot): what the base's enhancements are chosen and summed by, from the
   base, not the gear slot: `corruptionSlot`, the enhance.json corruption slot whose item type is the base's most
   specific type (`quiver` for Arrows and Bolts, type `misl`; the Unique Charm table never), `families`, the crafting
   families whose forging, D-stoning and meld rows apply (the corruption slot's family; none for a quiver), and
@@ -420,6 +503,21 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
     nothing, level requirement included ("Only 20 of the 25 uses add anything: after that no cube recipe applies to this
     item."). The cap stats themselves (`item_fasterattackrate_cap` …, which a real item stores) are not added: they
     have no tooltip line.
+  - **Maple Leaves** (`mapled`): the item's added level requirement was removed (cubemain `[SECRET50]`, see "Maple
+    Leaves" below): the D-stonings' and melds' `item_levelreq` is left out of the sums (Required Level, Added up, the
+    summary bar, the build cards), their "+12 Level Required" goes to what they do not add ("+12 Level Required: removed
+    with Maple Leaves."), and the builds' stacking lines say so. All of it: neither a partial removal nor the leaf count
+    is stored. No affix of affixes.json carries stat 92 (`levelreq`), so for a magic or rare item the added level
+    requirement is the enhancements'.
+  - **Sanctification** (a jewel's; a ring's or amulet's): the outcome's mods (enhance.json `sanctificationOutcomes`
+    `stats`) at the annotation's `rolls`, like a corruption (no chance mods in ESR 3.3.04); a second one adds nothing
+    ("An item can be sanctified once, so nothing is added.", builds `sanctificationOrderReason`); on any other base it
+    is unfit ("Only jewels, rings and amulets can be sanctified, so nothing is added."); `itemProblems` lists both
+    ("Sanctification: …"; a socketed jewel's with its socket). See "Sanctification" below.
+  - **Second anointment** (the Blacksmith perk Sanctimonious): the second `anointment` entry adds its outcome at its own
+    `rolls` like the first; a third one, a second one on a ring or amulet and a second Socketed outcome add nothing and
+    say why (builds `anointmentOrderReason`); `itemProblems` lists them ("Anointment: an item can be anointed twice at
+    most, so nothing is added.").
   - Each enhancement says what it does not add (`notAdded`): a chance bonus that did not roll, a text-only mod, unused
     uses, an annotation the data or the base does not take. Without the enhancement data (the builds' planner data) or
     for a base without a gear slot, a note says the enhancements are not included.
@@ -438,15 +536,153 @@ lookups)`; undefined for a base without a gear slot): what the base's enhancemen
   other stats at the limit or wraps them is not known (game facts list). Socket fillers are their own items, so their
   stats still add to a held line in the added-up list (+530% with two I Runes).
 
+### Transformed gloves, belts and boots (`engine/plannerTransform.ts`)
+
+**From the files.** cubemain `[SECRET31]`–`[SECRET36]` (ESR 3.3.04 lines 14917–15438, 522 rows), the Ancient Scrolls
+31–36, turn gloves, belts and boots into each other, all six directions: #31 Belt → Gloves, #32 Boots → Gloves, #33
+Gloves → Belt, #34 Boots → Belt, #35 Gloves → Boots, #36 Belt → Boots. `input 1` is `"<base code>,set|crf|rar|uni"` (rare,
+set, crafted and unique items; no magic or white rows), with 2 Elixirs, a chipped gem and the scroll (`output b` gives
+it back; the unique rows also take 2 Maple Leaves); the output `"<counterpart code>,mod"` is the base of the same tier
+of the other kind (Sash `lbl` ↔ Leather Gloves `lgl` ↔ Boots `lbt` …, Muscle Wrap `msb` ↔ Iron Guards `irg` ↔ Crystal
+Boots `dbt`), keeping the item's modifiers. Every row has the condition op 18 on `item_levelreq` = 0: the item must have
+no added level requirement. bases.json lists the pairs as `transforms` (GAME-DATA.md); every pair is mutual and of one
+qlvl and tier.
+
+**What it means for a planned item.** The affixes of a transformed item come from one type: the one it was rolled as
+(boots can carry belt affixes, never a mix). Each enhancement uses the type the item was when it was applied, and the
+item can go back and forth, so one item can carry a gloves corruption, a belt anointment and boots melds.
+
+- `rolledAs` (rare only): the base the affixes were rolled on, a rare counterpart of `base` (`rareCounterparts`: bases.json
+  `transforms` whose `qualities` hold `rar`), or `base` itself: an item turned back to its own type that keeps
+  enhancements made as another type ("Transformed item: its affixes are its own (gloves); its enhancements can be
+  those of gloves, belts or boots."). Absent: not transformed. `asPlannedItem` checks the shape only (a code); `v`
+  stays 1 and codes `ESRI1-` (an optional field; an older app drops it). The item counts as transformed only while
+  `rolledAs` is valid (`isTransformedItem(item, base)`: a rare item, the base itself or a rare counterpart): an invalid
+  one (a magic item, a sword code on gloves, a counterpart an ESR update removed) is its one transform problem and
+  otherwise ignored: the affixes are judged on the item's own base and the enhancement target is the item's own type
+  (`affixBaseOf`, `plannedTargetOptions(item, base)`; builds `itemEnhancementTarget` and the user-data scan the same).
+- Affix rules (`affixBaseOf(item, base, bases)`): the affixes' item types and class, the affix level (qlvl, magicLvl) and
+  the automod pool come from the rolled-as base: `affixStatuses`, `canAddAffix`, `affixPickerSource` take it as their
+  last argument, `itemProblems` finds it through its `enhancements` data's `bases`, the crafter passes it. So "of
+  Shielding" (helms, body armour, shields, belts, staves, wands) is legal on Gladiator Boots rolled as a Military Belt and
+  a boots-only suffix then is not; Iron Guards rolled as a Muscle Wrap take the Wrap's Strength automods (group 307, the
+  gloves' own is 320). Defence, requirements, sockets, the slot, the extra-affix perk and the tooltip's base lines stay
+  the item's own base's.
+- Reducer: `setRolledAs(code | null)` sets, changes or clears it for a rare item on a base with rare counterparts (another
+  code does nothing) and keeps the affixes the picker would still offer, in pick order (`withFittingAffixes`, the base
+  change's path; outdated ones dropped); the enhancements stay. A base change keeps `rolledAs` when it is the new base or
+  one of its rare counterparts (Military Belt affixes on Gladiator Boots → Gladiator Gauntlets: kept; → the belt itself:
+  rolled as itself), else clears it ("… and the transform (the affixes were rolled on a base it cannot be turned into)");
+  the enhancements are cleared as on any base change. A switch to magic clears it and keeps the affixes that fit the own
+  base, with the toast "Not transformed any more: the transform recipes take rare, set, crafted and unique items, not
+  magic ones. Removed 1 affix that cannot roll on boots. 3 enhancements made as another type now add nothing."
+  (`transformEndedMessage`; the affixes counted against those the magic quality keeps, the reducer's `magicAffixes`).
+- Problems (`transformProblem`, in `itemProblems`): "Only rare items can be transformed (affixes rolled as another item
+  type)", "Cap cannot be transformed", `Affixes rolled as "zzz": that base is not in the current game data`, and after an
+  ESR update a base that is no rare counterpart any more: "Sash cannot be transformed into Heavy Boots".
+- Enhancements: the item's target is `plannerEnhancementTarget(base, typeByCode, lookups, item)` (plannerLegality.ts, the planner's one call of `baseEnhancementTarget`, with `plannedTargetOptions(item, base)`: `{ transformed: true }` for a valid `rolledAs`, plus `runeword: 'magic'` for an item with `rw` and `mapled`)
+  (FEATURE-BUILD-SHARING.md, "Transformed target"): the three types' corruption tables and anointment pools and the three
+  crafting families, the item's own first. The Enhancements blocks' pickers group the options by type ("Corruption: as
+  Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt"; D-stoning once: the same rows for the
+  three); a forging or meld of another type stores `as` (never the target's own family: a meld's `as` equal to it keys
+  like no `as`, `craftIdentity(craft, target)`, so the same meld stored both ways is one entry). One corruption and one
+  forging in all, and up to two anointments (the second with Sanctimonious, see "Second anointment");
+  melds of the three types are separate entries on the one meld counter (cubemain 14246 gloves, 14262 boots, 14270 belt:
+  each `meldflag` ≤ 9 and +1, so 10 melds in all, +4 level requirement each), applied in craft order. An entry of another
+  type says so in its title ("Perfect Ruby ×2 · as Belt", "Corruption as Gloves" in the blocks; an unfit glove, belt or
+  boot corruption keeps its type too) and in Added up's "Includes:" and notes ("Perfect Ruby ×2 as Belt", "Rune
+  Forging: Ko Rune as Belt", "Corruption as Gloves"). The sums use each entry's type:
+  a forging's bonus is its `as` family's row, a meld's rows its `as` family's (the cube rows of a meld are matched with
+  the item's type swapped for that type, `stackingItemOf`).
+- Preview notes: "Transformed: affixes rolled as a belt (Military Belt)." (`transformNote`); with a gem meld made as
+  another type and no `mapled` the hint `meldBeforeTransformHint` (below); else with any D-stoning or meld
+  also "The transform recipes need an item without added level requirement (Maple Leaves remove it)." (the rows'
+  `item_levelreq` = 0 condition; D-stones and melds add to it), or with `mapled` "The transform recipes need an item
+  without added level requirement: it was removed with Maple Leaves, so it is not counted."
+- Hint, not a problem (`meldBeforeTransformHint`, only what is certain): a gem meld made as another type than the
+  item's own (`as`) on an item without `mapled`: the item was transformed into its own type after that meld, and the
+  transform rows need `item_levelreq` = 0, so that level requirement was removed; the item is possible, only the
+  Required Level shown is too high: "A meld made as Boots means the item was transformed after it, which needs its
+  added level requirement removed first: tick Maple Leaves to leave it out of the Required Level." (next to the Maple
+  Leaves switch, in the planner and the build editor, and once among the preview notes). Melds of the item's own type
+  and D-stonings (no `as`: the same rows for the three types) can have come after the last transform, so they raise
+  nothing; whether all of the level requirement was removed is the user's choice (`mapled` removes all of it).
+- Tests: `plannerTransform.data.test.ts` (rules, reducer, problems, target, notes, share code), `plannerTransformJewels.data.test.ts` (with planned jewels: the one target, a jewel never transformed or mapled, a transformed host's and its jewel's problems, sockets kept by a rolled-as change, Maple Leaves leaving a jewel's required level), `crafts.test.ts` ("a
+  transformed glove, belt or boot"), `plannedItems.data.test.ts` (the build card equals the page for transformed
+  Sharkskin Gloves with enhancements of three types: Required Level 73 = 25 + 10 melds and 2 D-stone uses at +4),
+  `bundleIntegrity.test.ts` (the pairs), the user-data scan (`planned transform`, a forging's or meld's `as`).
+
+### Maple Leaves
+
+cubemain `[SECRET50]` (ESR 3.3.04 lines 15502–15508), inputs `<type>` + `gem5` (a Perfect Gem) + `map` (Maple Leaf) +
+`50a` (Ancient Scroll 50, given back as `output b`), output `useitem` with `levelreq` −1 or −2 and nothing else, any
+quality: "Lvl Req -1" weapon (`weap`, op 15 `item_levelreq` ≥ 1), "Lvl Req -1" armour / ring / amulet (op 18 = 1), "Lvl
+Req -2" armour / ring / amulet (op 15 ≥ 1, after the = 1 row). So one recipe removes 1 from a weapon and 2 from armour
+(gloves, belts and boots are `armo`), rings and amulets; no row takes a quiver (`misl`, neither weapon nor armour),
+charm or jewel. The only cube rows that add `item_levelreq` are the D-stonings and gem melds (+2 to +4 per use by item type) and
+Tinkering (`[SECRET22]`, +2; not planned); no corruption, anointment or forging outcome and no affix (`levelreq` property, stat 92)
+has it, and no other row lowers it. `PlannedItem.mapled` marks it as removed, all of it (Rules and numbers).
+
+### Second anointment
+
+The Blacksmith perk Sanctimonious ("You can anoint your weapon and armor an additional time.", docs/specializations.htm;
+perk stat `blacksmithing_15`, 960). cubemain (ESR 3.3.04): 1875 "Check if Already Anointed - Sanctimonious" (`any` +
+the orb, `item_anointed` ≥ 2 → void), 1876 "Check if Anointment Pending - Sanctimonious", 1877–1921 "Add Anointment
+Dummy Stat - <type> Socketed - Sanctimonious" (`"<type>,nru,sock"`) and 1922–1966 the same without `sock`, each with the
+condition op 3 `blacksmithing_15` ≥ 1 and the same `anointed_dummy` range as the plain rows (1968–2057), then 1967 "Check
+if Already Anointed" (`item_anointed` = 1 → void) for everyone else. The Sanctimonious rows cover the 33 weapon types,
+body armour, the 4 helmet and 4 shield types, gloves, belts and boots, not rings and amulets (enhance.json `secondPerk`
+on those 45 pools). So: the second anointment rolls the same pool and range as the first; it needs no socket (both
+variants exist; a socketed item rolls one less, so never the pool's last outcome, "Socketed (3)"); it is `nru` like the
+first (every anointment row); nothing stops the same outcome twice, except Socketed (after it the item has sockets).
+In the planner the second `anointment` entry of `crafts` is the second anointment (no new field); see Rules and
+numbers and FEATURE-BUILD-SHARING.md ("Second anointment").
+
+### Sanctification
+
+**From the files** (ESR 3.3.04 cubemain.txt; Lucion's Relic of Sanctification `u18`):
+
+- Jewels: 1631 "Check if already Sanctified - Jewel" (`jewl` + `u18`, op 18 `item_sanctification` (234) = 1 → `void`:
+  once per jewel), 1632 "Add Sanctification Dummy Stat - Jewel" (`jewl` + `u18`, op 16 `item_sanctification_dummy` (236)
+  = 0 → `useitem` with `sanctified-dummy` 1–217), 1633–1849 "Jewel Sanctification 1–217" (`jewl` alone, op 18 dummy =
+  N → `useitem`: `sanctified` 1, the dummy −N and three bonus mods). The inputs carry no quality qualifier (any jewel,
+  `jew` and `mjw` alike, unique ones included) and no `sock` / `nru`.
+- Amulets 1191–1410 and rings 1411–1630: the same rows on `amul` / `ring` behind "Trap Amulet / Ring Sanctification -
+  Requires Jewelcrafting 11" (op 6 on perk stat `jeweler_11` (971) = 0 → `void`), with the marker
+  `item_sanctification_jewelry` (1057) instead; their 217 outcomes equal the jewels' (checked in the generator,
+  `perkItems`). specializations.htm: Hallowed Accessories "You can sanctify rings and amulets." ESR 3.3.02 patch note:
+  "Fixed a bug where rings and amulets socketed with sanctified jewels could not be sanctified (…)", so a sanctified
+  jewel goes in a socket (the jewelry marker exists so that its marker does not count as the host's).
+- Each outcome: 3 mods, no `chance`; 224 fixed and 427 ranged (`str` 15–25, `hp` 30–50, `all-speeds` 5–10, …).
+  special_crafting_outcomes.htm: "Sanctifications are bonuses obtained through transmuting Lucion's Relic of
+  Sanctification with any jewel. After transmuting a jewel with the relic, you need to transmute it again to
+  effectively sanctify it. A jewel can only be sanctified once." No toml config of d2rloader names sanctification.
+
+**In the planner**: a `sanctification` craft (`{ kind, roll, rolls? }`, FEATURE-BUILD-SHARING.md) in a jewel's `crafts`
+(the only kind `JEWEL_CRAFT_KINDS` allows), a ring's or an amulet's. The crafter shows one block, Sanctification, with a
+picker over the 217 outcomes (searchable by stat text) and a roll row per ranged mod; the intro reads "Sanctification is
+added into the jewel's numbers. Set what each bonus rolled." `PlannedJewelDialog` shows it (it does not pass
+`hideEnhancements`; ids use its `planner-jewel` prefix). A sanctified jewel in a socket adds its sanctification to its
+host through `composeItem` (the nested jewel's own stats include it): the socket's lines, Added up and "Includes" (the
+jewel's name) count it (`plannerSanctification.data.test.ts`). A base change keeps a sanctification among jewels, rings
+and amulets (Jewel ↔ Mythical Jewel, Ring ↔ Amulet: the same outcomes; "removed 1 enhancement (they depend on the item
+type; the sanctification stays)"), and the reducer refuses any other kind on a jewel. A stored corruption, anointment or
+sanctification whose outcome the data no longer has, whose `rolls` count differs from the outcome's mods or whose roll
+is out of range is listed by `itemProblems` ("Sanctification: not in the current game data, so nothing is added."). In a build the jewel keeps it (`plannedItemForBuild`
+strips the host's crafts only) and `PlannedJewelFiller` lists it. No item of the fixture saves is sanctified (none of
+3 797 items carries stat 234, 236 or 1057; `plannerItemText.fixture.integration.test.ts` says so), so there is no ground
+truth yet.
+
 ### Jewels (`engine/plannerJewels.ts`)
 
 - **On their own.** `jew` (Jewel, qlvl 0) and `mjw` (Mythical Jewel, qlvl 100), type `jewl` (magic and rare), are
   planner bases (`isPlannerBase`: gear or `isJewelBase`). 102 prefixes and 103 suffixes of affixes.json roll on jewels
   (`itypes` `jewl`), the same stats in any host; there is no jewel automod (the reducer refuses one). A jewel has no Ethereal, base defence,
-  sockets, runeword, extra-affix perk (Hidden Potential is for rings and amulets) or gear slot (`baseSlot` undefined),
-  and no Enhancements section: `plannerEnhancementTarget` (plannerLegality.ts) is undefined for it, the one place the
-  crafter, the numbers and the problems ask (jewel Sanctification plugs in there and in `JEWEL_CRAFT_KINDS`). The
-  affix level is `affixLevel` with the base's qlvl (game fact 18). A base change to a jewel drops everything a jewel
+  sockets, runeword, extra-affix perk (Hidden Potential is for rings and amulets) or gear slot (`baseSlot` undefined);
+  its Enhancements section holds Sanctification only: `plannerEnhancementTarget` (plannerLegality.ts, the one place the
+  crafter, the numbers and the problems ask) returns builds' `jewelEnhancementTarget` for it (see "Sanctification";
+  never corrupted, anointed, forged, D-stoned or melded). The
+  affix level is `affixLevel` with the base's qlvl (game fact 25). A jewel is never transformed or mapled (`PlannedJewel` omits `rolledAs` and `mapled`, `asPlannedItem` rejects them on a jewel base, the reducer refuses `setRolledAs` / `setMapled`, and the crafter shows neither the "Transformed item" section nor the Maple Leaves switch, also in `PlannedJewelDialog`); a planned jewel in a transformed host is judged on its own jewel base, never on the host's rolled-as base. A base change to a jewel drops everything a jewel
   cannot have (and a runeword); the build slot picker never offers a jewel (`plannedFitsSlot` false, `libraryMatches`
   leaves them out even with "show all", a pasted jewel code says "This code holds a jewel: a jewel goes in a socket, not
   in a gear slot.").
@@ -609,8 +845,16 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
 - Random class skills of class bases (staffmods), durability, inferior / superior quality, the class-specific required
   level of class affixes, per-level bonuses inside damage or defence, a quiver's quantity.
 - A magic runeword's title (the magic name is kept).
+- For a transformed item: what the transform does to the item besides the base (sockets, ethereal, defence, item level)
+  and whether its enhancements could be made in that order (the level requirement condition is noted, and a meld of
+  another type without `mapled` gets a hint to tick Maple Leaves).
+- The Socketed anointment outcome on an item that already has sockets by other means (a Socketed affix, a socket
+  recipe): the game rolls one less on a socketed item, so it never gets "Socketed (3)"; the planner only knows this
+  for a second anointment after a Socketed first one.
+- A partial Maple Leaves removal (some of the added level requirement removed): `mapled` removes all of it.
 - Jewels: Brilliant Quality (the Jeweler perk that doubles a modifier), Primordial Jewels, Amplification and the
-  gem-effect stats (1041 / 1044); what `item_jewelflag` (stat 484, on class-skill and all-skills jewels) limits.
+  gem-effect stats (1041 / 1044); what `item_jewelflag` (stat 484, on class-skill and all-skills jewels) limits; the
+  sanctification marker stats (`item_sanctification`, not added by the planner).
 
 ## Game facts not verified
 
@@ -628,10 +872,12 @@ Never stated as fact in the UI; to check in game:
 8. Whether the extra-affix perk's affix can be a second automatic modifier (assumed no).
 9. How the game titles a magic runeword (magic name, runeword name, colour): the planner keeps the magic name and
    shows the runeword as its own block.
-10. Whether a magic runeword can still be corrupted, anointed, D-stoned, melded or given All Skills or Stat Forging (the
-    magic rows of those forgings have no `nru`; the enhancements still count in the numbers; the crafter says it is not
-    verified). Rune and Skill Forging are settled by the files: every weapon and armour row has `nru`, so the planner
-    rejects them on a runeword.
+10. Whether a magic runeword can be given All Skills or Stat Forging (the magic rows of those forgings have no `nru`;
+    they still count in the numbers; the crafter says it is not verified). Settled by the files: corruption and
+    anointment (every gear row that starts or rolls one has `nru`) and Rune and Skill Forging (every weapon and armour
+    row has `nru`) are rejected on any runeword, a gemword included (a completed runes.txt row like any runeword; that
+    the game treats an item made from a completed runes.txt recipe as a runeword item is how `nru` works);
+    D-stoning and gem melds (no `nru` row) are allowed.
 11. That the runeword's row is the first matching row in runes.txt order (rows of one key with the same runes and
     socket count but other item types and mods: Grief, Unlawful, Plague).
 12. Whether a magic or rare jewel's own stats count in a runeword's jewel socket, also in a magic runeword made with
@@ -651,12 +897,52 @@ Never stated as fact in the UI; to check in game:
     is not verified), and whether a socketed quiver keeps its affixes (cubemain outputs `"aq0,mod"`).
 17. That quivers cannot be anointed, forged, D-stoned or gem-melded on purpose (no cubemain recipe takes one; the
     planner offers only their corruptions).
-18. The affix level of a Mythical Jewel (`mjw`, qlvl 100): the vanilla `affixLevel` with its qlvl is used; how magic
+18. Transformed items: what the `mod` output keeps besides the modifiers: sockets and their items, ethereal, the item
+    level, the automod, the corrupted / anointed / meld / D-stone markers (the planner keeps them all as they are).
+19. Whether the base defence is kept, re-rolled or set to the new base's maximum + 1 after a transform (the planner uses
+    the item's own base's range).
+20. Whether a Crucible forging flag (`item_craftflag` / `item_craftflag2`) from one type blocks forging, or its removal,
+    after a transform (the planner keeps one forging per item, whatever its type).
+21. Whether magic items are left out of the transform on purpose (no magic rows), and whether a set or unique item keeps
+    its identity, its own properties and its set bonuses on the other base (builds place it in the other kind's slot and
+    count its set pieces as worn there).
+22. Whether a transformed glove, belt or boot can take its second anointment (Sanctimonious) from another type's pool
+    than its first (the planner offers the three types' pools for the second). From the files: the Sanctimonious rows
+    are keyed by the item's current type (`"<type>,nru[,sock]"` with `item_anointed` ≥ 2 → void), so a belt anointed
+    once and transformed into boots matches the boots rows, if it still carries its anointed marker. Not from the
+    files: that the marker (`item_anointed`) survives the `,mod` transform: what `mod` keeps is itself unverified (18).
+23. That the Sanctimonious rows' perk condition (`op 3` on the character's `blacksmithing_15`) is checked for the
+    character using the cube, like the other perk rows (assumed).
+24. Transformed unique and set items in builds (see "In builds"): most unique gloves, belts and boots sit on
+    unique-only bases (armor.txt `spawnable` 0: `2lg` … `5hb` named like the spawnable normal and exceptional bases,
+    `ulg` … `uhc` like the elite ones), and the cubemain unique rows turn them into each other (`ulc` → `ulg` / `ulb`). The
+    app finds a unique's base by its HTM base name in bases.json: the `2*` … `5*` ones resolve to the spawnable base of
+    that name (Hand of Broc `2lg` → Leather Gloves `lgl`), the elite ones not at all (Spiderweb Sash `ulc`: crafting by the
+    slot family, no counterpart check). Whether those items behave like their namesakes is not verified.
+25. The affix level of a Mythical Jewel (`mjw`, qlvl 100): the vanilla `affixLevel` with its qlvl is used; how magic
     and rare ones come about is not known.
-19. A rare jewel's limit of 4 affixes, at most 3 of a kind (the vanilla rule; all 105 rare jewels of the fixture saves
+26. A rare jewel's limit of 4 affixes, at most 3 of a kind (the vanilla rule; all 105 rare jewels of the fixture saves
     keep it).
-20. That a socketed jewel's required level raises the host's (the vanilla rule, the stash engine's `requiredLevel`),
-    and that its own stats count in the host as they are (no Amplification or gem-effect stats).
+27. That a socketed jewel's required level raises the host's (the vanilla rule, the stash engine's `requiredLevel`),
+    and that its own stats count in the host as they are (no Amplification or gem-effect stats); also on a mapled item
+    (Maple Leaves lower the item's own `item_levelreq`, so the planner keeps a jewel's or rune's required level).
+
+28. Sanctification: whether Brilliant Quality can double a sanctification bonus (ESR 3.3.02 fixed it for "jewels that
+    gained mod through cube recipes (other than recipes that returned the same jewel back)"; the sanctification rows
+    return the same jewel), whether Amplification raises a sanctified jewel's bonuses in a socket, and whether a
+    sanctified jewel's bonuses count in a runeword's jewel socket (see 12). That a sanctified jewel's bonuses count in
+    its host like its affixes is the planner's rule (the 3.3.02 patch note shows it can be socketed).
+29. That the Hallowed Accessories rows (op 6 on the character's `jeweler_11`) are checked for the character using the
+    cube, like the other perk rows (assumed, see 23).
+
+**Questions for the mod author** (what the files do not settle):
+
+- Mythical uniques: no transform row takes a mythical base (Headhunter's Mythical Hemp Band `m10`): are mythical gloves,
+  belts and boots left out of the Ancient Scrolls 31–36 on purpose? (Builds leave them out.)
+- The unique-only gloves, belts and boots bases (`2lg` … `5hb`, `ulg` … `uhc`, not spawnable): the transform rows turn
+  them into each other; is the result meant to behave like the spawnable base of the same name?
+- Does a transformed set item keep its set bonuses (and count as a piece of its set) on the other base, and does a unique
+  keep its name and properties?
 
 ## `ItemCrafter` for other screens
 
@@ -761,6 +1047,17 @@ removes it with a toast. A Socketed affix of another count than the runeword's i
 `runeword-sockets` rule). Details: FEATURE-BUILD-SHARING.md ("Magic base" under Item Selection; "Two representations of
 a magic runeword").
 
+**Transformed gloves, belts and boots in builds** (FEATURE-BUILD-SHARING.md, "Slot flags" and "Slot filtering"). The
+gloves, belt and boots pickers offer the unique and set items of the other two kinds as transformed (own group after the
+slot's own items); such an item is enhanced as the slot's kind, on the counterpart of its base, with the three types'
+options. A unique or set glove, belt or boot in its own slot can be marked "This item was transformed"
+(`SlotFlags.transformed`); a planned rare item is transformed by its own `rolledAs` (the dialog of a boots slot offers
+boots bases, then "This item was transformed" and "Affixes rolled as"). Maple Leaves is the slot's flag
+(`SlotFlags.mapled`): the build stores neither `crafts` nor `mapled` inside a planned item (`plannedItemForBuild`), and
+`plannedCardView(item, crafts, data, lookups, mapled)` gives the card both (`plannedItems.data.test.ts`: the transformed
+Sharkskin Gloves card reads Required Level 73 without the flag and 25 with it, the same as on the page). A library or
+pasted item with `mapled` and enhancements moves both to the slot.
+
 **Items from a save.** "Start from a save file" on `/builds/new` turns equipped magic and rare items into planned items, and a
 magic runeword into a runeword with a `magicBase` (`src/features/character/engine/plannedFromSave.ts`; details and limits in
 docs/features/CHARACTER-SAVE.md "Start a build from a save"). The rolls are read back from the saved stat values (a stat two
@@ -777,6 +1074,13 @@ runeword alike; a unique jewel (or another non-filler) is not imported into a pl
 a socket (a planned item's fillers fill the first sockets), as its note says, while a named item keeps it by its name.
 Crafted and tempered items, and items with an affix that `affixes.json` no longer has, stay custom
 items. The same function rebuilds the real items of the ground-truth test (`plannerItemText.fixture.integration.test.ts`).
+
+A saved rare glove, belt or boot whose affixes only fit one of its rare counterparts (boots with a belt-only "of
+Shielding", Iron Guards with Muscle Wrap's Strength automod) is imported as transformed: `rolledAs` = that counterpart,
+with the note "Read as a transformed item: its affixes are a belt's (Sash). The save does not record this; it is inferred
+from the affixes." (`src/features/character/engine/rolledAsFromSave.ts`). Several fitting counterparts give a note naming
+them and no `rolledAs`; affixes that fit the item's own base are never read as a transform (a turned-back item cannot be
+detected). The import passes the planner data to `itemProblems`, so the item is judged on the inferred base.
 
 A runeword's `magicBase` never carries an `rw` or socket fillers of its own (`asMagicBase` strips them with
 `magicBaseForBuild`: the ref is the runeword and its runes; the socket count stays), the same shape the save import
@@ -796,8 +1100,14 @@ takes a Jewel there"; for a build's runeword ref `runeword jewels`, its fillers 
 the chosen base and the recipe's socket range, `jewelsFitRow`), so an ESR update that drops a jewel kind or order
 shows up instead of the first row being used silently, a quality the
 base's type no longer allows (`planned quality`), more sockets than the planner's cap at the item level
-(`planned sockets`, `plannerSocketCap`: a quiver's 1 included), and a corruption or anointment whose `rolls` count no longer matches its outcome's mods
-(`craft rolls`, every item kind). Each is unchecked (counted) when its bundle is not loaded.
+(`planned sockets`, `plannerSocketCap`: a quiver's 1 included), a transformed item's `rolledAs` that is no rare
+counterpart of its base any more or on a magic item (`planned transform`, `transformProblem`), a forging or meld made
+`as` a type its crafting.json option has no row for (`craft`), and a corruption or anointment whose `rolls` count no longer matches its outcome's mods
+(`craft rolls`, every item kind), and a planned jewel's own crafts (its sanctification's outcome roll, `craft`, and
+`rolls` count, `craft rolls`, in a planned item's sockets and in a ref's socket fillers). It also judges each slot as the build does: a unique or set glove, belt or boot worn
+as another kind whose base lost that counterpart (`transform`), a forging or meld made `as` a type on an item that is
+not transformed (`craft as`) and a craft a runeword cannot take (`craft runeword`). Each is unchecked (counted) when its
+bundle is not loaded.
 
 The extra-affix perks (`EXTRA_AFFIX_PERKS` in `plannerLegality.ts`: Blacksmith `blacksmithing_7` Scribe's Blessing,
 Jeweler `jeweler_7` Hidden Potential) are pinned against specializations.json (`plannerLegality.perks.test.ts`), like
@@ -805,32 +1115,33 @@ Power Overwhelming (`builds/utils/powerOverwhelming.test.ts`).
 
 ## Files
 
-| Path                                                          | What                                                                                                                                                                                                                                                              |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/features/item-planner/model/plannedItem.ts`              | `PlannedItem`, `asPlannedItem`, limits                                                                                                                                                                                                                            |
-| `src/features/item-planner/engine/plannerReducer.ts`          | `reducePlanner`, `plannerActions`, `newPlannedItem`, `PlannerRules`                                                                                                                                                                                               |
-| `src/features/item-planner/engine/plannerLegality.ts`         | `affixStatuses`, `itemProblems`, `affixBlockText`, perk, qualities, ethereal, sockets                                                                                                                                                                             |
-| `src/features/item-planner/engine/plannerStats.ts`            | rolls → saved stats, `isRollableMod`, `modRange`; re-exports the affix resolution                                                                                                                                                                                 |
-| `src/features/item-planner/engine/affixResolve.ts`            | `affixSignature` (with `#n` among alike rows), `resolvePlannedAffix` (no path aliases: the user-data scan imports it)                                                                                                                                             |
-| `src/features/item-planner/engine/plannerItemText.ts`         | `plannedToStashItem`, `renderPlannedItem` (`PlannedItemView`), `modRollLines`                                                                                                                                                                                     |
-| `src/features/item-planner/engine/plannerCode.ts`             | share code and link                                                                                                                                                                                                                                               |
-| `src/features/item-planner/engine/plannerAffixList.ts`        | the picker's entries and list (search, order, hidden types, page size), slot rows                                                                                                                                                                                 |
-| `src/features/item-planner/engine/plannerOptions.ts`          | bases per slot, socket filler options                                                                                                                                                                                                                             |
-| `src/features/item-planner/engine/plannerPreview.ts`          | outdated affixes, decode error texts, the base-change message                                                                                                                                                                                                     |
-| `src/features/item-planner/engine/plannerEnhancementStats.ts` | the enhancements' saved stats (`enhancementSources`), corruption variant by quality, chance rolls, `outcomeMods`                                                                                                                                                  |
-| `src/features/item-planner/engine/plannerJewels.ts`           | jewel bases (`JEWEL_BASE_CODES`, `JEWEL_BASE_NAMES`, `isJewelCode`, `isJewelBase`), socket entries (`isJewelEntry`, `socketedFillers`, `socketedJewelBases`, `socketEntryCode`); no imports                                                                       |
-| `src/features/item-planner/engine/plannerJewelPicker.ts`      | the jewel dialog's saved jewels (`jewelLibraryMatches`) and pasted code (`pastedJewel`, also the build editor's filler search), `jewelKindsText`                                                                                                                  |
-| `src/features/item-planner/engine/plannerSockets.ts`          | the planner's socket limit (`plannerSocketCap`, the quiver rule), `isQuiverBase` (no path aliases: the user-data scan imports it)                                                                                                                                 |
-| `src/features/item-planner/engine/plannerRuneword.ts`         | runewords in magic items: rows, gem recipes, resolution, row reasons, state, rolls and stats                                                                                                                                                                      |
-| `src/features/item-planner/engine/runewordResolve.ts`         | `resolvePlannedRuneword`, `rowRunes`, `rowJewels`, `jewelsFitRow`, `rowJewelChoices`, `rowForJewels` (the builds' runeword jewel sockets use them too) (no path aliases: the user-data scan imports it)                                                           |
-| `src/features/item-planner/engine/plannerRunewordList.ts`     | the runeword picker's entries (one per recipe variant) and list                                                                                                                                                                                                   |
-| `src/features/item-planner/engine/plannerEnhancements.ts`     | enhancements by kind: fixed order, labels, the editor's blocks and pickers, entry titles, `setOutcomeRoll` / `setOutcomeChance`                                                                                                                                   |
-| `src/features/item-planner/store/plannerLibrary.ts`           | the library envelope, its read / write / change, unsaved-work checks                                                                                                                                                                                              |
-| `src/features/item-planner/hooks/usePlannerData.ts`           | the game data of the planner                                                                                                                                                                                                                                      |
-| `src/features/item-planner/hooks/usePlannerLibrary.ts`        | the library in the page: re-read before each write, other tabs' writes followed                                                                                                                                                                                   |
-| `src/features/item-planner/components/`                       | `ItemCrafter`, `AffixSlotPicker`, `AffixRollInputs`, `SocketEditor`, `PlannedJewelDialog`, `RunewordEditor`, `PowerOverwhelmingNote`, `EnhancementsEditor`, `PlannedItemPreview` (on `PlannedItemTooltip`), `PlannedItemSummary`, `PlannerLibrary`, `copyItem.ts` |
-| `src/features/item-planner/screens/ItemPlannerScreen.tsx`     | the page: draft, `?item=` links, layout                                                                                                                                                                                                                           |
-| `src/features/game-data/utils/baseOptions.ts`                 | base picker options (shared with the Affixes page)                                                                                                                                                                                                                |
+| Path                                                          | What                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/features/item-planner/model/plannedItem.ts`              | `PlannedItem`, `asPlannedItem`, limits                                                                                                                                                                                                                                                                         |
+| `src/features/item-planner/engine/plannerReducer.ts`          | `reducePlanner`, `plannerActions`, `newPlannedItem`, `PlannerRules`                                                                                                                                                                                                                                            |
+| `src/features/item-planner/engine/plannerLegality.ts`         | `affixStatuses`, `itemProblems`, `affixBlockText`, perk, qualities, ethereal, sockets                                                                                                                                                                                                                          |
+| `src/features/item-planner/engine/plannerStats.ts`            | rolls → saved stats, `isRollableMod`, `modRange`; re-exports the affix resolution                                                                                                                                                                                                                              |
+| `src/features/item-planner/engine/affixResolve.ts`            | `affixSignature` (with `#n` among alike rows), `resolvePlannedAffix` (no path aliases: the user-data scan imports it)                                                                                                                                                                                          |
+| `src/features/item-planner/engine/plannerItemText.ts`         | `plannedToStashItem`, `renderPlannedItem` (`PlannedItemView`), `modRollLines`                                                                                                                                                                                                                                  |
+| `src/features/item-planner/engine/plannerCode.ts`             | share code and link                                                                                                                                                                                                                                                                                            |
+| `src/features/item-planner/engine/plannerAffixList.ts`        | the picker's entries and list (search, order, hidden types, page size), slot rows                                                                                                                                                                                                                              |
+| `src/features/item-planner/engine/plannerOptions.ts`          | bases per slot, socket filler options                                                                                                                                                                                                                                                                          |
+| `src/features/item-planner/engine/plannerPreview.ts`          | outdated affixes, decode error texts, the base-change, socket-loss, runeword-jewel and rolled-as messages                                                                                                                                                                                                      |
+| `src/features/item-planner/engine/plannerEnhancementStats.ts` | the enhancements' saved stats (`enhancementSources`), corruption variant by quality, chance rolls, `outcomeMods`                                                                                                                                                                                               |
+| `src/features/item-planner/engine/plannerJewels.ts`           | jewel bases (`JEWEL_BASE_CODES`, `JEWEL_BASE_NAMES`, `isJewelCode`, `isJewelBase`), socket entries (`isJewelEntry`, `socketedFillers`, `socketedJewelBases`, `socketEntryCode`); no imports                                                                                                                    |
+| `src/features/item-planner/engine/plannerJewelPicker.ts`      | the jewel dialog's saved jewels (`jewelLibraryMatches`) and pasted code (`pastedJewel`, also the build editor's filler search), `jewelKindsText`                                                                                                                                                               |
+| `src/features/item-planner/engine/plannerTransform.ts`        | transformed gloves, belts and boots: `rareCounterparts`, `affixBaseOf`, `transformProblem`, options, notes (no path aliases)                                                                                                                                                                                   |
+| `src/features/item-planner/engine/plannerSockets.ts`          | the planner's socket limit (`plannerSocketCap`, the quiver rule), `isQuiverBase` (no path aliases: the user-data scan imports it)                                                                                                                                                                              |
+| `src/features/item-planner/engine/plannerRuneword.ts`         | runewords in magic items: rows, gem recipes, resolution, row reasons, state, rolls and stats                                                                                                                                                                                                                   |
+| `src/features/item-planner/engine/runewordResolve.ts`         | `resolvePlannedRuneword`, `rowRunes`, `rowJewels`, `jewelsFitRow`, `rowJewelChoices`, `rowForJewels` (the builds' runeword jewel sockets use them too) (no path aliases: the user-data scan imports it)                                                                                                        |
+| `src/features/item-planner/engine/plannerRunewordList.ts`     | the runeword picker's entries (one per recipe variant) and list                                                                                                                                                                                                                                                |
+| `src/features/item-planner/engine/plannerEnhancements.ts`     | enhancements by kind: fixed order, labels, the editor's blocks and pickers (the second anointment's, `anointmentReplacePicker`), entry titles, `setOutcomeRoll` / `setOutcomeChance`                                                                                                                           |
+| `src/features/item-planner/store/plannerLibrary.ts`           | the library envelope, its read / write / change, unsaved-work checks                                                                                                                                                                                                                                           |
+| `src/features/item-planner/hooks/usePlannerData.ts`           | the game data of the planner                                                                                                                                                                                                                                                                                   |
+| `src/features/item-planner/hooks/usePlannerLibrary.ts`        | the library in the page: re-read before each write, other tabs' writes followed                                                                                                                                                                                                                                |
+| `src/features/item-planner/components/`                       | `ItemCrafter`, `AffixSlotPicker`, `AffixRollInputs`, `SocketEditor`, `PlannedJewelDialog`, `RunewordEditor`, `PowerOverwhelmingNote`, `EnhancementsEditor`, `PlannedItemPreview` (on `PlannedItemTooltip`), `PlannedItemSummary`, `PlannerLibrary`, `copyItem.ts`, `MapleLeavesSwitch`, `SecondAnointmentNote` |
+| `src/features/item-planner/screens/ItemPlannerScreen.tsx`     | the page: draft, `?item=` links, layout                                                                                                                                                                                                                                                                        |
+| `src/features/game-data/utils/baseOptions.ts`                 | base picker options (shared with the Affixes page)                                                                                                                                                                                                                                                             |
 
 The data side (per-mod saved-stat ranges in `affixes.json`) is described in
 [GAME-DATA.md](./GAME-DATA.md) ("Saved-stat ranges per mod").

@@ -11,14 +11,32 @@ import { KIND_NAME_CLASS, STAT_LINE_CLASS } from '@/features/stash/components/it
 import type { PlannedItem } from '../model/plannedItem';
 import { itemProblems } from '../engine/plannerLegality';
 import { ENHANCEMENT_KINDS, ENHANCEMENT_LABELS, entryTitle } from '../engine/plannerEnhancements';
-import { renderPlannedItem, type PlannedItemView, type PlannerTextData } from '../engine/plannerItemText';
+import { renderPlannedItem, type PlannedEnhancementPerk, type PlannedItemView, type PlannerTextData } from '../engine/plannerItemText';
 import { outdatedAffixes } from '../engine/plannerPreview';
 import { PowerOverwhelmingNote } from './PowerOverwhelmingNote';
+import { SanctificationPerkNote } from './SanctificationPerkNote';
+import { SecondAnointmentNote } from './SecondAnointmentNote';
 
 const VIEW_TITLES: Readonly<Record<ItemStatsViewMode, string>> = {
   source: "The item's own lines, the runeword, each socket filler and each enhancement apart",
   total: 'Every stat added up into one list, as the game shows it',
 };
+/** The perks a build variant's specialization lacks (PlannedItemTooltip `missingPerks`) */
+export interface MissingPerks {
+  readonly powerOverwhelming?: boolean;
+  readonly sanctimonious?: boolean;
+  readonly hallowedAccessories?: boolean;
+}
+
+/** The linked note of the perk an enhancement needs, a warning when the variant lacks it */
+function EnhancementPerkNote({ entry, missing }: { readonly entry: PlannedEnhancementPerk; readonly missing?: MissingPerks }) {
+  return entry.kind === 'anointment' ? (
+    <SecondAnointmentNote perk={entry.perk} missing={missing?.sanctimonious === true} />
+  ) : (
+    <SanctificationPerkNote perk={entry.perk} missing={missing?.hallowedAccessories === true} />
+  );
+}
+
 const VIEW_OPTIONS = ITEM_STATS_VIEW_OPTIONS.map((option) => ({ ...option, title: VIEW_TITLES[option.value] }));
 
 interface PlannedItemTooltipProps {
@@ -32,6 +50,12 @@ interface PlannedItemTooltipProps {
    */
   readonly statsView?: ItemStatsViewMode;
   readonly className?: string;
+  /**
+   * The perks a build variant's specialization lacks (true: missing; a build's card passes its PlannedItemContext): the
+   * perk notes (Power Overwhelming for a runeword, Sanctimonious for a second anointment, Hallowed Accessories for a
+   * ring's or amulet's sanctification) become warnings. Omitted (the planner page, no specialization): the notes.
+   */
+  readonly missingPerks?: MissingPerks;
 }
 
 /**
@@ -40,7 +64,7 @@ interface PlannedItemTooltipProps {
  * included) in both views; the stats are by source (own lines, runeword, socket fillers, enhancements) or added up.
  * Presentational: the Item Planner's preview and the builds' planned item card both draw it.
  */
-export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, className }: PlannedItemTooltipProps) {
+export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, className, missingPerks }: PlannedItemTooltipProps) {
   const dispatch = useDispatch();
   const stored = useSelector(selectItemStatsView);
   const mode = statsView ?? stored;
@@ -94,7 +118,11 @@ export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, class
             ))}
           </ul>
         )}
-        {mode === 'total' ? <AddedUpStats view={view} /> : <SourceStats view={view} />}
+        {mode === 'total' ? (
+          <AddedUpStats view={view} missingPerks={missingPerks} />
+        ) : (
+          <SourceStats view={view} missingPerks={missingPerks} />
+        )}
         {outdated.length > 0 && (
           <ul className="space-y-1 border-t pt-2">
             {outdated.map((entry) => (
@@ -144,7 +172,7 @@ function RunewordProblem({ view }: { readonly view: PlannedItemView }) {
 }
 
 /** By source: the item's own lines, the runeword block, the socket fillers, the enhancements by kind */
-function SourceStats({ view }: { readonly view: PlannedItemView }) {
+function SourceStats({ view, missingPerks }: { readonly view: PlannedItemView; readonly missingPerks?: MissingPerks }) {
   return (
     <>
       <PlannedLines lines={view.stats} className={STAT_LINE_CLASS} />
@@ -156,7 +184,7 @@ function SourceStats({ view }: { readonly view: PlannedItemView }) {
           </p>
           <RunewordProblem view={view} />
           <PlannedLines lines={view.runeword.lines} className={STAT_LINE_CLASS} />
-          <PowerOverwhelmingNote />
+          <PowerOverwhelmingNote missing={missingPerks?.powerOverwhelming === true} />
         </div>
       )}
       {view.socketed.length > 0 && (
@@ -180,13 +208,13 @@ function SourceStats({ view }: { readonly view: PlannedItemView }) {
           </ul>
         </div>
       )}
-      <EnhancementLines view={view} />
+      <EnhancementLines view={view} missingPerks={missingPerks} />
     </>
   );
 }
 
 /** The enhancements under one heading, a small sub-heading per kind (fixed order), each with what it adds */
-function EnhancementLines({ view }: { readonly view: PlannedItemView }) {
+function EnhancementLines({ view, missingPerks }: { readonly view: PlannedItemView; readonly missingPerks?: MissingPerks }) {
   if (view.enhancements.length === 0) return null;
   const groups = ENHANCEMENT_KINDS.flatMap((kind) => {
     const entries = view.enhancements.filter((entry) => entry.kind === kind);
@@ -209,7 +237,11 @@ function EnhancementLines({ view }: { readonly view: PlannedItemView }) {
                       <SkillRefText line={line} hints={entry.hints} />
                     </span>
                   ))}
-                  {entry.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{entry.note}</span>}
+                  {entry.perk !== undefined ? (
+                    <EnhancementPerkNote entry={entry.perk} missing={missingPerks} />
+                  ) : (
+                    entry.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{entry.note}</span>
+                  )}
                   {entry.notAdded.map((reason, index) => (
                     <span key={`${String(index)}:${reason}`} className="block text-[11px] text-muted-foreground italic">
                       {reason}
@@ -226,7 +258,7 @@ function EnhancementLines({ view }: { readonly view: PlannedItemView }) {
 }
 
 /** Added up: one stat list, the text-only bonuses, then which sources it includes and what was not added */
-function AddedUpStats({ view }: { readonly view: PlannedItemView }) {
+function AddedUpStats({ view, missingPerks }: { readonly view: PlannedItemView; readonly missingPerks?: MissingPerks }) {
   const { addedUp } = view;
   return (
     <>
@@ -249,7 +281,7 @@ function AddedUpStats({ view }: { readonly view: PlannedItemView }) {
               ))}
             </ul>
           )}
-          {view.runeword?.status === 'ok' && <PowerOverwhelmingNote />}
+          {view.runeword?.status === 'ok' && <PowerOverwhelmingNote missing={missingPerks?.powerOverwhelming === true} />}
         </div>
       )}
     </>

@@ -12,6 +12,7 @@ import {
   type EquipmentSlot,
   type ItemAlternative,
   type ItemRef,
+  type SlotFlags,
   type VariantData,
   type WeaponSwapSlot,
 } from '../buildData';
@@ -22,6 +23,7 @@ import { compactItems, compactNotes } from './buildSnapshot';
 import { packVariants, unpackVariants, variantLabel } from './buildVariants';
 import { charmTexts, newCharmEntry, toCharmEntries, type CharmEntry } from './charms';
 import { compactCrafts } from './crafts';
+import { compactSlotFlags } from './slotFlags';
 import { hasSkillPoints, parseLevelText, type SkillPoints } from './skillTree';
 import { fromStatsDraft, statsDraftValid, toStatsDraft } from './statsDraft';
 
@@ -46,7 +48,7 @@ export function newDraftKey(prefix: 'variant' | 'alt'): string {
 }
 
 function emptySection<K extends string>(): SectionDraft<K> {
-  return { items: {}, notes: {}, crafts: {}, alternatives: {} };
+  return { items: {}, notes: {}, crafts: {}, flags: {}, alternatives: {} };
 }
 
 /** A variant with nothing in it. */
@@ -74,7 +76,8 @@ function toSectionDraft<K extends string>(
   items: Partial<Record<K, ItemRef | null>> | undefined,
   notes: Partial<Record<K, string>> | undefined,
   crafts: Partial<Record<K, readonly CraftAnnotation[]>> | undefined,
-  alternatives: AlternativesMap<K> | undefined
+  alternatives: AlternativesMap<K> | undefined,
+  flags: Partial<Record<K, SlotFlags>> | undefined
 ): SectionDraft<K> {
   const draftAlternatives: Partial<Record<K, readonly DraftAlternative[]>> = {};
   for (const slot of Object.keys(alternatives ?? {}) as K[]) {
@@ -83,9 +86,10 @@ function toSectionDraft<K extends string>(
       ref: alternative.ref,
       note: alternative.note ?? '',
       crafts: alternative.crafts ?? [],
+      ...(alternative.flags !== undefined ? { flags: alternative.flags } : {}),
     }));
   }
-  return { items: { ...items }, notes: { ...notes }, crafts: { ...crafts }, alternatives: draftAlternatives };
+  return { items: { ...items }, notes: { ...notes }, crafts: { ...crafts }, flags: { ...flags }, alternatives: draftAlternatives };
 }
 
 /** The editable form of a stored variant. */
@@ -94,9 +98,21 @@ export function toVariantDraft(variant: VariantData): VariantDraft {
     key: newDraftKey('variant'),
     name: variant.variantName ?? '',
     note: variant.variantNote ?? '',
-    player: toSectionDraft(variant.items, variant.itemNotes, variant.itemCrafts, variant.itemAlternatives),
-    swap: toSectionDraft(variant.weaponSwap, variant.weaponSwapNotes, variant.weaponSwapCrafts, variant.weaponSwapAlternatives),
-    merc: toSectionDraft(variant.mercenary, variant.mercenaryNotes, variant.mercenaryCrafts, variant.mercenaryAlternatives),
+    player: toSectionDraft(variant.items, variant.itemNotes, variant.itemCrafts, variant.itemAlternatives, variant.itemFlags),
+    swap: toSectionDraft(
+      variant.weaponSwap,
+      variant.weaponSwapNotes,
+      variant.weaponSwapCrafts,
+      variant.weaponSwapAlternatives,
+      variant.weaponSwapFlags
+    ),
+    merc: toSectionDraft(
+      variant.mercenary,
+      variant.mercenaryNotes,
+      variant.mercenaryCrafts,
+      variant.mercenaryAlternatives,
+      variant.mercenaryFlags
+    ),
     charms: toCharmEntries(variant.charms ?? []),
     ascendancy: variant.ascendancy ?? null,
     skills: variant.skills ?? '',
@@ -120,11 +136,13 @@ function compactAlternatives<K extends string>(alternatives: Partial<Record<K, r
     const list = (alternatives[slot] ?? []).flatMap((alternative): ItemAlternative[] => {
       if (alternative.ref === null) return [];
       const note = alternative.note.trim();
+      const flags = alternative.flags === undefined ? undefined : compactSlotFlags(alternative.flags);
       return [
         {
           ref: alternative.ref,
           ...(note.length > 0 ? { note } : {}),
           ...(alternative.crafts.length > 0 ? { crafts: alternative.crafts } : {}),
+          ...(flags !== undefined ? { flags } : {}),
         },
       ];
     });
@@ -135,10 +153,25 @@ function compactAlternatives<K extends string>(alternatives: Partial<Record<K, r
 
 const nonEmpty = (map: object): boolean => Object.keys(map).length > 0;
 
+/** The slots' flags without the empty ones and those of empty slots (no flags without an item are stored) */
+function compactFlags<K extends string>(
+  flags: Partial<Record<K, SlotFlags>>,
+  items: Partial<Record<K, ItemRef | null>>
+): Partial<Record<K, SlotFlags>> {
+  const result: Partial<Record<K, SlotFlags>> = {};
+  for (const slot of Object.keys(flags) as K[]) {
+    const kept = items[slot] ? flags[slot] : undefined;
+    const compact = kept === undefined ? undefined : compactSlotFlags(kept);
+    if (compact !== undefined) result[slot] = compact;
+  }
+  return result;
+}
+
 /**
- * The stored form of a draft: empty slots, blank notes, empty crafts and blank charms dropped, text trimmed, the
- * level parsed. The first 14 keys keep the order the form saved before variants, so an unchanged build saves the same;
- * `stats` and then `specialization` come last for the same reason (a build saved before they existed keeps its key order).
+ * The stored form of a draft: empty slots, blank notes, empty crafts and flags and blank charms dropped, text trimmed,
+ * the level parsed. The first 14 keys keep the order the form saved before variants, so an unchanged build saves the
+ * same; `stats`, `specialization` and then the flags come last for the same reason (a build saved before they existed
+ * keeps its key order).
  */
 export function fromVariantDraft(draft: VariantDraft): VariantData {
   const items = compactItems(draft.player.items);
@@ -159,6 +192,9 @@ export function fromVariantDraft(draft: VariantDraft): VariantData {
   const variantName = draft.name.trim();
   const variantNote = draft.note.trim();
   const stats = fromStatsDraft(draft.stats);
+  const itemFlags = compactFlags(draft.player.flags, draft.player.items);
+  const weaponSwapFlags = compactFlags(draft.swap.flags, draft.swap.items);
+  const mercenaryFlags = compactFlags(draft.merc.flags, draft.merc.items);
   return {
     ...(nonEmpty(items) ? { items } : {}),
     ...(nonEmpty(weaponSwap) ? { weaponSwap } : {}),
@@ -181,6 +217,9 @@ export function fromVariantDraft(draft: VariantDraft): VariantData {
     ...(variantNote.length > 0 ? { variantNote } : {}),
     ...(stats !== undefined ? { stats } : {}),
     ...(draft.specialization !== null ? { specialization: draft.specialization } : {}),
+    ...(nonEmpty(itemFlags) ? { itemFlags } : {}),
+    ...(nonEmpty(weaponSwapFlags) ? { weaponSwapFlags } : {}),
+    ...(nonEmpty(mercenaryFlags) ? { mercenaryFlags } : {}),
   };
 }
 
@@ -244,7 +283,7 @@ export interface SlotTarget {
   readonly slot: EquipmentSlot | WeaponSwapSlot;
 }
 
-export type AlternativePatch = Partial<Pick<DraftAlternative, 'ref' | 'note' | 'crafts'>>;
+export type AlternativePatch = Partial<Pick<DraftAlternative, 'ref' | 'note' | 'crafts' | 'flags'>>;
 
 export type VariantDraftAction =
   | { readonly type: 'addVariant'; readonly key: string; readonly name: string; readonly from: number | 'empty' }
@@ -255,6 +294,8 @@ export type VariantDraftAction =
   | (SlotTarget & { readonly type: 'setSlot'; readonly ref: ItemRef | null })
   | (SlotTarget & { readonly type: 'setSlotNote'; readonly text: string })
   | (SlotTarget & { readonly type: 'setSlotCrafts'; readonly crafts: readonly CraftAnnotation[] })
+  /** The slot's flags (slotFlagsAfterItemChange when its item changed); undefined clears them */
+  | (SlotTarget & { readonly type: 'setSlotFlags'; readonly flags: SlotFlags | undefined })
   | (SlotTarget & { readonly type: 'addAlternative'; readonly key: string })
   /**
    * `key`: patch the alternative with this key wherever it is now (an async write, e.g. a planned item placed after
@@ -298,6 +339,7 @@ interface SlotState {
   readonly item: ItemRef | null;
   readonly note: string;
   readonly crafts: readonly CraftAnnotation[];
+  readonly flags: SlotFlags | undefined;
   readonly alternatives: readonly DraftAlternative[];
 }
 
@@ -323,15 +365,18 @@ function readSlot(section: AnySection, slot: string): SlotState {
     item: section.items[slot] ?? null,
     note: section.notes[slot] ?? '',
     crafts: section.crafts[slot] ?? [],
+    flags: section.flags[slot],
     alternatives: section.alternatives[slot] ?? [],
   };
 }
 
 function writeSlot(section: AnySection, slot: string, state: SlotState): AnySection {
+  const { [slot]: _flags, ...otherFlags } = section.flags;
   return {
     items: { ...section.items, [slot]: state.item },
     notes: { ...section.notes, [slot]: state.note },
     crafts: { ...section.crafts, [slot]: state.crafts },
+    flags: state.flags === undefined ? otherFlags : { ...otherFlags, [slot]: state.flags },
     alternatives: { ...section.alternatives, [slot]: state.alternatives },
   };
 }
@@ -392,20 +437,24 @@ function copyDraft(source: VariantDraft, key: string, name: string): VariantDraf
   };
 }
 
-/** Clearing the main item promotes the first alternative with an item (with its note and crafts); without one the slot empties. */
+/**
+ * Clearing the main item promotes the first alternative with an item (with its note, crafts and flags); without one
+ * the slot empties.
+ */
 function clearMain(slot: SlotState): SlotState {
   const promotedAt = slot.alternatives.findIndex((alternative) => alternative.ref !== null);
-  if (promotedAt === -1) return { item: null, note: '', crafts: [], alternatives: [] };
+  if (promotedAt === -1) return { item: null, note: '', crafts: [], flags: undefined, alternatives: [] };
   const promoted = slot.alternatives[promotedAt];
   return {
     item: promoted.ref,
     note: promoted.note,
     crafts: promoted.crafts,
+    flags: promoted.flags,
     alternatives: slot.alternatives.filter((_, position) => position !== promotedAt),
   };
 }
 
-/** Swaps the alternative at `position` with the main item, notes and crafts included. Null when it has no item. */
+/** Swaps the alternative at `position` with the main item, notes, crafts and flags included. Null when it has no item. */
 function promote(slot: SlotState, position: number): SlotState | null {
   const alternative = inRange(position, slot.alternatives.length) ? slot.alternatives[position] : undefined;
   if (alternative === undefined || alternative.ref === null) return null;
@@ -414,9 +463,17 @@ function promote(slot: SlotState, position: number): SlotState | null {
     item === null
       ? slot.alternatives.filter((_, index) => index !== position)
       : slot.alternatives.map((entry, index) =>
-          index === position ? { key: entry.key, ref: item, note: slot.note, crafts: slot.crafts } : entry
+          index === position
+            ? {
+                key: entry.key,
+                ref: item,
+                note: slot.note,
+                crafts: slot.crafts,
+                ...(slot.flags !== undefined ? { flags: slot.flags } : {}),
+              }
+            : entry
         );
-  return { item: alternative.ref, note: alternative.note, crafts: alternative.crafts, alternatives };
+  return { item: alternative.ref, note: alternative.note, crafts: alternative.crafts, flags: alternative.flags, alternatives };
 }
 
 /**
@@ -437,8 +494,11 @@ function updateStats(
 }
 
 function patchAlternative(alternative: DraftAlternative, patch: AlternativePatch): DraftAlternative {
-  // Clearing an alternative's item clears its note and crafts, like the main item.
-  if (patch.ref === null) return { ...alternative, ...patch, note: '', crafts: [] };
+  // Clearing an alternative's item clears its note, crafts and flags, like the main item.
+  if (patch.ref === null) {
+    const { flags: _flags, ...rest } = { ...alternative, ...patch };
+    return { ...rest, note: '', crafts: [] };
+  }
   return { ...alternative, ...patch };
 }
 
@@ -470,6 +530,11 @@ export function variantDraftsReducer(state: readonly VariantDraft[], action: Var
       return updateSlot(state, action, (slot) => ({ ...slot, note: action.text }));
     case 'setSlotCrafts':
       return updateSlot(state, action, (slot) => ({ ...slot, crafts: action.crafts }));
+    case 'setSlotFlags':
+      return updateSlot(state, action, (slot) => ({
+        ...slot,
+        flags: action.flags === undefined ? undefined : compactSlotFlags(action.flags),
+      }));
     case 'addAlternative':
       return updateSlot(state, action, (slot) =>
         slot.item === null || slot.alternatives.length >= ALTERNATIVES_MAX_PER_SLOT

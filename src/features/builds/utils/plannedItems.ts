@@ -8,8 +8,11 @@ import type { PlannedItem } from '@/features/item-planner/model/plannedItem';
 import { renderPlannedItem, type PlannerTextData } from '@/features/item-planner/engine/plannerItemText';
 import { runewordState } from '@/features/item-planner/engine/plannerRuneword';
 import { resolvePlannedAffix } from '@/features/item-planner/engine/plannerStats';
+import { outcomeDataProblems } from '@/features/item-planner/engine/plannerEnhancementStats';
+import { ENHANCEMENT_LABELS } from '@/features/item-planner/engine/plannerEnhancements';
+import { isJewelCode } from '@/features/item-planner/engine/plannerJewels';
 import { isPlannedJewelFiller, type CraftAnnotation, type PlannedItemRef, type SocketFiller } from '../buildData';
-import type { CraftLookups } from './crafts';
+import { craftLookups as buildCraftLookups, type CraftLookups } from './crafts';
 import type { ItemDiff } from './itemDiff';
 
 /**
@@ -39,17 +42,22 @@ export function plannerTextDataOf(bundles: Pick<GameDataBundles, PlannedItemFile
 
 /**
  * What a build's planned item card renders (PlannedItemBuildCard): the item with its slot's crafts as its enhancements
- * (a build stores them on the slot, not in the item), and the planner data with the screen's craft lookups. The same
- * item and crafts give the same numbers as on the Item Planner (plannedItems.data.test.ts).
+ * and the slot's Maple Leaves flag as its `mapled` (a build stores both on the slot, not in the item), and the planner
+ * data with the screen's craft lookups. The same item, crafts and flag give the same numbers as on the Item Planner
+ * (plannedItems.data.test.ts).
  */
 export function plannedCardView(
   item: PlannedItem,
   crafts: readonly CraftAnnotation[],
   data: PlannerTextData,
-  craftLookups: CraftLookups | undefined
+  craftLookups: CraftLookups | undefined,
+  mapled = false
 ): { item: PlannedItem; data: PlannerTextData } {
   return {
-    item: crafts.length === 0 ? item : { ...item, crafts },
+    item:
+      crafts.length === 0 && !mapled
+        ? item
+        : { ...item, ...(crafts.length > 0 ? { crafts } : {}), ...(mapled ? { mapled: true as const } : {}) },
     data: craftLookups === undefined ? data : { ...data, craftLookups },
   };
 }
@@ -69,7 +77,17 @@ export async function loadPlannerTextData(): Promise<PlannerTextData | null> {
       loadGameDataFile('runewords'),
       loadGameDataFile('stash'),
     ]);
-    return plannerTextDataOf({ affixes, bases, types, itemtext, materials, runewords, stash });
+    const data = plannerTextDataOf({ affixes, bases, types, itemtext, materials, runewords, stash });
+    // the planned jewels' own enhancements (a sanctification) are checked against the current outcomes too; without
+    // those bundles (failed) they are not checked, the rest still is
+    const lookups = await Promise.all([loadGameDataFile('crafting'), loadGameDataFile('enhance')]).then(
+      ([crafting, enhance]) => buildCraftLookups(crafting, enhance, bases.bases),
+      (error: unknown) => {
+        console.error("Failed to load the enhancement bundles; the planned jewels' enhancements are not checked:", error);
+        return undefined;
+      }
+    );
+    return lookups === undefined ? data : { ...data, craftLookups: lookups };
   } catch (error) {
     console.error('Failed to load the planner bundles; keeping the saved planned items:', error);
     return null;
@@ -79,14 +97,26 @@ export async function loadPlannerTextData(): Promise<PlannerTextData | null> {
 /**
  * What of a planned item the current game data no longer has: its base, or affixes (their stored names), its own or a
  * planned jewel's in its sockets (a jewel no longer in bases.json counts as one of its affixes: its stats are not what
- * was saved, while the item itself still exists).
+ * was saved, while the item itself still exists). With the craft lookups in `data`, a planned jewel's own enhancement
+ * (its sanctification) whose outcome or rolls the current data no longer matches (outcomeDataProblems) counts the same
+ * way, by its kind's name ("Sanctification").
  */
 export interface PlannedItemIssues {
   readonly unknownBase: boolean;
   readonly outdatedAffixes: readonly string[];
 }
 
-export function plannedItemIssues(item: PlannedItem, data: Pick<PlannerTextData, 'bases' | 'affixes'>): PlannedItemIssues {
+export function plannedItemIssues(
+  item: PlannedItem,
+  data: Pick<PlannerTextData, 'bases' | 'affixes'> & Partial<Pick<PlannerTextData, 'craftLookups'>>
+): PlannedItemIssues {
+  const lookups = data.craftLookups;
+  const staleCrafts = (jewel: Pick<PlannedItem, 'crafts' | 'q'>) =>
+    lookups === undefined
+      ? []
+      : (jewel.crafts ?? [])
+          .filter((craft) => outcomeDataProblems(craft, jewel.q, lookups).length > 0)
+          .map((craft) => ENHANCEMENT_LABELS[craft.kind]);
   const outdated = (affixes: PlannedItem['affixes']) =>
     affixes.filter((affix) => resolvePlannedAffix(affix, data.affixes) === undefined).map((affix) => affix.name);
   const jewels = (item.socketed ?? []).filter((entry) => typeof entry !== 'string');
@@ -94,7 +124,12 @@ export function plannedItemIssues(item: PlannedItem, data: Pick<PlannerTextData,
     unknownBase: !data.bases.some((base) => base.code === item.base),
     outdatedAffixes: [
       ...outdated(item.affixes),
-      ...jewels.flatMap((jewel) => (data.bases.some((base) => base.code === jewel.base) ? outdated(jewel.affixes) : [jewel.base])),
+      // a jewel's own enhancement (a socket filler jewel checked on its own: plannedFillerIssues); a build strips a
+      // planned slot item's crafts, they are the slot's
+      ...(isJewelCode(item.base) ? staleCrafts(item) : []),
+      ...jewels.flatMap((jewel) =>
+        data.bases.some((base) => base.code === jewel.base) ? [...outdated(jewel.affixes), ...staleCrafts(jewel)] : [jewel.base]
+      ),
     ],
   };
 }
@@ -108,7 +143,7 @@ const hasIssues = (issues: PlannedItemIssues) => issues.unknownBase || issues.ou
  */
 export function plannedFillerIssues(
   fillers: readonly SocketFiller[] | undefined,
-  data: Pick<PlannerTextData, 'bases' | 'affixes'>
+  data: Pick<PlannerTextData, 'bases' | 'affixes'> & Partial<Pick<PlannerTextData, 'craftLookups'>>
 ): string[] {
   return (fillers ?? []).flatMap((filler) => {
     if (!isPlannedJewelFiller(filler)) return [];

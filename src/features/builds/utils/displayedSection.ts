@@ -2,18 +2,20 @@
 // those picks to one section (player gear, weapon swap or mercenary gear), so the grid, the set piece counts on
 // the cards and the set bonuses all see the item that is shown.
 
-import type { AlternativesMap, CraftAnnotation, EquipmentSlot, ItemAlternative, ItemRef } from '../buildData';
+import type { AlternativesMap, CraftAnnotation, EquipmentSlot, ItemAlternative, ItemRef, SlotFlags } from '../buildData';
 import type { ItemDiff } from './itemDiff';
 import { setPieceCounts, type SectionItems } from './setBonuses';
 
 /** The alternative shown per slot: an index into the slot's alternatives; absent or -1 is the main item. */
 export type SlotPicks<K extends string> = Partial<Record<K, number>>;
 
-/** What one section shows per slot: the item, its note, its crafts and its version diff. */
+/** What one section shows per slot: the item, its note, its crafts, its flags and its version diff. */
 export interface SectionView<K extends string> {
   readonly items: Partial<Record<K, ItemRef | null>>;
   readonly notes: Partial<Record<K, string>> | undefined;
   readonly crafts: Partial<Record<K, readonly CraftAnnotation[]>> | undefined;
+  /** Optional: absent on a section without flags */
+  readonly flags?: Partial<Record<K, SlotFlags>>;
   /** Undefined while the diffs are not ready (no badges yet). */
   readonly diffs: Partial<Record<K, ItemDiff>> | undefined;
 }
@@ -49,8 +51,8 @@ function withSlot<K extends string, V>(map: Partial<Record<K, V>> | undefined, s
 }
 
 /**
- * The section with the picks applied: a picked alternative replaces the slot's item, note, crafts and diff with its
- * own (an empty note or no crafts clears the main item's). Slots without a valid pick keep their main entry; with no
+ * The section with the picks applied: a picked alternative replaces the slot's item, note, crafts, flags and diff with
+ * its own (an empty note, no crafts or no flags clears the main item's). Slots without a valid pick keep their main entry; with no
  * valid pick at all the input maps are returned as they are.
  */
 export function displayedSection<K extends string>(input: DisplayedSectionInput<K>): DisplayedSection<K> {
@@ -58,6 +60,7 @@ export function displayedSection<K extends string>(input: DisplayedSectionInput<
   let items = input.items;
   let notes = input.notes;
   let crafts = input.crafts;
+  let flags = input.flags;
   let diffs = input.diffs;
   const shownIndex: SlotPicks<K> = {};
   for (const slot of Object.keys(picks) as K[]) {
@@ -69,10 +72,11 @@ export function displayedSection<K extends string>(input: DisplayedSectionInput<
     items = { ...items, [slot]: alternative.ref };
     notes = withSlot(notes, slot, alternative.note);
     crafts = withSlot(crafts, slot, alternative.crafts);
+    if (flags !== undefined || alternative.flags !== undefined) flags = withSlot(flags, slot, alternative.flags);
     const slotDiffs: readonly ItemDiff[] | undefined = alternativeDiffs?.[slot];
     if (diffs !== undefined) diffs = withSlot(diffs, slot, index < (slotDiffs?.length ?? 0) ? slotDiffs?.[index] : undefined);
   }
-  return { items, notes, crafts, diffs, shownIndex };
+  return { items, notes, crafts, ...(flags !== undefined ? { flags } : {}), diffs, shownIndex };
 }
 
 /** Whether any slot of the section has an alternative item. */

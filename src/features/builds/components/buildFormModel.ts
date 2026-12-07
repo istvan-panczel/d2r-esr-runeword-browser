@@ -1,4 +1,13 @@
-import type { BuildData, BuildSpecialization, CraftAnnotation, EquipmentSlot, ItemRef, VariantData, WeaponSwapSlot } from '../buildData';
+import type {
+  BuildData,
+  BuildSpecialization,
+  CraftAnnotation,
+  EquipmentSlot,
+  ItemRef,
+  SlotFlags,
+  VariantData,
+  WeaponSwapSlot,
+} from '../buildData';
 import type { StatKey, StatsDifficulty, StatsSource } from '../buildStats';
 import type { CharacterClass } from '../constants';
 import type { CharmEntry } from '../utils/charms';
@@ -35,13 +44,16 @@ export interface DraftAlternative {
   readonly ref: ItemRef | null;
   readonly note: string;
   readonly crafts: readonly CraftAnnotation[];
+  /** The alternative's own flags (transformed, Maple Leaves); absent: none */
+  readonly flags?: SlotFlags;
 }
 
-/** One gear section of a variant while editing: the main items with their slot-keyed notes, crafts and alternatives. */
+/** One gear section of a variant while editing: the main items with their slot-keyed notes, crafts, flags and alternatives. */
 export interface SectionDraft<K extends string> {
   readonly items: Partial<Record<K, ItemRef | null>>;
   readonly notes: Partial<Record<K, string>>;
   readonly crafts: Partial<Record<K, readonly CraftAnnotation[]>>;
+  readonly flags: Partial<Record<K, SlotFlags>>;
   readonly alternatives: Partial<Record<K, readonly DraftAlternative[]>>;
 }
 

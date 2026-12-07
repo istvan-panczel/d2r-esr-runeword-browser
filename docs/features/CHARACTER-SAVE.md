@@ -472,6 +472,21 @@ forging, Dragon Stones, melds, a class base's random skills) are left out, never
 them so the user can add them as enhancements on the slot. `itemProblems` runs on the result with the planner data (so the planned jewels in its sockets are checked too, a
 jewel's problem listed once) and its sentences join the notes (the real items break none so far). A planned item with notes or estimated rolls gets an amber review row with them.
 
+**Transformed gloves, belts and boots** (`engine/rolledAsFromSave.ts` `rolledAsFromSave(item, base, data)`): the Ancient
+Scroll recipes turn a rare glove, belt or boot into a counterpart and keep its modifiers, and the save does not record the
+type the affixes were rolled on. So for a rare one whose affixes do not all fit its own base (item types, automod pool,
+class, affix level, as `affixStatuses` judges them), each rare counterpart is tried as the affix base; when exactly one
+makes every affix legal the planned item gets `rolledAs` = that base and the note "Read as a transformed item: its affixes
+are a belt's (Sash). The save does not record this; it is inferred from the affixes." When several fit, a note names them
+and `rolledAs` stays unset; when none fits, the usual problem notes stay. An item whose affixes fit its own base is left
+alone (one turned back to its own type cannot be told apart), and magic items never get one. The inference reads the
+item's own affixes only: the planned jewels already in its sockets stay as they are (a jewel is never transformed), and
+a rare glove, belt or boot with a socketed jewel and another type's affixes imports with both. After it, one
+`itemProblems` call with the planner data judges the item on the inferred base and checks the planned jewels in the
+sockets. The fixture saves hold 23 rare gloves / belts / boots (29 saves, many of them snapshots of the same
+characters): all fit their own base, so none is inferred (`rolledAsFromSave.data.test.ts` covers the cases on the
+committed bundles with synthetic items).
+
 **Jewels in the sockets of uniques, mythicals, set items and runewords** (`buildDraftItems.ts` `draftFillers`): a magic or
 rare jewel becomes a planned jewel in its place in the ref's `socketed` (the same `plannedFromSave`; its notes and
 estimated rolls join the row's review message as "Socket 2, jewel: …", "Jewel socket 1: …" on a runeword (the socket

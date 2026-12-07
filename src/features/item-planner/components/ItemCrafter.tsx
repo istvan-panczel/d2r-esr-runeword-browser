@@ -1,4 +1,4 @@
-import { createContext, use, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useId, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDeleteDialog } from '@/features/loot-filter/components/ConfirmDeleteDialog';
 import { toast } from 'sonner';
 import { Plus, RefreshCw, X } from 'lucide-react';
@@ -37,16 +37,21 @@ import { isJewelBase } from '../engine/plannerJewels';
 import { plannerBaseOptions } from '../engine/plannerOptions';
 import {
   baseChangeMessage,
+  rolledAsChangeMessage,
   runewordJewelsMessage,
   runewordRemovedMessage,
   socketLossConfirm,
   socketLossMessage,
+  transformEndedMessage,
 } from '../engine/plannerPreview';
-import { plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
+import { magicAffixes, plannerActions, reducePlanner, type PlannerAction } from '../engine/plannerReducer';
+import { craftsStoppedFitting, stoppedFittingText } from '@/features/builds/utils/crafts';
+import { affixBaseOf, transformKindLabel, transformOptions } from '../engine/plannerTransform';
 import type { PlannerData } from '../hooks/usePlannerData';
 import { AffixRollInputs } from './AffixRollInputs';
 import { AffixSlotPicker } from './AffixSlotPicker';
 import { EnhancementsEditor } from './EnhancementsEditor';
+import { MapleLeavesSwitch } from './MapleLeavesSwitch';
 import { RunewordEditor } from './RunewordEditor';
 import { SocketEditor, type SocketLock } from './SocketEditor';
 
@@ -116,8 +121,25 @@ export function ItemCrafter(props: ItemCrafterProps) {
     // a quality or item level change can remove the runeword, Remove does (the base change has its own message), a new
     // runeword can leave out the planned jewels, and any other action that cut the sockets says what went
     if (value === null || next === null) return;
+    const own = data.bases.find((entry) => entry.code === next.base);
+    // the enhancements made as another type that stop counting once the item is no longer transformed
+    const stopped = () => {
+      const lookups = data.craftData.lookups;
+      const before = own === undefined ? undefined : plannerEnhancementTarget(own, data.typeByCode, lookups, value);
+      const after = own === undefined ? undefined : plannerEnhancementTarget(own, data.typeByCode, lookups, next);
+      if (before === undefined || after === undefined || lookups === undefined) return undefined;
+      return stoppedFittingText(craftsStoppedFitting(next.crafts ?? [], before, after, lookups));
+    };
     if (action.type === 'setQuality' || action.type === 'setItemLevel' || action.type === 'removeRuneword') {
       const message = runewordRemovedMessage(value, next);
+      if (message !== null) toast.info(message);
+      const transform = own === undefined ? null : transformEndedMessage(value, next, magicAffixes(value, own).length, own, stopped());
+      if (transform !== null) toast.info(transform);
+    }
+    // a changed "affixes rolled as" keeps the affixes that still fit: say what it removed (never the sockets: no
+    // socket loss message for it)
+    if (action.type === 'setRolledAs') {
+      const message = own === undefined ? null : rolledAsChangeMessage(value, next, affixBaseOf(next, own, data.bases), stopped());
       if (message !== null) toast.info(message);
     }
     if (action.type === 'setRuneword') {
@@ -262,7 +284,9 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const focusRow = useRef<number | null>(null);
   // The "Add a …" / "Replace" control that opened the picker: focus goes back to it when nothing was picked
   const opener = useRef<HTMLElement | null>(null);
-  const statuses = affixStatuses(item, base, data.affixes, data.types);
+  // a transformed item's affixes follow the base they were rolled on (plannerTransform); a jewel's are its own
+  const affixBase = affixBaseOf(item, base, data.bases);
+  const statuses = affixStatuses(item, base, data.affixes, data.types, affixBase);
   const view = renderPlannedItem(item, data);
   const qualities = baseQualities(base, data.types).filter((quality) => lockQuality === undefined || quality === lockQuality);
   const thresholds = baseThresholds(base, data.types);
@@ -272,9 +296,11 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
   const automodRows = statuses.picked.filter((status) => status.planned.k === 'a');
   const hasAutomodPool = statuses.automods.some((status) => !status.reasons.includes('automod-pool'));
   const jewel = isJewelBase(base);
-  // the planner's enhancement target (plannerEnhancementTarget): undefined for a jewel until jewel Sanctification
+  // the planner's enhancement target (plannerEnhancementTarget: transformed, runeword, mapled); a jewel's offers only
+  // Sanctification (its Maple Leaves switch never shows: no jewel enhancement adds a level requirement)
   const enhancementTarget = plannerEnhancementTarget(base, data.typeByCode, data.craftData.lookups, item);
-  const pickerSource = picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types);
+  const pickerSource =
+    picker === null ? null : affixPickerSource(item, base, data.affixes, picker.kind, picker.replaceIndex, data.types, affixBase);
   const replacedStatus = picker?.replaceIndex === undefined ? undefined : statuses.picked.at(picker.replaceIndex);
   const replacing =
     replacedStatus === undefined
@@ -291,6 +317,8 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
 
   return (
     <>
+      {/* a jewel is never transformed */}
+      {!jewel && <TransformSection item={item} base={base} data={data} dispatch={dispatch} qualityLocked={lockQuality !== undefined} />}
       <Section title="Quality and level">
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div className="space-y-1">
@@ -330,8 +358,8 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           )}
         </div>
         <p className="text-sm">
-          Affix level <span className="font-semibold">{statuses.alvl}</span> at ilvl {item.ilvl} on {base.name} (qlvl {base.qlvl}
-          {base.magicLvl > 0 && `, magic lvl +${String(base.magicLvl)}`})
+          Affix level <span className="font-semibold">{statuses.alvl}</span> at ilvl {item.ilvl} on {affixBase.name} (qlvl {affixBase.qlvl}
+          {affixBase.magicLvl > 0 && `, magic lvl +${String(affixBase.magicLvl)}`})
         </p>
         {lockQuality === undefined && qualities.length === 1 && qualities[0] === 'magic' && (
           <p className="text-xs text-muted-foreground">This base cannot be rare.</p>
@@ -472,7 +500,7 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
         </Section>
       )}
 
-      {/* a jewel has no Enhancements section until the planner has enhancements for jewels (plannerEnhancementTarget) */}
+      {/* a jewel's Enhancements section holds Sanctification only (plannerEnhancementTarget) */}
       {!hideEnhancements && !(jewel && enhancementTarget === undefined) && (
         <Section title="Enhancements">
           {enhancementTarget === undefined ? (
@@ -480,8 +508,11 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
           ) : (
             <>
               <p className="text-xs text-muted-foreground">
-                Corruption, anointment, forging, Dragon Stones and gem melds are added into the item&apos;s numbers. Set what a random bonus
-                rolled.
+                {jewel
+                  ? "Sanctification is added into the jewel's numbers. Set what each bonus rolled."
+                  : enhancementTarget.sanctification === 'perk'
+                    ? "Corruption, anointment, forging, Dragon Stones, gem melds and sanctification are added into the item's numbers. Set what a random bonus rolled."
+                    : "Corruption, anointment, forging, Dragon Stones and gem melds are added into the item's numbers. Set what a random bonus rolled."}
               </p>
               <EnhancementsEditor
                 target={enhancementTarget}
@@ -492,10 +523,24 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
                   dispatch(plannerActions.setCrafts(crafts));
                 }}
               />
+              {data.craftData.status === 'ready' && (
+                <MapleLeavesSwitch
+                  crafts={item.crafts ?? []}
+                  quality={item.q}
+                  on={item.mapled === true}
+                  target={enhancementTarget}
+                  lookups={data.craftData.lookups}
+                  onChange={(on) => {
+                    dispatch(plannerActions.setMapled(on));
+                  }}
+                />
+              )}
             </>
           )}
           {item.rw !== undefined && (
-            <p className="text-xs text-muted-foreground">Which enhancements a magic runeword can take is not verified.</p>
+            <p className="text-xs text-muted-foreground">
+              A runeword cannot be corrupted or anointed. Whether a magic runeword can take All Skills or Stat Forging is not verified.
+            </p>
           )}
         </Section>
       )}
@@ -537,6 +582,77 @@ function CrafterBody({ item, base, data, dispatch, hideEnhancements, lockQuality
         />
       )}
     </>
+  );
+}
+
+/**
+ * "Transformed item" (Ancient Scrolls 31–36, plannerTransform.ts): for a rare glove, belt or boot base with rare
+ * counterparts, a switch and the choice of the base the affixes were rolled as (the item's own first); for a magic one a
+ * muted line, left out when the quality cannot change (`qualityLocked`: the build editor's magic runeword base).
+ * Nothing for other bases.
+ */
+function TransformSection({
+  item,
+  base,
+  data,
+  dispatch,
+  qualityLocked,
+}: {
+  readonly item: PlannedItem;
+  readonly base: BaseItem;
+  readonly data: PlannerData;
+  readonly dispatch: (action: PlannerAction) => void;
+  readonly qualityLocked: boolean;
+}) {
+  const helpId = useId();
+  const options = transformOptions(base, data.bases);
+  if (options.length === 0 || transformKindLabel(base) === undefined) return null;
+  if (item.q !== 'rare') {
+    if (qualityLocked) return null;
+    return (
+      <p className="px-1 text-xs text-muted-foreground">The transform recipes take rare, set, crafted and unique items, not magic ones.</p>
+    );
+  }
+  const on = item.rolledAs !== undefined;
+  return (
+    <Section title="Transformed item">
+      <label className="flex cursor-pointer items-center gap-1.5">
+        <Checkbox
+          checked={on}
+          aria-describedby={helpId}
+          onCheckedChange={() => {
+            dispatch(plannerActions.setRolledAs(on ? null : base.code));
+          }}
+        />
+        <span className="text-sm">This item was transformed</span>
+      </label>
+      <p id={helpId} className="text-xs text-muted-foreground">
+        The Ancient Scrolls 31–36 turn rare, set, crafted and unique gloves, belts and boots into each other in the cube and keep their
+        modifiers. Here the affixes are those of the type the item was rolled as, and each enhancement can be made as any of the three
+        types.
+      </p>
+      {on && (
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground">Affixes rolled as</p>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Affixes rolled as">
+            {options.map((option) => (
+              <Button
+                key={option.code}
+                size="sm"
+                variant={item.rolledAs === option.code ? 'default' : 'outline'}
+                aria-pressed={item.rolledAs === option.code}
+                onClick={() => {
+                  dispatch(plannerActions.setRolledAs(option.code));
+                }}
+              >
+                {option.kind}: {option.name}
+                {option.own && ' (this item)'}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+    </Section>
   );
 }
 

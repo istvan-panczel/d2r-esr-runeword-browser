@@ -1,9 +1,10 @@
 /** Small view helpers of the planned item preview (the numbers themselves are plannerItemText.ts). */
-import type { Affix } from '@/features/game-data/engine/schema';
+import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import type { PlannedItem } from '../model/plannedItem';
 import { resolvePlannedAffix } from './plannerStats';
 import { isJewelEntry } from './plannerJewels';
 import type { PlannerAction } from './plannerReducer';
+import { transformKindWord } from './plannerTransform';
 
 /** The planned jewels in the item's sockets */
 const jewelCount = (item: Pick<PlannedItem, 'socketed'>) => (item.socketed ?? []).filter(isJewelEntry).length;
@@ -38,7 +39,8 @@ const jewelsToo = (before: Pick<PlannedItem, 'socketed'>) => {
 
 /**
  * What a base change removed (the reducer's setBase keeps what still fits): the affixes that cannot roll on the new base,
- * socket fillers past its limit, a lower socket count, the enhancements. Null when nothing was removed.
+ * socket fillers past its limit, a lower socket count, a transform it does not take, the enhancements. Null when nothing
+ * was removed.
  */
 export function baseChangeMessage(before: PlannedItem, after: PlannedItem, baseName: string): string | null {
   const parts: string[] = [];
@@ -56,7 +58,13 @@ export function baseChangeMessage(before: PlannedItem, after: PlannedItem, baseN
     const lost = what.length > 0 ? ` with ${what.join(' and ')}` : '';
     parts.push(`${count(sockets - newSockets, 'socket', 'sockets')} past its limit${lost}`);
   }
-  if ((before.crafts?.length ?? 0) > 0 && (after.crafts?.length ?? 0) === 0) parts.push('the enhancements (they depend on the item type)');
+  if (before.rolledAs !== undefined && after.rolledAs === undefined)
+    parts.push('the transform (the affixes were rolled on a base it cannot be turned into)');
+  const lostCrafts = (before.crafts?.length ?? 0) - (after.crafts?.length ?? 0);
+  if (lostCrafts > 0 && (after.crafts?.length ?? 0) === 0) parts.push('the enhancements (they depend on the item type)');
+  // a sanctification kept (jewels, rings and amulets take the same outcomes), the others removed
+  else if (lostCrafts > 0)
+    parts.push(`${count(lostCrafts, 'enhancement', 'enhancements')} (they depend on the item type; the sanctification stays)`);
   if (before.rw !== undefined && after.rw === undefined)
     parts.push(
       `the runeword ${before.rw.name} (it cannot be made in it; the sockets are empty now${jewelCount(before) > 0 ? ', its planned jewels too' : ''})`
@@ -173,4 +181,46 @@ export function runewordJewelsMessage(before: PlannedItem, after: PlannedItem): 
   const lost = jewelCount(before) - jewelCount(after);
   if (lost <= 0 || after.rw === undefined) return null;
   return `Removed ${lost === 1 ? 'the planned jewel' : `the ${String(lost)} planned jewels`}: the recipe of ${after.rw.name} has no jewel sockets of their kind for ${lost === 1 ? 'it' : 'them'}.`;
+}
+
+/**
+ * What a change of "affixes rolled as" (the reducer's setRolledAs, a transformed item) removed: the affixes that cannot
+ * roll on the new affix base ("Affixes rolled as a belt: removed 2 affixes that cannot roll on a belt.") and, when the
+ * item is no longer transformed, the enhancements made as another type that now add nothing (`stopped`, builds
+ * craftsStoppedFitting / stoppedFittingText); null when nothing changed for either.
+ */
+export function rolledAsChangeMessage(
+  before: PlannedItem,
+  after: PlannedItem,
+  affixBase: Pick<BaseItem, 'ancestors' | 'name'>,
+  stopped?: string
+): string | null {
+  const removed = before.affixes.length - after.affixes.length;
+  if (removed <= 0 && stopped === undefined) return null;
+  const word = transformKindWord(affixBase) ?? affixBase.name;
+  const head = after.rolledAs === undefined ? 'Not transformed' : `Affixes rolled as ${word}`;
+  const affixes = removed > 0 ? `removed ${count(removed, 'affix', 'affixes')} that cannot roll on ${word}.` : undefined;
+  return `${head}: ${[affixes, stopped].filter((part) => part !== undefined).join(' ')}`;
+}
+
+/**
+ * Said when a switch to magic ended a transform: the transform recipes take no magic items, the affixes the magic
+ * quality kept (`kept`, the reducer's magicAffixes) that cannot roll on the item's own base (`ownBase`) were removed,
+ * and the enhancements made as another type now add nothing (`stopped`); null when no transform ended
+ */
+export function transformEndedMessage(
+  before: PlannedItem,
+  after: PlannedItem,
+  kept: number,
+  ownBase: Pick<BaseItem, 'ancestors' | 'name'>,
+  stopped?: string
+): string | null {
+  if (before.rolledAs === undefined || after.rolledAs !== undefined || after.q !== 'magic') return null;
+  const removed = kept - after.affixes.length;
+  const word = transformKindWord(ownBase) ?? ownBase.name;
+  return [
+    'Not transformed any more: the transform recipes take rare, set, crafted and unique items, not magic ones.',
+    ...(removed > 0 ? [`Removed ${count(removed, 'affix', 'affixes')} that cannot roll on ${word}.`] : []),
+    ...(stopped === undefined ? [] : [stopped]),
+  ].join(' ');
 }

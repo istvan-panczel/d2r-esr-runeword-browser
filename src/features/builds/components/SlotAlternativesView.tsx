@@ -136,6 +136,7 @@ export function SlotAlternativesView({
               diff={alternativeDiffs?.[index]}
               note={alternative.note}
               crafts={alternative.crafts}
+              flags={alternative.flags}
               craftData={craftData}
               setPieces={setPiecesFor?.(alternative.ref)}
             />

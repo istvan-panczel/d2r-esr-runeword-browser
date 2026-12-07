@@ -216,6 +216,16 @@ describe('planner.enhancements', () => {
     expect(count.details).toEqual(['mod count corruption weapon:1: 1 → 2']);
   });
 
+  it('checks the sanctification outcomes (a planned jewel stores them by roll) the same way', () => {
+    const sanctify = (mods: object[]) => ({ corruptionOutcomes: [], sanctificationOutcomes: [{ roll: 36, mods, lines: [] }] });
+    const count = plannerEnhancementCheck(
+      { enhance: sanctify([mod(200)]), crafting },
+      { enhance: sanctify([mod(200), mod(10)]), crafting }
+    );
+    expect(count.status).toBe('finding');
+    expect(count.details).toEqual(['mod count sanctification 36: 1 → 2']);
+  });
+
   it('applies the stacking crafts like the planner (a changed step shows as other totals)', () => {
     const stacking = (value: number) => ({
       forgings: [],
@@ -262,6 +272,19 @@ describe('planner.bases', () => {
     const caps = plannerBaseCheck(side([cap]), side([{ ...cap, socketCaps: [2, 3, 3] }]), rules);
     expect(caps.status).toBe('info');
     expect(caps.details).toContain('cap (Cap): socketCaps [2,2,2] → [2,3,3]');
+  });
+
+  it('reports a base that lost or gained a rare counterpart (transformed items)', () => {
+    const sash = { ...cap, code: 'lbl', name: 'Sash', transforms: [{ to: 'lgl', qualities: ['uni', 'set', 'rar', 'crf'] }] };
+    const lost = plannerBaseCheck(side([sash]), side([{ ...sash, transforms: [{ to: 'lgl', qualities: ['uni'] }] }]), rules);
+    expect(lost.status).toBe('finding');
+    expect(lost.details.some((line) => line.startsWith('lbl (Sash): a rare one no longer turns into lgl'))).toBe(true);
+    // unique and set ones too (a unique or set item worn as another kind in a build)
+    expect(lost.details.some((line) => line.startsWith('lbl (Sash): a set one no longer turns into lgl'))).toBe(true);
+    expect(lost.details.some((line) => line.startsWith('lbl (Sash): a unique one'))).toBe(false);
+    const gained = plannerBaseCheck(side([{ ...sash, transforms: undefined }]), side([sash]), rules);
+    expect(gained.status).toBe('info');
+    expect(gained.details).toContain('lbl (Sash): a rare one now also turns into lgl');
   });
 });
 

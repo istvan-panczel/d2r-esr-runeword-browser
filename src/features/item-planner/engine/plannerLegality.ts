@@ -3,23 +3,30 @@
  * game-data/engine/affixEligibility.ts) plus the item's own picks: one affix per group, the quality's slot limits and
  * the extra-affix perk (Scribe's Blessing / Hidden Potential: one more affix that follows every other rule).
  */
+import type { CraftAnnotation } from '@/features/builds/buildData';
 import {
   anointmentFits,
   baseEnhancementTarget,
-  craftUnfitReason,
+  baseMapleLeafStep,
+  craftMadeAs,
+  craftUnfitReasonAt,
+  jewelEnhancementTarget,
+  TRANSFORM_FAMILY_LABELS,
   type CraftLookups,
   type EnhancementTarget,
 } from '@/features/builds/utils/crafts';
 import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import { affixFitReasons, affixLevel } from '@/features/game-data/engine/affixEligibility';
 import type { Affix, BaseItem, ItemTypeInfo, TxtRuneword } from '@/features/game-data/engine/schema';
-import { plannerSocketCap } from './plannerSockets';
+import { isQuiverBase, plannerSocketCap } from './plannerSockets';
 import { isJewelBase, isJewelEntry, jewelBaseName, socketedFillers, socketJewelPrefix } from './plannerJewels';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedAffix, PlannedItem, PlannedQuality } from '../model/plannedItem';
 import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
 import { plural, rowJewels, rowRunes, runewordRollProblems, runewordState } from './plannerRuneword';
 import { affixSignature, clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
+import { affixBaseOf, plannedTargetOptions, transformProblem } from './plannerTransform';
+import { outcomeDataProblems } from './plannerEnhancementStats';
 
 export type AffixBlock =
   'type' | 'alvl-low' | 'alvl-high' | 'group' | 'not-rare' | 'class' | 'slots-full' | 'automod-pool' | 'runeword-sockets' | 'outdated';
@@ -238,10 +245,20 @@ function conflictsWithRuneword(affix: Affix, item: PlannedItem, cap: number): bo
   return sock !== undefined && Math.min(clampRoll(sock, sock.max), cap) !== (item.sockets ?? 0);
 }
 
-/** The candidate check of {@link affixStatuses} for one item: the item's affix level, its resolved picks and `candidate`. */
-function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly Affix[], types: readonly PlannerType[] = []) {
-  const alvl = affixLevel(item.ilvl, base.qlvl, base.magicLvl);
-  const ctx: BaseContext = { alvl, ancestors: new Set(base.ancestors), base, quality: item.q };
+/**
+ * The candidate check of {@link affixStatuses} for one item: the item's affix level, its resolved picks and `candidate`.
+ * `affixBase`: the base the affixes were rolled on (a transformed item's `rolledAs`, plannerTransform `affixBaseOf`):
+ * its item types, level and automod pool decide; slots and sockets stay the item's own base's.
+ */
+function candidateContext(
+  item: PlannedItem,
+  base: BaseItem,
+  affixes: readonly Affix[],
+  types: readonly PlannerType[] = [],
+  affixBase: BaseItem = base
+) {
+  const alvl = affixLevel(item.ilvl, affixBase.qlvl, affixBase.magicLvl);
+  const ctx: BaseContext = { alvl, ancestors: new Set(affixBase.ancestors), base: affixBase, quality: item.q };
   const resolved = item.affixes.map((planned) => resolvePlannedAffix(planned, affixes) ?? null);
 
   // Groups of the picked prefixes and suffixes (automods have their own pool), by index
@@ -266,27 +283,33 @@ function candidateContext(item: PlannedItem, base: BaseItem, affixes: readonly A
 
 /**
  * Whether the picker would offer `affix` for the item: legal where it is (type, level, class, rare flag, automod pool,
- * group, free slot) and not already on the item. Used to keep the affixes that still fit when the base changes.
+ * group, free slot) and not already on the item. Used to keep the affixes that still fit when the base or the
+ * rolled-as base changes. `affixBase`: as in affixStatuses.
  */
 export function canAddAffix(
   item: PlannedItem,
   base: BaseItem,
   affixes: readonly Affix[],
   affix: Affix,
-  types: readonly PlannerType[] = []
+  types: readonly PlannerType[] = [],
+  affixBase: BaseItem = base
 ): boolean {
-  const { candidate, isPicked } = candidateContext(item, base, affixes, types);
+  const { candidate, isPicked } = candidateContext(item, base, affixes, types, affixBase);
   return !isPicked(affix) && candidate(affix).ok;
 }
 
-/** `types` (socket thresholds) only matter for an item with a runeword: a Socketed affix must keep its socket count. */
+/**
+ * `types` (socket thresholds) only matter for an item with a runeword: a Socketed affix must keep its socket count.
+ * `affixBase`: the base the affixes were rolled on (a transformed item: plannerTransform `affixBaseOf`; default `base`).
+ */
 export function affixStatuses(
   item: PlannedItem,
   base: BaseItem,
   affixes: readonly Affix[],
-  types: readonly PlannerType[] = []
+  types: readonly PlannerType[] = [],
+  affixBase: BaseItem = base
 ): AffixStatuses {
-  const { alvl, ctx, resolved, pickedGroups, candidate } = candidateContext(item, base, affixes, types);
+  const { alvl, ctx, resolved, pickedGroups, candidate } = candidateContext(item, base, affixes, types, affixBase);
 
   const statusesOf = (kind: AffixKind) => affixes.filter((affix) => affix.kind === kind && isPlannableAffix(affix)).map(candidate);
 
@@ -415,32 +438,37 @@ export function runewordProblems(item: PlannedItem, base: BaseItem, runewords: r
 }
 
 /**
- * The data the enhancement checks and the socketed jewels' checks need (a PlannerTextData has all of it once the
+ * The data the enhancement, transform and socketed jewel checks need (a PlannerTextData has all of it once the
  * enhancement data is loaded)
  */
 export interface EnhancementCheckData {
   readonly craftLookups?: CraftLookups;
   readonly typeByCode?: ReadonlyMap<string, SlotTypeInfo>;
-  /** bases.json `bases`: the planned jewels' bases in the sockets; without it their own problems are not checked */
+  /**
+   * bases.json `bases`: a transformed item's rolled-as base and the planned jewels' bases in the sockets; without it a
+   * transformed item's affixes are judged on its own base, its `rolledAs` is not checked and neither are the jewels
+   */
   readonly bases?: readonly BaseItem[];
 }
 
 /**
  * What the planner's enhancements on this base are chosen, summed and checked by (the Enhancements section, the numbers,
  * the problems): builds `baseEnhancementTarget`; undefined when the planner has none for the base: a base without a
- * gear slot, which includes the jewels. THE SEAM for jewel Sanctification: return the jewels' target here (and add the
- * kind to the model's JEWEL_CRAFT_KINDS); the crafter shows the Enhancements section for a jewel once this is defined.
- * The item's runeword (`rw`, a magic runeword) limits the target (builds: forgings cubemain marks `nru`); this is the
- * planner's one call of `baseEnhancementTarget`.
+ * gear slot. A jewel's target offers only Sanctification (builds `jewelEnhancementTarget`; the model's JEWEL_CRAFT_KINDS),
+ * so the crafter shows the Enhancements section for a jewel with that one block.
+ * The item's options (plannerTransform `plannedTargetOptions`) shape the target: a runeword (`rw`, a magic runeword:
+ * builds' forgings cubemain marks `nru`, no corruption or anointment), a transformed item (`rolledAs`: the three
+ * glove, belt and boot types), `mapled`. This is the planner's one call of `baseEnhancementTarget`.
  */
 export function plannerEnhancementTarget(
   base: BaseItem,
   typeByCode: ReadonlyMap<string, SlotTypeInfo>,
   lookups: CraftLookups | undefined,
-  item: Pick<PlannedItem, 'rw'>
+  item: Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled' | 'q'>
 ): EnhancementTarget | undefined {
-  if (isJewelBase(base)) return undefined;
-  return baseEnhancementTarget(base, typeByCode, lookups, item.rw === undefined ? undefined : 'magic');
+  // a jewel takes only Sanctification (the model's JEWEL_CRAFT_KINDS)
+  if (isJewelBase(base)) return jewelEnhancementTarget(base);
+  return baseEnhancementTarget(base, typeByCode, lookups, plannedTargetOptions(item, base));
 }
 
 const ENHANCEMENT_KIND_LABELS = {
@@ -449,11 +477,15 @@ const ENHANCEMENT_KIND_LABELS = {
   forge: 'Forging',
   dstone: 'D-stoning',
   meld: 'Gem melding',
+  sanctification: 'Sanctification',
 };
 
 /**
- * The item's enhancements that do not fit its base (builds `craftUnfitReason`: a corruption for another kind of item, a
- * kind the item cannot take; an anointment of another pool), one sentence each; they add nothing. Empty without the
+ * The item's enhancements that do not fit its base (builds `craftUnfitReasonAt`: a corruption for another kind of item, a
+ * kind the item cannot take, a third anointment or a second one the item cannot have; an anointment of another pool),
+ * one sentence each; they add nothing (a meld made before a transform is no problem: meldBeforeTransformHint). A
+ * corruption, anointment or sanctification the current data no longer matches (plannerEnhancementStats
+ * `outcomeDataProblems`). Empty without the
  * enhancement data or for a base without a gear slot (the item's notes say the enhancements are not included then).
  */
 export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
@@ -461,22 +493,48 @@ export function enhancementProblems(item: PlannedItem, base: BaseItem, data: Enh
   if (crafts.length === 0 || data.craftLookups === undefined || data.typeByCode === undefined) return [];
   const target = plannerEnhancementTarget(base, data.typeByCode, data.craftLookups, item);
   if (target === undefined) return [];
-  return crafts.flatMap((craft) => {
+  return crafts.flatMap((craft, index) => {
     const reason =
-      craftUnfitReason(craft, target, data.craftLookups) ??
+      craftUnfitReasonAt(crafts, index, target, data.craftLookups) ??
       (craft.kind === 'anointment' && !anointmentFits(craft, target)
         ? 'Outdated for this item (pick it again), so nothing is added.'
         : undefined);
-    return reason === undefined ? [] : [`${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`];
+    if (reason !== undefined) return [`${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`];
+    // an outcome the current data no longer has, a rolls list of another length, a roll out of range (an ESR update)
+    const stale = data.craftLookups === undefined ? [] : outcomeDataProblems(craft, item.q, data.craftLookups);
+    return stale.map((problem) => `${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${problem.charAt(0).toLowerCase()}${problem.slice(1)}`);
   });
 }
 
 /**
+ * The hint for a transformed item with a gem meld made as another type while its added level requirement is not marked
+ * as removed (`mapled`): the item was transformed after the meld, and the Ancient Scroll rows need `item_levelreq` = 0,
+ * so the level requirement was removed before (certain); only the Required Level shown is too high. "A meld made as
+ * Belt means …: tick Maple Leaves to leave it out of the Required Level." Undefined otherwise (the first such meld
+ * names the type). Shown next to the Maple Leaves switch and as a preview note, never as a problem.
+ */
+export function meldBeforeTransformHint(
+  crafts: readonly CraftAnnotation[],
+  target: EnhancementTarget,
+  mapled: boolean
+): string | undefined {
+  if (mapled) return undefined;
+  const madeAs = crafts.map((craft) => (craft.kind === 'meld' ? craftMadeAs(craft, target) : undefined)).find((type) => type !== undefined);
+  return madeAs === undefined
+    ? undefined
+    : `A meld made as ${TRANSFORM_FAMILY_LABELS[madeAs]} means the item was transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of the Required Level.`;
+}
+
+/** "Maple Leaves cannot be used on a quiver.": a stored `mapled` on a base no Maple Leaf recipe takes */
+export const mapleLeavesCannot = (base: BaseItem) => `Maple Leaves cannot be used on ${isQuiverBase(base) ? 'a quiver' : base.name}.`;
+
+/**
  * What is wrong with the item as a whole, in plain sentences; empty when the item is legal. `base` is undefined when
  * the item's base code is not in the data. Without `runewords` (not loaded) a runeword is not checked; without the
- * enhancement data (`enhancements`, a PlannerTextData) the enhancements are not, and without its `bases` neither are
- * the planned jewels in the sockets (each jewel's problems start with its socket: "Socket 2, jewel: …", in a
- * runeword's jewel sockets "Jewel socket 1: …", socketJewelPrefix).
+ * enhancement data (`enhancements`, a PlannerTextData) the enhancements are not, and without its `bases` a transformed
+ * item (`rolledAs`) is judged on its own base and the planned jewels in the sockets are not checked (each jewel's
+ * problems start with its socket: "Socket 2, jewel: …", in a runeword's jewel sockets "Jewel socket 1: …",
+ * socketJewelPrefix). Slot limits read the item's own base (the rare jewel rule), the affix rules the affix base.
  */
 export function itemProblems(
   item: PlannedItem,
@@ -506,6 +564,7 @@ export function itemProblems(
 
   const perk = extraAffixPerk(base);
   if (item.extra === true && perk === null) problems.push(`The extra-affix perk does not apply to ${base.name}`);
+  if (item.mapled === true && baseMapleLeafStep(base) === undefined) problems.push(mapleLeavesCannot(base));
 
   // Slot limits
   const limits = slotLimits(item.q, base);
@@ -521,7 +580,14 @@ export function itemProblems(
       problems.push(`Too many affixes: ${String(prefixes + suffixes)} (${RARE_JEWEL_RULE})`);
   }
 
-  const statuses = affixStatuses(item, base, affixes);
+  // a transformed item: the affixes are judged on the base they were rolled on (an invalid `rolledAs`: its one problem
+  // here, and the affixes on the item's own base)
+  const bases = enhancements?.bases;
+  if (bases !== undefined) {
+    const problem = transformProblem(item, base, bases);
+    if (problem !== undefined) problems.push(problem);
+  }
+  const statuses = affixStatuses(item, base, affixes, [], affixBaseOf(item, base, bases ?? []));
   const label = (status: PickedAffixStatus) => `${KIND_WORD[status.planned.k]} "${status.planned.name}"`;
 
   // One problem per pair of affixes of the same group
@@ -571,8 +637,8 @@ export function itemProblems(
   if (enhancements !== undefined) problems.push(...enhancementProblems(item, base, enhancements));
 
   // The planned jewels in the sockets: each one's own problems (outdated affixes included), the socket named
-  // ("Socket 2, jewel: Outdated affix …"); a jewel has no sockets, so this goes one level deep
-  const bases = enhancements?.bases;
+  // ("Socket 2, jewel: Outdated affix …"), each judged on its own jewel base (never the host's rolled-as base); a jewel
+  // has no sockets, so this goes one level deep
   if (bases !== undefined) {
     (item.socketed ?? []).forEach((entry, socket) => {
       if (!isJewelEntry(entry)) return;

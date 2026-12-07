@@ -8,6 +8,7 @@ import {
   asItemAlternative,
   asLevel,
   asSkillPoints,
+  asSlotFlags,
   asSpecialization,
   asVariantData,
   asVariantList,
@@ -284,6 +285,21 @@ describe('asBuildData with crafting annotations', () => {
       kind: 'meld',
       material: 'grb',
       uses: 2,
+    });
+  });
+
+  it('keeps the `as` family of a forging or meld (a transformed item) and rejects an unknown one', () => {
+    const forge = { kind: 'forge', forge: 'rune', key: 'r19', as: 'belt' };
+    const meld = { kind: 'meld', material: 'grb', uses: 2, as: 'boots' };
+    expect(asCraftAnnotation(forge)).toEqual(forge);
+    expect(JSON.stringify(asCraftAnnotation(meld))).toBe(JSON.stringify(meld));
+    expect(asCraftAnnotation({ ...meld, as: 'helmet' })).toBeUndefined();
+    expect(asCraftAnnotation({ ...forge, as: '' })).toBeUndefined();
+    // D-stoning has no `as` (the same rows for the three): dropped like any unknown key
+    expect(asCraftAnnotation({ kind: 'dstone', material: 'ppp', uses: 1, as: 'belt' })).toEqual({
+      kind: 'dstone',
+      material: 'ppp',
+      uses: 1,
     });
   });
 
@@ -603,8 +619,14 @@ describe('planned item refs', () => {
     expect(data.items).toEqual({});
   });
 
-  it("strips the item's crafts, the build-level socketed and unknown keys, and rebuilds the key order", () => {
-    const stored = { item: { ...RARE_BLADE, crafts }, socketed: ['Ber Rune'], futureField: 1, name: ' Doom Edge ', type: 'planned' };
+  it("strips the item's crafts and mapled (the slot's flags hold it), the build-level socketed and unknown keys, and rebuilds the key order", () => {
+    const stored = {
+      item: { ...RARE_BLADE, crafts, mapled: true },
+      socketed: ['Ber Rune'],
+      futureField: 1,
+      name: ' Doom Edge ',
+      type: 'planned',
+    };
     expect(isItemRef(stored)).toBe(true);
     const data = asBuildData({ items: { weapon: stored } });
     expect(JSON.stringify(data.items?.weapon)).toBe(JSON.stringify(planned));
@@ -692,6 +714,47 @@ describe('planned jewels among the socket fillers', () => {
   });
 });
 
+describe('planned jewels together with slot flags (transformed, Maple Leaves)', () => {
+  const crafts = [{ kind: 'meld', material: 'grb', uses: 1, as: 'belt' }];
+  // a transformed planned item with a rune and a planned jewel in its sockets, in the stored key order
+  const item = {
+    v: 1,
+    base: RARE_BLADE.base,
+    rolledAs: 'bld',
+    q: RARE_BLADE.q,
+    ilvl: RARE_BLADE.ilvl,
+    affixes: RARE_BLADE.affixes,
+    sockets: 2,
+    socketed: ['r01', RARE_JEWEL],
+    name: RARE_BLADE.name,
+  };
+
+  it('strips crafts and mapled from a transformed planned item, keeping its planned jewels in the sockets', () => {
+    const stored = asBuildData({ items: { gloves: { type: 'planned', name: 'Doom Edge', item: { ...item, crafts, mapled: true } } } });
+    expect(stored.items?.gloves).toEqual({ type: 'planned', name: 'Doom Edge', item });
+  });
+
+  it('round-trips a build with jewels in the sockets and the slot flags byte for byte', () => {
+    const value = {
+      items: {
+        gloves: { type: 'planned', name: 'Doom Edge', item },
+        belt: { ...unique, socketed: ['Ber Rune', RARE_JEWEL] },
+      },
+      itemCrafts: { gloves: crafts },
+      itemAlternatives: { belt: [{ ref: { ...unique, socketed: [MAGIC_MYTHICAL_JEWEL] }, flags: { transformed: true, mapled: true } }] },
+      itemFlags: { gloves: { mapled: true }, belt: { transformed: true } },
+    };
+    expect(JSON.stringify(asBuildData(structuredClone(value)))).toBe(JSON.stringify(value));
+  });
+
+  it('drops a jewel with rolledAs or mapled from the fillers (a jewel is never transformed or mapled)', () => {
+    expect(asSocketed(['Ko Rune', { ...RARE_JEWEL, rolledAs: 'jew' }, { ...RARE_JEWEL, mapled: true }, RARE_JEWEL])).toEqual([
+      'Ko Rune',
+      RARE_JEWEL,
+    ]);
+  });
+});
+
 describe('magic runeword bases (magicBase)', () => {
   const base = { code: 'bld', name: 'Blade' };
   const magicRuneword = { ...runeword, base, magicBase: MAGIC_BLADE };
@@ -745,5 +808,48 @@ describe('magic runeword bases (magicBase)', () => {
   it('leaves magicBase alone on other ref types (an unknown key there)', () => {
     const custom = { ...freetext, magicBase: MAGIC_BLADE };
     expect(sanitizeItemRef(custom as never)).toBe(custom);
+  });
+});
+
+describe('slot flags (transformed, Maple Leaves)', () => {
+  it('keeps each flag only when it is true, and nothing when none is left', () => {
+    expect(asSlotFlags({ transformed: true, mapled: true })).toEqual({ transformed: true, mapled: true });
+    expect(asSlotFlags({ mapled: true, other: 1 })).toEqual({ mapled: true });
+    expect(asSlotFlags({ transformed: 'yes', mapled: false })).toBeUndefined();
+    expect(asSlotFlags({})).toBeUndefined();
+    expect(asSlotFlags([true])).toBeUndefined();
+    expect(asSlotFlags(null)).toBeUndefined();
+  });
+
+  it("reads the three flag maps and an alternative's flags, dropping malformed entries and empty maps", () => {
+    const data = asVariantData({
+      items: { gloves: unique },
+      itemFlags: { gloves: { transformed: true }, belt: { mapled: 'no' }, boots: 7 },
+      weaponSwapFlags: { weapon2: { mapled: true } },
+      mercenaryFlags: { helmet: {} },
+      itemAlternatives: {
+        gloves: [
+          { ref: freetext, flags: { mapled: true, bogus: true } },
+          { ref: freetext, flags: { mapled: 1 } },
+        ],
+      },
+    });
+    expect(data.itemFlags).toEqual({ gloves: { transformed: true } });
+    expect(data.weaponSwapFlags).toEqual({ weapon2: { mapled: true } });
+    expect(data.mercenaryFlags).toBeUndefined();
+    expect(data.itemAlternatives?.gloves).toEqual([{ ref: freetext, flags: { mapled: true } }, { ref: freetext }]);
+  });
+
+  it('round-trips flags byte for byte, and a build without them exactly as before', () => {
+    const value = {
+      items: { boots: unique },
+      itemAlternatives: {
+        boots: [{ ref: freetext, note: 'Budget', crafts: [{ kind: 'meld', material: 'grb', uses: 1 }], flags: { mapled: true } }],
+      },
+      itemFlags: { boots: { transformed: true, mapled: true } },
+      mercenaryFlags: { weapon: { mapled: true } },
+    };
+    expect(JSON.stringify(asBuildData(structuredClone(value)))).toBe(JSON.stringify(value));
+    expect(JSON.stringify(asBuildData({ items: { boots: unique } }))).toBe(JSON.stringify({ items: { boots: unique } }));
   });
 });

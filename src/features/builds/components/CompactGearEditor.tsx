@@ -5,7 +5,7 @@ import { PaneSplitter } from '@/components/PaneSplitter';
 import { useStoredPaneWidth } from '@/components/useStoredPaneWidth';
 import { paneWidthStyle, type PaneLimits } from '@/lib/paneWidth';
 import { SegmentedControl, type SegmentedOption } from '@/features/loot-filter/components/rules/conditions/SegmentedControl';
-import type { CraftAnnotation, EquipmentSlot, ItemRef } from '../buildData';
+import type { CraftAnnotation, EquipmentSlot, ItemRef, SlotFlags } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
 import {
   dollPartsOf,
@@ -185,6 +185,7 @@ export function CompactGearEditor({ draft, index, craftData, disabled, dispatch,
           disabled={disabled}
           note={maps.notes[slot]}
           crafts={maps.crafts[slot]}
+          flags={maps.flags[slot]}
           craftData={craftData}
           onChange={(ref: ItemRef | null) => {
             dispatch({ ...target, type: 'setSlot', ref });
@@ -194,6 +195,9 @@ export function CompactGearEditor({ draft, index, craftData, disabled, dispatch,
           }}
           onCraftsChange={(crafts: readonly CraftAnnotation[]) => {
             dispatch({ ...target, type: 'setSlotCrafts', crafts });
+          }}
+          onFlagsChange={(flags: SlotFlags | undefined) => {
+            dispatch({ ...target, type: 'setSlotFlags', flags });
           }}
           footer={
             <SlotAlternativesEditor

@@ -5,7 +5,7 @@
 // builds-feature-docs/FEATURE-BUILD-SHARING.md ("Slot filtering").
 
 import type { BaseItem, ItemTypeInfo } from '@/features/game-data/engine/schema';
-import type { EquipmentSlot, WeaponSwapSlot } from '../buildData';
+import { isTransformFamily, type EquipmentSlot, type ItemRef, type TransformFamily, type WeaponSwapSlot } from '../buildData';
 
 /** Slot families: ring1/ring2 share "ring", weapon swap shares weapon/shield, merc uses the player slots. */
 export type SlotGroup = 'helmet' | 'armor' | 'weapon' | 'shield' | 'gloves' | 'boots' | 'belt' | 'amulet' | 'ring';
@@ -252,4 +252,47 @@ export function itemFitsSlot(slot: PickerSlot, candidate: SlotCandidate): boolea
       if (candidate.allowedItems.length === 0) return true;
       return candidate.allowedItems.some((type) => fits(typeSlots(type), group));
   }
+}
+
+// --- Transformed gloves, belts and boots ---------------------------------------------------------------------------
+
+/**
+ * The glove / belt / boot kind of a unique or set item category ("Gloves", "Belt", "Boots"); undefined for any other.
+ * cubemain `[SECRET31]`–`[SECRET36]` (the Ancient Scrolls 31–36) turn rare, set, crafted and unique gloves, belts and
+ * boots into each other, keeping their modifiers: the unique rows take every unique glove, belt and boot base (the
+ * unique-only `2lg` … `ulc` ones too), the set rows every base bases.json lists with `transforms`. No row takes a
+ * mythical base (the Mythical Hemp Band `m10` has no `transforms`), so mythicals are left out.
+ */
+export function transformKindOfCategory(category: string): TransformFamily | undefined {
+  const groups = typeSlots(category);
+  const only = groups?.length === 1 ? groups[0] : undefined;
+  return isTransformFamily(only) ? only : undefined;
+}
+
+/** The glove / belt / boot kind of a unique or set ref (transformKindOfCategory); undefined for every other ref */
+export function transformKindOf(ref: ItemRef | null | undefined): TransformFamily | undefined {
+  return ref?.type === 'unique' || ref?.type === 'set' ? transformKindOfCategory(ref.snapshot.category) : undefined;
+}
+
+/** The transform kind of a gloves, belt or boots slot; undefined for the other slots */
+export function slotTransformKind(slot: PickerSlot): TransformFamily | undefined {
+  const group = SLOT_GROUP[slot];
+  return isTransformFamily(group) ? group : undefined;
+}
+
+/**
+ * Whether a unique or set candidate goes in the slot only as a transformed item: a glove, belt or boot in the slot of
+ * another of the three (a unique belt in the boots slot). The slot picker lists these in their own group.
+ */
+export function fitsSlotTransformed(slot: PickerSlot, candidate: { readonly type: 'unique' | 'set'; readonly category: string }): boolean {
+  const kind = transformKindOfCategory(candidate.category);
+  const slotKind = slotTransformKind(slot);
+  return kind !== undefined && slotKind !== undefined && kind !== slotKind;
+}
+
+/** Whether a slot's item is worn transformed: a unique or set glove, belt or boot in another kind's slot (fitsSlotTransformed) */
+export function isTransformedPlacement(slot: PickerSlot, ref: ItemRef | null | undefined): boolean {
+  const kind = transformKindOf(ref);
+  const slotKind = slotTransformKind(slot);
+  return kind !== undefined && slotKind !== undefined && kind !== slotKind;
 }

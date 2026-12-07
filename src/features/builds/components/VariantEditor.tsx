@@ -2,11 +2,13 @@ import { useSelector } from 'react-redux';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { selectGearView } from '@/features/settings';
-import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
+import type { CraftAnnotation, EquipmentSlot, ItemRef, SlotFlags, WeaponSwapSlot } from '../buildData';
 import { SKILLS_MAX_LENGTH, type CharacterClass } from '../constants';
 import type { CraftDataState } from '../hooks/useCraftData';
 import { PlannedItemContext, type PlannedItemDataState } from '../hooks/usePlannedItemData';
 import { hasPowerOverwhelming } from '../utils/powerOverwhelming';
+import { hasSanctimonious } from '../utils/sanctimonious';
+import { hasHallowedAccessories } from '../utils/hallowedAccessories';
 import type { GearSelection } from '../utils/gearEditorSelection';
 import type { SlotTarget, VariantDraftAction } from '../utils/variantDrafts';
 import { AscendancyPicker } from './AscendancyPicker';
@@ -52,7 +54,7 @@ export function VariantEditor({
   const gearView = useSelector(selectGearView);
   const target = (section: GearSection, slot: EquipmentSlot | WeaponSwapSlot): SlotTarget => ({ variant: index, section, slot });
 
-  // Props shared by the three grids: main item, note and crafts of a slot, and its alternatives footer.
+  // Props shared by the three grids: main item, note, crafts and flags of a slot, and its alternatives footer.
   // `sectionItems` (player / merc) lets a set alternative's preview count its set pieces.
   const gridProps = <K extends EquipmentSlot | WeaponSwapSlot>(
     section: GearSection,
@@ -62,6 +64,7 @@ export function VariantEditor({
     items: maps.items,
     notes: maps.notes,
     crafts: maps.crafts,
+    flags: maps.flags,
     craftData,
     disabled,
     slotAnchorId: (slot: K) => slotAnchorId(section, slot),
@@ -73,6 +76,9 @@ export function VariantEditor({
     },
     onCraftsChange: (slot: K, crafts: readonly CraftAnnotation[]) => {
       dispatch({ ...target(section, slot), type: 'setSlotCrafts', crafts });
+    },
+    onFlagsChange: (slot: K, flags: SlotFlags | undefined) => {
+      dispatch({ ...target(section, slot), type: 'setSlotFlags', flags });
     },
     renderSlotFooter: (slot: K) => (
       <SlotAlternativesEditor
@@ -90,7 +96,10 @@ export function VariantEditor({
   const plannedContext = {
     data: plannedData,
     powerOverwhelming: hasPowerOverwhelming({ specialization: draft.specialization ?? undefined }),
+    sanctimonious: hasSanctimonious({ specialization: draft.specialization ?? undefined }),
+    hallowedAccessories: hasHallowedAccessories({ specialization: draft.specialization ?? undefined }),
     craftLookups: craftData.lookups,
+    craftStatus: craftData.status,
   };
 
   return (

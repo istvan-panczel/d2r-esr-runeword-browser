@@ -7,6 +7,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { CRAFT_USES_MAX, CRAFTS_MAX_PER_SLOT, type CraftAnnotation } from '../buildData';
 import type { CraftDataState } from '../hooks/useCraftData';
+import { SecondAnointmentPerk } from './SecondAnointmentPerk';
+import { SanctificationPerk } from './SanctificationPerk';
 import {
   addCraft,
   craftIdentity,
@@ -99,6 +101,8 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
               </button>
             </Badge>
             {rendered.unfit !== undefined && <span className="px-1 text-[11px] text-muted-foreground italic">{rendered.unfit}</span>}
+            {rendered.perk !== undefined && <SecondAnointmentPerk perk={rendered.perk} />}
+            {rendered.sanctifyPerk !== undefined && <SanctificationPerk perk={rendered.sanctifyPerk} />}
           </span>
         );
       })}
@@ -109,8 +113,8 @@ export function CraftsEditor({ target, crafts, craftData, onChange, disabled }: 
           crafts={crafts}
           craftData={craftData}
           disabled={disabled}
-          onSelect={(craft) => {
-            onChange(addCraft(crafts, craft));
+          onSelect={(craft, second) => {
+            onChange(addCraft(crafts, craft, { second, target }));
           }}
         />
       )}
@@ -123,7 +127,8 @@ interface CraftPickerProps {
   readonly crafts: readonly CraftAnnotation[];
   readonly craftData: CraftDataState;
   readonly disabled?: boolean;
-  readonly onSelect: (craft: CraftAnnotation) => void;
+  /** `second`: picked as the item's second anointment (CraftPickerOption.second) */
+  readonly onSelect: (craft: CraftAnnotation, second: boolean) => void;
 }
 
 function CraftPicker({ target, crafts, craftData, disabled, onSelect }: CraftPickerProps) {
@@ -132,8 +137,8 @@ function CraftPicker({ target, crafts, craftData, disabled, onSelect }: CraftPic
   // The anointment pool picked first when the item's base is unknown (several item type pools)
   const [pool, setPool] = useState<string | undefined>(undefined);
 
-  const select = (craft: CraftAnnotation) => {
-    onSelect(craft);
+  const select = (craft: CraftAnnotation, second: boolean) => {
+    onSelect(craft, second);
     setOpen(false);
     setQuery('');
     setPool(undefined);
@@ -192,7 +197,7 @@ interface CraftOptionsProps {
   readonly query: string;
   /** The anointment pool picked for an item with an unknown base */
   readonly pool: string | undefined;
-  readonly onSelect: (craft: CraftAnnotation) => void;
+  readonly onSelect: (craft: CraftAnnotation, second: boolean) => void;
   readonly onPool: (pool: string) => void;
 }
 
@@ -203,12 +208,18 @@ function CraftOptions({ target, crafts, lookups, query, pool, onSelect, onPool }
   if (groups.length === 0) return <div className="py-6 text-center text-sm text-muted-foreground">No matching crafting option.</div>;
   return groups.map((group) => (
     <CommandGroup key={group.heading} heading={group.heading}>
+      {/* a ring's or amulet's sanctification needs a perk: the note (or the variant's warning) before a pick */}
+      {group.heading === 'Sanctification' && target.sanctification === 'perk' && lookups.sanctificationPerk !== undefined && (
+        <div className="px-2 pb-1">
+          <SanctificationPerk perk={lookups.sanctificationPerk.perk} />
+        </div>
+      )}
       {group.options.map((option) => (
         <CommandItem
           key={option.id}
           value={`${group.heading}:${option.id}`}
           onSelect={() => {
-            if (option.craft !== null) onSelect(option.craft);
+            if (option.craft !== null) onSelect(option.craft, option.second === true);
             else if (option.pool !== undefined) onPool(option.pool);
           }}
         >

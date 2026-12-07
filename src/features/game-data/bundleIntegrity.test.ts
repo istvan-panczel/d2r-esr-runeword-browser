@@ -439,6 +439,28 @@ describe('committed game-data bundles', () => {
     expect(chance('ci0', 28)).toBeUndefined();
   });
 
+  it('list mutual glove / belt / boot counterparts of one tier and level (Ancient Scrolls 31-36)', () => {
+    const byCode = new Map(bases.map((base) => [base.code, base]));
+    const kind = (code: string) => ['glov', 'belt', 'boot'].find((type) => byCode.get(code)?.ancestors.includes(type));
+    const withTransforms = bases.filter((base) => base.transforms !== undefined);
+    // 18 tiers of gloves, belts and boots (5 normal, 5 exceptional, 5 elite, and the Guards / Crystal Boots / Wraps)
+    expect(withTransforms).toHaveLength(54);
+    for (const base of withTransforms) {
+      const counterparts = base.transforms ?? [];
+      expect(counterparts.map((entry) => kind(entry.to)).sort(), base.code).toEqual(
+        ['glov', 'belt', 'boot'].filter((type) => type !== kind(base.code)).sort()
+      );
+      for (const { to, qualities } of counterparts) {
+        const other = byCode.get(to);
+        expect(other?.transforms?.find((entry) => entry.to === base.code)?.qualities, `${base.code} ${to}`).toEqual(qualities);
+        expect([other?.qlvl, other?.tier, other?.magicLvl], `${base.code} ${to}`).toEqual([base.qlvl, base.tier, base.magicLvl]);
+        // rare, set, crafted and unique items; no magic or white rows
+        expect(qualities, `${base.code} ${to}`).toEqual(['uni', 'set', 'rar', 'crf']);
+      }
+    }
+    expect(byCode.get('msb')?.transforms?.map((entry) => entry.to)).toEqual(['irg', 'dbt']);
+  });
+
   it('only reference family codes that exist among the bases or are reported as warnings', () => {
     const codes = new Set(bases.map((base) => base.code));
     const missing = bases.flatMap((base) => base.family.filter((code) => code !== '' && !codes.has(code)));
@@ -551,6 +573,15 @@ describe('committed game-data bundles', () => {
     expect([...new Set(mods.filter(({ mod }) => mod.text !== undefined).map(({ mod }) => mod.code))]).toEqual(['sock']);
     expect(mods.filter(({ mod }) => mod.chance !== undefined && mod.stats === undefined).map(({ at }) => at)).toEqual([]);
     expect(mods.filter(({ mod }) => mod.chance !== undefined).length).toBeGreaterThan(0);
+  });
+
+  it('give every sanctification outcome mod saved-stat ranges (ESR 3.3.04: 217 outcomes of 3 mods, no chance, no text)', () => {
+    const mods = enhance.sanctificationOutcomes.flatMap((outcome) =>
+      outcome.mods.map((mod) => ({ at: `sanctification ${String(outcome.roll)} ${mod.code}`, mod }))
+    );
+    expect(savedProblems(mods), 'enhance.json sanctification mods without saved stats: see the generator log').toEqual(noSavedProblems);
+    expect(mods).toHaveLength(217 * 3);
+    expect(mods.filter(({ mod }) => mod.stats === undefined || mod.chance !== undefined).map(({ at }) => at)).toEqual([]);
   });
 
   it('give every forging slot its saved stats and every stacking craft slot rows that reach its cap', () => {

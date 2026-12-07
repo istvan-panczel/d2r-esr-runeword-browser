@@ -45,7 +45,8 @@ export interface GameDataBundles {
   readonly skills: Pick<SkillsBundle, 'classes'>;
   readonly crafting: Pick<CraftingBundle, 'forgings' | 'stacking'>;
   /** The outcomes' `mods` (and a corruption's quality `variants`) give the roll counts a craft's `rolls` may have */
-  readonly enhance: Pick<EnhanceBundle, 'corruptionOutcomes' | 'anointmentOutcomes'>;
+  readonly enhance: Pick<EnhanceBundle, 'corruptionOutcomes' | 'anointmentOutcomes'> &
+    Partial<Pick<EnhanceBundle, 'sanctificationOutcomes'>>;
   readonly lootfilter: LootFilterDataBundle;
   readonly types: TypesBundle;
   readonly specializations: { readonly trees: readonly Pick<SpecializationsBundle['trees'][number], 'slug' | 'perks'>[] };
@@ -85,7 +86,12 @@ export interface CurrentData {
    * bases.json bases by code, for a planned item's quality and socket checks (bases without `type` / `socketCaps`,
    * as in hand-written test bundles, skip those checks)
    */
-  readonly baseByCode: ReadonlyMap<string, Partial<Pick<BaseItem, 'type' | 'ancestors' | 'socketCaps'>>>;
+  readonly baseByCode: ReadonlyMap<string, Partial<Pick<BaseItem, 'type' | 'ancestors' | 'socketCaps' | 'transforms'>>>;
+  /**
+   * bases.json codes by lower-cased name (the first base of a name, as the app's `baseByName`): a unique or set item's
+   * base (its snapshot `baseItem`) for the transform check; absent in hand-written test data
+   */
+  readonly baseCodeByName?: ReadonlyMap<string, string>;
   /** types.json types by code: a base's quality flags and socket thresholds */
   readonly typeByCode: ReadonlyMap<string, Partial<Pick<TypesBundle['types'][number], 'thresholds' | 'rare' | 'normal'>>>;
   /** itemtext.json socket filler codes, null when not read */
@@ -97,10 +103,17 @@ export interface CurrentData {
   /** Craft annotation keys, built like the builds' craftLookups (src/features/builds/utils/crafts.ts) */
   readonly forgings: ReadonlySet<string>;
   readonly stacking: ReadonlySet<string>;
+  /**
+   * forgeKey / stackingKey → the crafting families (`bySlot` keys) the option has rows for: a forging or meld made as
+   * another type of a transformed item (`as`) needs one for that type; absent (hand-written test data): unchecked
+   */
+  readonly craftFamilies?: ReadonlyMap<string, ReadonlySet<string>>;
   readonly corruption: ReadonlySet<string>;
   readonly anointment: ReadonlySet<string>;
+  /** The sanctification outcome rolls (a planned jewel's `sanctification`); absent without them (test data): unchecked */
+  readonly sanctification?: ReadonlySet<number>;
   /**
-   * `corruption:slot:roll` / `anointment:pool:roll` → the mod counts a craft's optional `rolls` may have (the outcome's,
+   * `corruption:slot:roll` / `anointment:pool:roll` / `sanctification:roll` → the mod counts a craft's optional `rolls` may have (the outcome's,
    * a corruption variant's); absent when the bundle has no mods for it
    */
   readonly outcomeModCounts: ReadonlyMap<string, ReadonlySet<number>>;
@@ -150,6 +163,11 @@ function modCounts(
   return [[key, new Set([outcome.mods.length, ...(outcome.variants ?? []).map((variant) => variant.mods.length)])]];
 }
 
+/** An option's crafting families (its `bySlot` keys) under `key`; none when the bundle has no `bySlot` (test data) */
+function familiesOf(key: string, bySlot: unknown): [string, ReadonlySet<string>][] {
+  return typeof bySlot === 'object' && bySlot !== null ? [[key, new Set(Object.keys(bySlot))]] : [];
+}
+
 export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null): CurrentData {
   return {
     htm: htm === null ? null : buildHtmLookups(htm),
@@ -158,17 +176,32 @@ export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null)
     classes: new Set(bundles.skills.classes.map((cls) => cls.name)),
     baseCodes: new Set(bundles.bases.bases.map((base) => base.code)),
     baseByCode: new Map(bundles.bases.bases.map((base) => [base.code, base])),
+    baseCodeByName: new Map(
+      [...bundles.bases.bases]
+        .reverse()
+        .flatMap((base) => (typeof base.name === 'string' ? [[base.name.toLowerCase(), base.code] as const] : []))
+    ),
     typeByCode: new Map(bundles.types.types.map((type) => [type.code, type])),
     socketables: bundles.socketables === undefined ? null : new Set(bundles.socketables),
     affixes: bundles.affixes?.affixes ?? null,
     runewords: bundles.runewords?.runewords ?? null,
     forgings: new Set(bundles.crafting.forgings.map((option) => forgeKey(option.kind, option.key))),
     stacking: new Set(bundles.crafting.stacking.map((option) => stackingKey(option.kind, option.material.code, option.switchItem?.code))),
+    craftFamilies: new Map([
+      ...bundles.crafting.forgings.flatMap((option) => familiesOf(forgeKey(option.kind, option.key), option.bySlot)),
+      ...bundles.crafting.stacking.flatMap((option) =>
+        familiesOf(stackingKey(option.kind, option.material.code, option.switchItem?.code), option.bySlot)
+      ),
+    ]),
     corruption: new Set(bundles.enhance.corruptionOutcomes.map((outcome) => rollKey(outcome.slot, outcome.roll))),
     anointment: new Set(bundles.enhance.anointmentOutcomes.map((outcome) => rollKey(outcome.pool, outcome.roll))),
+    ...(bundles.enhance.sanctificationOutcomes === undefined
+      ? {}
+      : { sanctification: new Set(bundles.enhance.sanctificationOutcomes.map((outcome) => outcome.roll)) }),
     outcomeModCounts: new Map([
       ...bundles.enhance.corruptionOutcomes.flatMap((outcome) => modCounts(`corruption:${rollKey(outcome.slot, outcome.roll)}`, outcome)),
       ...bundles.enhance.anointmentOutcomes.flatMap((outcome) => modCounts(`anointment:${rollKey(outcome.pool, outcome.roll)}`, outcome)),
+      ...(bundles.enhance.sanctificationOutcomes ?? []).flatMap((outcome) => modCounts(`sanctification:${String(outcome.roll)}`, outcome)),
     ]),
     specializationPerks: new Map(
       bundles.specializations.trees.map((tree) => [tree.slug, new Set(tree.perks.map((perk) => perk.statName))])

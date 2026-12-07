@@ -37,6 +37,7 @@ import { affixSignature, affixStats, isRollableMod } from '@/features/item-plann
 import { statLines } from '@/features/stash/engine/items/itemText';
 import { createTextData, foldSecondary, type TextData } from '@/features/stash/engine/items/textData';
 import type { StashItem, StashStat } from '@/features/stash/parser/types';
+import { rolledAsFromSave } from './rolledAsFromSave';
 
 export interface PlannedFromSave {
   readonly item: PlannedItem;
@@ -369,10 +370,15 @@ export function plannedFromSave(
     ...(name !== undefined ? { name } : {}),
   });
   if (result === undefined) return null;
-  // `data` as the enhancement data: its `bases` let itemProblems check the planned jewels in the sockets too ("Socket 2,
-  // jewel: …"; no crafts are imported, so no enhancement is checked). A jewel's own problems are already among its
-  // socket's notes, worded the same: not repeated.
-  const problems = itemProblems(result, base, data.affixes, data.types, undefined, data);
+  // A rare glove, belt or boot whose affixes only fit one counterpart: read as transformed (inferred from the affixes
+  // only, see rolledAsFromSave; the planned jewels in the sockets stay as they are)
+  const transform = rolledAsFromSave(result, base, data);
+  const imported = transform.rolledAs === undefined ? result : { ...result, rolledAs: transform.rolledAs };
+  if (transform.note !== undefined) notes.push(transform.note);
+  // One check of the whole item, `data` as the enhancement data: its `bases` give the rolled-as base and let
+  // itemProblems check the planned jewels in the sockets too ("Socket 2, jewel: …"; no crafts are imported, so no
+  // enhancement is checked). A jewel's own problems are already among its socket's notes, worded the same: not repeated.
+  const problems = itemProblems(imported, base, data.affixes, data.types, undefined, data);
   notes.push(...problems.filter((problem) => !notes.includes(problem)));
-  return { item: result, estimated: estimated || jewelEstimated, notes };
+  return { item: imported, estimated: estimated || jewelEstimated, notes };
 }

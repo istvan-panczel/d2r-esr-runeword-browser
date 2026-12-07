@@ -28,11 +28,13 @@
  * jewels when the new recipe has jewel sockets of their kinds for all of them, else drops them.
  */
 import type { CraftAnnotation } from '@/features/builds/buildData';
+import { baseMapleLeafStep } from '@/features/builds/utils/crafts';
 import type { Affix, BaseItem, TxtRuneword } from '@/features/game-data/engine/schema';
 import { plannerSocketCap } from './plannerSockets';
 import {
   asPlannedItem,
   asPlannedJewel,
+  JEWEL_CRAFT_KINDS,
   PLANNED_ILVL_MAX,
   PLANNED_ILVL_MIN,
   PLANNED_ITEM_VERSION,
@@ -68,6 +70,7 @@ import {
   runewordState,
 } from './plannerRuneword';
 import { clampRoll, isRollableMod, resolvePlannedAffix } from './plannerStats';
+import { affixBaseOf, canBeTransformed, rareCounterparts } from './plannerTransform';
 
 export interface PlannerRules {
   bases: readonly BaseItem[];
@@ -82,6 +85,7 @@ export type PlannerState = PlannedItem | null;
 
 export type PlannerAction =
   | { type: 'setBase'; code: string }
+  | { type: 'setRolledAs'; code: string | null }
   | { type: 'setQuality'; quality: PlannedQuality }
   | { type: 'setItemLevel'; ilvl: number }
   | { type: 'toggleEthereal' }
@@ -96,6 +100,7 @@ export type PlannerAction =
   | { type: 'setSocketJewel'; index: number; jewel: PlannedJewel }
   | { type: 'clearFiller'; index: number }
   | { type: 'setCrafts'; crafts: readonly CraftAnnotation[] }
+  | { type: 'setMapled'; on: boolean }
   | { type: 'setName'; name: string }
   | { type: 'setRuneword'; key: string; row: number }
   | { type: 'removeRuneword' }
@@ -105,6 +110,12 @@ export type PlannerAction =
 
 export const plannerActions = {
   setBase: (code: string): PlannerAction => ({ type: 'setBase', code }),
+  /**
+   * A transformed rare glove, belt or boot: the base its affixes were rolled on (a rare counterpart of the base, or the
+   * base itself for an item turned back); null: not transformed. Keeps the affixes that still fit, like a base change,
+   * and the enhancements.
+   */
+  setRolledAs: (code: string | null): PlannerAction => ({ type: 'setRolledAs', code }),
   setQuality: (quality: PlannedQuality): PlannerAction => ({ type: 'setQuality', quality }),
   setItemLevel: (ilvl: number): PlannerAction => ({ type: 'setItemLevel', ilvl }),
   toggleEthereal: (): PlannerAction => ({ type: 'toggleEthereal' }),
@@ -129,6 +140,8 @@ export const plannerActions = {
   /** Empties socket `index` (a filler or a jewel); the later ones move up a socket. With a runeword: jewels only. */
   clearFiller: (index: number): PlannerAction => ({ type: 'clearFiller', index }),
   setCrafts: (crafts: readonly CraftAnnotation[]): PlannerAction => ({ type: 'setCrafts', crafts }),
+  /** The enhancements' added level requirement was removed with Maple Leaves (`mapled`); a base change clears it */
+  setMapled: (on: boolean): PlannerAction => ({ type: 'setMapled', on }),
   /** Rare items only; empty removes the name, longer than 60 characters is cut */
   setName: (name: string): PlannerAction => ({ type: 'setName', name }),
   /** Magic items only: `row` is the index into the runeword's `rows` (the variant picked) */
@@ -230,13 +243,12 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       if (action.quality === item.q || !baseQualities(base, rules.types).includes(action.quality)) return item;
       // a runeword in a magic item needs magic quality
       if (action.quality === 'rare') return patchItem(withoutRuneword(item), { q: 'rare' });
-      // Magic: the first prefix, the first suffix, the automod and, with the perk, the next prefix or suffix in pick order
-      const firstP = item.affixes.findIndex((affix) => affix.k === 'p');
-      const firstS = item.affixes.findIndex((affix) => affix.k === 's');
-      const extra =
-        allowedOverflow(item, base) > 0 ? item.affixes.findIndex((affix, i) => affix.k !== 'a' && i !== firstP && i !== firstS) : -1;
-      const affixes = item.affixes.filter((affix, i) => affix.k === 'a' || i === firstP || i === firstS || i === extra);
-      return syncSockets(patchItem(item, { q: 'magic', name: undefined, affixes }), base, rules);
+      const affixes = magicAffixes(item, base);
+      const magic = patchItem(item, { q: 'magic', name: undefined, affixes });
+      // magic items cannot be transformed: the affixes are judged on the item's own base again (those that fit stay)
+      if (item.rolledAs !== undefined)
+        return syncSockets(withFittingAffixes(patchItem(magic, { rolledAs: undefined }), affixes, base, rules), base, rules);
+      return syncSockets(magic, base, rules);
     }
     case 'setItemLevel': {
       if (!Number.isFinite(action.ilvl)) return item;
@@ -325,7 +337,25 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       return withRunewordRow(patchItem(item, { socketed: socketed.length > 0 ? socketed : undefined }), base, rules);
     }
     case 'setCrafts':
+      // a jewel takes only its own kinds (Sanctification), as asPlannedItem requires
+      if (isJewelBase(base) && action.crafts.some((craft) => !JEWEL_CRAFT_KINDS.includes(craft.kind))) return item;
       return patchItem(item, { crafts: action.crafts.length > 0 ? action.crafts : undefined });
+    case 'setMapled':
+      // a jewel has no enhancement that adds a level requirement; no Maple Leaf recipe takes a quiver (it can only
+      // be unticked there)
+      if (action.on && (isJewelBase(base) || baseMapleLeafStep(base) === undefined)) return item;
+      return patchItem(item, { mapled: action.on ? true : undefined });
+    case 'setRolledAs': {
+      const code = action.code ?? undefined;
+      if (code === item.rolledAs) return item;
+      if (code !== undefined) {
+        // canBeTransformed: gloves, belts and boots only (never a jewel)
+        if (item.q !== 'rare' || !canBeTransformed(base) || findBase(rules, code) === undefined) return item;
+        if (code !== base.code && !rareCounterparts(base).includes(code)) return item;
+      }
+      // the affixes only: the sockets and what they hold (planned jewels too) stay as they are
+      return withFittingAffixes(patchItem(item, { rolledAs: code }), item.affixes, base, rules);
+    }
     case 'setName': {
       if (item.q !== 'rare') return item;
       const name = action.name.slice(0, PLANNED_NAME_MAX_LENGTH);
@@ -343,6 +373,18 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       return patchItem(item, { rw: { ...rw, rolls: rw.rolls.map((roll, i) => (i === action.mod ? clampRoll(mod, action.value) : roll)) } });
     }
   }
+}
+
+/**
+ * The affixes a switch to magic keeps: the first prefix, the first suffix, the automod and, with the perk, the next
+ * prefix or suffix in pick order (a transformed item then loses those that cannot roll on its own base too)
+ */
+export function magicAffixes(item: PlannedItem, base: BaseItem): PlannedAffix[] {
+  const firstP = item.affixes.findIndex((affix) => affix.k === 'p');
+  const firstS = item.affixes.findIndex((affix) => affix.k === 's');
+  const extra =
+    allowedOverflow(item, base) > 0 ? item.affixes.findIndex((affix, i) => affix.k !== 'a' && i !== firstP && i !== firstS) : -1;
+  return item.affixes.filter((affix, i) => affix.k === 'a' || i === firstP || i === firstS || i === extra);
 }
 
 /** `next`, unless the item has a runeword and `next` changed its socket count (a Socketed affix of another count): then `item`. */
@@ -417,11 +459,29 @@ function setRuneword(item: PlannedItem, base: BaseItem, key: string, rowIndex: n
 }
 
 /**
- * A new base: the item level, the quality where the base allows it (else magic, nameless), Ethereal, the perk and the
- * rare name are kept where they apply; the base defence starts at the new base's best. The picked affixes are kept, with
- * their rolls, when the picker would still offer them on the new base (canAddAffix, judged in pick order, so the result
- * has no slot or group problem); the others (outdated ones included) are dropped. Sockets and fillers are kept up to the
- * new base's limit; the enhancements are cleared (they depend on the slot and item type).
+ * `next` with those of `from` (in pick order, their rolls kept) that the picker would offer on it (canAddAffix on its
+ * base and its affix base, plannerTransform `affixBaseOf`: judged one after the other, so the result has no slot or
+ * group problem); the others (outdated ones included) are dropped. The one path of a base and a rolled-as change.
+ */
+function withFittingAffixes(next: PlannedItem, from: readonly PlannedAffix[], base: BaseItem, rules: PlannerRules): PlannedItem {
+  const affixBase = affixBaseOf(next, base, rules.bases);
+  let result = patchItem(next, { affixes: [] });
+  for (const planned of from) {
+    const affix = resolvePlannedAffix(planned, rules.affixes);
+    if (affix === undefined || !canAddAffix(result, base, rules.affixes, affix, rules.types, affixBase)) continue;
+    result = patchItem(result, { affixes: [...result.affixes, { ...planned, id: affix.id }] });
+  }
+  return result;
+}
+
+/**
+ * A new base: the item level, the quality where the base allows it (else magic, nameless), Ethereal, the perk, the
+ * rare name and a transformed item's `rolledAs` (when it is the new base or a rare counterpart of it) are kept where
+ * they apply; the base defence starts at the new base's best. The picked affixes are kept, with their rolls, when the
+ * picker would still offer them on the new base (withFittingAffixes); the others (outdated ones included) are dropped.
+ * Sockets and fillers are kept up to the new base's limit; the enhancements are cleared (they depend on the slot and
+ * item type), and with them `mapled` (their level requirement removed with Maple Leaves), except a sanctification
+ * between bases that take it (takesSanctification: jewels, rings, amulets).
  */
 function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules): PlannedItem {
   const fresh = newPlannedItem(base, rules.types);
@@ -436,18 +496,31 @@ function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules):
     ...(item.extra === true && extraAffixPerk(base) !== null ? { extra: true as const } : {}),
     ...(item.name !== undefined && q === 'rare' ? { name: item.name } : {}),
   };
-  for (const planned of item.affixes) {
-    const affix = resolvePlannedAffix(planned, rules.affixes);
-    if (affix === undefined || !canAddAffix(next, base, rules.affixes, affix, rules.types)) continue;
-    next = patchItem(next, { affixes: [...next.affixes, { ...planned, id: affix.id }] });
-  }
+  const rolledAs = item.rolledAs;
+  if (rolledAs !== undefined && q === 'rare' && (rolledAs === base.code || rareCounterparts(base).includes(rolledAs)))
+    next = { ...next, rolledAs };
+  next = withFittingAffixes(next, item.affixes, base, rules);
   next = syncSockets(patchItem(next, { sockets: item.sockets, socketed: item.socketed }), base, rules);
+  // a sanctification stays between bases that take it (the same 217 outcomes on jewels, rings and amulets)
+  const oldSanctifiable = findBase(rules, item.base);
+  const kept = (item.crafts ?? []).filter((craft) => craft.kind === 'sanctification');
+  if (kept.length > 0 && oldSanctifiable !== undefined && takesSanctification(oldSanctifiable) && takesSanctification(base))
+    next = patchItem(next, { crafts: kept });
   if (item.rw === undefined) return next;
   // the runeword stays when it is magic still and a row of it fits the new base; else the sockets are emptied
   const oldBase = findBase(rules, item.base);
   next = patchItem(next, { rw: item.rw });
   if (next.q !== 'magic' || oldBase === undefined || isJewelBase(base)) return withoutRuneword(next);
   return dropUnfitRuneword(item, oldBase, next, base, rules);
+}
+
+/**
+ * Whether a base takes Lucion's Relic of Sanctification: a jewel, or a ring or amulet (with the Jeweler perk Hallowed
+ * Accessories; cubemain "Add Sanctification Dummy Stat - Jewel / Amulet / Ring", enhance.json `sanctification.item` and
+ * `perkItems`), all with the same outcomes, so a base change among them keeps the sanctification
+ */
+function takesSanctification(base: BaseItem): boolean {
+  return isJewelBase(base) || base.ancestors.includes('ring') || base.ancestors.includes('amul');
 }
 
 /** The item with its affixes moved to their current ids when an ESR update moved the rows (see resolvePlannedAffix). */

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import type { Affix, ClassCode, ItemTypeInfo, TypesBundle } from '../engine/schema.ts';
-import { attachAutomods, buildBasesBundle, canRollAutomod, readStaffMods } from './bundleBases.ts';
+import type { Affix, BaseItem, ClassCode, ItemTypeInfo, TypesBundle } from '../engine/schema.ts';
+import { attachAutomods, attachTransforms, buildBasesBundle, canRollAutomod, readStaffMods } from './bundleBases.ts';
+import type { CubeRow } from './cube/cubeRows.ts';
 import { readItems, readItemTypes } from './model.ts';
 import { parseTsv } from './tsv.ts';
 
@@ -237,5 +238,60 @@ describe('attachAutomods', () => {
   it('keeps automods next to autoGroup and staffMods before cls', () => {
     const keys = Object.keys(byCode.get('ob1') ?? {});
     expect(keys.slice(keys.indexOf('autoGroup'), keys.indexOf('autoGroup') + 4)).toEqual(['autoGroup', 'automods', 'staffMods', 'cls']);
+  });
+});
+
+describe('attachTransforms', () => {
+  const base = (code: string, type: string) => ({ code, ancestors: [type, 'armo'] }) as unknown as BaseItem;
+  const bases = [base('lgl', 'glov'), base('lbl', 'belt'), base('lbt', 'boot'), base('vgl', 'glov'), base('cap', 'helm')];
+  const row = (line: number, input: string, output: string, description = '[SECRET31] Gloves: Rare Belt + Elixir'): CubeRow => ({
+    line,
+    description,
+    cls: '',
+    minDiff: 0,
+    inputs: [input, 'elx,qty=2', 'gcr', '31a'],
+    outputs: [{ spec: output, mods: [] }],
+    condition: { op: 18, param: 92, value: 0 },
+  });
+  const { bundle, warnings } = attachTransforms(bases, [
+    row(2, 'lbl,set', 'lgl,mod'),
+    row(3, 'lbl,rar', 'lgl,mod'),
+    row(4, 'lbl,uni', 'lgl,mod'),
+    row(5, 'lbl,crf', 'lbt,mod'),
+    // an upgrade within one kind, another kind of item, unique-only bases and a plain output are no transforms
+    row(6, 'lgl,rar', 'vgl,mod'),
+    row(7, 'cap,rar', 'lgl,mod'),
+    row(8, '3lb,uni', 'lbl,mod'),
+    row(9, '2lg,uni', '2lb,mod'),
+    row(10, 'lgl,rar', 'lbl'),
+  ]);
+  const byCode = new Map(bundle.map((entry) => [entry.code, entry]));
+
+  it('lists each counterpart once with its qualities in display order, in cubemain order', () => {
+    expect(byCode.get('lbl')?.transforms).toEqual([
+      { to: 'lgl', qualities: ['uni', 'set', 'rar'] },
+      { to: 'lbt', qualities: ['crf'] },
+    ]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('leaves the other bases alone', () => {
+    for (const code of ['lgl', 'lbt', 'vgl', 'cap']) expect(byCode.get(code), code).not.toHaveProperty('transforms');
+  });
+
+  it('warns about an unknown quality', () => {
+    expect(attachTransforms(bases, [row(11, 'lbl,xyz', 'lgl,mod')]).warnings).toEqual([
+      'bases: cubemain line 11 has an unknown quality "xyz" for lbl; skipped',
+    ]);
+  });
+
+  it('reads only the [SECRET31]-[SECRET36] rows with the item_levelreq = 0 condition', () => {
+    const other = (cube: CubeRow[]) => attachTransforms(bases, cube).bundle.find((entry) => entry.code === 'lbl')?.transforms;
+    // another recipe, another secret number, no condition, another condition
+    expect(other([row(12, 'lbl,rar', 'lgl,mod', 'Belt Swap: Rare Belt + Elixir')])).toBeUndefined();
+    expect(other([row(13, 'lbl,rar', 'lgl,mod', '[SECRET37] Gloves: Rare Belt + Elixir')])).toBeUndefined();
+    expect(other([{ ...row(14, 'lbl,rar', 'lgl,mod'), condition: null }])).toBeUndefined();
+    expect(other([{ ...row(15, 'lbl,rar', 'lgl,mod'), condition: { op: 18, param: 92, value: 1 } }])).toBeUndefined();
+    expect(other([row(16, 'lbl,rar', 'lgl,mod', '[SECRET36] Boots: Rare Belt + Elixir')])).toEqual([{ to: 'lgl', qualities: ['rar'] }]);
   });
 });

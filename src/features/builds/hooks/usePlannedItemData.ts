@@ -47,8 +47,23 @@ export function usePlannedItemData(enabled: boolean): PlannedItemDataState {
 /** What the planned item cards of one variant need: the screen's planner data, its craft lookups and the variant's perk. */
 export interface PlannedItemContextValue {
   readonly data: PlannedItemDataState;
-  /** The variant's specialization has Power Overwhelming (powerOverwhelming.ts): a magic runeword base is allowed */
-  readonly powerOverwhelming: boolean;
+  /**
+   * The variant's specialization has Power Overwhelming (powerOverwhelming.ts): a magic runeword base is allowed; a
+   * warning when false. Undefined without a specialization (the note only).
+   */
+  readonly powerOverwhelming: boolean | undefined;
+  /**
+   * The variant's specialization has Sanctimonious (sanctimonious.ts): a second anointment is allowed; the crafts' second
+   * anointment shows a warning when false. Undefined without a variant or a specialization (the note only).
+   */
+  readonly sanctimonious?: boolean;
+  /**
+   * The variant's specialization has Hallowed Accessories (hallowedAccessories.ts): a ring or amulet can be sanctified;
+   * a slot's sanctification on one shows a warning when false. Undefined without a variant or a specialization (the note only).
+   */
+  readonly hallowedAccessories?: boolean;
+  /** The screen's craft data status (useCraftData): a planned jewel's sanctification shows a loading state while `loading` */
+  readonly craftStatus?: 'idle' | 'loading' | 'error' | 'ready';
   /**
    * The screen's craft data (useCraftData, loaded when a slot has crafts): a planned item's card adds its slot's
    * enhancements into its numbers with them; undefined while not loaded (the card then says they are not included)
