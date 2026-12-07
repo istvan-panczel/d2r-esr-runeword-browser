@@ -838,6 +838,18 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
   offered on magic quivers; a second test makes each in Arrows and Bolts, with the runeword lines and the rune's weapon
   bonuses (the same lines as in a Crystal Sword).
 
+## What the feedback round 1 changes for stored items
+
+No stored shape changed and every item and build loads as before; these read differently:
+
+- Rune forging on a wand, staff, orb or Mythical Arcane Staff (`m11`) now shows and sums the type's own cubemain row
+  (crafting.json `subtypes`) instead of the generic weapon row, so the numbers of stored items of those types change.
+- A stored forging, D-stoning or meld with no row for its item family now reads "Cannot be applied to …" instead of the
+  stale-craft text (it adds nothing either way).
+- A unique or set item on a unique-only base (Phase Blade, Shako …: not in bases.json) in a build now gets its own
+  type's enhancement lists (`CraftLookups.typesByBaseName`): Azurewrath is offered the Sword anointment pool, and an
+  anointment stored from another weapon pool now reads "Anointment outdated, pick again".
+
 ## Not modelled (shown under "What the planner does not model" or as the item's notes)
 
 - ESR's own affix level formula (the vanilla one is used, as on the Affixes page).
