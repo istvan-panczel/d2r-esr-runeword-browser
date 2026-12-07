@@ -109,6 +109,33 @@ export interface CraftLookups {
    * the same outcomes, and that perk (Jeweler: Hallowed Accessories); undefined when the data has none
    */
   readonly sanctificationPerk?: { readonly types: readonly string[]; readonly perk: AnointmentPerk };
+  /**
+   * The item types (types.json `ancestors`, own type first) of the base names bases.json does not have, lower case: the
+   * unique-only bases (`spawnable` 0 in weapons.txt / armor.txt, Phase Blade, Shako …: stashnames.json `bases`), so a
+   * unique or set item on one still rolls its own type's anointment pool. Empty without those bundles.
+   */
+  readonly typesByBaseName: ReadonlyMap<string, readonly string[]>;
+}
+
+/** The bundles behind CraftLookups.typesByBaseName: stashnames.json `bases` and types.json `types` */
+export interface BaseTypeSources {
+  readonly names: readonly { readonly name: string; readonly type: string }[];
+  readonly types: readonly { readonly code: string; readonly ancestors: readonly string[] }[];
+}
+
+/** CraftLookups.typesByBaseName: the names bases.json lacks, each with its type's ancestors (the first name wins) */
+function typesByBaseName(bases: readonly BaseItem[], sources: BaseTypeSources | undefined): Map<string, readonly string[]> {
+  const result = new Map<string, readonly string[]>();
+  if (sources === undefined) return result;
+  const known = new Set(bases.map((base) => base.name.toLowerCase()));
+  const ancestors = new Map(sources.types.map((type) => [type.code, type.ancestors]));
+  for (const entry of sources.names) {
+    const name = entry.name.toLowerCase();
+    const types = ancestors.get(entry.type);
+    if (known.has(name) || result.has(name) || types === undefined) continue;
+    result.set(name, types);
+  }
+  return result;
 }
 
 const forgeId = (kind: string, key: string) => `${kind}:${key}`;
@@ -167,7 +194,8 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, 
 export function craftLookups(
   crafting: CraftingBundle | undefined,
   enhance: EnhanceBundle | undefined,
-  bases: readonly BaseItem[] = []
+  bases: readonly BaseItem[] = [],
+  baseTypes?: BaseTypeSources
 ): CraftLookups {
   const forgingList = crafting?.forgings ?? [];
   const stackingList = crafting?.stacking ?? [];
@@ -193,6 +221,7 @@ export function craftLookups(
     sanctification: new Map(sanctificationOutcomes.map((outcome) => [outcome.roll, outcome])),
     sanctificationList: sanctificationOutcomes,
     ...(perkItems === undefined ? {} : { sanctificationPerk: { types: perkItems.items.map((item) => item.code), perk: perkItems.perk } }),
+    typesByBaseName: typesByBaseName(bases, baseTypes),
   };
 }
 
@@ -302,13 +331,18 @@ export interface EnhancementTargetOptions {
    * so): EnhancementTarget.mapled
    */
   readonly mapled?: boolean;
+  /**
+   * The item types of a base bases.json does not have (CraftLookups.typesByBaseName: a unique-only base): with no
+   * `base`, the target is chosen by these types as for a known base (its corruption slot, family and anointment pool)
+   */
+  readonly types?: readonly string[];
 }
 
 /**
  * The corruption slot of a base: the one whose item type is the base's most specific type (first in its ancestors,
  * the type itself first) among the slots; undefined when none is (or without the enhance data).
  */
-function corruptionSlotOf(base: BaseItem, lookups: CraftLookups | undefined): CorruptionSlot | undefined {
+function corruptionSlotOf(base: { readonly ancestors: readonly string[] }, lookups: CraftLookups | undefined): CorruptionSlot | undefined {
   let best: CorruptionSlot | undefined;
   let bestIndex = Infinity;
   for (const slot of lookups?.corruptionSlots ?? []) {
@@ -341,8 +375,10 @@ export function enhancementTarget(
   options: EnhancementTargetOptions = {}
 ): EnhancementTarget {
   const anointmentSlots = lookups?.anointmentSlots ?? [];
+  // a known base's types, or those of a base only the other bundles know (options.types)
+  const typed = base ?? (options.types === undefined ? undefined : { ancestors: options.types });
   let target: EnhancementTarget;
-  if (base === undefined) {
+  if (typed === undefined) {
     const corruptionSlot = ENHANCE_SLOT_BY_FAMILY[family];
     target = {
       base,
@@ -353,9 +389,9 @@ export function enhancementTarget(
       transformed: false,
     };
   } else {
-    const corruptionSlot = corruptionSlotOf(base, lookups)?.slot ?? ENHANCE_SLOT_BY_FAMILY[family];
+    const corruptionSlot = corruptionSlotOf(typed, lookups)?.slot ?? ENHANCE_SLOT_BY_FAMILY[family];
     const ownFamily = familyOfCorruptionSlot(corruptionSlot);
-    const pool = anointmentSlots.find((slot) => base.ancestors.includes(slot.typeCode));
+    const pool = anointmentSlots.find((slot) => typed.ancestors.includes(slot.typeCode));
     target = {
       base,
       corruptionSlot,
@@ -368,7 +404,7 @@ export function enhancementTarget(
   const { runeword, transformed = false, mapled = false } = options;
   if (mapled) target = { ...target, mapled: true };
   // rings and amulets with the Jeweler perk Hallowed Accessories (the perk item types of enhance.json)
-  if (takesPerkSanctification(base, family, lookups)) target = { ...target, sanctification: 'perk' };
+  if (takesPerkSanctification(typed, family, lookups)) target = { ...target, sanctification: 'perk' };
   // a runeword is never transformed (the transform rows take rare, set, crafted and unique items)
   if (runeword !== undefined) return { ...target, runeword };
   return transformed ? transformedTarget(target, anointmentSlots) : target;
@@ -378,7 +414,11 @@ export function enhancementTarget(
  * Whether an item with this base (by its types; an unknown base by its slot family's corruption slot type) is of an
  * item type the sanctification perk lets the character sanctify (enhance.json `sanctification.perkItems`: `amul`, `ring`)
  */
-function takesPerkSanctification(base: BaseItem | undefined, family: CraftingSlot, lookups: CraftLookups | undefined): boolean {
+function takesPerkSanctification(
+  base: { readonly ancestors: readonly string[] } | undefined,
+  family: CraftingSlot,
+  lookups: CraftLookups | undefined
+): boolean {
   const types = lookups?.sanctificationPerk?.types ?? [];
   if (base !== undefined) return types.some((type) => base.ancestors.includes(type));
   const typeCode = lookups?.corruptionSlots.find((slot) => slot.slot === ENHANCE_SLOT_BY_FAMILY[family])?.typeCode;
@@ -472,6 +512,8 @@ export function itemEnhancementTarget(
           ? 'magic'
           : undefined;
   const base = itemBase(item, lookups);
+  // a unique, mythical or set item on a base bases.json lacks (a unique-only base): its type's lists, not the slot's
+  const types = base === undefined ? unlistedBaseTypes(item, lookups) : undefined;
   // a planned item's `rolledAs` counts only when it is valid (an invalid one is the item's transform problem)
   const transformed =
     item?.type === 'planned' && base !== undefined
@@ -481,7 +523,14 @@ export function itemEnhancementTarget(
     ...options,
     ...(transformed === undefined ? {} : { transformed }),
     ...(runeword === undefined ? {} : { runeword }),
+    ...(types === undefined ? {} : { types }),
   });
+}
+
+/** The item types of a unique, mythical or set item's base that bases.json does not have (CraftLookups.typesByBaseName) */
+function unlistedBaseTypes(item: ItemRef | null | undefined, lookups: CraftLookups | undefined): readonly string[] | undefined {
+  if (item?.type !== 'unique' && item?.type !== 'mythical' && item?.type !== 'set') return undefined;
+  return lookups?.typesByBaseName.get(item.snapshot.baseItem.toLowerCase());
 }
 
 /**
@@ -768,8 +817,21 @@ export const SECOND_ANOINTMENT = 'Second anointment';
 /** The perk a second anointment needs (enhance.json `AnointmentSlot.secondPerk`) */
 export type AnointmentPerk = NonNullable<AnointmentSlot['secondPerk']>;
 
+/** The Archaeologist perk a runeword in a magic item needs (its stat: powerOverwhelming.ts `POWER_OVERWHELMING_PERK`) */
+export const POWER_OVERWHELMING: AnointmentPerk = { tree: 'Archaeologist', title: 'Power Overwhelming' };
+
+/** What needs a perk, the start of its note: PerkNote (linked) and the plain sentences below share them */
+export const PERK_LEADS = {
+  secondAnointment: 'A second anointment needs',
+  sanctification: 'Sanctifying a ring or amulet needs',
+  powerOverwhelming: 'Making a runeword in a magic item needs',
+} as const;
+
+/** "<lead> the <tree> perk <title>." */
+const perkSentence = (lead: string, perk: AnointmentPerk) => `${lead} the ${perk.tree} perk ${perk.title}.`;
+
 /** "A second anointment needs the Blacksmith perk Sanctimonious." */
-export const secondAnointmentNote = (perk: AnointmentPerk) => `A second anointment needs the ${perk.tree} perk ${perk.title}.`;
+export const secondAnointmentNote = (perk: AnointmentPerk) => perkSentence(PERK_LEADS.secondAnointment, perk);
 
 /** The pool of an ESR 3.3 anointment among the target's; undefined for an ESR 3.2 one or another item's */
 const anointmentPoolOf = (craft: Extract<CraftAnnotation, { kind: 'anointment' }>, target: EnhancementTarget) =>
@@ -812,6 +874,20 @@ export function secondAnointmentPerk(target: EnhancementTarget, pool?: string): 
   return target.anointmentPools.find((entry) => (pool === undefined || entry.slot === pool) && entry.secondPerk !== undefined)?.secondPerk;
 }
 
+/** Said where a transformed item is offered, or has, a second anointment that may come from another type's pool */
+export const OTHER_TYPE_SECOND_ANOINTMENT =
+  "Whether a transformed item can take its second anointment from a different type's pool than its first is not verified.";
+
+/**
+ * Whether OTHER_TYPE_SECOND_ANOINTMENT applies: a transformed item that is offered a second anointment
+ * (secondAnointmentGroups: every pool of the target) or has two fitting anointments
+ */
+export function otherTypeSecondAnointment(target: EnhancementTarget, lookups: CraftLookups, crafts: readonly CraftAnnotation[]): boolean {
+  if (!target.transformed) return false;
+  if (crafts.filter((craft) => isFittingAnointment(craft, target)).length > 1) return true;
+  return secondAnointmentGroups(target, lookups, crafts).length > 0;
+}
+
 /** Said of a third anointment */
 export const THIRD_ANOINTMENT = 'An item can be anointed twice at most, so nothing is added.';
 /** Said of a second anointment on an item whose pool has no second one (rings, amulets) */
@@ -852,7 +928,7 @@ export function sanctificationOrderReason(crafts: readonly CraftAnnotation[], in
 }
 
 /** "Sanctifying a ring or amulet needs the Jeweler perk Hallowed Accessories." */
-export const sanctificationPerkNote = (perk: AnointmentPerk) => `Sanctifying a ring or amulet needs the ${perk.tree} perk ${perk.title}.`;
+export const sanctificationPerkNote = (perk: AnointmentPerk) => perkSentence(PERK_LEADS.sanctification, perk);
 
 /**
  * Why the annotation at `index` of the item's list does not fit (craftUnfitReason, then its place among the
@@ -1194,6 +1270,16 @@ function renderOther(
       };
     }
   }
+}
+
+/**
+ * A craft chip's one-line text: the rendered title, and for a corruption or sanctification (whose title is only the
+ * kind) the outcome's first line ("Corruption · +1 to All Skills"), as an anointment or forging names its pick
+ */
+export function craftChipTitle(craft: CraftAnnotation, rendered: Pick<RenderedCraft, 'title' | 'lines'>): string {
+  const first = rendered.lines.at(0);
+  if ((craft.kind !== 'corruption' && craft.kind !== 'sanctification') || first === undefined) return rendered.title;
+  return `${rendered.title} · ${first}`;
 }
 
 // --- Editing ------------------------------------------------------------------------------------------------------

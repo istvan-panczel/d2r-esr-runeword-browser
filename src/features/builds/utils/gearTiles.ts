@@ -9,7 +9,7 @@ import { GEMWORD_NAME_CLASS, KIND_NAME_CLASS } from '@/features/stash/components
 import type { CraftAnnotation, EquipmentSlot, ItemRef, WeaponSwapSlot } from '../buildData';
 import type { GearSection } from '../components/buildFormModel';
 import { itemRefName } from './buildSnapshot';
-import { socketedOf } from './itemChoices';
+import { socketFillerCount } from './itemChoices';
 import type { ItemDiff } from './itemDiff';
 
 /** Any builds gear slot: the main / mercenary slots and the weapon swap's two. */
@@ -172,7 +172,7 @@ export function slotMarkers({ ref, alternatives, crafts, note, diff }: SlotMarke
     alternatives: alternatives?.length ?? 0,
     crafts: crafts?.length ?? 0,
     hasNote: note !== undefined && note.trim() !== '',
-    socketed: ref === undefined || ref === null ? 0 : socketedOf(ref).length,
+    socketed: ref === undefined || ref === null ? 0 : socketFillerCount(ref),
     diff: status === 'changed' || status === 'missing' ? status : undefined,
   };
 }

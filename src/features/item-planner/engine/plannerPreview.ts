@@ -3,6 +3,7 @@ import type { Affix, BaseItem } from '@/features/game-data/engine/schema';
 import type { PlannedItem } from '../model/plannedItem';
 import { resolvePlannedAffix } from './plannerStats';
 import { isJewelEntry } from './plannerJewels';
+import type { DecodeFailure } from './plannerCode';
 import type { PlannerAction } from './plannerReducer';
 import { transformKindWord } from './plannerTransform';
 
@@ -17,10 +18,12 @@ export function outdatedAffixes(item: Pick<PlannedItem, 'affixes'>, affixes: rea
 }
 
 /** What the paste field says when a code does not load (decodePlannedItem's reasons). */
-export function codeErrorText(reason: 'format' | 'newer' | 'invalid'): string {
+export function codeErrorText(reason: DecodeFailure): string {
   switch (reason) {
     case 'format':
       return 'This is not an item code. A code starts with ESRI1-; a link to the Item Planner works too.';
+    case 'damaged':
+      return 'This item code cannot be read: it may be cut off or mistyped. Copy the whole code again.';
     case 'newer':
       return 'This code comes from a newer version of the site. Reload the page and try again.';
     case 'invalid':

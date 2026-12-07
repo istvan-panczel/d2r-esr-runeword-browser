@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capList, listCapText } from './listCap';
+import { capList, groupsCapText, listCapText } from './listCap';
 
 describe('capList', () => {
   it('keeps a short list whole', () => {
@@ -28,5 +28,24 @@ describe('listCapText', () => {
   it('is null when everything is shown', () => {
     expect(listCapText(12, 12)).toBeNull();
     expect(listCapText(0, 0)).toBeNull();
+  });
+});
+
+describe('groupsCapText', () => {
+  it('sums what the cut groups leave out, null when all are whole', () => {
+    expect(
+      groupsCapText([
+        { shown: 8, total: 8 },
+        { shown: 0, total: 0 },
+      ])
+    ).toBeNull();
+    expect(groupsCapText([{ shown: 8, total: 9 }])).toBe('1 more match is not listed: type to narrow.');
+    expect(
+      groupsCapText([
+        { shown: 8, total: 20 },
+        { shown: 8, total: 11 },
+        { shown: 2, total: 2 },
+      ])
+    ).toBe('15 more matches are not listed: type to narrow.');
   });
 });

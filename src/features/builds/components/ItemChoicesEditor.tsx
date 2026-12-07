@@ -47,6 +47,8 @@ const MAX_BASE_RESULTS = 60;
 interface ItemChoicesEditorProps {
   readonly item: ItemRef;
   readonly slot: EquipmentSlot | WeaponSwapSlot;
+  /** The slot's name for accessible names ("Mercenary · Weapon") */
+  readonly slotName: string;
   /** The item's base when known (crafts `itemBase`): a quiver carries one socket filler, not the slot family's cap */
   readonly base?: BaseItem;
   readonly onChange: (ref: ItemRef) => void;
@@ -58,20 +60,23 @@ interface ItemChoicesEditorProps {
  * in (`magicBase`, the Archaeologist perk Power Overwhelming) and the socket fillers (runeword jewel sockets, or up to
  * the slot family's cap for uniques / mythicals / set items). Nothing for gemwords and freetext.
  */
-export function ItemChoicesEditor({ item, slot, base, onChange, disabled }: ItemChoicesEditorProps) {
-  if (item.type === 'runeword') return <RunewordChoicesEditor item={item} slot={slot} onChange={onChange} disabled={disabled} />;
+export function ItemChoicesEditor({ item, slot, slotName, base, onChange, disabled }: ItemChoicesEditorProps) {
+  if (item.type === 'runeword')
+    return <RunewordChoicesEditor item={item} slot={slot} slotName={slotName} onChange={onChange} disabled={disabled} />;
   if (!supportsSocketed(item)) return null;
-  return <SocketedEditor item={item} cap={slotSocketCap(slot, base)} onChange={onChange} disabled={disabled} />;
+  return <SocketedEditor item={item} cap={slotSocketCap(slot, base)} slotName={slotName} onChange={onChange} disabled={disabled} />;
 }
 
 function RunewordChoicesEditor({
   item,
   slot,
+  slotName,
   onChange,
   disabled,
 }: {
   readonly item: RunewordItemRef;
   readonly slot: EquipmentSlot | WeaponSwapSlot;
+  readonly slotName: string;
   readonly onChange: (ref: ItemRef) => void;
   readonly disabled?: boolean;
 }) {
@@ -118,6 +123,7 @@ function RunewordChoicesEditor({
           item={item}
           cap={state.jewelSockets}
           label="Jewel sockets"
+          slotName={slotName}
           onChange={onChange}
           disabled={disabled}
           jewelRows={state.status === 'ready' ? (baseRows.length > 0 ? baseRows : state.rows) : []}
@@ -296,7 +302,7 @@ function BasePicker({ candidates, typeNames, unmatched, currentLabel, disabled, 
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[min(28rem,calc(100vw-2rem))] p-0" align="start">
-          <Command shouldFilter={false}>
+          <Command shouldFilter={false} label="Search bases">
             <CommandInput placeholder="Search bases..." value={query} onValueChange={setQuery} />
             {unmatched && (
               <p className="border-b px-3 py-2 text-xs text-muted-foreground">Recipe not matched to the game files: all bases shown.</p>
@@ -344,6 +350,8 @@ interface SocketedEditorProps {
   readonly item: SocketableItemRef;
   readonly cap: number;
   readonly label?: string;
+  /** The slot's name for the Add… button's accessible name */
+  readonly slotName: string;
   readonly onChange: (ref: ItemRef) => void;
   readonly disabled?: boolean;
   /**
@@ -370,7 +378,7 @@ interface JewelDialogRequest {
  * name in its quality colour with the quality in words, stat lines, problems, Edit and Remove), and an "Add…" picker
  * while there is room (names, "Add a jewel…" and a pasted jewel code).
  */
-function SocketedEditor({ item, cap, label = 'Sockets', onChange, disabled, jewelRows }: SocketedEditorProps) {
+function SocketedEditor({ item, cap, label = 'Sockets', slotName, onChange, disabled, jewelRows }: SocketedEditorProps) {
   const { data } = usePlannedItemContext();
   const [jewelDialog, setJewelDialog] = useState<JewelDialogRequest | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -460,6 +468,8 @@ function SocketedEditor({ item, cap, label = 'Sockets', onChange, disabled, jewe
         {fillers.length < cap && (
           <FillerPicker
             disabled={disabled}
+            ariaLabel={`Add to ${label.toLowerCase()}: ${slotName}`}
+            jewelsOnly={item.type === 'runeword'}
             onSelect={add}
             jewelBases={jewelBasesAt(fillers.length)}
             onJewel={addSocketJewel}
@@ -598,6 +608,10 @@ interface FillerOption {
 
 interface FillerPickerProps {
   readonly disabled?: boolean;
+  /** The Add… button's accessible name ("Add to jewel sockets: Weapon · Set I") */
+  readonly ariaLabel: string;
+  /** A runeword's jewel sockets: only jewels (the unique jewels, the planned jewel entries, a custom name), no runes or gems */
+  readonly jewelsOnly: boolean;
   readonly onSelect: (name: string) => void;
   /** The jewel bases the socket takes: a pasted jewel code of another base is refused */
   readonly jewelBases: readonly string[];
@@ -607,26 +621,29 @@ interface FillerPickerProps {
   readonly onAddJewel: () => void;
 }
 
-function FillerPicker({ disabled, onSelect, jewelBases, onJewel, onAddJewel }: FillerPickerProps) {
+function FillerPicker({ disabled, ariaLabel, jewelsOnly, onSelect, jewelBases, onJewel, onAddJewel }: FillerPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const catalog = useSocketFillerCatalog();
   const q = query.trim().toLowerCase();
 
+  const uniqueJewels = {
+    heading: 'Unique Jewels',
+    options: (catalog?.uniqueJewels ?? []).map((jewel) => ({ key: `jewel:${String(jewel.id)}:${jewel.name}`, name: jewel.name })),
+  };
   const groups: readonly { readonly heading: string; readonly options: readonly FillerOption[] }[] =
     catalog === undefined
       ? []
-      : [
-          { heading: 'ESR Runes', options: catalog.esrRunes.map((rune) => ({ key: `esr:${rune.name}`, name: rune.name })) },
-          { heading: 'LoD Runes', options: catalog.lodRunes.map((rune) => ({ key: `lod:${rune.name}`, name: rune.name })) },
-          { heading: 'Kanji Runes', options: catalog.kanjiRunes.map((rune) => ({ key: `kanji:${rune.name}`, name: rune.name })) },
-          { heading: 'Gems', options: catalog.gems.map((gem) => ({ key: `gem:${gem.name}`, name: gem.name })) },
-          { heading: 'Crystals', options: catalog.crystals.map((crystal) => ({ key: `crystal:${crystal.name}`, name: crystal.name })) },
-          {
-            heading: 'Unique Jewels',
-            options: catalog.uniqueJewels.map((jewel) => ({ key: `jewel:${String(jewel.id)}:${jewel.name}`, name: jewel.name })),
-          },
-        ];
+      : jewelsOnly
+        ? [uniqueJewels]
+        : [
+            { heading: 'ESR Runes', options: catalog.esrRunes.map((rune) => ({ key: `esr:${rune.name}`, name: rune.name })) },
+            { heading: 'LoD Runes', options: catalog.lodRunes.map((rune) => ({ key: `lod:${rune.name}`, name: rune.name })) },
+            { heading: 'Kanji Runes', options: catalog.kanjiRunes.map((rune) => ({ key: `kanji:${rune.name}`, name: rune.name })) },
+            { heading: 'Gems', options: catalog.gems.map((gem) => ({ key: `gem:${gem.name}`, name: gem.name })) },
+            { heading: 'Crystals', options: catalog.crystals.map((crystal) => ({ key: `crystal:${crystal.name}`, name: crystal.name })) },
+            uniqueJewels,
+          ];
   // A pasted jewel code or Item Planner link: offered as a planned jewel, never as a name
   const pasted = pastedJewel(query, jewelBases);
   const offers = fillerQueryOffers(query);
@@ -655,15 +672,19 @@ function FillerPicker({ disabled, onSelect, jewelBases, onJewel, onAddJewel }: F
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled} className="h-6 gap-1 px-2 text-xs" data-filler-add>
+        <Button variant="outline" size="sm" disabled={disabled} className="h-6 gap-1 px-2 text-xs" aria-label={ariaLabel} data-filler-add>
           <Plus className="size-3" />
           Add…
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-72 p-0" align="start">
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} label={jewelsOnly ? 'Search jewels' : 'Search socket fillers'}>
           {/* no maxLength: a pasted jewel code is longer than a name (a custom name is cut to ITEM_CHOICE_MAX_LENGTH) */}
-          <CommandInput placeholder="Rune, gem, jewel, or paste a jewel code..." value={query} onValueChange={setQuery} />
+          <CommandInput
+            placeholder={jewelsOnly ? 'Jewel, or paste a jewel code...' : 'Rune, gem, jewel, or paste a jewel code...'}
+            value={query}
+            onValueChange={setQuery}
+          />
           <CommandList>
             {pasted.kind === 'error' && (
               <p role="alert" className="px-3 py-2 text-xs text-amber-700 dark:text-amber-400">

@@ -251,7 +251,7 @@ function Chooser({
   const pasted = pastedJewel(query, allowed, baseName);
   const saved = pasted.kind === 'none' ? jewelLibraryMatches(entries, query, allowed, nameOf) : { entries: [], otherKind: 0 };
   return (
-    <Command shouldFilter={false} className="min-h-0 flex-1 rounded-none">
+    <Command shouldFilter={false} label="Search my jewels" className="min-h-0 flex-1 rounded-none">
       <CommandInput placeholder="Search my jewels or paste a jewel code..." value={query} onValueChange={setQuery} />
       <CommandList className="max-h-none flex-1">
         {pasted.kind !== 'none' && (

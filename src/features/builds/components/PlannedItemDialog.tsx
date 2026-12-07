@@ -130,7 +130,7 @@ export function PlannedItemDialog({ slot, initial, onConfirm, onClose, magicBase
               <DialogDescription>
                 {magicBase.runeword} in a magic {magicBase.base.name}: the item keeps its magic modifiers and gains the runeword&apos;s
                 (needs the Archaeologist perk Power Overwhelming). <span className="hidden sm:inline">The runeword sets the sockets; </span>
-                D-stones, corruption and other enhancements are set on the slot.
+                D-stoning and gem melding are set on the slot.
               </DialogDescription>
             </>
           )}

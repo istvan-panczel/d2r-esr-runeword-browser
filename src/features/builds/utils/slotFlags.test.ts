@@ -15,6 +15,8 @@ import {
   slotTargetOptions,
   TRANSFORMED_BACK_TEXT,
   transformedPlacementText,
+  slotItemProblem,
+  JEWEL_IN_SLOT,
   transformPlacementProblem,
 } from './slotFlags';
 import { fitsSlotTransformed, isTransformedPlacement, itemFitsSlot, mythicalSlots, transformKindOfCategory } from './slotFit';
@@ -85,6 +87,19 @@ describe('transformed gloves, belts and boots in the slot picker (real data)', (
       ),
     ].flatMap((ref) => (['gloves', 'belt', 'boots'] as const).flatMap((slot) => transformPlacementProblem(slot, ref, lookups) ?? []));
     expect(problems).toEqual([]);
+  });
+
+  it('names the slot kind with its article when a base lost its counterparts', () => {
+    const stripped = {
+      ...lookups,
+      baseByName: new Map([...lookups.baseByName].map(([name, base]) => [name, { ...base, transforms: [] }])),
+    };
+    expect(transformPlacementProblem('belt', MAGEFIST, stripped)).toBe(
+      'Light Gauntlets cannot be transformed into a belt in the current game data.'
+    );
+    expect(transformPlacementProblem('boots', MAGEFIST, stripped)).toBe(
+      'Light Gauntlets cannot be transformed into boots in the current game data.'
+    );
   });
 });
 
@@ -196,5 +211,15 @@ describe('slot flag lines (read-only)', () => {
     expect(slotFlagLines('belt', GOLDWRAP, { transformed: true }, lookups)).toEqual([TRANSFORMED_BACK_TEXT]);
     expect(slotFlagLines('helmet', SHAKO, { transformed: true }, lookups)).toEqual([]);
     expect(slotFlagLines('helmet', null, { mapled: true }, lookups)).toEqual([]);
+  });
+});
+
+describe('slotItemProblem', () => {
+  it('says a planned jewel cannot be worn in a gear slot (hand-edited JSON), else the transform problem', () => {
+    const jewel = { type: 'planned', name: 'Gloom Eye', item: { v: 1, base: 'jew', q: 'rare', ilvl: 80, affixes: [] } } as ItemRef;
+    expect(slotItemProblem('ring1', jewel, lookups)).toBe(JEWEL_IN_SLOT);
+    expect(slotItemProblem('ring1', jewel, undefined)).toBe(JEWEL_IN_SLOT);
+    expect(slotItemProblem('belt', GOLDWRAP, lookups)).toBeUndefined();
+    expect(slotItemProblem('helmet', SHAKO, lookups)).toBeUndefined();
   });
 });

@@ -40,11 +40,6 @@ export function socketedFillers(socketed: readonly (string | object)[] | undefin
   return (socketed ?? []).filter((entry): entry is string => typeof entry === 'string');
 }
 
-/** The code of a socket entry: the filler's code, or the planned jewel's base code */
-export function socketEntryCode(entry: string | { readonly base: string }): string {
-  return typeof entry === 'string' ? entry : entry.base;
-}
-
 /** The base codes of the planned jewels of a socket list, in socket order (filler codes left out) */
 export function socketedJewelBases(socketed: readonly (string | { readonly base: string })[] | undefined): string[] {
   return (socketed ?? []).flatMap((entry) => (typeof entry === 'string' ? [] : [entry.base]));

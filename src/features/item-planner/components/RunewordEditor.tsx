@@ -21,7 +21,8 @@ import {
 } from '../engine/plannerRunewordList';
 import type { PlannerData } from '../hooks/usePlannerData';
 import { AffixRollInputs } from './AffixRollInputs';
-import { PowerOverwhelmingNote } from './PowerOverwhelmingNote';
+import { POWER_OVERWHELMING, PERK_LEADS } from '@/features/builds/utils/crafts';
+import { PerkNote } from './PerkNote';
 
 interface RunewordEditorProps {
   readonly item: PlannedItem;
@@ -60,7 +61,7 @@ export function RunewordEditor({ item, base, data, view, onPick, onRemove, onRol
         A runeword can be made in a magic item: the item keeps its own modifiers and gains the runeword&apos;s. Picking one sets the sockets
         and fills them with its runes. Gem recipes (gemwords) cannot be made this way.
       </p>
-      <PowerOverwhelmingNote />
+      <PerkNote lead={PERK_LEADS.powerOverwhelming} perk={POWER_OVERWHELMING} className="text-xs" />
       {isQuiverBase(base) && (
         <p className="text-xs text-muted-foreground">
           Whether a magic quiver can hold a runeword this way is not verified: the perk lets you create runewords in magic items, but its

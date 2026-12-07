@@ -149,7 +149,7 @@ describe('a jewel on its own', () => {
     expect(reducePlanner(four, act.addAffix('s', 343), RULES)).toBe(four);
     const five = { ...four, affixes: [...four.affixes, pick('s', 343)] };
     expect(itemProblems(five, JEWEL, DATA.affixes, types)).toContain(
-      'Too many affixes: 5 (a rare jewel has at most 4 affixes: up to 3 prefixes and 3 suffixes)'
+      'Too many affixes: 5 (the planner allows a rare jewel at most 4 affixes: up to 3 prefixes and 3 suffixes)'
     );
     expect(affixStatuses(five, JEWEL, DATA.affixes).picked.map((status) => status.reasons.includes('slots-full'))).toEqual([
       false,

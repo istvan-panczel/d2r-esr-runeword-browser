@@ -12,6 +12,8 @@ import {
   filterPickerGroups,
   isFittingAnointment,
   onlyCorruptionText,
+  OTHER_TYPE_SECOND_ANOINTMENT,
+  PERK_LEADS,
   removeCraft,
   renderCrafts,
   replaceCraft,
@@ -37,8 +39,7 @@ import {
 } from '../engine/plannerEnhancements';
 import { isRollableMod } from '../engine/plannerStats';
 import { RollRow } from './AffixRollInputs';
-import { SecondAnointmentNote } from './SecondAnointmentNote';
-import { SanctificationPerkNote } from './SanctificationPerkNote';
+import { PerkNote } from './PerkNote';
 
 /** The item the enhancements are on: its quality picks a corruption's variant, the text data renders the rolls */
 export interface EnhancementsItem {
@@ -49,7 +50,7 @@ export interface EnhancementsItem {
 }
 
 interface EnhancementsEditorProps {
-  /** What the base takes (builds `baseEnhancementTarget`; build it from the loaded craft data) */
+  /** What the base takes (the crafter's `plannerEnhancementTarget`; build it from the loaded craft data) */
   readonly target: EnhancementTarget;
   /** Without it, corruption and anointment rolls are not editable (their lines show the ranges) */
   readonly item?: EnhancementsItem;
@@ -179,13 +180,9 @@ function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPoo
       )}
       {/* a ring's or amulet's sanctification needs a perk: said up front, as the Runeword section says its own */}
       {block.kind === 'sanctification' && !hasEntry && target.sanctification === 'perk' && lookups.sanctificationPerk !== undefined && (
-        <SanctificationPerkNote perk={lookups.sanctificationPerk.perk} />
+        <PerkNote lead={PERK_LEADS.sanctification} perk={lookups.sanctificationPerk.perk} />
       )}
-      {otherTypeSecond && (
-        <p className="text-[11px] text-muted-foreground">
-          Whether a transformed item can take its second anointment from another type's pool than its first is not verified.
-        </p>
-      )}
+      {otherTypeSecond && <p className="text-[11px] text-muted-foreground">{OTHER_TYPE_SECOND_ANOINTMENT}</p>}
     </section>
   );
 }
@@ -229,9 +226,9 @@ function EntryRow({ entry, target, item, crafts, lookups, onChange, replace, onP
           ))
         )}
         {rendered.perk !== undefined ? (
-          <SecondAnointmentNote perk={rendered.perk} />
+          <PerkNote lead={PERK_LEADS.secondAnointment} perk={rendered.perk} />
         ) : rendered.sanctifyPerk !== undefined ? (
-          <SanctificationPerkNote perk={rendered.sanctifyPerk} />
+          <PerkNote lead={PERK_LEADS.sanctification} perk={rendered.sanctifyPerk} />
         ) : (
           rendered.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{rendered.note}</span>
         )}
@@ -390,8 +387,8 @@ function KindPicker({ kind, label, title, groups, onSelect, onPool }: KindPicker
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[min(28rem,calc(100vw-2rem))] p-0" align="end">
-        <Command shouldFilter={false}>
+      <PopoverContent className="w-[min(28rem,calc(100vw-2rem))] p-0" align="end" aria-label={title}>
+        <Command shouldFilter={false} label={`Search ${title.toLowerCase()}`}>
           <CommandInput placeholder={`Search ${title.toLowerCase()}…`} value={query} onValueChange={setQuery} />
           <CommandList>
             {shown.length === 0 ? (

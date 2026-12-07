@@ -1,6 +1,6 @@
-import type { AnointmentPerk } from '../utils/crafts';
+import { PERK_LEADS, type AnointmentPerk } from '../utils/crafts';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
-import { SecondAnointmentNote } from '@/features/item-planner/components/SecondAnointmentNote';
+import { PerkNote } from '@/features/item-planner/components/PerkNote';
 
 /**
  * Under a slot's second anointment: the perk note (linked), a warning when the variant's specialization lacks
@@ -9,5 +9,5 @@ import { SecondAnointmentNote } from '@/features/item-planner/components/SecondA
  */
 export function SecondAnointmentPerk({ perk }: { readonly perk: AnointmentPerk }) {
   const { sanctimonious } = usePlannedItemContext();
-  return <SecondAnointmentNote perk={perk} missing={sanctimonious === false} className="px-1" />;
+  return <PerkNote lead={PERK_LEADS.secondAnointment} perk={perk} missing={sanctimonious === false} className="px-1" />;
 }

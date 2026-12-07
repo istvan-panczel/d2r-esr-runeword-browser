@@ -52,6 +52,8 @@ interface EquipmentGridProps {
   readonly renderSlotLabelExtra?: (slot: EquipmentSlot) => ReactNode;
   /** Editable only: the DOM id of a slot's cell. */
   readonly slotAnchorId?: (slot: EquipmentSlot) => string;
+  /** Editable only: a slot's name with its section for accessible names (gearSlotTitle) */
+  readonly slotName?: (slot: EquipmentSlot) => string;
 }
 
 export function EquipmentGrid({
@@ -69,6 +71,7 @@ export function EquipmentGrid({
   renderSlotFooter,
   renderSlotLabelExtra,
   slotAnchorId,
+  slotName,
 }: EquipmentGridProps) {
   // Set pieces worn in this section only (a grid is one section: player gear or merc gear).
   const pieceCounts = setPieceCounts(items);
@@ -82,6 +85,7 @@ export function EquipmentGrid({
           <SlotCell
             key={slot}
             label={GEAR_SLOT_LABELS[slot]}
+            slotName={slotName?.(slot)}
             slot={slot}
             item={item}
             setPieces={item?.type === 'set' ? pieceCounts.get(item.snapshot.setId) : undefined}

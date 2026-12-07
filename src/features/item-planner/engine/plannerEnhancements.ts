@@ -6,8 +6,8 @@
  */
 import type { CraftAnnotation, CraftAnnotationKind } from '@/features/builds/buildData';
 import {
-  anointmentFits,
   craftPickerGroups,
+  isFittingAnointment,
   isSecondAnointment,
   removeCraft,
   secondAnointmentGroups,
@@ -126,10 +126,11 @@ export function anointmentReplacePicker(
   crafts: readonly CraftAnnotation[],
   index: number
 ): readonly CraftPickerGroup[] {
-  // an anointment that does not fit the item (and so is no first or second one) is replaced from the first's picker
+  // an anointment that does not fit the item (and so is no first or second one) is replaced from the first's picker;
+  // only fitting ones count before it (isFittingAnointment, as isSecondAnointment counts them)
   const craft = crafts.at(index);
-  if (craft?.kind === 'anointment' && !anointmentFits(craft, target)) return block.picker;
-  const before = crafts.slice(0, index).filter((entry) => entry.kind === 'anointment' && anointmentFits(entry, target)).length;
+  if (craft?.kind === 'anointment' && !isFittingAnointment(craft, target)) return block.picker;
+  const before = crafts.slice(0, index).filter((entry) => isFittingAnointment(entry, target)).length;
   if (before === 0) return block.picker;
   return isSecondAnointment(crafts, index, target) ? secondAnointmentGroups(target, lookups, removeCraft(crafts, index)) : [];
 }

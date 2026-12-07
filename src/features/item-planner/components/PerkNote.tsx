@@ -4,21 +4,22 @@ import { cn } from '@/lib/utils';
 import type { AnointmentPerk } from '@/features/builds/utils/crafts';
 import { specializationHref } from '@/features/game-data/engine/specializationLinks';
 
-/**
- * "A second anointment needs the Blacksmith perk Sanctimonious." with the perk linked (enhance.json `secondPerk`). The
- * link opens a new tab, like PowerOverwhelmingNote: the note is shown inside editors whose work a page change would drop.
- * `missing` (a build variant whose specialization lacks the perk): a warning, "…Sanctimonious; this variant's
- * specialization does not have it."
- */
-export function SecondAnointmentNote({
-  perk,
-  missing = false,
-  className,
-}: {
+interface PerkNoteProps {
+  /** What needs the perk, the sentence's start (crafts.ts `PERK_LEADS`: the plain `note` sentences use the same) */
+  readonly lead: string;
   readonly perk: AnointmentPerk;
+  /** A build variant whose specialization lacks the perk: a warning */
   readonly missing?: boolean;
   readonly className?: string;
-}) {
+}
+
+/**
+ * "<lead> the <tree> perk <title>." with the perk linked: a second anointment (Sanctimonious), a ring's or amulet's
+ * sanctification (Hallowed Accessories), a runeword in a magic item (Power Overwhelming). The link opens a new tab: the
+ * note is shown inside editors whose work a page change would drop. `missing`: a warning, "…; this variant's
+ * specialization does not have it."
+ */
+export function PerkNote({ lead, perk, missing = false, className }: PerkNoteProps) {
   return (
     <span
       className={cn(
@@ -29,7 +30,7 @@ export function SecondAnointmentNote({
     >
       {missing && <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />}
       <span>
-        A second anointment needs the {perk.tree} perk{' '}
+        {lead} the {perk.tree} perk{' '}
         <Link
           to={specializationHref(perk.tree, perk.title)}
           target="_blank"

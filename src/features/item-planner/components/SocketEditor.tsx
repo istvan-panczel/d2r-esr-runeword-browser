@@ -3,6 +3,7 @@ import { Gem, Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ComboPicker, type ComboOption } from '@/features/game-data/components/ComboPicker';
 import { ItemIcon } from '@/features/game-data/components/ItemIcon';
+import { upperFirst } from '@/lib/text';
 import { cn } from '@/lib/utils';
 import { KIND_NAME_CLASS, STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { PlannedJewel, PlannedSocketEntry } from '../model/plannedItem';
@@ -59,32 +60,29 @@ interface JewelTarget {
   readonly baseCodes: readonly string[];
 }
 
-/** "socket 2" → "Socket 2" */
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
 /**
  * Socket count (0 to the base's limit at the item level) and what each socket holds, filled in socket order: a filler
  * (the picker) or a planned jewel ("Add a jewel…": PlannedJewelDialog). With a runeword the count and its runes are
  * read-only and its jewel sockets (after the runes) take planned jewels of the kinds its recipe asks for.
  */
-export function SocketEditor(props: SocketEditorProps) {
-  const {
-    sockets,
-    cap,
-    maxCap,
-    capByLevel,
-    note,
-    fromAffix,
-    socketed,
-    socketViews,
-    fillers,
-    data,
-    idPrefix,
-    onSockets,
-    onFiller,
-    onJewel,
-  } = props;
-  const { onClearFiller, lock } = props;
+export function SocketEditor({
+  sockets,
+  cap,
+  maxCap,
+  capByLevel,
+  note,
+  fromAffix,
+  socketed,
+  socketViews,
+  fillers,
+  data,
+  idPrefix,
+  onSockets,
+  onFiller,
+  onJewel,
+  onClearFiller,
+  lock,
+}: SocketEditorProps) {
   const [jewelTarget, setJewelTarget] = useState<JewelTarget | null>(null);
   const addId = (index: number) => `${idPrefix}-socket-${String(index)}-add-jewel`;
   const editId = (index: number) => `${idPrefix}-socket-${String(index)}-edit-jewel`;
@@ -267,7 +265,7 @@ function JewelRow({
   return (
     <li className={cn('space-y-1 rounded-md border px-2 py-1.5', problems.length > 0 && 'border-amber-500/50')}>
       <div className="flex items-center gap-2">
-        <SocketLabel label={sentence(place)} wide={wide} />
+        <SocketLabel label={upperFirst(place)} wide={wide} />
         <ItemIcon item={{ kind: 'base', code: entry.base }} size={24} />
         <span className="min-w-0 flex-1 truncate text-sm">
           <span className={cn('font-medium', KIND_NAME_CLASS[entry.q])}>{name}</span>
@@ -348,7 +346,7 @@ function LockedSockets({
           const choices = first ? choicesAt(position) : null;
           return (
             <li key={`jewel-${String(position)}`} className="flex flex-wrap items-center gap-2 text-sm">
-              <SocketLabel label={sentence(place)} wide />
+              <SocketLabel label={upperFirst(place)} wide />
               <span className="min-w-0 flex-1 text-muted-foreground">
                 Empty
                 {choices !== null && choices.length > 0 && ` (${jewelKindsText(choices)})`}

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AlertTriangle, ChevronsUpDown, ClipboardPaste, Hammer, Pencil, Plus, X } from 'lucide-react';
 import { ListCapNote } from '@/components/ListCapNote';
+import { groupsCapText } from '@/lib/listCap';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -35,6 +36,7 @@ import {
 import { fitsSlotTransformed, itemFitsSlot, slotTransformKind, type PickerSlot } from '../utils/slotFit';
 import { PlannedItemDialog } from './PlannedItemDialog';
 import { mythicalVariantHints, uniqueVariantHints } from '../utils/variantHints';
+import { wordVariantDetails } from '../utils/wordVariantLabels';
 
 /** Search results per group; a cut group ends with a "type to narrow" row */
 const MAX_PER_GROUP = 8;
@@ -48,6 +50,8 @@ const TRANSFORMED_HEADINGS = {
 
 interface EquipmentSlotPickerProps {
   readonly label: string;
+  /** The slot's name for the picker button's accessible name ("Mercenary · Weapon slot"); default `label` */
+  readonly name?: string;
   /** The slot being filled; results are filtered to items that fit it unless "Show all items" is on. */
   readonly slot: PickerSlot;
   readonly value: ItemRef | null;
@@ -87,7 +91,7 @@ interface SlotPickerProps extends EquipmentSlotPickerProps {
 /** The crafter dialog: a new item, or the planned item in the slot */
 type DialogState = { readonly initial: PlannedItem | null } | null;
 
-function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPickerProps) {
+function SlotPicker({ label, name = label, slot, value, onChange, disabled, data }: SlotPickerProps) {
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -149,7 +153,7 @@ function SlotPicker({ label, slot, value, onChange, disabled, data }: SlotPicker
             variant="outline"
             disabled={disabled === true || placing}
             className="w-full justify-between font-normal"
-            aria-label={`${label} slot`}
+            aria-label={`${name} slot`}
           >
             <span className={cn('truncate', value === null && 'text-muted-foreground')}>
               {placing ? 'Adding the item…' : value !== null ? itemRefName(value) : 'Empty'}
@@ -286,11 +290,9 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
   ].slice(0, MAX_PER_GROUP);
   const slotKind = slotTransformKind(slot);
 
-  // Names with more than one variant get their allowed items appended to disambiguate.
-  const runewordVariantCounts = new Map<string, number>();
-  for (const rw of items?.runewords ?? []) runewordVariantCounts.set(rw.name, (runewordVariantCounts.get(rw.name) ?? 0) + 1);
-  const gemwordVariantCounts = new Map<string, number>();
-  for (const gw of items?.gemwords ?? []) gemwordVariantCounts.set(gw.name, (gemwordVariantCounts.get(gw.name) ?? 0) + 1);
+  // Names with more than one variant get their allowed items appended, plus sockets / recipe / jewels where rows still match
+  const runewordDetails = wordVariantDetails(fitRunewords, items?.runewords ?? []);
+  const gemwordDetails = wordVariantDetails(fitGemwords, items?.gemwords ?? []);
 
   // Same-name uniques/mythicals that look identical by base item (+ coupon flag) get their
   // distinguishing property lines. Computed over the full lists so sliced results stay consistent.
@@ -298,7 +300,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
   const mythicalHints = items !== undefined ? mythicalVariantHints(items.mythicals) : undefined;
 
   return (
-    <Command shouldFilter={false}>
+    <Command shouldFilter={false} label="Search items">
       <CommandInput placeholder="Search items or paste an item code..." value={query} onValueChange={setQuery} />
       <label className="flex cursor-pointer items-center gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
         <Checkbox
@@ -378,7 +380,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
-            <ListCapNote shown={savedItems.length} total={saved.entries.length} />
+            <ListCapNote shown={savedItems.length} total={saved.entries.length} live={false} />
           </CommandGroup>
         )}
 
@@ -403,7 +405,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
-            <ListCapNote shown={uniques.length} total={fitUniques.length} />
+            <ListCapNote shown={uniques.length} total={fitUniques.length} live={false} />
           </CommandGroup>
         )}
 
@@ -423,7 +425,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
-            <ListCapNote shown={mythicals.length} total={fitMythicals.length} />
+            <ListCapNote shown={mythicals.length} total={fitMythicals.length} live={false} />
           </CommandGroup>
         )}
 
@@ -440,7 +442,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 <SetItemOptionLabel name={item.name} setName={set.name} baseItem={item.baseName} />
               </CommandItem>
             ))}
-            <ListCapNote shown={setItemResults.length} total={fitSetItems.length} />
+            <ListCapNote shown={setItemResults.length} total={fitSetItems.length} live={false} />
           </CommandGroup>
         )}
 
@@ -454,13 +456,10 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                   onSelect(runewordToRef(rw));
                 }}
               >
-                {rw.name}
-                {(runewordVariantCounts.get(rw.name) ?? 0) > 1 && (
-                  <span className="ml-1 text-xs text-muted-foreground">({rw.allowedItems.join(', ')})</span>
-                )}
+                <WordOptionLabel name={rw.name} detail={runewordDetails.get(rw)} />
               </CommandItem>
             ))}
-            <ListCapNote shown={runewords.length} total={fitRunewords.length} />
+            <ListCapNote shown={runewords.length} total={fitRunewords.length} live={false} />
           </CommandGroup>
         )}
 
@@ -474,13 +473,10 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                   onSelect(gemwordToRef(gw));
                 }}
               >
-                {gw.name}
-                {(gemwordVariantCounts.get(gw.name) ?? 0) > 1 && (
-                  <span className="ml-1 text-xs text-muted-foreground">({gw.allowedItems.join(', ')})</span>
-                )}
+                <WordOptionLabel name={gw.name} detail={gemwordDetails.get(gw)} />
               </CommandItem>
             ))}
-            <ListCapNote shown={gemwords.length} total={fitGemwords.length} />
+            <ListCapNote shown={gemwords.length} total={fitGemwords.length} live={false} />
           </CommandGroup>
         )}
 
@@ -519,7 +515,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
-            <ListCapNote shown={transformedRows.length} total={transformedTotal} />
+            <ListCapNote shown={transformedRows.length} total={transformedTotal} live={false} />
           </CommandGroup>
         )}
 
@@ -544,6 +540,18 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
           </CommandItem>
         </CommandGroup>
       </CommandList>
+      {/* one live region for the cut groups (their notes are plain rows), outside the list */}
+      <p role="status" className="sr-only">
+        {groupsCapText([
+          { shown: savedItems.length, total: saved.entries.length },
+          { shown: uniques.length, total: fitUniques.length },
+          { shown: mythicals.length, total: fitMythicals.length },
+          { shown: setItemResults.length, total: fitSetItems.length },
+          { shown: runewords.length, total: fitRunewords.length },
+          { shown: gemwords.length, total: fitGemwords.length },
+          { shown: transformedRows.length, total: transformedTotal },
+        ]) ?? ''}
+      </p>
     </Command>
   );
 }
@@ -601,6 +609,16 @@ function ItemOptionLabel({ name, baseItem, isAncientCoupon = false, hints }: Ite
         </span>
       )}
     </div>
+  );
+}
+
+/** Picker row for a runeword or gemword: the name, then what tells its variants apart (muted, truncated) */
+function WordOptionLabel({ name, detail }: { readonly name: string; readonly detail: string | undefined }) {
+  return (
+    <span className="min-w-0 flex-1 truncate" title={detail === undefined ? name : `${name} (${detail})`}>
+      {name}
+      {detail !== undefined && <span className="ml-1 text-xs text-muted-foreground">({detail})</span>}
+    </span>
   );
 }
 

@@ -69,7 +69,7 @@ export function ComboPicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(32rem,calc(100vw-2rem))] p-0" align="start">
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} label={searchPlaceholder}>
           <CommandInput placeholder={searchPlaceholder} value={query} onValueChange={setQuery} />
           <CommandList>
             <CommandEmpty>Nothing found.</CommandEmpty>

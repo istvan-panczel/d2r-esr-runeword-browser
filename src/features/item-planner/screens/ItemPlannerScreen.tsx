@@ -75,8 +75,8 @@ function Intro() {
             jewel&apos;s own stats count in a runeword&apos;s jewel socket is not verified: the planner adds them.
           </li>
           <li>
-            Jewels: Brilliant Quality (the Jeweler perk that doubles a modifier), Primordial Jewels and Amplification are not modelled. A
-            socketed jewel&apos;s stats and required level count in the item as they are.
+            Jewels: Brilliant Quality (the Jeweler perk that doubles a modifier), Primordial Jewels and Amplification are not modelled. The
+            planner adds a socketed jewel&apos;s stats and required level to the item; the required level part is not verified in game.
           </li>
           <li>Crafted items and charms are not covered.</li>
         </ul>

@@ -3,6 +3,7 @@ import {
   DEFAULT_GEAR_SELECTION,
   dollPartsOf,
   gearSelectionTitle,
+  gearSlotTitle,
   gearSideOf,
   selectGearSide,
   selectGearSlot,
@@ -116,5 +117,9 @@ describe('gearSelectionTitle', () => {
     expect(gearSelectionTitle(at('player:weapon'))).toBe('Weapon · Set I');
     expect(gearSelectionTitle(at('swap:shield2', 'II'))).toBe('Shield · Set II');
     expect(gearSelectionTitle(at('merc:ring1'))).toBe('Mercenary · Ring 1');
+    // the Full view's three grids: the same names, so the player's, the swap's and the mercenary's weapon differ
+    expect(gearSlotTitle('player', 'weapon')).toBe('Weapon · Set I');
+    expect(gearSlotTitle('swap', 'weapon2')).toBe('Weapon · Set II');
+    expect(gearSlotTitle('merc', 'weapon')).toBe('Mercenary · Weapon');
   });
 });

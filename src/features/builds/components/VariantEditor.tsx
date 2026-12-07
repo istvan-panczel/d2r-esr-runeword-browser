@@ -9,7 +9,7 @@ import { PlannedItemContext, type PlannedItemDataState } from '../hooks/usePlann
 import { hasPowerOverwhelming } from '../utils/powerOverwhelming';
 import { hasSanctimonious } from '../utils/sanctimonious';
 import { hasHallowedAccessories } from '../utils/hallowedAccessories';
-import type { GearSelection } from '../utils/gearEditorSelection';
+import { gearSlotTitle, type GearSelection } from '../utils/gearEditorSelection';
 import type { SlotTarget, VariantDraftAction } from '../utils/variantDrafts';
 import { AscendancyPicker } from './AscendancyPicker';
 import { slotAnchorId, type GearSection, type SectionDraft, type VariantDraft } from './buildFormModel';
@@ -68,6 +68,7 @@ export function VariantEditor({
     craftData,
     disabled,
     slotAnchorId: (slot: K) => slotAnchorId(section, slot),
+    slotName: (slot: K) => gearSlotTitle(section, slot),
     onChange: (slot: K, ref: ItemRef | null) => {
       dispatch({ ...target(section, slot), type: 'setSlot', ref });
     },

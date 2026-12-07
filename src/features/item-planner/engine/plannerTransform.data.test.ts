@@ -9,7 +9,14 @@ import { baseEnhancementTarget, craftLookups, craftsStoppedFitting, stoppedFitti
 import type { AffixesBundle, BaseItem, BasesBundle, CraftingBundle, EnhanceBundle, TypesBundle } from '@/features/game-data/engine/schema';
 import { asPlannedItem, type PlannedItem } from '../model/plannedItem';
 import { decodePlannedItem, encodePlannedItem } from './plannerCode';
-import { affixStatuses, canAddAffix, itemProblems, meldBeforeTransformHint, toPlannedAffix } from './plannerLegality';
+import {
+  affixStatuses,
+  canAddAffix,
+  isMeldBeforeTransformHint,
+  itemProblems,
+  meldBeforeTransformHint,
+  toPlannedAffix,
+} from './plannerLegality';
 import { rolledAsChangeMessage, transformEndedMessage, baseChangeMessage } from './plannerPreview';
 import { magicAffixes, plannerActions, reducePlanner, type PlannerRules } from './plannerReducer';
 import { affixBaseOf, plannedTargetOptions, rareCounterparts, transformNote, transformOptions, transformProblem } from './plannerTransform';
@@ -286,6 +293,9 @@ describe('Maple Leaves (mapled): model, reducer, target, share code', () => {
     const hint =
       'A meld made as Gloves means the item was transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of the Required Level.';
     expect(meldBeforeTransformHint(melded.crafts ?? [], target, false)).toBe(hint);
+    // a build editor's card leaves it out of its notes (the Maple Leaves box shows it)
+    expect(isMeldBeforeTransformHint(hint)).toBe(true);
+    expect(isMeldBeforeTransformHint("The quiver's quantity is not shown.")).toBe(false);
     expect(meldBeforeTransformHint(melded.crafts ?? [], target, true)).toBeUndefined();
     expect(meldBeforeTransformHint([{ kind: 'meld', material: 'grb', uses: 2 }], target, false)).toBeUndefined();
     expect(itemProblems(melded, boots, affixes, types, [], data)).toEqual([]);

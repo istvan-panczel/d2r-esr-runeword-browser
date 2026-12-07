@@ -130,6 +130,11 @@ describe('unsaved work', () => {
     expect(isEmptyPlannedItem(ITEM)).toBe(true);
     expect(isEmptyPlannedItem({ ...ITEM, sockets: 2 })).toBe(false);
     expect(isEmptyPlannedItem(withAffix)).toBe(false);
+    // the round's fields: a transform or Maple Leaves alone is work too
+    expect(isEmptyPlannedItem({ ...ITEM, rolledAs: 'lbl' })).toBe(false);
+    expect(isEmptyPlannedItem({ ...ITEM, mapled: true })).toBe(false);
+    expect(hasUnsavedWork({ ...ITEM, mapled: true }, undefined)).toBe(true);
+    expect(isEmptyPlannedItem({ ...ITEM, socketed: ['r01'] })).toBe(false);
   });
 
   it('asks only when work would be lost: never saved, or changed since it was saved', () => {

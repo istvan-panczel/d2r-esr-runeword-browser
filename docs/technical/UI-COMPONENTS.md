@@ -107,7 +107,9 @@ Reusable components used across features:
   type to narrow." Long cmdk pickers render only their first matches (nothing is virtualised); `capList(items, max)`
   returns the shown items and the full count, `listCapText` words the row. Plain text, not a cmdk item, so arrow keys
   and Enter skip it; focus stays in cmdk's input, so it is a polite live region (`role="status"`) that screen readers
-  announce when its text changes as the user types. Used by `ComboPicker` (100), the loot filter's `PickerList` and game
+  announce when its text changes as the user types; `live={false}` makes it a plain row, for a picker with several cut
+  groups that has one sr-only status line of its own (`groupsCapText`: "15 more matches are not listed: type to
+  narrow."; the build editor's slot item picker) so a screen reader does not hear every group's note per keystroke. Used by `ComboPicker` (100), the loot filter's `PickerList` and game
   sounds (100), the build editor's runeword base picker (60) and slot item picker (8 per group). Short lists (the build
   editor's socket fillers, `ComboPicker` lists passed `maxResults` of their own length) show everything
 - `ExternalLink.tsx` - Link that opens in a new tab (`noopener noreferrer`) with a ↗ icon and a screen-reader "(opens in a new tab)" hint (guide, home community tools)
@@ -305,6 +307,13 @@ Build detail sections and the Cube / Materials section headings instead of hand-
 Location: `src/features/[feature-name]/components/`
 
 Feature-specific components that build on top of base components. These are not reusable across features.
+
+- `features/item-planner/components/PerkNote.tsx` - "<lead> the <tree> perk <title>." with the perk linked to the
+  Specializations page in a new tab (`specializationHref`), muted; with `missing` an amber warning ending "…; this
+  variant's specialization does not have it." The leads are `PERK_LEADS` in `builds/utils/crafts.ts` (a second
+  anointment, a ring's or amulet's sanctification, a runeword in a magic item with `POWER_OVERWHELMING`), shared with
+  the plain `note` sentences (`secondAnointmentNote`, `sanctificationPerkNote`). Used by the planner's enhancements,
+  runeword editor and tooltip and by the builds' slot crafting and Magic modifiers block.
 
 ## Theming
 

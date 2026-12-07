@@ -146,9 +146,21 @@ export function changePlannerLibrary(
   return { library: next, changed: true, written: writePlannerLibrary(storage, next) };
 }
 
-/** Nothing worth asking about: no item, or a base with no affixes, sockets, enhancements or name yet. */
+/**
+ * Nothing worth asking about: no item, or a base with no affixes, sockets (or socketed entries), enhancements, Maple
+ * Leaves flag, transform (`rolledAs`) or name yet.
+ */
 export function isEmptyPlannedItem(item: PlannedItem | null): boolean {
-  return item === null || (item.affixes.length === 0 && item.sockets === undefined && item.crafts === undefined && item.name === undefined);
+  return (
+    item === null ||
+    (item.affixes.length === 0 &&
+      item.sockets === undefined &&
+      item.socketed === undefined &&
+      item.crafts === undefined &&
+      item.mapled === undefined &&
+      item.rolledAs === undefined &&
+      item.name === undefined)
+  );
 }
 
 /**

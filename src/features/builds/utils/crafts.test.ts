@@ -8,6 +8,7 @@ import {
   type CraftingBundle,
   type CraftingSlot,
   type EnhanceBundle,
+  type StashNamesBundle,
   type TypesBundle,
 } from '@/features/game-data/engine/schema';
 import { plannerBases } from '@/features/item-planner/engine/plannerOptions';
@@ -46,6 +47,8 @@ import {
   THIRD_ANOINTMENT,
   isSecondAnointment,
   craftIdentity,
+  craftChipTitle,
+  otherTypeSecondAnointment,
 } from './crafts';
 
 const gameData = <T>(file: string): T => JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data', file), 'utf-8')) as T;
@@ -1201,6 +1204,12 @@ describe('second anointment (committed bundles)', () => {
     const belt = gloves.anointmentPools[1]?.slot ?? '';
     expect(anointmentOrderReason([anoint(1, own), anoint(1, belt)], 1, gloves)).toBeUndefined();
     expect(renderCrafts([anoint(1, own), anoint(1, belt)], gloves, lookups)[1]?.title).toMatch(/^Second anointment.* · as Belt$/);
+    // the "not verified" line: offered (one anointment) or chosen (two); never without the flag or an anointment
+    expect(otherTypeSecondAnointment(gloves, lookups, [anoint(1, own)])).toBe(true);
+    expect(otherTypeSecondAnointment(gloves, lookups, [anoint(1, own), anoint(1, belt)])).toBe(true);
+    expect(otherTypeSecondAnointment(gloves, lookups, [])).toBe(false);
+    const plainGloves = enhancementTarget(sharkGloves, 'gloves', lookups);
+    expect(otherTypeSecondAnointment(plainGloves, lookups, [anoint(1, own)])).toBe(false);
   });
 });
 
@@ -1239,5 +1248,44 @@ describe('an unfit corruption keeps its type in the title (committed bundles)', 
     expect(renderCraft(corruption, plain, lookups)).toMatchObject({ title: 'Corruption · as Boots', unfit: OTHER_KIND_CORRUPTION });
     // a weapon corruption on the belt is of no glove, belt or boot type: no type in the title
     expect(renderCraft({ kind: 'corruption', slot: 'weapon', roll: 1 }, plain, lookups).title).toBe('Corruption');
+  });
+});
+
+describe('craftChipTitle', () => {
+  it("adds a corruption's or sanctification's first line; other kinds keep their title", () => {
+    const rendered = { title: 'Corruption', lines: ['+1 to All Skills', '+10% FCR'] };
+    expect(craftChipTitle({ kind: 'corruption', slot: 'weapon', roll: 1 }, rendered)).toBe('Corruption · +1 to All Skills');
+    expect(craftChipTitle({ kind: 'sanctification', roll: 3 }, { title: 'Sanctification', lines: ['+5 to Life'] })).toBe(
+      'Sanctification · +5 to Life'
+    );
+    expect(craftChipTitle({ kind: 'corruption', slot: 'weapon', roll: 1 }, { title: 'Corruption', lines: [] })).toBe('Corruption');
+    expect(craftChipTitle({ kind: 'anointment', itemType: 'jave', roll: 1 }, { title: 'Anointment · of Storms', lines: ['x'] })).toBe(
+      'Anointment · of Storms'
+    );
+  });
+});
+
+describe('unique-only bases bases.json leaves out (committed bundles)', () => {
+  const names = gameData<StashNamesBundle>('stashnames.json').bases;
+  const full = craftLookups(crafting, enhance, bases, { names, types });
+  const azurewrath = { type: 'unique', id: 989, snapshot: { name: 'Azurewrath', baseItem: 'Phase Blade', category: 'Sword' } };
+  const shako = { type: 'unique', id: 1, snapshot: { name: 'Harlequin Crest', baseItem: 'Shako', category: 'Helm' } };
+
+  it('knows the base names bases.json lacks by their types, and none it has', () => {
+    expect(bases.some((base) => base.name === 'Phase Blade')).toBe(false);
+    expect(full.typesByBaseName.get('phase blade')?.at(0)).toBe('swor');
+    expect(full.typesByBaseName.get('shako')?.at(0)).toBe('helm');
+    expect(full.typesByBaseName.has('crystal sword')).toBe(false);
+    expect(lookups.typesByBaseName.size).toBe(0);
+  });
+
+  it("gives a unique on one its type's anointment pool instead of the slot's every pool", () => {
+    const target = itemEnhancementTarget('weapon', azurewrath as unknown as ItemRef, full);
+    expect(target.base).toBeUndefined();
+    expect(target.anointmentPools.map((pool) => pool.slot)).toEqual(['swor']);
+    expect(target.families).toEqual(['weapon']);
+    expect(itemEnhancementTarget('helmet', shako as unknown as ItemRef, full).anointmentPools.map((pool) => pool.slot)).toEqual(['helm']);
+    // without the two bundles: the slot family's pools to choose from, as before
+    expect(itemEnhancementTarget('weapon', azurewrath as unknown as ItemRef, lookups).anointmentPools.length).toBeGreaterThan(1);
   });
 });

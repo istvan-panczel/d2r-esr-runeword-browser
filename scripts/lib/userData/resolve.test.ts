@@ -773,6 +773,7 @@ describe('checkBuild with planned items', () => {
       key: 'Runeword652',
       name: 'Glow',
       rows: ['jew', 'mjw'].map((jewel, i) => ({
+        ingredients: ['El Rune'],
         codes: [jewel, 'r01'],
         sockets: 2,
         itypes: ['ring'],
@@ -831,6 +832,80 @@ describe('checkBuild with planned items', () => {
     expect(jewelProblems(GLOW.rows, ref([mythical]))).toEqual([]);
     expect(jewelProblems(jewOnly, ref(['Rainbow Facet']))).toEqual([]);
     expect(jewelProblems(jewOnly, ref([mythical, mythical]))).toHaveLength(1);
+  });
+
+  it("checks a runeword ref's jewels against its own variant's rows that the base can hold (the app's rowsForBase)", () => {
+    // ESR's Shinigami: two keys of one recipe, told apart by their item types; rows of 2 to 4 sockets with 0 to 2 Jewels
+    const rows = (itype: string) =>
+      [2, 3, 4].map((sockets) => ({
+        ingredients: ['Kanji Rune 95', 'Kanji Rune 97'],
+        codes: [...Array.from({ length: sockets - 2 }, () => 'jew'), 'r95', 'r97'],
+        jewels: sockets - 2,
+        sockets,
+        itypes: [itype],
+        etypes: [],
+        reqLvl: 1,
+        text: [],
+      }));
+    const runewords = [
+      { key: 'Runeword969', name: 'Shinigami', rows: rows('2hsw') },
+      { key: 'Runeword970', name: 'Shinigami', rows: rows('mele') },
+    ];
+    const bundles = {
+      // Two-Handed Sword: at most 3 sockets
+      bases: { bases: [{ code: '2hs', type: 'swor', ancestors: ['swor', '2hsw', 'mele', 'weap'], socketCaps: [3, 3, 3] }] },
+      types: {
+        types: [
+          { code: '2hsw', name: 'Two-Handed Melee Weapon', ancestors: ['2hsw'] },
+          { code: 'mele', name: 'Melee Weapon', ancestors: ['mele'] },
+        ],
+        classes: [],
+      },
+      runewords: { runewords },
+    } as unknown as Partial<GameDataBundles>;
+    const recipe = { sockets: 2, socketsMax: 4, runes: ['Kanji Rune 95', 'Kanji Rune 97'], gems: [] };
+    const htm: HtmNames = {
+      ...HTM,
+      runewords: [
+        { name: 'Shinigami', variant: 1, ...recipe, allowedItems: ['Two-Handed Melee Weapon'] },
+        { name: 'Shinigami', variant: 2, ...recipe, allowedItems: ['Melee Weapon'] },
+      ],
+    };
+    const data = buildCurrentData({ ...BUNDLES, ...bundles } as unknown as GameDataBundles, htm);
+    const jewel = { v: 1, base: 'jew', q: 'magic', ilvl: 30, affixes: [] };
+    const build = (count: number) => ({
+      items: {
+        weapon: {
+          type: 'runeword',
+          name: 'Shinigami',
+          variant: 1,
+          base: { code: '2hs', name: 'Two-Handed Sword' },
+          snapshot: { ...recipe, allowedItems: ['Two-Handed Melee Weapon'] },
+          socketed: Array.from({ length: count }, () => jewel),
+        },
+      },
+    });
+    const jewelProblems = (count: number) =>
+      checkBuild('Paladin', build(count), data).problems.filter((problem) => problem.kind === 'runeword jewels');
+    // two Jewels need the 4-socket row, which the base cannot hold: reported, as the app shows "These jewels fit no recipe…"
+    expect(jewelProblems(2)).toEqual([
+      {
+        kind: 'runeword jewels',
+        ref: 'items.weapon runeword:Shinigami:1 jewel sockets',
+        reason: 'no recipe row takes its jewels (jew, jew) socket by socket',
+      },
+    ]);
+    expect(jewelProblems(1)).toEqual([]);
+  });
+
+  it('reports a planned jewel in a gear slot (hand-edited JSON)', () => {
+    const jewel = { type: 'planned', name: 'Gloom Eye', item: { v: 1, base: 'jew', q: 'rare', ilvl: 80, affixes: [] } };
+    const slotProblems = (ref: unknown) =>
+      checkBuild('Paladin', { items: { ring1: ref } }, DATA).problems.filter((problem) => problem.kind === 'planned slot');
+    expect(slotProblems(jewel)).toEqual([
+      { kind: 'planned slot', ref: 'items.ring1 planned "Gloom Eye"', reason: 'a jewel in a gear slot' },
+    ]);
+    expect(slotProblems({ ...jewel, item: { ...jewel.item, base: 'rin' } })).toEqual([]);
   });
 
   it('counts the affixes as unchecked without affixes.json', () => {

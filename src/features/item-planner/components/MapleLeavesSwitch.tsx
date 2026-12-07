@@ -16,7 +16,12 @@ interface MapleLeavesSwitchProps {
   readonly target: EnhancementTarget;
   readonly lookups: CraftLookups;
   readonly onChange: (on: boolean) => void;
+  readonly disabled?: boolean;
+  /** The build slot it is for, added to the checkbox's accessible name (a build editor shows many switches) */
+  readonly slotName?: string;
 }
+
+const SWITCH_LABEL = 'Added level requirement removed with Maple Leaves';
 
 /** Said under a ticked switch on an item no Maple Leaf recipe takes (a quiver), so the flag can be removed */
 const NO_MAPLE_STEP = 'No Maple Leaf recipe takes this item (they take weapons, armour, rings and amulets), so nothing is removed.';
@@ -28,7 +33,7 @@ const NO_MAPLE_STEP = 'No Maple Leaf recipe takes this item (they take weapons, 
  * the rows). A gem meld made as another type on a transformed item adds the hint to tick it (meldBeforeTransformHint).
  * Ticked on an item no row takes, it stays (with the reason) so it can be unticked.
  */
-export function MapleLeavesSwitch({ crafts, quality, on, target, lookups, onChange }: MapleLeavesSwitchProps) {
+export function MapleLeavesSwitch({ crafts, quality, on, target, lookups, onChange, disabled, slotName }: MapleLeavesSwitchProps) {
   const descriptionId = useId();
   const step = mapleLeafStep(target);
   const levelReq = enhancementLevelReq(crafts, { target, quality }, lookups);
@@ -41,12 +46,14 @@ export function MapleLeavesSwitch({ crafts, quality, on, target, lookups, onChan
       <label className="flex cursor-pointer items-center gap-1.5">
         <Checkbox
           checked={on}
+          disabled={disabled}
+          aria-label={slotName === undefined ? undefined : `${SWITCH_LABEL}: ${slotName}`}
           aria-describedby={descriptionId}
           onCheckedChange={(checked) => {
             onChange(checked === true);
           }}
         />
-        <span className="text-sm">Added level requirement removed with Maple Leaves</span>
+        <span className="text-sm">{SWITCH_LABEL}</span>
       </label>
       <div id={descriptionId} className="space-y-1">
         {step === undefined ? (
