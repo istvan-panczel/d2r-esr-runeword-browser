@@ -898,6 +898,16 @@ describe('checkBuild with planned items', () => {
     expect(jewelProblems(1)).toEqual([]);
   });
 
+  it('reports a planned jewel in a gear slot (hand-edited JSON)', () => {
+    const jewel = { type: 'planned', name: 'Gloom Eye', item: { v: 1, base: 'jew', q: 'rare', ilvl: 80, affixes: [] } };
+    const slotProblems = (ref: unknown) =>
+      checkBuild('Paladin', { items: { ring1: ref } }, DATA).problems.filter((problem) => problem.kind === 'planned slot');
+    expect(slotProblems(jewel)).toEqual([
+      { kind: 'planned slot', ref: 'items.ring1 planned "Gloom Eye"', reason: 'a jewel in a gear slot' },
+    ]);
+    expect(slotProblems({ ...jewel, item: { ...jewel.item, base: 'rin' } })).toEqual([]);
+  });
+
   it('counts the affixes as unchecked without affixes.json', () => {
     const result = checkBuild('Paladin', { items: { ring1: planned({ affixes: [affix(), affix({ k: 's' })] }) } }, DATA);
     // the class and the base checked, the two affixes not

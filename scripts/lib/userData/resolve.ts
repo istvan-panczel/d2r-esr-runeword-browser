@@ -518,6 +518,10 @@ function checkItemRef(collector: Collector, ref: string, value: unknown, data: C
     case 'planned': {
       const name = asString(value.name) ?? '';
       checkPlannedItem(collector, `${ref} planned "${name}"`, value.item, data);
+      // a jewel is no gear (the picker never offers one; hand-edited JSON can hold it, and the validator keeps it):
+      // reported, not counted as a check of its own (the planned item's checks above count)
+      const base = isRecord(value.item) ? asString(value.item.base) : undefined;
+      if (base !== undefined && isJewelCode(base)) collector.add('planned slot', `${ref} planned "${name}"`, 'a jewel in a gear slot');
       return;
     }
     case 'set': {

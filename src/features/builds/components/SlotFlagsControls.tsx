@@ -12,7 +12,7 @@ import {
   slotFlagLines,
   slotItemTarget,
   transformedPlacementText,
-  transformPlacementProblem,
+  slotItemProblem,
 } from '../utils/slotFlags';
 import type { PickerSlot } from '../utils/slotFit';
 
@@ -37,7 +37,7 @@ interface SlotFlagsEditorProps {
  */
 export function SlotFlagsEditor({ slot, slotName, item, flags, crafts, target, craftData, disabled, onChange }: SlotFlagsEditorProps) {
   const placed = transformedPlacementText(slot, item);
-  const problem = transformPlacementProblem(slot, item, craftData.lookups);
+  const problem = slotItemProblem(slot, item, craftData.lookups);
   const markable = canMarkTransformed(slot, item);
   const transformedHelpId = useId();
   const set = (patch: SlotFlags) => {
@@ -100,7 +100,7 @@ interface SlotFlagsDisplayProps {
 /** Read-only: "Transformed item (a belt worn as boots)", "Added level requirement removed with Maple Leaves" (slotFlagLines) */
 export function SlotFlagsDisplay({ slot, item, flags, craftData }: SlotFlagsDisplayProps) {
   const lines = slotFlagLines(slot, item, flags, craftData.lookups);
-  const problem = transformPlacementProblem(slot, item, craftData.lookups);
+  const problem = slotItemProblem(slot, item, craftData.lookups);
   if (lines.length === 0 && problem === undefined) return null;
   return (
     <div className="space-y-0.5">

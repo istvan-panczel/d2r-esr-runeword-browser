@@ -321,7 +321,8 @@ cubemain line N has an unknown quality …`. A magic quality (`mag`) fails that 
     `JEWEL_BASE_CODES` is pinned to every `jewl` base (`plannerJewels.test.ts` "are every base of type Jewel"); a new
     jewel base fails it. The rare limit of 4 affixes, 3 of a kind (`RARE_JEWEL_AFFIXES`) is hand-coded: a patch note on
     jewel affix counts is an owner question. Runeword jewel rows: `plannerJewels.test.ts` "the data" (above); scan
-    `planned runeword jewels`, `runeword jewels`, `planned runeword fit`.
+    `planned runeword jewels`, `runeword jewels` (the ref's own variant's rows the chosen base can hold, as the app's
+    `rowsForBase`), `planned runeword fit`; `planned slot` a planned jewel in a gear slot (hand-edited JSON).
   - Share code length: the decoder rejects codes over 8 000 characters; `plannerJewels.test.ts` "the share code of a
     6-socket item full of the longest sanctified rare jewels decodes within the limit" (7 729 at 3.3.04) fails when
     affix rows, signatures or outcomes grow. Raising the limit is app code: ask.

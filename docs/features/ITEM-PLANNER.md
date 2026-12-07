@@ -1103,8 +1103,9 @@ has (`planned socket filler`), affix and runeword rolls outside the current rang
 `planned runeword roll`), a runeword no recipe row of fits the item any more (`planned runeword fit`; the row is chosen
 by the planned jewels like `runewordRowFor`, `rowForJewels`), planned jewels in a runeword's jewel sockets that no row
 takes socket by socket (`planned runeword jewels`, the app's "jewel socket 1 holds a Mythical Jewel, but its recipe
-takes a Jewel there"; for a build's runeword ref `runeword jewels`, its fillers against the runeword's rows narrowed to
-the chosen base and the recipe's socket range, `jewelsFitRow`), so an ESR update that drops a jewel kind or order
+takes a Jewel there"; for a build's runeword ref `runeword jewels`, its fillers against the rows the app uses: the
+ref's own variant, `matchRunewords` and `rowsForSockets`, narrowed to the chosen base's types and socket limit like
+`rowsForBase`, `jewelsFitRow`), so an ESR update that drops a jewel kind or order
 shows up instead of the first row being used silently, a quality the
 base's type no longer allows (`planned quality`), more sockets than the planner's cap at the item level
 (`planned sockets`, `plannerSocketCap`: a quiver's 1 included), a transformed item's `rolledAs` that is no rare
@@ -1113,7 +1114,8 @@ counterpart of its base any more or on a magic item (`planned transform`, `trans
 (`craft rolls`, every item kind), and a planned jewel's own crafts (its sanctification's outcome roll, `craft`, and
 `rolls` count, `craft rolls`, in a planned item's sockets and in a ref's socket fillers). It also judges each slot as the build does: a unique or set glove, belt or boot worn
 as another kind whose base lost that counterpart (`transform`), a forging or meld made `as` a type on an item that is
-not transformed (`craft as`) and a craft a runeword cannot take (`craft runeword`). Each is unchecked (counted) when its
+not transformed (`craft as`), a craft a runeword cannot take (`craft runeword`) and a planned jewel in a gear slot
+(`planned slot`, hand-edited JSON). Each is unchecked (counted) when its
 bundle is not loaded.
 
 The extra-affix perks (`EXTRA_AFFIX_PERKS` in `plannerLegality.ts`: Blacksmith `blacksmithing_7` Scribe's Blessing,

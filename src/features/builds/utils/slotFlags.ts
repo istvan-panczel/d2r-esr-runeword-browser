@@ -3,6 +3,7 @@
 // when the slot's item changes, and the lines the slot shows. See builds-feature-docs/FEATURE-BUILD-SHARING.md
 // ("Slot flags").
 
+import { isJewelCode } from '@/features/item-planner/engine/plannerJewels';
 import type { ItemRef, SlotFlags, TransformFamily } from '../buildData';
 import { itemBase, itemEnhancementTarget, mapleLeafStep, TRANSFORM_KIND_TYPES, type CraftLookups, type EnhancementTarget } from './crafts';
 import { isTransformedPlacement, slotTransformKind, transformKindOf, type PickerSlot } from './slotFit';
@@ -131,4 +132,17 @@ export function transformPlacementProblem(
     (entry) => entry.qualities.includes(quality) && lookups.baseByCode.get(entry.to)?.ancestors.includes(kindType) === true
   );
   return fits ? undefined : `${own.name} cannot be transformed into ${KIND_NOUNS[slotKind]} in the current game data.`;
+}
+
+/** Said of a planned jewel in a gear slot (only hand-edited build JSON gets one there: the picker never offers it) */
+export const JEWEL_IN_SLOT = 'A jewel cannot be worn in this slot.';
+
+/**
+ * What is wrong with the slot's item where it is, shown on the build page and in the editor: a planned item on a jewel
+ * base (JEWEL_IN_SLOT; the validator keeps it so no data is dropped, its enhancements then go by the slot), else a
+ * unique or set item worn as a kind its base has no counterpart of (transformPlacementProblem); undefined otherwise.
+ */
+export function slotItemProblem(slot: PickerSlot, ref: ItemRef | null | undefined, lookups: CraftLookups | undefined): string | undefined {
+  if (ref?.type === 'planned' && isJewelCode(ref.item.base)) return JEWEL_IN_SLOT;
+  return transformPlacementProblem(slot, ref, lookups);
 }
