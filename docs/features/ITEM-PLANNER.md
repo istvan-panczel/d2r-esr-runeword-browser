@@ -922,8 +922,8 @@ Never stated as fact in the UI; to check in game:
     unique-only bases (armor.txt `spawnable` 0: `2lg` … `5hb` named like the spawnable normal and exceptional bases,
     `ulg` … `uhc` like the elite ones), and the cubemain unique rows turn them into each other (`ulc` → `ulg` / `ulb`). The
     app finds a unique's base by its HTM base name in bases.json: the `2*` … `5*` ones resolve to the spawnable base of
-    that name (Hand of Broc `2lg` → Leather Gloves `lgl`), the elite ones not at all (Spiderweb Sash `ulc`: crafting by the
-    slot family, no counterpart check). Whether those items behave like their namesakes is not verified.
+    that name (Hand of Broc `2lg` → Leather Gloves `lgl`), the elite ones not at all (Spiderweb Sash `ulc`: no counterpart check; its
+    enhancements go by its item type, `CraftLookups.typesByBaseName`). Whether those items behave like their namesakes is not verified.
 25. The affix level of a Mythical Jewel (`mjw`, qlvl 100): the vanilla `affixLevel` with its qlvl is used; how magic
     and rare ones come about is not known.
 26. A rare jewel's limit of 4 affixes, at most 3 of a kind (the vanilla rule; all 105 rare jewels of the fixture saves

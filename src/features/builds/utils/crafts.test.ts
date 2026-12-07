@@ -8,6 +8,7 @@ import {
   type CraftingBundle,
   type CraftingSlot,
   type EnhanceBundle,
+  type StashNamesBundle,
   type TypesBundle,
 } from '@/features/game-data/engine/schema';
 import { plannerBases } from '@/features/item-planner/engine/plannerOptions';
@@ -1261,5 +1262,30 @@ describe('craftChipTitle', () => {
     expect(craftChipTitle({ kind: 'anointment', itemType: 'jave', roll: 1 }, { title: 'Anointment · of Storms', lines: ['x'] })).toBe(
       'Anointment · of Storms'
     );
+  });
+});
+
+describe('unique-only bases bases.json leaves out (committed bundles)', () => {
+  const names = gameData<StashNamesBundle>('stashnames.json').bases;
+  const full = craftLookups(crafting, enhance, bases, { names, types });
+  const azurewrath = { type: 'unique', id: 989, snapshot: { name: 'Azurewrath', baseItem: 'Phase Blade', category: 'Sword' } };
+  const shako = { type: 'unique', id: 1, snapshot: { name: 'Harlequin Crest', baseItem: 'Shako', category: 'Helm' } };
+
+  it('knows the base names bases.json lacks by their types, and none it has', () => {
+    expect(bases.some((base) => base.name === 'Phase Blade')).toBe(false);
+    expect(full.typesByBaseName.get('phase blade')?.at(0)).toBe('swor');
+    expect(full.typesByBaseName.get('shako')?.at(0)).toBe('helm');
+    expect(full.typesByBaseName.has('crystal sword')).toBe(false);
+    expect(lookups.typesByBaseName.size).toBe(0);
+  });
+
+  it("gives a unique on one its type's anointment pool instead of the slot's every pool", () => {
+    const target = itemEnhancementTarget('weapon', azurewrath as unknown as ItemRef, full);
+    expect(target.base).toBeUndefined();
+    expect(target.anointmentPools.map((pool) => pool.slot)).toEqual(['swor']);
+    expect(target.families).toEqual(['weapon']);
+    expect(itemEnhancementTarget('helmet', shako as unknown as ItemRef, full).anointmentPools.map((pool) => pool.slot)).toEqual(['helm']);
+    // without the two bundles: the slot family's pools to choose from, as before
+    expect(itemEnhancementTarget('weapon', azurewrath as unknown as ItemRef, lookups).anointmentPools.length).toBeGreaterThan(1);
   });
 });
