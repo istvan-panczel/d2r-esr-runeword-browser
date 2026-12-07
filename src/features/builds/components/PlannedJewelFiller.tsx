@@ -30,7 +30,9 @@ interface PlannedJewelFillerProps {
  * and "Jewel details unavailable".
  */
 export function PlannedJewelFiller({ jewel, extraProblems = [], actions, place }: PlannedJewelFillerProps) {
-  const { data, craftLookups } = usePlannedItemContext();
+  const { data, craftLookups, craftStatus } = usePlannedItemContext();
+  // its own enhancements wait for the screen's craft data (a sanctification is listed once it is in)
+  const craftsLoading = (jewel.crafts?.length ?? 0) > 0 && craftLookups === undefined && craftStatus === 'loading';
   // the jewel's own enhancements (its sanctification) need the screen's craft data
   const textData = data.status === 'ready' ? (craftLookups === undefined ? data.data : { ...data.data, craftLookups }) : null;
   const view = textData === null ? null : renderPlannedItem(jewel, textData);
@@ -71,6 +73,11 @@ export function PlannedJewelFiller({ jewel, extraProblems = [], actions, place }
           <PlannedLines lines={view.stats} className={STAT_LINE_CLASS} />
           <PlannedLines lines={view.textMods} className={STAT_LINE_CLASS} />
           {/* its sanctification (a jewel's only enhancement), listed like its stats */}
+          {craftsLoading && (
+            <div className="mt-1 space-y-1" aria-label="Loading the jewel's enhancements">
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          )}
           {view.enhancements.map((enhancement) => (
             <div key={enhancement.index}>
               <p className="text-muted-foreground">{enhancement.title}</p>
@@ -82,6 +89,13 @@ export function PlannedJewelFiller({ jewel, extraProblems = [], actions, place }
               ))}
             </div>
           ))}
+          {/* what its numbers leave out: the enhancement data not loaded (its sanctification not listed), … */}
+          {!craftsLoading &&
+            view.notes.map((note) => (
+              <p key={note} className="text-muted-foreground italic">
+                {note}
+              </p>
+            ))}
         </div>
       )}
       {allProblems.map((problem) => (

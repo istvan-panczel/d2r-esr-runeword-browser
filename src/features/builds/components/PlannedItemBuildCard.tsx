@@ -5,6 +5,8 @@ import type { CraftAnnotation, PlannedItemRef } from '../buildData';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
 import { plannedCardView } from '../utils/plannedItems';
 import { PlannedRefSummary } from './ItemRefDisplay';
+import { SanctificationPerk } from './SanctificationPerk';
+import { SecondAnointmentPerk } from './SecondAnointmentPerk';
 
 const NO_CRAFTS: readonly CraftAnnotation[] = [];
 
@@ -29,7 +31,16 @@ export function PlannedItemBuildCard({
   const { data, craftLookups } = usePlannedItemContext();
   if (data.status === 'ready') {
     const view = plannedCardView(item.item, crafts, data.data, craftLookups, mapled);
-    return <PlannedItemTooltip item={view.item} data={view.data} />;
+    // the perk notes as the slot box shows them: a warning when the variant's specialization lacks the perk
+    return (
+      <PlannedItemTooltip
+        item={view.item}
+        data={view.data}
+        renderPerk={(entry) =>
+          entry.kind === 'anointment' ? <SecondAnointmentPerk perk={entry.perk} /> : <SanctificationPerk perk={entry.perk} />
+        }
+      />
+    );
   }
   return (
     <Card className="h-full gap-2 p-3">

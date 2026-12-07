@@ -281,6 +281,7 @@ export function VariantDetail({
     sanctimonious: hasSanctimonious(variant),
     hallowedAccessories: hasHallowedAccessories(variant),
     craftLookups: craftData.lookups,
+    craftStatus: craftData.status,
   };
 
   return (

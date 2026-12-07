@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Button } from '@/components/ui/button';
@@ -11,7 +12,7 @@ import { KIND_NAME_CLASS, STAT_LINE_CLASS } from '@/features/stash/components/it
 import type { PlannedItem } from '../model/plannedItem';
 import { itemProblems } from '../engine/plannerLegality';
 import { ENHANCEMENT_KINDS, ENHANCEMENT_LABELS, entryTitle } from '../engine/plannerEnhancements';
-import { renderPlannedItem, type PlannedItemView, type PlannerTextData } from '../engine/plannerItemText';
+import { renderPlannedItem, type PlannedEnhancementPerk, type PlannedItemView, type PlannerTextData } from '../engine/plannerItemText';
 import { outdatedAffixes } from '../engine/plannerPreview';
 import { PowerOverwhelmingNote } from './PowerOverwhelmingNote';
 
@@ -32,6 +33,12 @@ interface PlannedItemTooltipProps {
    */
   readonly statsView?: ItemStatsViewMode;
   readonly className?: string;
+  /**
+   * Draws the perk an enhancement needs (a second anointment's, a ring's or amulet's sanctification's) in place of its
+   * plain note: a build's card shows the linked note, or a warning when the variant's specialization lacks the perk.
+   * Omitted: the plain note.
+   */
+  readonly renderPerk?: (perk: PlannedEnhancementPerk) => ReactNode;
 }
 
 /**
@@ -40,7 +47,7 @@ interface PlannedItemTooltipProps {
  * included) in both views; the stats are by source (own lines, runeword, socket fillers, enhancements) or added up.
  * Presentational: the Item Planner's preview and the builds' planned item card both draw it.
  */
-export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, className }: PlannedItemTooltipProps) {
+export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, className, renderPerk }: PlannedItemTooltipProps) {
   const dispatch = useDispatch();
   const stored = useSelector(selectItemStatsView);
   const mode = statsView ?? stored;
@@ -94,7 +101,7 @@ export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, class
             ))}
           </ul>
         )}
-        {mode === 'total' ? <AddedUpStats view={view} /> : <SourceStats view={view} />}
+        {mode === 'total' ? <AddedUpStats view={view} /> : <SourceStats view={view} renderPerk={renderPerk} />}
         {outdated.length > 0 && (
           <ul className="space-y-1 border-t pt-2">
             {outdated.map((entry) => (
@@ -144,7 +151,13 @@ function RunewordProblem({ view }: { readonly view: PlannedItemView }) {
 }
 
 /** By source: the item's own lines, the runeword block, the socket fillers, the enhancements by kind */
-function SourceStats({ view }: { readonly view: PlannedItemView }) {
+function SourceStats({
+  view,
+  renderPerk,
+}: {
+  readonly view: PlannedItemView;
+  readonly renderPerk?: PlannedItemTooltipProps['renderPerk'];
+}) {
   return (
     <>
       <PlannedLines lines={view.stats} className={STAT_LINE_CLASS} />
@@ -180,13 +193,19 @@ function SourceStats({ view }: { readonly view: PlannedItemView }) {
           </ul>
         </div>
       )}
-      <EnhancementLines view={view} />
+      <EnhancementLines view={view} renderPerk={renderPerk} />
     </>
   );
 }
 
 /** The enhancements under one heading, a small sub-heading per kind (fixed order), each with what it adds */
-function EnhancementLines({ view }: { readonly view: PlannedItemView }) {
+function EnhancementLines({
+  view,
+  renderPerk,
+}: {
+  readonly view: PlannedItemView;
+  readonly renderPerk?: PlannedItemTooltipProps['renderPerk'];
+}) {
   if (view.enhancements.length === 0) return null;
   const groups = ENHANCEMENT_KINDS.flatMap((kind) => {
     const entries = view.enhancements.filter((entry) => entry.kind === kind);
@@ -209,7 +228,9 @@ function EnhancementLines({ view }: { readonly view: PlannedItemView }) {
                       <SkillRefText line={line} hints={entry.hints} />
                     </span>
                   ))}
-                  {entry.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{entry.note}</span>}
+                  {entry.perk !== undefined && renderPerk !== undefined
+                    ? renderPerk(entry.perk)
+                    : entry.note !== undefined && <span className="block text-[11px] text-muted-foreground/80">{entry.note}</span>}
                   {entry.notAdded.map((reason, index) => (
                     <span key={`${String(index)}:${reason}`} className="block text-[11px] text-muted-foreground italic">
                       {reason}

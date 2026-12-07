@@ -174,6 +174,10 @@ function KindBlock({ block, target, item, crafts, lookups, full, onChange, onPoo
       ) : (
         <p className="text-xs text-muted-foreground">None</p>
       )}
+      {/* a ring's or amulet's sanctification needs a perk: said up front, as the Runeword section says its own */}
+      {block.kind === 'sanctification' && !hasEntry && target.sanctification === 'perk' && lookups.sanctificationPerk !== undefined && (
+        <SanctificationPerkNote perk={lookups.sanctificationPerk.perk} />
+      )}
       {otherTypeSecond && (
         <p className="text-[11px] text-muted-foreground">
           Whether a transformed item can take its second anointment as another type than its first is not verified.

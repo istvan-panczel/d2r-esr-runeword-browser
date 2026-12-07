@@ -99,6 +99,7 @@ export function VariantEditor({
     sanctimonious: hasSanctimonious({ specialization: draft.specialization ?? undefined }),
     hallowedAccessories: hasHallowedAccessories({ specialization: draft.specialization ?? undefined }),
     craftLookups: craftData.lookups,
+    craftStatus: craftData.status,
   };
 
   return (

@@ -208,6 +208,12 @@ function CraftOptions({ target, crafts, lookups, query, pool, onSelect, onPool }
   if (groups.length === 0) return <div className="py-6 text-center text-sm text-muted-foreground">No matching crafting option.</div>;
   return groups.map((group) => (
     <CommandGroup key={group.heading} heading={group.heading}>
+      {/* a ring's or amulet's sanctification needs a perk: the note (or the variant's warning) before a pick */}
+      {group.heading === 'Sanctification' && target.sanctification === 'perk' && lookups.sanctificationPerk !== undefined && (
+        <div className="px-2 pb-1">
+          <SanctificationPerk perk={lookups.sanctificationPerk.perk} />
+        </div>
+      )}
       {group.options.map((option) => (
         <CommandItem
           key={option.id}
