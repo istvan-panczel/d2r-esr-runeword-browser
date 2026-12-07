@@ -24,6 +24,7 @@ import { fitsItemTypes } from '@/features/game-data/engine/bestBase';
 import { plural, rowJewels, rowRunes, runewordRollProblems, runewordState } from './plannerRuneword';
 import { affixSignature, clampRoll, defaultRolls, modRange, resolvePlannedAffix } from './plannerStats';
 import { affixBaseOf, plannedTargetOptions, transformProblem } from './plannerTransform';
+import { outcomeDataProblems } from './plannerEnhancementStats';
 
 export type AffixBlock =
   'type' | 'alvl-low' | 'alvl-high' | 'group' | 'not-rare' | 'class' | 'slots-full' | 'automod-pool' | 'runeword-sockets' | 'outdated';
@@ -481,7 +482,8 @@ const ENHANCEMENT_KIND_LABELS = {
  * The item's enhancements that do not fit its base (builds `craftUnfitReasonAt`: a corruption for another kind of item, a
  * kind the item cannot take, a third anointment or a second one the item cannot have; an anointment of another pool),
  * one sentence each; they add nothing. On a transformed item whose added level requirement is not marked as removed
- * (`mapled`), a gem meld made as another type than the item's own (MELD_BEFORE_TRANSFORM). Empty without the
+ * (`mapled`), a gem meld made as another type than the item's own (MELD_BEFORE_TRANSFORM). A corruption, anointment or
+ * sanctification the current data no longer matches (plannerEnhancementStats `outcomeDataProblems`). Empty without the
  * enhancement data or for a base without a gear slot (the item's notes say the enhancements are not included then).
  */
 export function enhancementProblems(item: PlannedItem, base: BaseItem, data: EnhancementCheckData): string[] {
@@ -496,6 +498,10 @@ export function enhancementProblems(item: PlannedItem, base: BaseItem, data: Enh
         ? 'Outdated for this item (pick it again), so nothing is added.'
         : undefined);
     if (reason !== undefined) return [`${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`];
+    // an outcome the current data no longer has, a rolls list of another length, a roll out of range (an ESR update)
+    const stale = data.craftLookups === undefined ? [] : outcomeDataProblems(craft, item.q, data.craftLookups);
+    if (stale.length > 0)
+      return stale.map((problem) => `${ENHANCEMENT_KIND_LABELS[craft.kind]}: ${problem.charAt(0).toLowerCase()}${problem.slice(1)}`);
     // a meld made as another type: the item was transformed into its own type after it, and the transform rows need
     // item_levelreq 0, so its level requirement was removed (certain; the planner counts it until `mapled` is set)
     const madeAs = craft.kind === 'meld' && item.mapled !== true ? craftMadeAs(craft, target) : undefined;

@@ -60,7 +60,11 @@ export function baseChangeMessage(before: PlannedItem, after: PlannedItem, baseN
   }
   if (before.rolledAs !== undefined && after.rolledAs === undefined)
     parts.push('the transform (the affixes were rolled on a base it cannot be turned into)');
-  if ((before.crafts?.length ?? 0) > 0 && (after.crafts?.length ?? 0) === 0) parts.push('the enhancements (they depend on the item type)');
+  const lostCrafts = (before.crafts?.length ?? 0) - (after.crafts?.length ?? 0);
+  if (lostCrafts > 0 && (after.crafts?.length ?? 0) === 0) parts.push('the enhancements (they depend on the item type)');
+  // a sanctification kept (jewels, rings and amulets take the same outcomes), the others removed
+  else if (lostCrafts > 0)
+    parts.push(`${count(lostCrafts, 'enhancement', 'enhancements')} (they depend on the item type; the sanctification stays)`);
   if (before.rw !== undefined && after.rw === undefined)
     parts.push(
       `the runeword ${before.rw.name} (it cannot be made in it; the sockets are empty now${jewelCount(before) > 0 ? ', its planned jewels too' : ''})`

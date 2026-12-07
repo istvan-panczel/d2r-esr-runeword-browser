@@ -53,11 +53,17 @@ beforeEach(() => {
 
 describe('plannerTextDataOf / loadPlannerTextData', () => {
   it('assembles the planner text data from the seven bundles, storage limits and types by code included', async () => {
-    loadGameDataFile.mockImplementation((file) => Promise.resolve(BUNDLES[file]));
+    // the enhancement bundles failing leaves only the planned jewels' enhancements unchecked
+    loadGameDataFile.mockImplementation((file) =>
+      file === 'crafting' || file === 'enhance' ? Promise.reject(new Error('offline')) : Promise.resolve(BUNDLES[file])
+    );
     expect(await loadPlannerTextData()).toEqual(LOADED);
+    // crafting and enhance: the planned jewels' enhancements (not in this test's bundles: left out of the data)
     expect(loadGameDataFile.mock.calls.map(([file]) => file).sort()).toEqual([
       'affixes',
       'bases',
+      'crafting',
+      'enhance',
       'itemtext',
       'materials',
       'runewords',

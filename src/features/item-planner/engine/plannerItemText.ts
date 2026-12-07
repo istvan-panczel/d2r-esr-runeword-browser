@@ -35,7 +35,7 @@
  * Enhanced Defense from the runeword does not set the base defence (only the item's own, as above).
  */
 import type { CraftAnnotationKind } from '@/features/builds/buildData';
-import { renderCraft, renderCrafts, type CraftLookups } from '@/features/builds/utils/crafts';
+import { renderCraft, renderCrafts, type AnointmentPerk, type CraftLookups } from '@/features/builds/utils/crafts';
 import type { SlotTypeInfo } from '@/features/builds/utils/slotFit';
 import type {
   Affix,
@@ -106,10 +106,22 @@ export interface PlannedEnhancementView {
   readonly hints?: readonly SkillHint[];
   /** renderCraft's muted note (D-stoning per-use steps and cap) */
   readonly note?: string;
+  /**
+   * The perk it needs (renderCraft `perk` / `sanctifyPerk`): a second anointment's Sanctimonious, a ring's or amulet's
+   * sanctification's Hallowed Accessories; `note` says the same as a plain sentence. A screen that knows the character's
+   * perks (a build) shows a warning instead when it lacks it.
+   */
+  readonly perk?: PlannedEnhancementPerk;
   /** What it does not add and why */
   readonly notAdded: readonly string[];
   /** Not in the current game data (or not for this item) */
   readonly stale: boolean;
+}
+
+/** The perk an enhancement needs and which kind it is for (PlannedEnhancementView.perk) */
+export interface PlannedEnhancementPerk {
+  readonly kind: 'anointment' | 'sanctification';
+  readonly perk: AnointmentPerk;
 }
 
 /** The whole item's stats in one list (the "Added up" view) */
@@ -534,6 +546,11 @@ function enhancementViews(
       lines: [...statLines(source.stats, text), ...source.text],
       ...(rendered.hints === undefined ? {} : { hints: rendered.hints }),
       ...(rendered.note === undefined ? {} : { note: rendered.note }),
+      ...(rendered.perk !== undefined
+        ? { perk: { kind: 'anointment' as const, perk: rendered.perk } }
+        : rendered.sanctifyPerk !== undefined
+          ? { perk: { kind: 'sanctification' as const, perk: rendered.sanctifyPerk } }
+          : {}),
       notAdded: source.notAdded,
       // an annotation the item cannot take is muted too; its notAdded says why
       stale: rendered.stale || rendered.unfit !== undefined,

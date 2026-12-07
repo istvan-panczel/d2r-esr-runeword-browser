@@ -28,6 +28,8 @@ import { enhancementBlocks, setOutcomeRoll } from './plannerEnhancements';
 import { renderPlannedItem } from './plannerItemText';
 import { itemProblems, plannerEnhancementTarget, toPlannedAffix } from './plannerLegality';
 import { plannerActions, reducePlanner, type PlannerRules } from './plannerReducer';
+import { baseChangeMessage } from './plannerPreview';
+import { diffPlannedRef, plannedFillerIssues, plannedItemIssues } from '@/features/builds/utils/plannedItems';
 
 const json = <T>(file: string) => JSON.parse(readFileSync(resolve(process.cwd(), 'public/game-data', file), 'utf8')) as T;
 const bundles = {
@@ -194,5 +196,81 @@ describe('in builds', () => {
     expect(refHasJewelCrafts({ type: 'planned', name: 'x', item: SWORD } as unknown as ItemRef)).toBe(true);
     expect(variantHasCrafts({ items: { weapon: unique([GLOOM_EYE]) } } as never)).toBe(true);
     expect(variantHasCrafts({ items: { weapon: unique(['r19']) } } as never)).toBe(false);
+  });
+});
+
+describe('review fixes', () => {
+  const jewelWith = (craft: CraftAnnotation): PlannedJewel => ({ ...GLOOM_EYE, crafts: [craft] });
+
+  it('lists an outcome the data does not have, a rolls list of another length and a roll out of range (all kinds)', () => {
+    expect(problemsOf(jewelWith({ kind: 'sanctification', roll: 999 }))).toEqual([
+      'Sanctification: not in the current game data, so nothing is added.',
+    ]);
+    expect(problemsOf(jewelWith({ kind: 'sanctification', roll: 36, rolls: [1, 2] }))).toEqual([
+      'Sanctification: 2 rolls stored, the outcome has 3 mods',
+    ]);
+    expect(problemsOf(jewelWith({ kind: 'sanctification', roll: 36, rolls: [1, 9, 1] }))).toEqual([
+      'Sanctification: roll 9 is outside its range (2 to 3)',
+    ]);
+    const sword = (craft: CraftAnnotation): PlannedItem => ({ v: 1, base: 'crs', q: 'magic', ilvl: 99, affixes: [], crafts: [craft] });
+    expect(problemsOf(sword({ kind: 'corruption', slot: 'weapon', roll: 999 }))).toEqual([
+      'Corruption: not in the current game data, so nothing is added.',
+    ]);
+    expect(problemsOf(sword({ kind: 'corruption', slot: 'weapon', roll: 1, rolls: [175] }))).toEqual([]);
+    expect(problemsOf(sword({ kind: 'corruption', slot: 'weapon', roll: 1, rolls: [999] }))).toEqual([
+      'Corruption: roll 999 is outside its range (150 to 200)',
+    ]);
+  });
+
+  it("counts a nested jewel's stale enhancement like an outdated affix in the builds' version diff", () => {
+    const stale = jewelWith({ kind: 'sanctification', roll: 999 });
+    const host: PlannedItem = { ...SWORD, socketed: [stale] };
+    expect(plannedItemIssues(host, planner).outdatedAffixes).toEqual(['Sanctification']);
+    expect(plannedItemIssues(SWORD, planner).outdatedAffixes).toEqual([]);
+    // without the craft data it is not checked
+    expect(plannedItemIssues(host, { ...planner, craftLookups: undefined }).outdatedAffixes).toEqual([]);
+    expect(plannedFillerIssues([stale, 'r19'], planner)).toEqual(['Sanctification']);
+    expect(plannedFillerIssues([GLOOM_EYE], planner)).toEqual([]);
+    expect(diffPlannedRef({ type: 'planned', name: 'x', item: host }, planner).status).toBe('changed');
+    expect(diffPlannedRef({ type: 'planned', name: 'x', item: SWORD }, planner).status).toBe('unchanged');
+  });
+
+  it('the reducer refuses a jewel any kind but a sanctification', () => {
+    expect(reducePlanner(GLOOM_EYE, plannerActions.setCrafts([{ kind: 'corruption', slot: 'weapon', roll: 1 }]), rules)).toBe(GLOOM_EYE);
+    expect(reducePlanner(GLOOM_EYE, plannerActions.setCrafts([SANCTIFIED, { kind: 'dstone', material: 'ppp', uses: 1 }]), rules)).toBe(
+      GLOOM_EYE
+    );
+    expect(reducePlanner(GLOOM_EYE, plannerActions.setCrafts([]), rules)?.crafts).toBeUndefined();
+  });
+
+  it('keeps a sanctification on a base change among jewels, rings and amulets, and says what it removed', () => {
+    const toMythical = reducePlanner(GLOOM_EYE, plannerActions.setBase('mjw'), rules) as PlannedItem;
+    expect(toMythical.crafts).toEqual([SANCTIFIED]);
+    expect(baseChangeMessage(GLOOM_EYE, toMythical, 'Mythical Jewel')).toBeNull();
+    const ring: PlannedItem = {
+      v: 1,
+      base: 'rin',
+      q: 'magic',
+      ilvl: 99,
+      affixes: [],
+      crafts: [{ kind: 'corruption', slot: 'ring', roll: 1 }, SANCTIFIED],
+    };
+    const amulet = reducePlanner(ring, plannerActions.setBase('amu'), rules) as PlannedItem;
+    expect(amulet.crafts).toEqual([SANCTIFIED]);
+    expect(baseChangeMessage(ring, amulet, 'Amulet')).toBe(
+      'Changed the base to Amulet: removed 1 enhancement (they depend on the item type; the sanctification stays).'
+    );
+    const sword = reducePlanner(GLOOM_EYE, plannerActions.setBase('crs'), rules) as PlannedItem;
+    expect(sword.crafts).toBeUndefined();
+    expect(baseChangeMessage(GLOOM_EYE, sword, 'Crystal Sword')).toContain('the enhancements (they depend on the item type)');
+  });
+
+  it("gives the card the perk a ring's sanctification needs (a build draws it as a warning when the variant lacks it)", () => {
+    const ring: PlannedItem = { v: 1, base: 'rin', q: 'magic', ilvl: 99, affixes: [], crafts: [SANCTIFIED] };
+    expect(renderPlannedItem(ring, planner).enhancements[0]?.perk).toEqual({
+      kind: 'sanctification',
+      perk: { title: 'Hallowed Accessories', tree: 'Jeweler' },
+    });
+    expect(renderPlannedItem(GLOOM_EYE, planner).enhancements[0]?.perk).toBeUndefined();
   });
 });

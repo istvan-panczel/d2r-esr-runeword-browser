@@ -33,6 +33,7 @@ import { plannerSocketCap } from './plannerSockets';
 import {
   asPlannedItem,
   asPlannedJewel,
+  JEWEL_CRAFT_KINDS,
   PLANNED_ILVL_MAX,
   PLANNED_ILVL_MIN,
   PLANNED_ITEM_VERSION,
@@ -340,6 +341,8 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
       return withRunewordRow(patchItem(item, { socketed: socketed.length > 0 ? socketed : undefined }), base, rules);
     }
     case 'setCrafts':
+      // a jewel takes only its own kinds (Sanctification), as asPlannedItem requires
+      if (isJewelBase(base) && action.crafts.some((craft) => !JEWEL_CRAFT_KINDS.includes(craft.kind))) return item;
       return patchItem(item, { crafts: action.crafts.length > 0 ? action.crafts : undefined });
     case 'setMapled':
       // a jewel has no enhancement that adds a level requirement
@@ -468,7 +471,8 @@ function withFittingAffixes(next: PlannedItem, from: readonly PlannedAffix[], ba
  * they apply; the base defence starts at the new base's best. The picked affixes are kept, with their rolls, when the
  * picker would still offer them on the new base (withFittingAffixes); the others (outdated ones included) are dropped.
  * Sockets and fillers are kept up to the new base's limit; the enhancements are cleared (they depend on the slot and
- * item type), and with them `mapled` (their level requirement removed with Maple Leaves).
+ * item type), and with them `mapled` (their level requirement removed with Maple Leaves), except a sanctification
+ * between bases that take it (takesSanctification: jewels, rings, amulets).
  */
 function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules): PlannedItem {
   const fresh = newPlannedItem(base, rules.types);
@@ -488,12 +492,26 @@ function setBase(item: PlannedItem | null, base: BaseItem, rules: PlannerRules):
     next = { ...next, rolledAs };
   next = withFittingAffixes(next, item.affixes, base, rules);
   next = syncSockets(patchItem(next, { sockets: item.sockets, socketed: item.socketed }), base, rules);
+  // a sanctification stays between bases that take it (the same 217 outcomes on jewels, rings and amulets)
+  const oldSanctifiable = findBase(rules, item.base);
+  const kept = (item.crafts ?? []).filter((craft) => craft.kind === 'sanctification');
+  if (kept.length > 0 && oldSanctifiable !== undefined && takesSanctification(oldSanctifiable) && takesSanctification(base))
+    next = patchItem(next, { crafts: kept });
   if (item.rw === undefined) return next;
   // the runeword stays when it is magic still and a row of it fits the new base; else the sockets are emptied
   const oldBase = findBase(rules, item.base);
   next = patchItem(next, { rw: item.rw });
   if (next.q !== 'magic' || oldBase === undefined || isJewelBase(base)) return withoutRuneword(next);
   return dropUnfitRuneword(item, oldBase, next, base, rules);
+}
+
+/**
+ * Whether a base takes Lucion's Relic of Sanctification: a jewel, or a ring or amulet (with the Jeweler perk Hallowed
+ * Accessories; cubemain "Add Sanctification Dummy Stat - Jewel / Amulet / Ring", enhance.json `sanctification.item` and
+ * `perkItems`), all with the same outcomes, so a base change among them keeps the sanctification
+ */
+function takesSanctification(base: BaseItem): boolean {
+  return isJewelBase(base) || base.ancestors.includes('ring') || base.ancestors.includes('amul');
 }
 
 /** The item with its affixes moved to their current ids when an ESR update moved the rows (see resolvePlannedAffix). */

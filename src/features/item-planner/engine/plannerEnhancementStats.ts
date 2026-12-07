@@ -241,6 +241,36 @@ export function outcomeMods(craft: CraftAnnotation, quality: PlannedQuality, loo
   return [];
 }
 
+/** Said of a corruption, anointment or sanctification whose outcome the current game data does not have */
+export const OUTCOME_NOT_IN_DATA = 'Not in the current game data, so nothing is added.';
+
+/**
+ * What of a corruption / anointment / sanctification annotation the current data no longer matches (after an ESR update
+ * removed or reshaped an outcome), in plain sentences: an outcome it does not have (OUTCOME_NOT_IN_DATA), a stored
+ * `rolls` list of another length than the outcome's mods (the item quality's variant for a corruption), a ranged mod's
+ * roll outside its range (the numbers clamp it, like an affix roll; a chance mod's 0 = not rolled is no roll). [] for
+ * the other kinds, an ESR 3.2 anointment (outdated anyway) and an annotation that matches.
+ */
+export function outcomeDataProblems(craft: CraftAnnotation, quality: PlannedQuality, lookups: CraftLookups): string[] {
+  let found: boolean;
+  if (craft.kind === 'corruption') found = corruptionOutcomeOf(craft, lookups) !== undefined;
+  else if (craft.kind === 'anointment' && 'itemType' in craft) found = anointmentOutcomeOf(craft, lookups) !== undefined;
+  else if (craft.kind === 'sanctification') found = sanctificationOutcomeOf(craft, lookups) !== undefined;
+  else return [];
+  if (!found) return [OUTCOME_NOT_IN_DATA];
+  const rolls = 'rolls' in craft ? craft.rolls : undefined;
+  if (rolls === undefined) return [];
+  const mods = outcomeMods(craft, quality, lookups);
+  if (rolls.length !== mods.length) return [`${String(rolls.length)} rolls stored, the outcome has ${String(mods.length)} mods`];
+  return mods.flatMap((mod, i) => {
+    const entry = rolls.at(i);
+    if (entry === undefined || mod.min === mod.max || (mod.chance !== undefined && entry === 0)) return [];
+    return entry < mod.min || entry > mod.max
+      ? [`roll ${String(entry)} is outside its range (${String(mod.min)} to ${String(mod.max)})`]
+      : [];
+  });
+}
+
 /**
  * The level requirement the item's enhancements add (`item_levelreq`: D-stonings and gem melds, as summed by
  * enhancementSources), counted as if it had not been removed with Maple Leaves: what the Maple Leaves switch removes
