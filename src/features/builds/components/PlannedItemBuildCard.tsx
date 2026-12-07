@@ -19,12 +19,15 @@ export function PlannedItemBuildCard({
   item,
   crafts = NO_CRAFTS,
   mapled = false,
+  omitMeldHint = false,
 }: {
   readonly item: PlannedItemRef;
   /** The slot's (or the alternative's) crafts: the item's enhancements in a build */
   readonly crafts?: readonly CraftAnnotation[];
   /** The slot's (or the alternative's) Maple Leaves flag: the item's `mapled` in a build */
   readonly mapled?: boolean;
+  /** The build editor: its Maple Leaves box shows the meld hint, so the card's notes leave it out */
+  readonly omitMeldHint?: boolean;
 }) {
   const { data, craftLookups, powerOverwhelming, sanctimonious, hallowedAccessories } = usePlannedItemContext();
   if (data.status === 'ready') {
@@ -35,7 +38,7 @@ export function PlannedItemBuildCard({
       sanctimonious: sanctimonious === false,
       hallowedAccessories: hallowedAccessories === false,
     };
-    return <PlannedItemTooltip item={view.item} data={view.data} missingPerks={missingPerks} />;
+    return <PlannedItemTooltip item={view.item} data={view.data} missingPerks={missingPerks} omitMeldHint={omitMeldHint} />;
   }
   return (
     <Card className="h-full gap-2 p-3">

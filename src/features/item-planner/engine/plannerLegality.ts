@@ -506,12 +506,18 @@ export function enhancementProblems(item: PlannedItem, base: BaseItem, data: Enh
   });
 }
 
+const MELD_HINT_START = 'A meld made as ';
+
+/** Whether a preview note is the meldBeforeTransformHint (a build editor shows it in the Maple Leaves box only) */
+export const isMeldBeforeTransformHint = (note: string) => note.startsWith(MELD_HINT_START);
+
 /**
  * The hint for a transformed item with a gem meld made as another type while its added level requirement is not marked
  * as removed (`mapled`): the item was transformed after the meld, and the Ancient Scroll rows need `item_levelreq` = 0,
  * so the level requirement was removed before (certain); only the Required Level shown is too high. "A meld made as
  * Belt means …: tick Maple Leaves to leave it out of the Required Level." Undefined otherwise (the first such meld
- * names the type). Shown next to the Maple Leaves switch and as a preview note, never as a problem.
+ * names the type). Shown next to the Maple Leaves switch and as a preview note (a build editor's card leaves the note
+ * out: isMeldBeforeTransformHint), never as a problem.
  */
 export function meldBeforeTransformHint(
   crafts: readonly CraftAnnotation[],
@@ -522,7 +528,7 @@ export function meldBeforeTransformHint(
   const madeAs = crafts.map((craft) => (craft.kind === 'meld' ? craftMadeAs(craft, target) : undefined)).find((type) => type !== undefined);
   return madeAs === undefined
     ? undefined
-    : `A meld made as ${TRANSFORM_FAMILY_LABELS[madeAs]} means the item was transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of the Required Level.`;
+    : `${MELD_HINT_START}${TRANSFORM_FAMILY_LABELS[madeAs]} means the item was transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of the Required Level.`;
 }
 
 /** "Maple Leaves cannot be used on a quiver.": a stored `mapled` on a base no Maple Leaf recipe takes */

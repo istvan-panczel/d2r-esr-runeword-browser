@@ -70,10 +70,10 @@ export function BuildItemCard({ item, slot, setPieces, showChoices = true, craft
   const magicBase = item.type === 'runeword' ? item.magicBase : undefined;
   const choices = showChoices && hasItemChoices(item);
   if (!choices && magicBase === undefined)
-    return <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} mapled={mapled} />;
+    return <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} mapled={mapled} inEditor={!showChoices} />;
   return (
     <div className="flex h-full flex-col gap-1.5">
-      <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} mapled={mapled} />
+      <ItemCard item={item} slot={slot} setPieces={setPieces} crafts={crafts} mapled={mapled} inEditor={!showChoices} />
       {/* The base line first: the magic block's "base numbers above" then covers the card and the base */}
       {choices && <ItemChoicesDisplay item={item} slot={slot} />}
       {magicBase !== undefined && <MagicModifiersBlock magicBase={magicBase} />}
@@ -81,8 +81,16 @@ export function BuildItemCard({ item, slot, setPieces, showChoices = true, craft
   );
 }
 
-function ItemCard({ item, slot, setPieces, crafts, mapled }: Omit<BuildItemCardProps, 'showChoices'>) {
-  if (item.type === 'planned') return <PlannedItemBuildCard item={item} crafts={crafts} mapled={mapled} />;
+/** `inEditor`: the form's card, next to the slot's Maple Leaves box (which then holds the meld hint alone) */
+function ItemCard({
+  item,
+  slot,
+  setPieces,
+  crafts,
+  mapled,
+  inEditor,
+}: Omit<BuildItemCardProps, 'showChoices'> & { readonly inEditor: boolean }) {
+  if (item.type === 'planned') return <PlannedItemBuildCard item={item} crafts={crafts} mapled={mapled} omitMeldHint={inEditor} />;
   return <ResolvedItemCard item={item} slot={slot} setPieces={setPieces} />;
 }
 

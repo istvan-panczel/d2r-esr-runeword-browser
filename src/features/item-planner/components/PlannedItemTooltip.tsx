@@ -9,7 +9,7 @@ import { SkillRefText } from '@/features/skills/components/SkillRefText';
 import { BaseLines } from '@/features/stash/components/items/BaseLines';
 import { KIND_NAME_CLASS, STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import type { PlannedItem } from '../model/plannedItem';
-import { itemProblems } from '../engine/plannerLegality';
+import { isMeldBeforeTransformHint, itemProblems } from '../engine/plannerLegality';
 import { ENHANCEMENT_KINDS, ENHANCEMENT_LABELS, entryTitle } from '../engine/plannerEnhancements';
 import { renderPlannedItem, type PlannedEnhancementPerk, type PlannedItemView, type PlannerTextData } from '../engine/plannerItemText';
 import { outdatedAffixes } from '../engine/plannerPreview';
@@ -56,6 +56,8 @@ interface PlannedItemTooltipProps {
    * ring's or amulet's sanctification) become warnings. Omitted (the planner page, no specialization): the notes.
    */
   readonly missingPerks?: MissingPerks;
+  /** A build editor, whose Maple Leaves box shows the meld hint (meldBeforeTransformHint): the notes leave it out */
+  readonly omitMeldHint?: boolean;
 }
 
 /**
@@ -64,7 +66,15 @@ interface PlannedItemTooltipProps {
  * included) in both views; the stats are by source (own lines, runeword, socket fillers, enhancements) or added up.
  * Presentational: the Item Planner's preview and the builds' planned item card both draw it.
  */
-export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, className, missingPerks }: PlannedItemTooltipProps) {
+export function PlannedItemTooltip({
+  item,
+  data,
+  onRemoveAffix,
+  statsView,
+  className,
+  missingPerks,
+  omitMeldHint = false,
+}: PlannedItemTooltipProps) {
   const dispatch = useDispatch();
   const stored = useSelector(selectItemStatsView);
   const mode = statsView ?? stored;
@@ -72,6 +82,7 @@ export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, class
   const base = data.bases.find((entry) => entry.code === item.base);
   const problems = itemProblems(item, base, data.affixes, data.types, data.runewords, data);
   const outdated = outdatedAffixes(item, data.affixes);
+  const notes = omitMeldHint ? view.notes.filter((note) => !isMeldBeforeTransformHint(note)) : view.notes;
   const facts = [item.q === 'magic' ? 'Magic' : 'Rare', `Item level ${String(item.ilvl)}`];
 
   return (
@@ -150,9 +161,9 @@ export function PlannedItemTooltip({ item, data, onRemoveAffix, statsView, class
         </footer>
       </article>
 
-      {view.notes.length > 0 && (
+      {notes.length > 0 && (
         <ul className="space-y-0.5 text-xs text-muted-foreground">
-          {view.notes.map((note) => (
+          {notes.map((note) => (
             <li key={note}>{note}</li>
           ))}
         </ul>
