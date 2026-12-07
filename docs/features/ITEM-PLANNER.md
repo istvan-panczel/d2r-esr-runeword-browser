@@ -405,7 +405,10 @@ this browser; duplicate checks compare resolved affixes.
   page is open, the same link again included), asks first when work would be lost, and always removes the parameter
   (`replace`), whether the item is opened or kept.
 - `decodePlannedItem(text)` trims, accepts a bare code or any pasted link containing `item=`, and returns
-  `{ ok: false, reason }`: `format` (not a code, bad base64 or JSON, over 8 000 characters: the worst case, a rare
+  `{ ok: false, reason }`: `format` (no `ESRI<n>-` prefix: "This is not an item code. A code starts with ESRI1-; …"),
+  `damaged` (the prefix is there, the rest is bad base64 or JSON, or the text is over 8 000 characters: "This item code
+  cannot be read: it may be cut off or mistyped. Copy the whole code again."; `codeErrorText` words every reason for
+  the paste field, the library, the link loader and the build editor's slot and jewel searches; the worst case, a rare
   Phase Blade with 8 affixes, 8 enhancements, a 60-character name and six sanctified rare Mythical Jewels of the
   longest jewel affixes (each with a sanctification at roll 217 and three 4-digit rolls), is 7 729 characters,
   `plannerJewels.test.ts`; without the sanctifications 7 145), `newer` (`ESRI2-`… or
