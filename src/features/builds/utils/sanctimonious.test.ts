@@ -27,8 +27,8 @@ describe('hasSanctimonious', () => {
     expect(new Set(without)).toEqual(new Set(['ring', 'amulet']));
   });
 
-  it('is true only when the stored perks include it', () => {
-    expect(hasSanctimonious({})).toBe(false);
+  it('is true only when the stored perks include it; undefined without a specialization', () => {
+    expect(hasSanctimonious({})).toBeUndefined();
     expect(hasSanctimonious({ specialization: { tree: 'blacksmith', perks: ['blacksmithing_1'] } })).toBe(false);
     expect(hasSanctimonious({ specialization: { tree: 'blacksmith', perks: ['blacksmithing_1', SANCTIMONIOUS_PERK] } })).toBe(true);
   });

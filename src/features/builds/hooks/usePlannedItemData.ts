@@ -47,11 +47,14 @@ export function usePlannedItemData(enabled: boolean): PlannedItemDataState {
 /** What the planned item cards of one variant need: the screen's planner data, its craft lookups and the variant's perk. */
 export interface PlannedItemContextValue {
   readonly data: PlannedItemDataState;
-  /** The variant's specialization has Power Overwhelming (powerOverwhelming.ts): a magic runeword base is allowed */
-  readonly powerOverwhelming: boolean;
+  /**
+   * The variant's specialization has Power Overwhelming (powerOverwhelming.ts): a magic runeword base is allowed; a
+   * warning when false. Undefined without a specialization (the note only).
+   */
+  readonly powerOverwhelming: boolean | undefined;
   /**
    * The variant's specialization has Sanctimonious (sanctimonious.ts): a second anointment is allowed; the crafts' second
-   * anointment shows a warning when false. Undefined without a variant (the note only).
+   * anointment shows a warning when false. Undefined without a variant or a specialization (the note only).
    */
   readonly sanctimonious?: boolean;
   /**

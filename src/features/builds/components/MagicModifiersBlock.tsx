@@ -1,4 +1,3 @@
-import { TriangleAlert } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { PlannedLines } from '@/features/item-planner/components/PlannedItemTooltip';
@@ -7,11 +6,11 @@ import { outdatedAffixes } from '@/features/item-planner/engine/plannerPreview';
 import type { PlannedItem } from '@/features/item-planner/model/plannedItem';
 import { KIND_NAME_CLASS, STAT_LINE_CLASS } from '@/features/stash/components/items/itemClasses';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
-import { POWER_OVERWHELMING_MISSING, POWER_OVERWHELMING_NOTE } from '../utils/powerOverwhelming';
+import { PowerOverwhelmingNote } from '@/features/item-planner/components/PowerOverwhelmingNote';
 
 /**
  * Under a runeword made in a planned magic item (`RunewordItemRef.magicBase`): the magic item's own stat lines
- * (renderPlannedItem `stats` and `textMods`), the perk it needs (a warning when the variant's specialization lacks it)
+ * (renderPlannedItem `stats` and `textMods`), the perk it needs (linked; a warning when the variant's specialization lacks it)
  * and that the runeword card's base numbers leave the magic modifiers out (they are not recomputed).
  */
 export function MagicModifiersBlock({ magicBase }: { readonly magicBase: PlannedItem }) {
@@ -44,14 +43,8 @@ export function MagicModifiersBlock({ magicBase }: { readonly magicBase: Planned
           ))}
         </>
       )}
-      {powerOverwhelming ? (
-        <p className="text-xs text-muted-foreground">{POWER_OVERWHELMING_NOTE}</p>
-      ) : (
-        <p className="flex items-start gap-1 text-xs text-amber-700 dark:text-amber-400">
-          <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
-          {POWER_OVERWHELMING_MISSING}
-        </p>
-      )}
+      {/* the perk note; a warning when the variant's specialization lacks it (none chosen: the note) */}
+      <PowerOverwhelmingNote missing={powerOverwhelming === false} />
       <p className="text-xs text-muted-foreground">The base numbers above do not include the magic modifiers.</p>
     </section>
   );

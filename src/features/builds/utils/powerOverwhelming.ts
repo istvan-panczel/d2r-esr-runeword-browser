@@ -7,11 +7,10 @@ import type { VariantData } from '../buildData';
  */
 export const POWER_OVERWHELMING_PERK = 'archaeology_13';
 
-/** Whether the variant's stored specialization has Power Overwhelming (the perk stat names are unique across trees). */
-export function hasPowerOverwhelming(variant: Pick<VariantData, 'specialization'>): boolean {
-  return variant.specialization?.perks.includes(POWER_OVERWHELMING_PERK) ?? false;
+/**
+ * Whether the variant's stored specialization has Power Overwhelming (the perk stat names are unique across trees);
+ * undefined when the variant has no specialization (nothing to judge: the magic runeword base shows the plain note).
+ */
+export function hasPowerOverwhelming(variant: Pick<VariantData, 'specialization'>): boolean | undefined {
+  return variant.specialization === undefined ? undefined : variant.specialization.perks.includes(POWER_OVERWHELMING_PERK);
 }
-
-/** The perk note under a magic runeword base, and its warning when the variant lacks the perk. */
-export const POWER_OVERWHELMING_NOTE = 'Needs the Archaeologist perk Power Overwhelming';
-export const POWER_OVERWHELMING_MISSING = "This variant's specialization does not have Power Overwhelming";

@@ -17,7 +17,7 @@ describe('hasPowerOverwhelming', () => {
   });
 
   it('is true only when the stored perks include it', () => {
-    expect(hasPowerOverwhelming({})).toBe(false);
+    expect(hasPowerOverwhelming({})).toBeUndefined();
     expect(hasPowerOverwhelming({ specialization: { tree: 'archaeologist', perks: ['archaeology_1'] } })).toBe(false);
     expect(hasPowerOverwhelming({ specialization: { tree: 'archaeologist', perks: ['archaeology_1', POWER_OVERWHELMING_PERK] } })).toBe(
       true
