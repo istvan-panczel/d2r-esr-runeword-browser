@@ -429,8 +429,25 @@ type CraftAnnotation =
   | { kind: 'anointment'; pool: string; roll: number } // ESR 3.2 per-slot pool: kept when loaded, shown as outdated
   | { kind: 'forge'; forge: 'skill' | 'all' | 'stat' | 'rune' | 'aura'; key: string; as?: 'gloves' | 'belt' | 'boots' } // crafting.json forgings
   | { kind: 'dstone'; material: string; switchItem?: string; uses: number } // crafting.json stacking (D-stoning)
-  | { kind: 'meld'; material: string; uses: number; as?: 'gloves' | 'belt' | 'boots' }; // crafting.json stacking (gem melding)
+  | { kind: 'meld'; material: string; uses: number; as?: 'gloves' | 'belt' | 'boots' } // crafting.json stacking (gem melding)
+  | { kind: 'sanctification'; roll: number; rolls?: number[] }; // enhance.json sanctificationOutcomes (roll value 1..217)
 ```
+
+- **Sanctification** (Lucion's Relic of Sanctification, `u18`). The jewel's own enhancement: a planned jewel carries it
+  in its own `crafts` (the only kind `asPlannedItem` accepts on a jewel), in a planned item's `socketed` and in the
+  `socketed` of a unique, mythical, set or runeword ref alike (`plannedItemForBuild` strips the host's crafts only); its
+  `rolls` follow the corruption rule ("Rolls"). Rings and amulets take the same 217 outcomes with the Jeweler perk
+  Hallowed Accessories (cubemain "Trap Amulet / Ring Sanctification - Requires Jewelcrafting 11": `void` while perk stat
+  `jeweler_11` is 0; enhance.json `sanctification.perkItems`), so a ring or amulet slot's `CraftsEditor` offers a
+  Sanctification group (`EnhancementTarget.sanctification` `perk`, from the base's types or the slot family's corruption
+  slot type) and the entry carries the linked note "Sanctifying a ring or amulet needs the Jeweler perk Hallowed
+  Accessories." (`RenderedCraft.sanctifyPerk`), or "This variant's specialization does not have Hallowed Accessories"
+  when the variant lacks it (`hasHallowedAccessories`, `hallowedAccessories.ts`, pinned by its test;
+  `PlannedItemContext.hallowedAccessories`). One per item (`craftIdentity`); a second one adds nothing ("An item can be
+  sanctified once, so nothing is added.", cubemain "Check if already Sanctified": the marker stat = 1 → `void`). On any
+  other item it is unfit ("Only jewels, rings and amulets can be sanctified, so nothing is added."). A variant whose only
+  enhancement is a jewel's sanctification loads the craft data too (`variantHasCrafts` → `refHasJewelCrafts`), and
+  `PlannedJewelFiller` lists the jewel's sanctification under its stat lines.
 
 - **`as` (forge and meld, optional, the last key).** The crafting family a transformed glove, belt or boot was when the
   forging or meld was made (the Ancient Scrolls 31–36 turn them into each other keeping their modifiers, so one item can

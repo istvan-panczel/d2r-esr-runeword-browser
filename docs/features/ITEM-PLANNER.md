@@ -98,12 +98,14 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      sockets, jewels, required level, the stat text; what can be made first, then the blocked ones greyed with their
      reason ("Needs 4 sockets: Crystal Sword has at most 3 at item level 1", "Needs 3 sockets: the Socketed affix sets
      4"); other item types behind "Show runewords for other item types" with the hidden count. 50 rows, Show more.
-  6. Enhancements (not for a jewel while `plannerEnhancementTarget` has none for it; `EnhancementsEditor`, on the builds' craft logic: `craftPickerGroups`, `renderCraft`, `addCraft` /
+  6. Enhancements (a jewel's holds only Sanctification, see "Sanctification"; `EnhancementsEditor`, on the builds' craft logic: `craftPickerGroups`, `renderCraft`, `addCraft` /
      `removeCraft` / `setCraftUses`, all on the base's enhancement target, see Rules and numbers): "Corruption,
      anointment, forging, Dragon Stones and gem melds are added into the item's numbers. Set what a random bonus
      rolled.", for a quiver the muted line "Quivers can only be corrupted." (its only block is Corruption, the 30 quiver
      outcomes), then one block per kind in a fixed order
-     (`plannerEnhancements.ts`): Corruption, Anointment, Forging, D-stoning (Dragon Stones), Gem melding. Each block has
+     (`plannerEnhancements.ts`): Corruption, Anointment, Forging, D-stoning (Dragon Stones), Gem melding, Sanctification
+     (rings and amulets: the note "Sanctifying a ring or amulet needs the Jeweler perk Hallowed Accessories" with the perk
+     linked, `SanctificationPerkNote`; a jewel's only block). Each block has
      its own picker limited to that kind (every option, no cut: the longest list is an anointment pool of about 120
      outcomes; the Forging picker has one group per forging kind: Skill Forging, All Skills Forging, Stat Forging, Rune
      Forging with all 60 runes, Aura Forging on amulets; each option's line is its bonus on this base, `forgingBonus`;
@@ -224,7 +226,8 @@ interface PlannedRuneword {
   name: string; // the name when picked
   rolls: number[]; // one per mod of the runeword's row, affix roll rules
 }
-// a PlannedItem on a jewel base: never eth, def, extra, sockets, socketed or rw (one level deep), rolledAs or mapled
+// a PlannedItem on a jewel base: never eth, def, extra, sockets, socketed or rw (one level deep), rolledAs or mapled;
+// its `crafts` hold only a `sanctification` (JEWEL_CRAFT_KINDS)
 type PlannedJewel = Omit<PlannedItem, 'eth' | 'def' | 'extra' | 'sockets' | 'socketed' | 'rw' | 'rolledAs' | 'mapled'>;
 ```
 
@@ -241,6 +244,21 @@ A rare jewel on its own (the same shape in the library, a code or a socket):
     { "k": "p", "id": 220, "name": "Scintillating", "sig": "34:res-all|jewl|g116|r", "rolls": [15] },
     { "k": "s", "id": 73, "name": "of Fervor", "sig": "85:swing1|jewl|g7|r", "rolls": [30] }
   ],
+  "name": "Gloom Eye"
+}
+```
+
+The same jewel sanctified (roll 36: +1 to All Skills, +(2 to 3)% Bonus to All Attributes at 2, +1% to Maximum Fire
+Resist; `rolls` one per outcome mod, as a corruption's), alone or in a socket:
+
+```json
+{
+  "v": 1,
+  "base": "jew",
+  "q": "rare",
+  "ilvl": 90,
+  "affixes": ["…"],
+  "crafts": [{ "kind": "sanctification", "roll": 36, "rolls": [1, 2, 1] }],
   "name": "Gloom Eye"
 }
 ```
@@ -330,7 +348,7 @@ runeword is kept for the problems list.
 `asPlannedItem(unknown)` is the only way in: it checks shape and ranges (no game data), drops unknown keys and rebuilds
 the item with a fixed key order, so its JSON is stable. A jewel item (base `jew` / `mjw`, `engine/plannerJewels.ts`
 `JEWEL_BASE_CODES`, pinned to every base of type `jewl`) with Ethereal, a base defence, the extra-affix perk, sockets,
-socketed items, a runeword or an enhancement kind outside `JEWEL_CRAFT_KINDS` (none yet) is malformed (rejected, like a
+socketed items, a runeword or an enhancement kind outside `JEWEL_CRAFT_KINDS` (only `sanctification`) is malformed (rejected, like a
 runeword on a rare item). A `socketed` entry is a filler code (1–32 characters) or a planned jewel, validated by the
 same function (`asPlannedJewel`: valid and on a jewel base, so one level deep) and rebuilt in the same key order. One roll per mod (`rolls[i]` for `affix.mods[i]`), default
 `mod.max`; the roll of a mod that is not rollable is stored but ignored. Affix identity is kind + id + the stored name +
@@ -371,8 +389,9 @@ this browser; duplicate checks compare resolved affixes.
   (`replace`), whether the item is opened or kept.
 - `decodePlannedItem(text)` trims, accepts a bare code or any pasted link containing `item=`, and returns
   `{ ok: false, reason }`: `format` (not a code, bad base64 or JSON, over 8 000 characters: the worst case, a rare
-  Phase Blade with 8 affixes, 8 enhancements, a 60-character name and six rare Mythical Jewels of the longest jewel
-  affixes, is 7 145 characters, `plannerJewels.test.ts`), `newer` (`ESRI2-`… or
+  Phase Blade with 8 affixes, 8 enhancements, a 60-character name and six sanctified rare Mythical Jewels of the
+  longest jewel affixes (each with a sanctification at roll 217 and three 4-digit rolls), is 7 729 characters,
+  `plannerJewels.test.ts`; without the sanctifications 7 145), `newer` (`ESRI2-`… or
   `v` > 1), `invalid` (JSON that `asPlannedItem` rejects).
 
 ## Storage (localStorage)
@@ -473,6 +492,11 @@ lookups, plannedTargetOptions(item))`; undefined for a base without a gear slot)
     with Maple Leaves."), and the builds' stacking lines say so. All of it: neither a partial removal nor the leaf count
     is stored. No affix of affixes.json carries stat 92 (`levelreq`), so for a magic or rare item the added level
     requirement is the enhancements'.
+  - **Sanctification** (a jewel's; a ring's or amulet's): the outcome's mods (enhance.json `sanctificationOutcomes`
+    `stats`) at the annotation's `rolls`, like a corruption (no chance mods in ESR 3.3.04); a second one adds nothing
+    ("An item can be sanctified once, so nothing is added.", builds `sanctificationOrderReason`); on any other base it
+    is unfit ("Only jewels, rings and amulets can be sanctified, so nothing is added."); `itemProblems` lists both
+    ("Sanctification: …"; a socketed jewel's with its socket). See "Sanctification" below.
   - **Second anointment** (the Blacksmith perk Sanctimonious): the second `anointment` entry adds its outcome at its own
     `rolls` like the first; a third one, a second one on a ring or amulet and a second Socketed outcome add nothing and
     say why (builds `anointmentOrderReason`); `itemProblems` lists them ("Anointment: an item can be anointed twice at
@@ -583,14 +607,46 @@ first (every anointment row); nothing stops the same outcome twice, except Socke
 In the planner the second `anointment` entry of `crafts` is the second anointment (no new field); see Rules and
 numbers and FEATURE-BUILD-SHARING.md ("Second anointment").
 
+### Sanctification
+
+**From the files** (ESR 3.3.04 cubemain.txt; Lucion's Relic of Sanctification `u18`):
+
+- Jewels: 1631 "Check if already Sanctified - Jewel" (`jewl` + `u18`, op 18 `item_sanctification` (234) = 1 → `void`:
+  once per jewel), 1632 "Add Sanctification Dummy Stat - Jewel" (`jewl` + `u18`, op 16 `item_sanctification_dummy` (236)
+  = 0 → `useitem` with `sanctified-dummy` 1–217), 1633–1849 "Jewel Sanctification 1–217" (`jewl` alone, op 18 dummy =
+  N → `useitem`: `sanctified` 1, the dummy −N and three bonus mods). The inputs carry no quality qualifier (any jewel,
+  `jew` and `mjw` alike, unique ones included) and no `sock` / `nru`.
+- Amulets 1191–1410 and rings 1411–1630: the same rows on `amul` / `ring` behind "Trap Amulet / Ring Sanctification -
+  Requires Jewelcrafting 11" (op 6 on perk stat `jeweler_11` (971) = 0 → `void`), with the marker
+  `item_sanctification_jewelry` (1057) instead; their 217 outcomes equal the jewels' (checked in the generator,
+  `perkItems`). specializations.htm: Hallowed Accessories "You can sanctify rings and amulets." ESR 3.3.02 patch note:
+  "Fixed a bug where rings and amulets socketed with sanctified jewels could not be sanctified (…)", so a sanctified
+  jewel goes in a socket (the jewelry marker exists so that its marker does not count as the host's).
+- Each outcome: 3 mods, no `chance`; 224 fixed and 427 ranged (`str` 15–25, `hp` 30–50, `all-speeds` 5–10, …).
+  special_crafting_outcomes.htm: "Sanctifications are bonuses obtained through transmuting Lucion's Relic of
+  Sanctification with any jewel. After transmuting a jewel with the relic, you need to transmute it again to
+  effectively sanctify it. A jewel can only be sanctified once." No toml config of d2rloader names sanctification.
+
+**In the planner**: a `sanctification` craft (`{ kind, roll, rolls? }`, FEATURE-BUILD-SHARING.md) in a jewel's `crafts`
+(the only kind `JEWEL_CRAFT_KINDS` allows), a ring's or an amulet's. The crafter shows one block, Sanctification, with a
+picker over the 217 outcomes (searchable by stat text) and a roll row per ranged mod; the intro reads "Sanctification is
+added into the jewel's numbers. Set what each bonus rolled." `PlannedJewelDialog` shows it (it does not pass
+`hideEnhancements`; ids use its `planner-jewel` prefix). A sanctified jewel in a socket adds its sanctification to its
+host through `composeItem` (the nested jewel's own stats include it): the socket's lines, Added up and "Includes" (the
+jewel's name) count it (`plannerSanctification.data.test.ts`). In a build the jewel keeps it (`plannedItemForBuild`
+strips the host's crafts only) and `PlannedJewelFiller` lists it. No item of the fixture saves is sanctified (none of
+3 797 items carries stat 234, 236 or 1057; `plannerItemText.fixture.integration.test.ts` says so), so there is no ground
+truth yet.
+
 ### Jewels (`engine/plannerJewels.ts`)
 
 - **On their own.** `jew` (Jewel, qlvl 0) and `mjw` (Mythical Jewel, qlvl 100), type `jewl` (magic and rare), are
   planner bases (`isPlannerBase`: gear or `isJewelBase`). 102 prefixes and 103 suffixes of affixes.json roll on jewels
   (`itypes` `jewl`), the same stats in any host; there is no jewel automod (the reducer refuses one). A jewel has no Ethereal, base defence,
-  sockets, runeword, extra-affix perk (Hidden Potential is for rings and amulets) or gear slot (`baseSlot` undefined),
-  and no Enhancements section: `plannerEnhancementTarget` (plannerLegality.ts) is undefined for it, the one place the
-  crafter, the numbers and the problems ask (jewel Sanctification plugs in there and in `JEWEL_CRAFT_KINDS`). The
+  sockets, runeword, extra-affix perk (Hidden Potential is for rings and amulets) or gear slot (`baseSlot` undefined);
+  its Enhancements section holds Sanctification only: `plannerEnhancementTarget` (plannerLegality.ts, the one place the
+  crafter, the numbers and the problems ask) returns builds' `jewelEnhancementTarget` for it (see "Sanctification";
+  never corrupted, anointed, forged, D-stoned or melded). The
   affix level is `affixLevel` with the base's qlvl (game fact 25). A jewel is never transformed or mapled (`PlannedJewel` omits `rolledAs` and `mapled`, `asPlannedItem` rejects them on a jewel base, the reducer refuses `setRolledAs` / `setMapled`, and the crafter shows neither the "Transformed item" section nor the Maple Leaves switch, also in `PlannedJewelDialog`); a planned jewel in a transformed host is judged on its own jewel base, never on the host's rolled-as base. A base change to a jewel drops everything a jewel
   cannot have (and a runeword); the build slot picker never offers a jewel (`plannedFitsSlot` false, `libraryMatches`
   leaves them out even with "show all", a pasted jewel code says "This code holds a jewel: a jewel goes in a socket, not
@@ -759,7 +815,8 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
   another type without `mapled` is a problem).
 - A partial Maple Leaves removal (some of the added level requirement removed): `mapled` removes all of it.
 - Jewels: Brilliant Quality (the Jeweler perk that doubles a modifier), Primordial Jewels, Amplification and the
-  gem-effect stats (1041 / 1044); what `item_jewelflag` (stat 484, on class-skill and all-skills jewels) limits.
+  gem-effect stats (1041 / 1044); what `item_jewelflag` (stat 484, on class-skill and all-skills jewels) limits; the
+  sanctification marker stats (`item_sanctification`, not added by the planner).
 
 ## Game facts not verified
 
@@ -827,6 +884,14 @@ Never stated as fact in the UI; to check in game:
 27. That a socketed jewel's required level raises the host's (the vanilla rule, the stash engine's `requiredLevel`),
     and that its own stats count in the host as they are (no Amplification or gem-effect stats); also on a mapled item
     (Maple Leaves lower the item's own `item_levelreq`, so the planner keeps a jewel's or rune's required level).
+
+28. Sanctification: whether Brilliant Quality can double a sanctification bonus (ESR 3.3.02 fixed it for "jewels that
+    gained mod through cube recipes (other than recipes that returned the same jewel back)"; the sanctification rows
+    return the same jewel), whether Amplification raises a sanctified jewel's bonuses in a socket, and whether a
+    sanctified jewel's bonuses count in a runeword's jewel socket (see 12). That a sanctified jewel's bonuses count in
+    its host like its affixes is the planner's rule (the 3.3.02 patch note shows it can be socketed).
+29. That the Hallowed Accessories rows (op 6 on the character's `jeweler_11`) are checked for the character using the
+    cube, like the other perk rows (assumed, see 23).
 
 **Questions for the mod author** (what the files do not settle):
 
@@ -996,7 +1061,8 @@ base's type no longer allows (`planned quality`), more sockets than the planner'
 (`planned sockets`, `plannerSocketCap`: a quiver's 1 included), a transformed item's `rolledAs` that is no rare
 counterpart of its base any more or on a magic item (`planned transform`, `transformProblem`), a forging or meld made
 `as` a type its crafting.json option has no row for (`craft`), and a corruption or anointment whose `rolls` count no longer matches its outcome's mods
-(`craft rolls`, every item kind). It also judges each slot as the build does: a unique or set glove, belt or boot worn
+(`craft rolls`, every item kind), and a planned jewel's own crafts (its sanctification's outcome roll, `craft`, and
+`rolls` count, `craft rolls`, in a planned item's sockets and in a ref's socket fillers). It also judges each slot as the build does: a unique or set glove, belt or boot worn
 as another kind whose base lost that counterpart (`transform`), a forging or meld made `as` a type on an item that is
 not transformed (`craft as`) and a craft a runeword cannot take (`craft runeword`). Each is unchecked (counted) when its
 bundle is not loaded.

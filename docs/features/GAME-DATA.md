@@ -511,7 +511,8 @@ chance gets its own line ending in "(25% chance)". Mods the renderer warns about
 Item Planner, every corruption outcome mod (its quality `variants` too) and every anointment outcome mod also carries
 the stats a save stores for it (`stats` / `text`, as affixes.json's `AffixMod`; see "Saved-stat ranges per mod" under
 Affixes), `chance` kept (ESR 3.3.04: 6,486 mods, 5 with a chance; text-only: `sock`, the 45 anointment "(Sockets)"
-outcomes; no `enhance:` warning). Sanctification, Vessel and Standard of Heroes mods have none. The file grew 17 %
+outcomes; no `enhance:` warning). Every sanctification outcome mod carries them too (217 outcomes × 3 mods, all saved
+stats, no chance; a planned jewel's Sanctification is summed with them). Vessel and Standard of Heroes mods have none. The file grew 17 %
 (1,193.9 → 1,396.6 KB raw, 64.7 → 75.7 KB gzip). `skills`:
 skills.txt row → `skill` id for every skill property param of the outcomes and recipes (cubemain names skills by row),
 so the skill peek links a same-name line ("Lower Resist") to the exact skill (`utils/skillHints.ts`
