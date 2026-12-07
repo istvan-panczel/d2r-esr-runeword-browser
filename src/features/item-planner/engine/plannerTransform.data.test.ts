@@ -9,7 +9,7 @@ import { baseEnhancementTarget, craftLookups } from '@/features/builds/utils/cra
 import type { AffixesBundle, BaseItem, BasesBundle, CraftingBundle, EnhanceBundle, TypesBundle } from '@/features/game-data/engine/schema';
 import { asPlannedItem, type PlannedItem } from '../model/plannedItem';
 import { decodePlannedItem, encodePlannedItem } from './plannerCode';
-import { affixStatuses, canAddAffix, itemProblems, toPlannedAffix } from './plannerLegality';
+import { affixStatuses, canAddAffix, itemProblems, meldBeforeTransformHint, toPlannedAffix } from './plannerLegality';
 import { rolledAsChangeMessage, transformEndedMessage, baseChangeMessage } from './plannerPreview';
 import { plannerActions, reducePlanner, type PlannerRules } from './plannerReducer';
 import { affixBaseOf, plannedTargetOptions, rareCounterparts, transformNote, transformOptions, transformProblem } from './plannerTransform';
@@ -252,6 +252,30 @@ describe('Maple Leaves (mapled): model, reducer, target, share code', () => {
     expect(plannedTargetOptions({ ...melded, mapled: true }, boots)).toEqual({ transformed: true, mapled: true });
     expect(plannedTargetOptions(melded, boots)).toEqual({ transformed: true });
     expect(baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions({ ...melded, mapled: true }, boots))?.mapled).toBe(true);
+  });
+
+  it('cannot be set on a quiver; a stored one is a problem and can be cleared', () => {
+    const arrows = item({ base: 'aq2', q: 'magic', ilvl: 30 });
+    expect(reducePlanner(arrows, plannerActions.setMapled(true), rules)).toBe(arrows);
+    const stored = asPlannedItem({ ...arrows, mapled: true });
+    expect(stored?.mapled).toBe(true);
+    if (stored === undefined) return;
+    expect(itemProblems(stored, byCode('aq2'), affixes, types, [], data)).toEqual(['Maple Leaves cannot be used on a quiver.']);
+    expect(reducePlanner(stored, plannerActions.setMapled(false), rules)).toEqual(arrows);
+    // a base change to a quiver clears it
+    const on = reducePlanner(melded, plannerActions.setMapled(true), rules);
+    expect(reducePlanner(on, plannerActions.setBase('aq2'), rules)).not.toHaveProperty('mapled');
+  });
+
+  it('a meld made as another type is a hint (switch and preview), not a problem', () => {
+    const target = baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions(melded, boots));
+    if (target === undefined) throw new Error('no target');
+    const hint =
+      'A meld made as Gloves means the item was transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of the Required Level.';
+    expect(meldBeforeTransformHint(melded.crafts ?? [], target, false)).toBe(hint);
+    expect(meldBeforeTransformHint(melded.crafts ?? [], target, true)).toBeUndefined();
+    expect(meldBeforeTransformHint([{ kind: 'meld', material: 'grb', uses: 2 }], target, false)).toBeUndefined();
+    expect(itemProblems(melded, boots, affixes, types, [], data)).toEqual([]);
   });
 
   it('round-trips through the share code', () => {

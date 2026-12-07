@@ -54,7 +54,14 @@ import { createTextData, isPerLevel, type TextData } from '@/features/stash/engi
 import type { StashItem, StashStat } from '@/features/stash/parser/types';
 import { CLASS_NAMES } from '@/features/skills/utils/skillRefs';
 import type { PlannedItem, PlannedQuality } from '../model/plannedItem';
-import { affixSocketCount, baseThresholds, itemProblems, plannerEnhancementTarget, type PlannerType } from './plannerLegality';
+import {
+  affixSocketCount,
+  baseThresholds,
+  itemProblems,
+  meldBeforeTransformHint,
+  plannerEnhancementTarget,
+  type PlannerType,
+} from './plannerLegality';
 import { socketJewelPrefix } from './plannerJewels';
 import { socketFillerName } from './plannerOptions';
 import { runewordState, runewordStats, type RunewordState } from './plannerRuneword';
@@ -474,8 +481,12 @@ function notesOf(
   const notes: string[] = [];
   const transformed = base === undefined ? undefined : transformNote(item, base, data.bases);
   if (transformed !== undefined) notes.push(transformed);
-  // the transform rows of cubemain need item_levelreq 0; D-stonings and melds add to it
-  if (
+  // the transform rows of cubemain need item_levelreq 0; D-stonings and melds add to it. A meld made as another type
+  // says more: the requirement was removed before the item became its own type again (meldBeforeTransformHint)
+  const target = targetOf(item, base, data);
+  const meldHint = target === undefined ? undefined : meldBeforeTransformHint(item.crafts ?? [], target, item.mapled === true);
+  if (meldHint !== undefined) notes.push(meldHint);
+  else if (
     base !== undefined &&
     isTransformedItem(item, base) &&
     (item.crafts ?? []).some((craft) => craft.kind === 'dstone' || craft.kind === 'meld')

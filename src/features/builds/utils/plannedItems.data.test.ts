@@ -15,7 +15,7 @@ import type {
 import { enhancementLevelReq } from '@/features/item-planner/engine/plannerEnhancementStats';
 import { renderPlannedItem } from '@/features/item-planner/engine/plannerItemText';
 import { itemProblems } from '@/features/item-planner/engine/plannerLegality';
-import { TRANSFORM_MAPLED_NOTE } from '@/features/item-planner/engine/plannerTransform';
+import { TRANSFORM_LEVEL_NOTE, TRANSFORM_MAPLED_NOTE } from '@/features/item-planner/engine/plannerTransform';
 import { affixSignature } from '@/features/item-planner/engine/plannerStats';
 import { plannerDataOf } from '@/features/item-planner/hooks/usePlannerData';
 import type { PlannedAffix, PlannedItem } from '@/features/item-planner/model/plannedItem';
@@ -135,7 +135,11 @@ describe("a build's planned item card and the Item Planner", () => {
     // 6 + 4 melds reach the counter (10 on a non-weapon); +4 level requirement per meld and D-stone use
     expect(shown.enhancements[4]?.notAdded).toContain('Only 4 of the 6 uses add anything: after that no cube recipe applies to this item.');
     expect(shown.notes).toContain('Transformed: affixes rolled as a belt (Sharkskin Belt).');
-    expect(shown.notes).toContain('The transform recipes need an item without added level requirement (Maple Leaves remove it).');
+    // the boots meld says more than the general transform note (meldBeforeTransformHint)
+    expect(shown.notes).toContain(
+      'A meld made as Boots means the item was transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of the Required Level.'
+    );
+    expect(shown.notes).not.toContain(TRANSFORM_LEVEL_NOTE);
     // Pinned to ESR 3.3.04: Sharkskin Gloves 25 + 10 melds and 2 D-stone uses at +4 each
     expect(shown.base).toContain('Required Level: 73');
   });
@@ -178,7 +182,12 @@ describe("a build's planned item card and the Item Planner", () => {
 
     // not mapled: 25 + 12 × 4 (the meld counter stops at 10), and the boots meld was made before the item became gloves again
     expect(renderPlannedItem(gloves, planner).base).toContain('Required Level: 73');
-    expect(problems(gloves)).toEqual([expect.stringMatching(/^Gem melding as boots: the item was transformed after it/)]);
+    // the boots meld is no problem: only the Required Level shown is too high, the preview says so once
+    expect(problems(gloves)).toEqual([]);
+    const hint =
+      'A meld made as Boots means the item was transformed after it, which needs its added level requirement removed first: tick Maple Leaves to leave it out of the Required Level.';
+    expect(renderPlannedItem(gloves, planner).notes.filter((note) => note === hint)).toHaveLength(1);
+    expect(renderPlannedItem(gloves, planner).notes).not.toContain(TRANSFORM_LEVEL_NOTE);
     const target = baseEnhancementTarget(sharkskin, planner.typeByCode, lookups, { transformed: true });
     if (target === undefined) throw new Error('no target');
     expect(enhancementLevelReq(crafts, { target, quality: 'rare' }, lookups)).toBe(48);
@@ -191,6 +200,7 @@ describe("a build's planned item card and the Item Planner", () => {
     expect(shown.enhancements[1]?.lines.some((line) => line.includes('Level Required'))).toBe(false);
     expect(shown.enhancements[1]?.notAdded).toContain('+24 Level Required: removed with Maple Leaves.');
     expect(shown.notes).toContain(TRANSFORM_MAPLED_NOTE);
+    expect(shown.notes).not.toContain(hint);
     expect(problems(mapled)).toEqual([]);
     const view = plannedCardView({ ...gloves, crafts: undefined, mapled: true }, crafts, plannerTextDataOf(bundles), lookups);
     expect(renderPlannedItem(view.item, view.data)).toEqual(shown);

@@ -28,6 +28,7 @@
  * jewels when the new recipe has jewel sockets of their kinds for all of them, else drops them.
  */
 import type { CraftAnnotation } from '@/features/builds/buildData';
+import { baseMapleLeafStep } from '@/features/builds/utils/crafts';
 import type { Affix, BaseItem, TxtRuneword } from '@/features/game-data/engine/schema';
 import { plannerSocketCap } from './plannerSockets';
 import {
@@ -342,8 +343,9 @@ function reduce(item: PlannedItem | null, action: PlannerAction, rules: PlannerR
     case 'setCrafts':
       return patchItem(item, { crafts: action.crafts.length > 0 ? action.crafts : undefined });
     case 'setMapled':
-      // a jewel has no enhancement that adds a level requirement
-      if (isJewelBase(base)) return item;
+      // a jewel has no enhancement that adds a level requirement; no Maple Leaf recipe takes a quiver (it can only
+      // be unticked there)
+      if (action.on && (isJewelBase(base) || baseMapleLeafStep(base) === undefined)) return item;
       return patchItem(item, { mapled: action.on ? true : undefined });
     case 'setRolledAs': {
       const code = action.code ?? undefined;

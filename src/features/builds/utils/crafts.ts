@@ -852,6 +852,11 @@ export const MAPLED_TEXT = 'removed with Maple Leaves';
 export function mapleLeafStep(target: EnhancementTarget): 1 | 2 | undefined {
   const base = target.base;
   if (base === undefined) return target.families.at(0) === 'weapon' ? 1 : 2;
+  return baseMapleLeafStep(base);
+}
+
+/** mapleLeafStep of a known base: 1 for a weapon, 2 for armour, rings and amulets, undefined for others (a quiver) */
+export function baseMapleLeafStep(base: Pick<BaseItem, 'ancestors'>): 1 | 2 | undefined {
   if (base.ancestors.includes('weap')) return 1;
   return ['armo', 'ring', 'amul'].some((type) => base.ancestors.includes(type)) ? 2 : undefined;
 }
