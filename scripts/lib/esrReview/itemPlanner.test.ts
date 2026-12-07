@@ -216,6 +216,16 @@ describe('planner.enhancements', () => {
     expect(count.details).toEqual(['mod count corruption weapon:1: 1 → 2']);
   });
 
+  it('checks the sanctification outcomes (a planned jewel stores them by roll) the same way', () => {
+    const sanctify = (mods: object[]) => ({ corruptionOutcomes: [], sanctificationOutcomes: [{ roll: 36, mods, lines: [] }] });
+    const count = plannerEnhancementCheck(
+      { enhance: sanctify([mod(200)]), crafting },
+      { enhance: sanctify([mod(200), mod(10)]), crafting }
+    );
+    expect(count.status).toBe('finding');
+    expect(count.details).toEqual(['mod count sanctification 36: 1 → 2']);
+  });
+
   it('applies the stacking crafts like the planner (a changed step shows as other totals)', () => {
     const stacking = (value: number) => ({
       forgings: [],

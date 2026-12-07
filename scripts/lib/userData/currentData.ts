@@ -45,7 +45,8 @@ export interface GameDataBundles {
   readonly skills: Pick<SkillsBundle, 'classes'>;
   readonly crafting: Pick<CraftingBundle, 'forgings' | 'stacking'>;
   /** The outcomes' `mods` (and a corruption's quality `variants`) give the roll counts a craft's `rolls` may have */
-  readonly enhance: Pick<EnhanceBundle, 'corruptionOutcomes' | 'anointmentOutcomes'>;
+  readonly enhance: Pick<EnhanceBundle, 'corruptionOutcomes' | 'anointmentOutcomes'> &
+    Partial<Pick<EnhanceBundle, 'sanctificationOutcomes'>>;
   readonly lootfilter: LootFilterDataBundle;
   readonly types: TypesBundle;
   readonly specializations: { readonly trees: readonly Pick<SpecializationsBundle['trees'][number], 'slug' | 'perks'>[] };
@@ -109,8 +110,10 @@ export interface CurrentData {
   readonly craftFamilies?: ReadonlyMap<string, ReadonlySet<string>>;
   readonly corruption: ReadonlySet<string>;
   readonly anointment: ReadonlySet<string>;
+  /** The sanctification outcome rolls (a planned jewel's `sanctification`); absent without them (test data): unchecked */
+  readonly sanctification?: ReadonlySet<number>;
   /**
-   * `corruption:slot:roll` / `anointment:pool:roll` → the mod counts a craft's optional `rolls` may have (the outcome's,
+   * `corruption:slot:roll` / `anointment:pool:roll` / `sanctification:roll` → the mod counts a craft's optional `rolls` may have (the outcome's,
    * a corruption variant's); absent when the bundle has no mods for it
    */
   readonly outcomeModCounts: ReadonlyMap<string, ReadonlySet<number>>;
@@ -192,9 +195,13 @@ export function buildCurrentData(bundles: GameDataBundles, htm: HtmNames | null)
     ]),
     corruption: new Set(bundles.enhance.corruptionOutcomes.map((outcome) => rollKey(outcome.slot, outcome.roll))),
     anointment: new Set(bundles.enhance.anointmentOutcomes.map((outcome) => rollKey(outcome.pool, outcome.roll))),
+    ...(bundles.enhance.sanctificationOutcomes === undefined
+      ? {}
+      : { sanctification: new Set(bundles.enhance.sanctificationOutcomes.map((outcome) => outcome.roll)) }),
     outcomeModCounts: new Map([
       ...bundles.enhance.corruptionOutcomes.flatMap((outcome) => modCounts(`corruption:${rollKey(outcome.slot, outcome.roll)}`, outcome)),
       ...bundles.enhance.anointmentOutcomes.flatMap((outcome) => modCounts(`anointment:${rollKey(outcome.pool, outcome.roll)}`, outcome)),
+      ...(bundles.enhance.sanctificationOutcomes ?? []).flatMap((outcome) => modCounts(`sanctification:${String(outcome.roll)}`, outcome)),
     ]),
     specializationPerks: new Map(
       bundles.specializations.trees.map((tree) => [tree.slug, new Set(tree.perks.map((perk) => perk.statName))])

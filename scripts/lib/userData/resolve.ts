@@ -16,7 +16,8 @@
  *   (runewords.json), and the planner's own rules a data change can break: socket filler codes (itemtext.json
  *   `socketables`), affix and runeword rolls outside the current ranges, a runeword no recipe row of fits any more, a
  *   quality the base can no longer have and a socket count above the base's cap (types.json); a corruption or
- *   anointment's optional `rolls` whose count no longer matches its outcome's mods (enhance.json); a unique or set
+ *   anointment's optional `rolls` whose count no longer matches its outcome's mods (enhance.json), a planned jewel's
+ *   sanctification (its outcome roll and `rolls` count, enhance.json `sanctificationOutcomes`); a unique or set
  *   glove, belt or boot worn as another kind whose base (bases.json by name) lost that counterpart, a forging or meld made
  *   `as` a type on a slot item that is not transformed (slot flags `itemFlags` …, a planned item's `rolledAs`) and a
  *   craft a runeword cannot take (cubemain `nru`), as the app judges them;
@@ -255,6 +256,9 @@ function checkPlannedItem(collector: Collector, label: string, value: unknown, d
       data.socketables === null ? undefined : data.socketables.has(filler) ? null : 'not a socket filler of itemtext.json'
     );
   }
+  // the item's own enhancements: a planned jewel's sanctification (a build strips a planned slot item's crafts, they are
+  // the slot's; a library item never reaches the scan)
+  checkCrafts(collector, `${label} crafts`, value.crafts, data);
   // a planned jewel in a socket (an object entry; one level deep: a jewel has no sockets) is checked like the item
   if (Array.isArray(value.socketed)) {
     (value.socketed as readonly unknown[]).forEach((entry, socket) => {
@@ -483,9 +487,19 @@ function asReason(craft: UnknownRecord, key: string, data: CurrentData): string 
   return families === undefined || families.has(as) ? null : `crafting.json has no ${as} row for it`;
 }
 
-function craftReason(craft: UnknownRecord, data: CurrentData): { label: string; reason: string | null } | undefined {
+function craftReason(craft: UnknownRecord, data: CurrentData): { label: string; reason: string | null | undefined } | undefined {
   const kind = asString(craft.kind);
   switch (kind) {
+    // a planned jewel's (a ring's or amulet's slot crafts too): enhance.json `sanctificationOutcomes` by roll
+    case 'sanctification': {
+      const roll = asNumber(craft.roll);
+      if (roll === undefined) return undefined;
+      const known = data.sanctification;
+      return {
+        label: `sanctification ${String(roll)}`,
+        reason: known === undefined ? undefined : known.has(roll) ? null : 'not in enhance.json sanctificationOutcomes',
+      };
+    }
     case 'corruption':
     case 'anointment': {
       // ESR 3.3 anointments name their item type pool (`itemType`); the 3.2 per-slot `pool` is shown as outdated
@@ -532,7 +546,7 @@ function checkCrafts(collector: Collector, path: string, list: unknown, data: Cu
     const result = isRecord(craft) ? craftReason(craft, data) : undefined;
     if (result === undefined) continue;
     collector.add('craft', `${path} ${result.label}`, result.reason);
-    // A corruption / anointment's optional rolls: one per outcome mod (buildData.ts `CraftAnnotation`)
+    // A corruption / anointment / sanctification's optional rolls: one per outcome mod (buildData.ts `CraftAnnotation`)
     if (result.reason === null && isRecord(craft) && Array.isArray(craft.rolls)) {
       const counts = data.outcomeModCounts.get(result.label.replace(' ', ':'));
       const count = craft.rolls.length;

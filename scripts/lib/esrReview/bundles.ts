@@ -132,7 +132,8 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
       (entry) => `${field(entry, 'pool')}:${field(entry, 'roll')}`,
       (entry) => `${field(entry, 'pool')}:${field(entry, 'roll')} ${field(entry, 'label')}`
     ),
-    // jewel sanctification (Lucion's Relic): each roll is one equally likely outcome; builds do not store it
+    // jewel sanctification (Lucion's Relic): each roll is one equally likely outcome; planned jewels (and ring / amulet
+    // slots) store it by roll (builds.crafts, planner.enhancements)
     sanctification: VALUE,
     sanctificationOutcomes: list(
       (entry) => `roll ${field(entry, 'roll')}`,

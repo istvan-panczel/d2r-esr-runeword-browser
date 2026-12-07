@@ -319,13 +319,15 @@ const outcomeMods = (outcome: Doc) => {
 };
 const modCount = (outcome: Doc) => (Array.isArray(outcome.mods) ? outcome.mods.length : 0);
 
-/** The saved numbers of every craft key: corruption / anointment outcome mods, forging statsBySlot, stacking crafts applied without an item. */
+/** The saved numbers of every craft key: corruption / anointment / sanctification outcome mods, forging statsBySlot, stacking crafts applied without an item. */
 export function enhancementNumbers(enhance: Doc | null, crafting: Doc | null): Map<string, { value: string; mods?: number }> {
   const map = new Map<string, { value: string; mods?: number }>();
   for (const outcome of rows(enhance, 'corruptionOutcomes'))
     map.set(`corruption ${String(outcome.slot)}:${String(outcome.roll)}`, { value: outcomeMods(outcome), mods: modCount(outcome) });
   for (const outcome of rows(enhance, 'anointmentOutcomes'))
     map.set(`anointment ${String(outcome.pool)}:${String(outcome.roll)}`, { value: outcomeMods(outcome), mods: modCount(outcome) });
+  for (const outcome of rows(enhance, 'sanctificationOutcomes'))
+    map.set(`sanctification ${String(outcome.roll)}`, { value: outcomeMods(outcome), mods: modCount(outcome) });
   for (const option of rows(crafting, 'forgings'))
     map.set(`forging ${String(option.kind)}:${String(option.key)}`, {
       value: json(

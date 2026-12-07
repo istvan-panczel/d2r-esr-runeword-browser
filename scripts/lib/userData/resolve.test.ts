@@ -582,6 +582,50 @@ describe('checkBuild with planned items', () => {
     });
   });
 
+  describe("a planned jewel's sanctification", () => {
+    const data = buildCurrentData(
+      {
+        ...BUNDLES,
+        affixes: { affixes: [AFFIX] },
+        enhance: { ...BUNDLES.enhance, sanctificationOutcomes: [{ roll: 36, mods: [{}, {}, {}] }] },
+      } as unknown as GameDataBundles,
+      HTM
+    );
+    const jewel = (crafts: object[]) => ({ v: 1, base: 'rin', q: 'rare', ilvl: 30, affixes: [affix()], crafts });
+
+    it("checks its outcome roll and its rolls count, in a planned item's socket and a unique's socket filler", () => {
+      const build = {
+        items: {
+          ring1: planned({ sockets: 1, socketed: [jewel([{ kind: 'sanctification', roll: 36, rolls: [1, 2] }])] }),
+          ring2: { type: 'unique', id: 3, snapshot: { name: 'Nagelring' }, socketed: [jewel([{ kind: 'sanctification', roll: 999 }])] },
+        },
+      };
+      expect(checkBuild('Paladin', build, data).problems).toEqual([
+        {
+          kind: 'craft rolls',
+          ref: 'items.ring1 planned "Shimmering Ring" socket 1 jewel crafts sanctification 36',
+          reason: '2 rolls for an outcome with 3 mods',
+        },
+        {
+          kind: 'craft',
+          ref: 'items.ring2 socket 1 jewel crafts sanctification 999',
+          reason: 'not in enhance.json sanctificationOutcomes',
+        },
+      ]);
+      const fine = {
+        items: { ring1: planned({ sockets: 1, socketed: [jewel([{ kind: 'sanctification', roll: 36, rolls: [1, 2, 1] }])] }) },
+      };
+      expect(checkBuild('Paladin', fine, data).problems).toEqual([]);
+    });
+
+    it('leaves it unchecked without the sanctification outcomes', () => {
+      const build = { items: { ring1: planned({ sockets: 1, socketed: [jewel([{ kind: 'sanctification', roll: 999 }])] }) } };
+      const result = checkBuild('Paladin', build, WITH_AFFIXES);
+      expect(result.problems).toEqual([]);
+      expect(result.unchecked).toBeGreaterThan(0);
+    });
+  });
+
   describe('a transformed glove, belt or boot (rolledAs, `as`)', () => {
     const transforms = (...codes: string[]) => codes.map((to) => ({ to, qualities: ['uni', 'set', 'rar', 'crf'] }));
     const data = buildCurrentData(
