@@ -107,7 +107,9 @@ Reusable components used across features:
   type to narrow." Long cmdk pickers render only their first matches (nothing is virtualised); `capList(items, max)`
   returns the shown items and the full count, `listCapText` words the row. Plain text, not a cmdk item, so arrow keys
   and Enter skip it; focus stays in cmdk's input, so it is a polite live region (`role="status"`) that screen readers
-  announce when its text changes as the user types. Used by `ComboPicker` (100), the loot filter's `PickerList` and game
+  announce when its text changes as the user types; `live={false}` makes it a plain row, for a picker with several cut
+  groups that has one sr-only status line of its own (`groupsCapText`: "15 more matches are not listed: type to
+  narrow."; the build editor's slot item picker) so a screen reader does not hear every group's note per keystroke. Used by `ComboPicker` (100), the loot filter's `PickerList` and game
   sounds (100), the build editor's runeword base picker (60) and slot item picker (8 per group). Short lists (the build
   editor's socket fillers, `ComboPicker` lists passed `maxResults` of their own length) show everything
 - `ExternalLink.tsx` - Link that opens in a new tab (`noopener noreferrer`) with a ↗ icon and a screen-reader "(opens in a new tab)" hint (guide, home community tools)

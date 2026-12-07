@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AlertTriangle, ChevronsUpDown, ClipboardPaste, Hammer, Pencil, Plus, X } from 'lucide-react';
 import { ListCapNote } from '@/components/ListCapNote';
+import { groupsCapText } from '@/lib/listCap';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -379,7 +380,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
-            <ListCapNote shown={savedItems.length} total={saved.entries.length} />
+            <ListCapNote shown={savedItems.length} total={saved.entries.length} live={false} />
           </CommandGroup>
         )}
 
@@ -404,7 +405,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
-            <ListCapNote shown={uniques.length} total={fitUniques.length} />
+            <ListCapNote shown={uniques.length} total={fitUniques.length} live={false} />
           </CommandGroup>
         )}
 
@@ -424,7 +425,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
-            <ListCapNote shown={mythicals.length} total={fitMythicals.length} />
+            <ListCapNote shown={mythicals.length} total={fitMythicals.length} live={false} />
           </CommandGroup>
         )}
 
@@ -441,7 +442,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 <SetItemOptionLabel name={item.name} setName={set.name} baseItem={item.baseName} />
               </CommandItem>
             ))}
-            <ListCapNote shown={setItemResults.length} total={fitSetItems.length} />
+            <ListCapNote shown={setItemResults.length} total={fitSetItems.length} live={false} />
           </CommandGroup>
         )}
 
@@ -458,7 +459,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 <WordOptionLabel name={rw.name} detail={runewordDetails.get(rw)} />
               </CommandItem>
             ))}
-            <ListCapNote shown={runewords.length} total={fitRunewords.length} />
+            <ListCapNote shown={runewords.length} total={fitRunewords.length} live={false} />
           </CommandGroup>
         )}
 
@@ -475,7 +476,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 <WordOptionLabel name={gw.name} detail={gemwordDetails.get(gw)} />
               </CommandItem>
             ))}
-            <ListCapNote shown={gemwords.length} total={fitGemwords.length} />
+            <ListCapNote shown={gemwords.length} total={fitGemwords.length} live={false} />
           </CommandGroup>
         )}
 
@@ -514,7 +515,7 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
                 </CommandItem>
               );
             })}
-            <ListCapNote shown={transformedRows.length} total={transformedTotal} />
+            <ListCapNote shown={transformedRows.length} total={transformedTotal} live={false} />
           </CommandGroup>
         )}
 
@@ -539,6 +540,18 @@ function SlotPickerBody({ slot, value, data, showAll, onShowAllChange, onSelect,
           </CommandItem>
         </CommandGroup>
       </CommandList>
+      {/* one live region for the cut groups (their notes are plain rows), outside the list */}
+      <p role="status" className="sr-only">
+        {groupsCapText([
+          { shown: savedItems.length, total: saved.entries.length },
+          { shown: uniques.length, total: fitUniques.length },
+          { shown: mythicals.length, total: fitMythicals.length },
+          { shown: setItemResults.length, total: fitSetItems.length },
+          { shown: runewords.length, total: fitRunewords.length },
+          { shown: gemwords.length, total: fitGemwords.length },
+          { shown: transformedRows.length, total: transformedTotal },
+        ]) ?? ''}
+      </p>
     </Command>
   );
 }

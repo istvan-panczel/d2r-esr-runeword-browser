@@ -20,3 +20,13 @@ export function listCapText(shown: number, total: number): string | null {
   if (shown >= total) return null;
   return `Showing ${String(shown)} of ${String(total)}: type to narrow.`;
 }
+
+/**
+ * One line for a picker whose groups are each cut (their notes say "Showing 8 of 23: …"): "15 more matches are not
+ * listed: type to narrow.", null when every group is whole. A picker's single live region reads it.
+ */
+export function groupsCapText(groups: readonly { readonly shown: number; readonly total: number }[]): string | null {
+  const hidden = groups.reduce((sum, group) => sum + Math.max(0, group.total - group.shown), 0);
+  if (hidden === 0) return null;
+  return `${String(hidden)} more ${hidden === 1 ? 'match is' : 'matches are'} not listed: type to narrow.`;
+}
