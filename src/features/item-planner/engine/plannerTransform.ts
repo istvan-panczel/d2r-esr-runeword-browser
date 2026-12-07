@@ -22,11 +22,16 @@ export function canBeTransformed(base: Pick<BaseItem, 'transforms'>): boolean {
 }
 
 /**
- * The base whose affix rules the item follows: the base its affixes were rolled on (`rolledAs`) when the data has it,
- * else the item's own base (also when `rolledAs` is the base itself or absent)
+ * The base whose affix rules the item follows: the base its affixes were rolled on (`rolledAs`) when the item is
+ * transformed (isTransformedItem) and the data has it, else the item's own base (also when `rolledAs` is the base
+ * itself, absent or invalid: a magic item, a base that cannot be transformed, no counterpart of the base)
  */
-export function affixBaseOf<B extends Pick<BaseItem, 'code'>>(item: { readonly rolledAs?: string }, base: B, bases: readonly B[]): B {
-  if (item.rolledAs === undefined || item.rolledAs === base.code) return base;
+export function affixBaseOf<B extends Pick<BaseItem, 'code' | 'transforms'>>(
+  item: { readonly rolledAs?: string; readonly q: string },
+  base: B,
+  bases: readonly B[]
+): B {
+  if (!isTransformedItem(item, base) || item.rolledAs === base.code) return base;
   return bases.find((entry) => entry.code === item.rolledAs) ?? base;
 }
 
@@ -50,9 +55,19 @@ export function transformProblem(
   return rareCounterparts(base).includes(code) ? undefined : `${rolled.name} cannot be transformed into ${base.name}`;
 }
 
-/** Whether the item is marked transformed (`rolledAs` set): its enhancement target holds the three types */
-export function isTransformedItem(item: { readonly rolledAs?: string }): boolean {
-  return item.rolledAs !== undefined;
+/**
+ * Whether the item is transformed: its `rolledAs` is set and valid (transformProblem has nothing to say: a rare item,
+ * the base itself or a rare counterpart of it). Its enhancement target then holds the three types and its affixes
+ * follow `rolledAs`; an invalid `rolledAs` leaves the item as it would be without one (the one transform problem says
+ * what is wrong).
+ */
+export function isTransformedItem(
+  item: { readonly rolledAs?: string; readonly q: string },
+  base: Pick<BaseItem, 'code' | 'transforms'>
+): boolean {
+  const code = item.rolledAs;
+  if (code === undefined || item.q !== 'rare' || !canBeTransformed(base)) return false;
+  return code === base.code || rareCounterparts(base).includes(code);
 }
 
 /** "gloves", "a belt", "boots": the item kind of a glove, belt or boot base in a sentence; undefined for other bases */
@@ -64,20 +79,21 @@ export function transformKindWord(base: Pick<BaseItem, 'ancestors'>): string | u
 }
 
 /**
- * The preview's line for a transformed item: "Transformed: affixes rolled as a belt (Sash).", or for an item back on
- * its own type "Transformed and turned back: …"; undefined when not transformed or the rolled-as base is unknown.
+ * The preview's line for a transformed item: "Transformed: affixes rolled as a belt (Sash).", or for an item whose
+ * affixes are its own "Transformed item: its affixes are its own (gloves); …"; undefined when not transformed
+ * (isTransformedItem) or the rolled-as base is unknown.
  */
-export function transformNote<B extends Pick<BaseItem, 'code' | 'name' | 'ancestors'>>(
-  item: { readonly rolledAs?: string },
+export function transformNote<B extends Pick<BaseItem, 'code' | 'name' | 'ancestors' | 'transforms'>>(
+  item: { readonly rolledAs?: string; readonly q: string },
   base: B,
   bases: readonly B[]
 ): string | undefined {
-  if (item.rolledAs === undefined) return undefined;
+  if (!isTransformedItem(item, base)) return undefined;
   const rolled = affixBaseOf(item, base, bases);
   const word = transformKindWord(rolled);
   if (rolled.code !== item.rolledAs || word === undefined) return undefined;
   if (rolled.code === base.code)
-    return `Transformed and turned back: affixes rolled as ${word} (${rolled.name}), enhancements of gloves, belts and boots.`;
+    return `Transformed item: its affixes are its own (${word}); its enhancements can be those of gloves, belts or boots.`;
   return `Transformed: affixes rolled as ${word} (${rolled.name}).`;
 }
 
@@ -126,16 +142,20 @@ export function transformOptions(
 }
 
 /**
- * The enhancement target options of a planned item (builds `EnhancementTargetOptions`): `transformed` with `rolledAs`,
- * `runeword: 'magic'` with a runeword (`rw`; a runeword target ignores `transformed`), `mapled` with `mapled`
+ * The enhancement target options of a planned item on `base` (builds `EnhancementTargetOptions`): `transformed` with a
+ * valid `rolledAs` (isTransformedItem), `runeword: 'magic'` with a runeword (`rw`; a runeword target ignores
+ * `transformed`), `mapled` with `mapled`
  */
-export function plannedTargetOptions(item: { readonly rolledAs?: string; readonly rw?: unknown; readonly mapled?: true }): {
+export function plannedTargetOptions(
+  item: { readonly rolledAs?: string; readonly q: string; readonly rw?: unknown; readonly mapled?: true },
+  base: Pick<BaseItem, 'code' | 'transforms'>
+): {
   transformed: boolean;
   runeword?: 'magic';
   mapled?: true;
 } {
   return {
-    transformed: isTransformedItem(item),
+    transformed: isTransformedItem(item, base),
     ...(item.rw === undefined ? {} : { runeword: 'magic' as const }),
     ...(item.mapled === true ? { mapled: true as const } : {}),
   };

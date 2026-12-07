@@ -129,6 +129,10 @@ describe('the enhancement target of a transformed slot item (committed bundles)'
     expect(
       slotTargetOptions('belt', { ...planned, item: { ...planned.item, rolledAs: undefined } }, { transformed: true }).transformed
     ).toBe(false);
+    expect(slotItemTarget('belt', planned, lookups, undefined).transformed).toBe(true);
+    // an invalid rolledAs (a magic item, a base that is no counterpart) leaves the planned item untransformed
+    expect(slotItemTarget('belt', { ...planned, item: { ...planned.item, q: 'magic' } }, lookups, undefined).transformed).toBe(false);
+    expect(slotItemTarget('belt', { ...planned, item: { ...planned.item, rolledAs: 'crs' } }, lookups, undefined).transformed).toBe(false);
     expect(slotItemTarget('belt', RUNEWORD, lookups, { transformed: true }).transformed).toBe(false);
     expect(canMarkTransformed('belt', RUNEWORD)).toBe(false);
     expect(canMarkTransformed('belt', SHAKO)).toBe(false);

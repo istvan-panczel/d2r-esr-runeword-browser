@@ -27,6 +27,7 @@ import {
   type ItemRef,
   type TransformFamily,
 } from '../buildData';
+import { isTransformedItem } from '@/features/item-planner/engine/plannerTransform';
 import { baseSlot, isTransformedPlacement, slotGroup, slotTransformKind, type PickerSlot, type SlotTypeInfo } from './slotFit';
 
 // Structured crafting annotations (BuildData *Crafts): rendering from the game-data bundles,
@@ -388,10 +389,12 @@ export function transformedBase(own: BaseItem | undefined, kind: TransformFamily
 
 /**
  * The enhancement target of a build slot's item (its base by itemBase; the slot family when that is unknown). The item
- * sets `runeword`: a runeword ref is one (`magic` with a magicBase), a planned item with `rw` a magic one; `options`
- * gives `transformed` (which a runeword ignores) and `mapled` (the slot's flags, slotTargetOptions). A unique or set
- * glove, belt or boot in another kind's slot (isTransformedPlacement: a belt worn as boots) is transformed, on the
- * counterpart of its base of the slot's kind (transformedBase; the slot family when that is unknown).
+ * sets `runeword`: a runeword ref is one (`magic` with a magicBase), a gemword ref a normal one (gemwords are runes.txt
+ * runewords: completed rows whose recipe is gems), a planned item with `rw` a magic one; `options` gives `transformed`
+ * (which a runeword ignores; a planned item's only with a valid `rolledAs`, plannerTransform isTransformedItem) and
+ * `mapled` (the slot's flags, slotTargetOptions). A unique or set glove, belt or boot in another kind's slot
+ * (isTransformedPlacement: a belt worn as boots) is transformed, on the counterpart of its base of the slot's kind
+ * (transformedBase; the slot family when that is unknown).
  */
 export function itemEnhancementTarget(
   slot: PickerSlot,
@@ -409,11 +412,24 @@ export function itemEnhancementTarget(
       ? item.magicBase === undefined
         ? 'normal'
         : 'magic'
-      : // a planned item with its own runeword (`rw`) is a magic one
-        item?.type === 'planned' && item.item.rw !== undefined
-        ? 'magic'
-        : undefined;
-  return slotEnhancementTarget(slot, itemBase(item, lookups), lookups, { ...options, ...(runeword === undefined ? {} : { runeword }) });
+      : // a gemword is a runeword (runes.txt), never a magic one
+        item?.type === 'gemword'
+        ? 'normal'
+        : // a planned item with its own runeword (`rw`) is a magic one
+          item?.type === 'planned' && item.item.rw !== undefined
+          ? 'magic'
+          : undefined;
+  const base = itemBase(item, lookups);
+  // a planned item's `rolledAs` counts only when it is valid (an invalid one is the item's transform problem)
+  const transformed =
+    item?.type === 'planned' && base !== undefined
+      ? options.transformed === true && isTransformedItem(item.item, base)
+      : options.transformed;
+  return slotEnhancementTarget(slot, base, lookups, {
+    ...options,
+    ...(transformed === undefined ? {} : { transformed }),
+    ...(runeword === undefined ? {} : { runeword }),
+  });
 }
 
 /**

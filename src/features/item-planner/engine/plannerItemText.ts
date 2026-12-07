@@ -475,7 +475,11 @@ function notesOf(
   const transformed = base === undefined ? undefined : transformNote(item, base, data.bases);
   if (transformed !== undefined) notes.push(transformed);
   // the transform rows of cubemain need item_levelreq 0; D-stonings and melds add to it
-  if (isTransformedItem(item) && (item.crafts ?? []).some((craft) => craft.kind === 'dstone' || craft.kind === 'meld'))
+  if (
+    base !== undefined &&
+    isTransformedItem(item, base) &&
+    (item.crafts ?? []).some((craft) => craft.kind === 'dstone' || craft.kind === 'meld')
+  )
     notes.push(item.mapled === true ? TRANSFORM_MAPLED_NOTE : TRANSFORM_LEVEL_NOTE);
   if (base?.staffMods !== undefined) notes.push(`Random ${CLASS_NAMES[base.staffMods]} skills that this base can add are not included.`);
   for (const affix of affixes) {

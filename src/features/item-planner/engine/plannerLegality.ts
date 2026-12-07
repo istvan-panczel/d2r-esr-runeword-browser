@@ -460,10 +460,10 @@ export function plannerEnhancementTarget(
   base: BaseItem,
   typeByCode: ReadonlyMap<string, SlotTypeInfo>,
   lookups: CraftLookups | undefined,
-  item: Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled'>
+  item: Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled' | 'q'>
 ): EnhancementTarget | undefined {
   if (isJewelBase(base)) return undefined;
-  return baseEnhancementTarget(base, typeByCode, lookups, plannedTargetOptions(item));
+  return baseEnhancementTarget(base, typeByCode, lookups, plannedTargetOptions(item, base));
 }
 
 const ENHANCEMENT_KIND_LABELS = {
@@ -558,7 +558,8 @@ export function itemProblems(
       problems.push(`Too many affixes: ${String(prefixes + suffixes)} (${RARE_JEWEL_RULE})`);
   }
 
-  // a transformed item: the affixes are judged on the base they were rolled on
+  // a transformed item: the affixes are judged on the base they were rolled on (an invalid `rolledAs`: its one problem
+  // here, and the affixes on the item's own base)
   const bases = enhancements?.bases;
   if (bases !== undefined) {
     const problem = transformProblem(item, base, bases);

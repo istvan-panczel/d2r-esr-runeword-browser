@@ -112,6 +112,40 @@ describe('transformed items: the affix rules follow the rolled-as base', () => {
     expect(transformProblem({ rolledAs: 'cap', q: 'rare' }, byCode('cap'), bases)).toBe('Cap cannot be transformed');
     expect(transformProblem({ rolledAs: 'ytb', q: 'rare' }, boots, bases)).toBeUndefined();
   });
+
+  it('an invalid rolledAs leaves the affixes on the own base and the item untransformed: one problem line', () => {
+    // Sharkskin Gloves (xvg) "rolled as" a Crystal Sword (9cr), with a suffix gloves roll and swords do not
+    const glovesOnly = affixes.find(
+      (entry) =>
+        entry.kind === 's' &&
+        entry.rare &&
+        entry.freq > 0 &&
+        entry.text.length > 0 &&
+        entry.lvl <= 50 &&
+        entry.maxLvl === 0 &&
+        entry.itypes.includes('glov') &&
+        !entry.itypes.some((code) => ['armo', 'weap', 'swor', 'mele'].includes(code))
+    );
+    expect(glovesOnly).toBeDefined();
+    if (glovesOnly === undefined) return;
+    const sharkskin = byCode('xvg');
+    const sword = item({ base: 'xvg', rolledAs: '9cr', affixes: [toPlannedAffix(glovesOnly, affixes)] });
+    expect(affixBaseOf(sword, sharkskin, bases)).toBe(sharkskin);
+    expect(itemProblems(sword, sharkskin, affixes, types, [], data)).toEqual([
+      transformProblem(sword, sharkskin, bases) ?? 'a transform problem',
+    ]);
+    expect(plannedTargetOptions(sword, sharkskin)).toEqual({ transformed: false });
+    // a magic item with rolledAs: its own base, its own type's enhancements (a belt corruption adds nothing)
+    const magic = item({ q: 'magic', rolledAs: 'atb', crafts: [{ kind: 'corruption', slot: 'belt', roll: 1 }] });
+    expect(affixBaseOf(magic, boots, bases)).toBe(boots);
+    expect(plannedTargetOptions(magic, boots)).toEqual({ transformed: false });
+    expect(baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions(magic, boots))?.families).toEqual(['boots']);
+    expect(itemProblems(magic, boots, affixes, types, [], data)).toEqual([
+      'Only rare items can be transformed (affixes rolled as another item type)',
+      'Corruption: made for another kind of item, so nothing is added.',
+    ]);
+    expect(transformNote(magic, boots, bases)).toBeUndefined();
+  });
 });
 
 describe('transformed items: the reducer', () => {
@@ -173,7 +207,7 @@ describe('transformed items: enhancement target, preview notes, share code', () 
   it('says how the item was rolled', () => {
     expect(transformNote(item({ rolledAs: 'atb' }), boots, bases)).toBe('Transformed: affixes rolled as a belt (Military Belt).');
     expect(transformNote(item({ rolledAs: 'ytb' }), boots, bases)).toBe(
-      'Transformed and turned back: affixes rolled as boots (Gladiator Boots), enhancements of gloves, belts and boots.'
+      'Transformed item: its affixes are its own (boots); its enhancements can be those of gloves, belts or boots.'
     );
     expect(transformNote(item({}), boots, bases)).toBeUndefined();
   });
@@ -215,9 +249,9 @@ describe('Maple Leaves (mapled): model, reducer, target, share code', () => {
   });
 
   it('marks the enhancement target', () => {
-    expect(plannedTargetOptions({ ...melded, mapled: true })).toEqual({ transformed: true, mapled: true });
-    expect(plannedTargetOptions(melded)).toEqual({ transformed: true });
-    expect(baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions({ ...melded, mapled: true }))?.mapled).toBe(true);
+    expect(plannedTargetOptions({ ...melded, mapled: true }, boots)).toEqual({ transformed: true, mapled: true });
+    expect(plannedTargetOptions(melded, boots)).toEqual({ transformed: true });
+    expect(baseEnhancementTarget(boots, typeByCode, lookups, plannedTargetOptions({ ...melded, mapled: true }, boots))?.mapled).toBe(true);
   });
 
   it('round-trips through the share code', () => {

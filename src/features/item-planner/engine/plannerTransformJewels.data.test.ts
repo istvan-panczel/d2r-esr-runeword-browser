@@ -94,8 +94,8 @@ describe('transformed items with planned jewels: the data', () => {
 
 describe('one enhancement target for the planner (plannerEnhancementTarget)', () => {
   it('passes the transformed, runeword and mapled options of the item', () => {
-    const target = (item: Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled'>) =>
-      plannerEnhancementTarget(gloves, planner.typeByCode, lookups, item);
+    const target = (item: Partial<Pick<PlannedItem, 'rw' | 'rolledAs' | 'mapled'>>) =>
+      plannerEnhancementTarget(gloves, planner.typeByCode, lookups, { q: 'rare', ...item });
     expect(target({})?.families).toEqual(['gloves']);
     expect(target({ rolledAs: 'zvb' })?.families).toEqual(['gloves', 'belt', 'boots']);
     expect(target({ rolledAs: 'zvb', mapled: true })?.mapled).toBe(true);
@@ -105,8 +105,8 @@ describe('one enhancement target for the planner (plannerEnhancementTarget)', ()
   });
 
   it('has no target for a jewel, whatever it carries', () => {
-    expect(plannerEnhancementTarget(jewelBase, planner.typeByCode, lookups, {})).toBeUndefined();
-    expect(plannerEnhancementTarget(jewelBase, planner.typeByCode, lookups, { rolledAs: 'zvb', mapled: true })).toBeUndefined();
+    expect(plannerEnhancementTarget(jewelBase, planner.typeByCode, lookups, { q: 'rare' })).toBeUndefined();
+    expect(plannerEnhancementTarget(jewelBase, planner.typeByCode, lookups, { q: 'rare', rolledAs: 'zvb', mapled: true })).toBeUndefined();
   });
 
   it('the numbers and the problems use it: a transformed item counts a belt forging, the same item untransformed does not', () => {
@@ -134,7 +134,7 @@ describe('a jewel is never transformed, mapled or twice-anointed', () => {
   it('the crafter has nothing to offer a jewel: no transform choices, no enhancement target (no Maple Leaves switch)', () => {
     expect(canBeTransformed(jewelBase)).toBe(false);
     expect(transformOptions(jewelBase, bases)).toEqual([]);
-    expect(plannerEnhancementTarget(byCode('mjw'), planner.typeByCode, lookups, {})).toBeUndefined();
+    expect(plannerEnhancementTarget(byCode('mjw'), planner.typeByCode, lookups, { q: 'rare' })).toBeUndefined();
   });
 
   it('the reducer refuses setRolledAs and setMapled on a jewel', () => {

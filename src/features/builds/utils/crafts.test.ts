@@ -729,6 +729,22 @@ describe('forging on a runeword (committed bundles)', () => {
     const sword = { type: 'unique', id: 1, snapshot: { baseItem: 'Crystal Sword' } } as unknown as ItemRef;
     expect(craftUnfitReason(corruption, itemEnhancementTarget('weapon', sword, lookups), lookups)).toBeUndefined();
   });
+
+  it('a gemword is a runeword (runes.txt): no corruption, no anointment, no nru forging, none of them offered', () => {
+    const gemword = { type: 'gemword', id: 1, name: 'Holy', variant: 1 } as unknown as ItemRef;
+    const target = itemEnhancementTarget('weapon', gemword, lookups);
+    expect(target.runeword).toBe('normal');
+    expect(craftUnfitReason({ kind: 'corruption', slot: 'weapon', roll: 1 }, target, lookups)).toBe(RUNEWORD_FORGING);
+    expect(craftUnfitReason({ kind: 'anointment', itemType: 'swor', roll: 1 }, target, lookups)).toBe(RUNEWORD_FORGING);
+    for (const kind of ['rune', 'skill', 'all', 'stat'] as const) {
+      expect(craftUnfitReason(forge(kind), target, lookups), kind).toBe(RUNEWORD_FORGING);
+    }
+    const headings = craftPickerGroups(target, lookups, []).map((group) => group.heading);
+    expect(
+      headings.some((heading) => heading.startsWith('Corruption') || heading.includes('nointment') || heading.includes('Forging'))
+    ).toBe(false);
+    expect(headings).toContain('D-stoning');
+  });
 });
 
 describe('forging groups and weapon subtypes (committed bundles)', () => {
