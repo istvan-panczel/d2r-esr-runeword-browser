@@ -5,8 +5,6 @@ import type { CraftAnnotation, PlannedItemRef } from '../buildData';
 import { usePlannedItemContext } from '../hooks/usePlannedItemData';
 import { plannedCardView } from '../utils/plannedItems';
 import { PlannedRefSummary } from './ItemRefDisplay';
-import { SanctificationPerk } from './SanctificationPerk';
-import { SecondAnointmentPerk } from './SecondAnointmentPerk';
 
 const NO_CRAFTS: readonly CraftAnnotation[] = [];
 
@@ -28,19 +26,16 @@ export function PlannedItemBuildCard({
   /** The slot's (or the alternative's) Maple Leaves flag: the item's `mapled` in a build */
   readonly mapled?: boolean;
 }) {
-  const { data, craftLookups } = usePlannedItemContext();
+  const { data, craftLookups, powerOverwhelming, sanctimonious, hallowedAccessories } = usePlannedItemContext();
   if (data.status === 'ready') {
     const view = plannedCardView(item.item, crafts, data.data, craftLookups, mapled);
-    // the perk notes as the slot box shows them: a warning when the variant's specialization lacks the perk
-    return (
-      <PlannedItemTooltip
-        item={view.item}
-        data={view.data}
-        renderPerk={(entry) =>
-          entry.kind === 'anointment' ? <SecondAnointmentPerk perk={entry.perk} /> : <SanctificationPerk perk={entry.perk} />
-        }
-      />
-    );
+    // the perk notes as the slot box shows them: a warning when the variant's specialization lacks the perk (none without one)
+    const missingPerks = {
+      powerOverwhelming: powerOverwhelming === false,
+      sanctimonious: sanctimonious === false,
+      hallowedAccessories: hallowedAccessories === false,
+    };
+    return <PlannedItemTooltip item={view.item} data={view.data} missingPerks={missingPerks} />;
   }
   return (
     <Card className="h-full gap-2 p-3">

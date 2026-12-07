@@ -59,7 +59,7 @@ export interface PlannedItemContextValue {
   readonly sanctimonious?: boolean;
   /**
    * The variant's specialization has Hallowed Accessories (hallowedAccessories.ts): a ring or amulet can be sanctified;
-   * a slot's sanctification on one shows a warning when false. Undefined without a variant (the note only).
+   * a slot's sanctification on one shows a warning when false. Undefined without a variant or a specialization (the note only).
    */
   readonly hallowedAccessories?: boolean;
   /** The screen's craft data status (useCraftData): a planned jewel's sanctification shows a loading state while `loading` */

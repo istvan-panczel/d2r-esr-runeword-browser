@@ -26,7 +26,8 @@ describe('hasHallowedAccessories', () => {
   });
 
   it('is true only when the stored perks include it', () => {
-    expect(hasHallowedAccessories({})).toBe(false);
+    // no specialization: nothing to judge (the plain note)
+    expect(hasHallowedAccessories({})).toBeUndefined();
     expect(hasHallowedAccessories({ specialization: { tree: 'jeweler', perks: ['jeweler_1'] } })).toBe(false);
     expect(hasHallowedAccessories({ specialization: { tree: 'jeweler', perks: ['jeweler_1', HALLOWED_ACCESSORIES_PERK] } })).toBe(true);
   });

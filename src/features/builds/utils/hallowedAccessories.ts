@@ -8,10 +8,10 @@ import type { VariantData } from '../buildData';
  */
 export const HALLOWED_ACCESSORIES_PERK = 'jeweler_11';
 
-/** Whether the variant's stored specialization has Hallowed Accessories (the perk stat names are unique across trees). */
-export function hasHallowedAccessories(variant: Pick<VariantData, 'specialization'>): boolean {
-  return variant.specialization?.perks.includes(HALLOWED_ACCESSORIES_PERK) ?? false;
+/**
+ * Whether the variant's stored specialization has Hallowed Accessories (the perk stat names are unique across trees);
+ * undefined when the variant has no specialization (nothing to judge: the plain note, as for Sanctimonious).
+ */
+export function hasHallowedAccessories(variant: Pick<VariantData, 'specialization'>): boolean | undefined {
+  return variant.specialization === undefined ? undefined : variant.specialization.perks.includes(HALLOWED_ACCESSORIES_PERK);
 }
-
-/** The warning under a ring's or amulet's sanctification when the variant lacks the perk (the note: crafts.ts sanctificationPerkNote) */
-export const HALLOWED_ACCESSORIES_MISSING = "This variant's specialization does not have Hallowed Accessories";
