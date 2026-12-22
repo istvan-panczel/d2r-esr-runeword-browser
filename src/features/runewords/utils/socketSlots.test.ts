@@ -82,17 +82,17 @@ describe('buildSocketSlots', () => {
       }
     });
 
-    it('splits Moonlight into optional jewels (ranged row) and required + optional jewels (per-required-count rows)', () => {
+    it('gives Moonlight, the one "(3-6 Socket)" row of the ESR 3.4 page, three optional jewel slots', () => {
       const moonlight = runewords.filter((runeword) => runeword.name === 'Moonlight');
-      const ranged = moonlight.find((runeword) => runeword.sockets === 3);
-      const fourSockets = moonlight.find((runeword) => runeword.sockets === 4);
-      const sixSockets = moonlight.find((runeword) => runeword.sockets === 6);
-      // ESR 3.3: "(3-6 Socket)" "(0-3) Jewels"; "(4-6 Socket)" "(0-2) Jewels" + one "Jewel" line; "(6 Socket)" three
-      expect(ranged?.jewelInfo).toBe('(0-3) Jewels');
-      expect(fourSockets?.jewelInfo).toBe('(1-3) Jewels');
-      expect(sixSockets?.jewelInfo).toBe('(3) Jewels');
-      if (ranged === undefined || fourSockets === undefined || sixSockets === undefined) return;
-      expect(buildSocketSlots(ranged).filter((slot) => slot.kind === 'jewel')).toEqual([jewel(true), jewel(true), jewel(true)]);
+      expect(moonlight.map((runeword) => [runeword.sockets, runeword.socketsMax, runeword.jewelInfo])).toEqual([[3, 6, '(0-3) Jewels']]);
+      expect(buildSocketSlots(moonlight[0]).filter((slot) => slot.kind === 'jewel')).toEqual([jewel(true), jewel(true), jewel(true)]);
+    });
+
+    it('builds required + optional jewel slots for the per-required-count rows ESR 3.2–3.3 listed (rows cached from those pages)', () => {
+      // ESR 3.3 Moonlight: "(4-6 Socket)" "(0-2) Jewels" + one "Jewel" line; "(6 Socket)" three "Jewel" lines
+      const runes = ['Moon Rune', 'Ko Rune', 'U Rune'];
+      const fourSockets = { sockets: 4, socketsMax: 6, runes, ingredients: runes, jewelInfo: '(1-3) Jewels' };
+      const sixSockets = { sockets: 6, runes, ingredients: runes, jewelInfo: '(3) Jewels' };
       expect(buildSocketSlots(fourSockets).filter((slot) => slot.kind === 'jewel')).toEqual([jewel(false), jewel(true), jewel(true)]);
       expect(buildSocketSlots(sixSockets).filter((slot) => slot.kind === 'jewel')).toEqual([jewel(false), jewel(false), jewel(false)]);
     });

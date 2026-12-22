@@ -1,4 +1,4 @@
-import type { Affix, BonusPool, SocketableBonusGroup, SocketableBonusGroupType, SocketableBonuses } from '@/core/db';
+import type { Affix, BonusPool, SocketableBonusGroup, SocketableBonusGroupType } from '@/core/db';
 
 /** The entity decoder lives in `@/lib/html` (shared with the Node scripts); re-exported for the parsers. */
 export { decodeHtmlEntities } from '@/lib/html';
@@ -64,9 +64,8 @@ export function detectValueType(text: string): 'flat' | 'percent' | 'range' | 'n
 }
 
 /**
- * Parses affixes from a table cell's innerHTML.
- * Splits the cell into visual lines (on <br> tags), re-joins hard-wrapped lines
- * (see {@link mergeWrappedCellLines}) and creates Affix objects.
+ * Parses the affixes of a cell: its visual lines (see {@link extractCellLines}), hard-wrapped lines re-joined
+ * (see {@link mergeWrappedCellLines}), one Affix per non-empty line.
  */
 export function parseAffixes(cell: Element): Affix[] {
   return mergeWrappedCellLines(extractCellLines(cell))
@@ -85,63 +84,12 @@ function toAffix(rawText: string): Affix {
 }
 
 /**
- * Parses the three bonus categories from a header row.
- * Bonuses are in the row after the column headers row.
+ * The cell of a docs grid row (`.dg-r`) under a column, by the column name the cell carries in `data-label`
+ * ("Bonuses", "Stats", ...). The ESR 3.4 pages are grids of `<div class="dg-c" data-label="...">` cells; the label
+ * is a steadier hook than the cell's position or nesting. Null when the row has no such cell.
  */
-export function parseBonuses(headerRow: Element): SocketableBonuses {
-  const bonusRow = headerRow.nextElementSibling?.nextElementSibling;
-  if (!bonusRow) {
-    return { weaponsGloves: [], helmsBoots: [], armorShieldsBelts: [] };
-  }
-
-  const cells = bonusRow.querySelectorAll('td');
-  const cell0 = cells[0] as Element | undefined;
-  const cell1 = cells[1] as Element | undefined;
-  const cell2 = cells[2] as Element | undefined;
-
-  return {
-    weaponsGloves: cell0 ? parseAffixes(cell0) : [],
-    helmsBoots: cell1 ? parseAffixes(cell1) : [],
-    armorShieldsBelts: cell2 ? parseAffixes(cell2) : [],
-  };
-}
-
-/**
- * Checks if a header cell has a colored inner FONT tag.
- * Structure: <font...><b><FONT COLOR="...">Name</FONT></b></font>
- */
-export function hasColoredInnerFont(headerCell: Element): boolean {
-  const innerFont = headerCell.querySelector('b font[color], b FONT[color]');
-  return innerFont !== null;
-}
-
-/**
- * Gets the color attribute from the inner FONT tag.
- * Returns null if no colored inner font exists.
- */
-export function getInnerFontColor(headerCell: Element): string | null {
-  const innerFont = headerCell.querySelector('b font[color], b FONT[color]');
-  return innerFont?.getAttribute('color')?.toUpperCase() ?? null;
-}
-
-/**
- * Gets the item name from a header cell.
- * Handles both colored inner fonts and plain text in <b> tags.
- */
-export function getItemName(headerCell: Element): string {
-  // Try colored inner font first
-  const innerFont = headerCell.querySelector('b font[color], b FONT[color]');
-  if (innerFont?.textContent) {
-    return innerFont.textContent.trim();
-  }
-
-  // Fall back to <b> tag text content
-  const bTag = headerCell.querySelector('b');
-  if (bTag?.textContent) {
-    return bTag.textContent.trim();
-  }
-
-  return '';
+export function labelledCell(row: Element, label: string): Element | null {
+  return row.querySelector(`[data-label="${label}"]`);
 }
 
 /**
@@ -158,24 +106,6 @@ function normalizeWhitespace(text: string): string {
  */
 export function fillUnformattedBleedDuration(text: string): string {
   return text.replace(/ over %\.\d*f seconds\b/g, ' over time');
-}
-
-/**
- * Parses affixes from a recipe (runeword/gemword) bonus cell, extracting ONLY
- * the recipe's own bonuses (before the <br><br> separator).
- *
- * Recipe cells contain: [recipe bonuses]<br><br>[ingredient bonuses]
- * (rune bonuses for runewords, gem bonuses for gemwords).
- * We only want the recipe bonuses. Hard-wrapped lines are re-joined
- * (see {@link mergeWrappedCellLines}).
- */
-export function parseRecipeAffixes(cell: Element): Affix[] {
-  const [recipeLines = []] = splitCellLineGroups(extractCellLines(cell));
-
-  return mergeWrappedCellLines(recipeLines)
-    .map((line) => line.text)
-    .filter((text) => text.length > 0)
-    .map(toAffix);
 }
 
 /** Header line that starts a random bonus pool, e.g. "1-2 of the following:". */
@@ -196,29 +126,16 @@ const isPoolGroup = (group: readonly string[]): boolean => group.length > 0 && B
 
 const toPool = ([label, ...lines]: readonly string[]): BonusPool => ({ label, affixes: lines.map(toAffix) });
 
-/**
- * Parses the random bonus pools of a pre-ESR 3.3 recipe bonus cell (gemwords since ESR 3.2).
- *
- * Such cells contain: [recipe bonuses]<br><br>[pool]<br><br>...[pool]<br><br>[ingredient bonuses],
- * where each pool starts with an "N-M of the following:" header line. A pool is any group between
- * the first (recipe bonuses) and last (ingredient bonuses) non-empty groups whose first line is
- * such a header. Cells without pools return []. The ESR 3.3 "Bonuses" cell has no ingredient
- * group: see {@link parseRecipeBonusesCell}.
- */
-export function parseRecipeBonusPools(cell: Element): BonusPool[] {
-  return cellTextGroups(cell).slice(1, -1).filter(isPoolGroup).map(toPool);
-}
-
 export interface RecipeBonusesCell {
   readonly affixes: Affix[];
   readonly pools: BonusPool[];
 }
 
 /**
- * Parses the ESR 3.3+ "Bonuses" cell of a runewords.htm / gemwords.htm row: only the recipe's own bonuses (the rune /
- * gem bonuses moved to the "Socketable Bonuses" cell), so no group is dropped. Groups starting with an
- * "N-M of the following:" header are random bonus pools (gemwords); every other group is the recipe's own bonuses,
- * e.g. Able's "+500% Enhanced Defense ...<br><br>Requirements -100%".
+ * Parses the "Bonuses" cell of a runewords.htm / gemwords.htm row (`<div class="s">line<br>line</div>`): only the
+ * recipe's own bonuses (the rune / gem bonuses are in the "Socketable Bonuses" cell), so no group is dropped. Groups
+ * starting with an "N-M of the following:" header are random bonus pools (gemwords); every other group is the
+ * recipe's own bonuses, e.g. Able's "+500% Enhanced Defense ...<br><br>Requirements -100%".
  */
 export function parseRecipeBonusesCell(cell: Element): RecipeBonusesCell {
   const groups = cellTextGroups(cell);
@@ -266,33 +183,61 @@ export function parseSocketableGroupLabel(label: string): SocketableBonusGroupTy
     });
 }
 
+/** The repeat count of a "×N" marker (`<span class="rws-x">&times;2</span>`); 1 when it has no number. */
+function repeatCount(marker: Element): number {
+  const count = parseInt(/\d+/.exec(marker.textContent)?.[0] ?? '1', 10);
+  return count > 0 ? count : 1;
+}
+
 /**
- * Parses the ESR 3.3+ "Socketable Bonuses" cell of a runewords.htm / gemwords.htm row: the combined rune / gem
- * bonuses, either one plain list (one unlabelled group: every allowed base gets it) or one
- * `<div class="rws-group">` per item-type label (`<div class="rws-label">`) followed by its list. Groups without
- * any bonus line are dropped; a cell without any returns [].
+ * Writes the "×N" repeat markers of a socketable bonus group back out as N lines. Since ESR 3.4 the page prints a
+ * bonus that several socketables give once, followed by `<span class="rws-x">&times;N</span>`; before, it printed the
+ * line N times. The stored data keeps one line per socketable, so search, the folding of variants and saved
+ * snapshots do not change. A marker outside a `<div class="s">` line is only taken out of the text (the line is then
+ * read once). Works on (and changes) the given copy of the group.
+ */
+function expandRepeatMarkers(group: Element): void {
+  for (const marker of Array.from(group.querySelectorAll('.rws-x'))) {
+    const line = marker.closest('.s');
+    const count = repeatCount(marker);
+    marker.remove();
+    if (!line || line === group || !group.contains(line)) continue;
+    for (let copy = 1; copy < count; copy++) line.after(line.cloneNode(true));
+  }
+}
+
+/** The bonus lines of one socketable bonus group: its content without the label, repeat markers written out. */
+function socketableGroupAffixes(group: Element): Affix[] {
+  const content = group.cloneNode(true) as Element;
+  content.querySelector('.rws-label')?.remove();
+  expandRepeatMarkers(content);
+  return parseAffixes(content);
+}
+
+/**
+ * Parses the "Socketable Bonuses" cell of a runewords.htm / gemwords.htm row: the combined rune / gem bonuses, one
+ * `<div class="rws-set">` per group of bases. A set starts with its item-type label (`<div class="rws-label">`),
+ * or has none when every allowed base gets the same bonuses; each bonus is its own `<div class="s">` line, a
+ * repeated one marked "×N" (see {@link expandRepeatMarkers}). Groups without any bonus line are dropped; a cell
+ * without any returns []. A cell without sets is read as one unlabelled list.
  */
 export function parseSocketableBonusGroups(cell: Element): SocketableBonusGroup[] {
-  const groupElements = Array.from(cell.querySelectorAll('.rws-group'));
+  const groupElements = Array.from(cell.querySelectorAll('.rws-set'));
   if (groupElements.length === 0) {
-    const affixes = parseAffixes(cell);
+    const affixes = socketableGroupAffixes(cell);
     return affixes.length > 0 ? [{ label: '', itemTypes: [], affixes }] : [];
   }
 
   return groupElements.flatMap((groupElement): SocketableBonusGroup[] => {
-    const labelElement = groupElement.querySelector('.rws-label');
-    const label = normalizeWhitespace(labelElement?.textContent ?? '');
-    // The bonus lines are the group's content after its label
-    const content = groupElement.cloneNode(true) as Element;
-    content.querySelector('.rws-label')?.remove();
-    const affixes = parseAffixes(content);
+    const label = normalizeWhitespace(groupElement.querySelector('.rws-label')?.textContent ?? '');
+    const affixes = socketableGroupAffixes(groupElement);
     if (affixes.length === 0) return [];
     return [{ label, itemTypes: parseSocketableGroupLabel(label), affixes }];
   });
 }
 
 /**
- * One visual line of a table cell (text between two <br> elements).
+ * One visual line of a cell (the text between two line breaks).
  */
 export interface CellLine {
   /** Whitespace-normalised text of the line ('' for an empty line). */
@@ -312,21 +257,35 @@ function hasOrangeAncestor(node: Node, root: Node): boolean {
   return isOrangeFont(root);
 }
 
+/** Elements that stand on a line of their own: text before, inside and after one never shares a line. */
+const BLOCK_TAGS: ReadonlySet<string> = new Set(['DIV', 'P', 'LI']);
+
 /**
- * Splits an element into its visual lines by walking the DOM: text nodes are
- * accumulated until a <br> element ends the line. Unlike splitting innerHTML on
- * <br>, this keeps track of which lines are inside a <font color="orange">
- * element even when the font spans several <br>-separated lines.
+ * Splits an element into its visual lines by walking the DOM: text nodes are accumulated until a line break ends
+ * the line. A line break is a <br> element or the edge of a block element: the ESR 3.4 pages print some lists as
+ * one `<div class="s">` per line instead of <br>-separated text, and those must not run together. Walking the DOM
+ * (instead of splitting innerHTML) keeps track of which lines are inside a <font color="orange"> element even when
+ * the font spans several lines.
  *
- * Empty lines are kept (as text '') so callers can detect <br><br> group
- * separators — see {@link splitCellLineGroups}. A line counts as orange when any
- * of its non-whitespace text is inside an orange font (attribute value is
+ * Empty lines are kept (as text '') so callers can detect <br><br> group separators — see
+ * {@link splitCellLineGroups}. Only a <br> makes an empty line: a block edge ends a line that has text and
+ * otherwise does nothing, so blocks next to each other (or a <br> just inside one) are not read as separators.
+ * A line counts as orange when any of its non-whitespace text is inside an orange font (attribute value is
  * matched case-insensitively, quoted or not).
  */
 export function extractCellLines(root: Node): CellLine[] {
   const lines: CellLine[] = [];
   let text = '';
   let orange = false;
+
+  const endLine = (): void => {
+    lines.push({ text: fillUnformattedBleedDuration(normalizeWhitespace(text)), orange });
+    text = '';
+    orange = false;
+  };
+  const endLineWithText = (): void => {
+    if (text.trim().length > 0) endLine();
+  };
 
   const walk = (node: Node): void => {
     for (const child of Array.from(node.childNodes)) {
@@ -336,9 +295,11 @@ export function extractCellLines(root: Node): CellLine[] {
         if (value.trim().length > 0 && hasOrangeAncestor(child, root)) orange = true;
       } else if (child instanceof Element) {
         if (child.tagName === 'BR') {
-          lines.push({ text: fillUnformattedBleedDuration(normalizeWhitespace(text)), orange });
-          text = '';
-          orange = false;
+          endLine();
+        } else if (BLOCK_TAGS.has(child.tagName)) {
+          endLineWithText();
+          walk(child);
+          endLineWithText();
         } else {
           walk(child);
         }
@@ -347,7 +308,7 @@ export function extractCellLines(root: Node): CellLine[] {
   };
 
   walk(root);
-  lines.push({ text: fillUnformattedBleedDuration(normalizeWhitespace(text)), orange });
+  endLine();
   return lines;
 }
 

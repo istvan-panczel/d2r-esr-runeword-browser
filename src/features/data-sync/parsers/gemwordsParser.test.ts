@@ -8,8 +8,6 @@ import type { GemReqLevelLookup } from './runewordsParser';
 import { firstNonEmptyPools } from '@/core/utils/columnAffixes';
 
 const gemwordsHtml = readFileSync(resolve(__dirname, '../../../../test-fixtures/gemwords.htm'), 'utf-8');
-// The pre-ESR 3.3 page (per-category bonus columns), still parsed in case a cached or lagging page is served
-const previousGemwordsHtml = readFileSync(resolve(__dirname, '../../../../test-fixtures/layout-3.2.24/gemwords.htm'), 'utf-8');
 const gemsHtml = readFileSync(resolve(__dirname, '../../../../test-fixtures/gems.htm'), 'utf-8');
 
 describe('parseGemwordsHtml', () => {
@@ -178,13 +176,13 @@ describe('parseGemwordsHtml', () => {
 
   it('parses one pool per "of the following:" header in the raw HTML', () => {
     const doc = new DOMParser().parseFromString(gemwordsHtml, 'text/html');
-    const uniqueRows = new Set(Array.from(doc.querySelectorAll('tr.recipeRow'), (row) => row.innerHTML));
+    const uniqueRows = new Set(Array.from(doc.querySelectorAll('.recipeRow'), (row) => row.innerHTML));
     const rawHeaderCount = Array.from(uniqueRows).reduce(
       (count, rowHtml) => count + (rowHtml.match(/of the following:/gi)?.length ?? 0),
       0
     );
 
-    // The ESR 3.3 "Bonuses" column lists each pool once per row (the old layout once per bonus column)
+    // The "Bonuses" column lists each pool once per row
     expect(rawHeaderCount).toBeGreaterThan(1000);
     expect(gemwords.flatMap((gemword) => (gemword.columnBonusPools ? firstNonEmptyPools(gemword.columnBonusPools) : []))).toHaveLength(
       rawHeaderCount
@@ -237,7 +235,7 @@ describe('parseGemwordsHtml', () => {
   });
 });
 
-describe('parseGemwordsHtml: ESR 3.3 Socketable Bonuses column', () => {
+describe('parseGemwordsHtml: Socketable Bonuses column', () => {
   const gemwords = parseGemwordsHtml(gemwordsHtml);
   const holyArmor = gemwords.find(
     (gemword) => gemword.name === 'Holy' && gemword.allowedItems.includes('Body Armor') && gemword.gems.join() === 'Chipped Diamond'
@@ -282,33 +280,68 @@ describe('parseGemwordsHtml: ESR 3.3 Socketable Bonuses column', () => {
   });
 });
 
-describe('parseGemwordsHtml: pre-ESR 3.3 layout (per-category bonus columns)', () => {
-  const previous = parseGemwordsHtml(previousGemwordsHtml);
-  const current = parseGemwordsHtml(gemwordsHtml);
+describe('parseGemwordsHtml: page markup', () => {
+  const row = (name: string, dataRunes: string, gemsCell: string, sockets = 4): string =>
+    `<div class="dg-r recipeRow" data-runes="${dataRunes}" data-itypes="tors" data-etypes="">` +
+    `<div class="dg-c k"><div><span class="gold rw-name">${name}</span><br>(${String(sockets)} Socket)<br>Req Lvl: 35</div></div>` +
+    `<div class="dg-c ingredients" data-label="Gems"><div class="gold">${gemsCell}</div></div>` +
+    '<div class="dg-c" data-label="Allowed Items"><div>Body Armor</div></div>' +
+    '<div class="dg-c w" data-label="Bonuses"><div class="s">+1 to All Skills<br><FONT COLOR="LIGHTGRAY">Socketables cannot be removed</FONT><br><br>' +
+    '<FONT COLOR="WHITE">1-2 of the following:</FONT><br>+(20 to 30) Defense <br>All Resists +(5 to 7) </div></div>' +
+    '<div class="dg-c w" data-label="Socketable Bonuses"><div class="rws"><div class="rws-set"><div class="s">Magic Resist +2%</div>' +
+    '<div class="s">All Resists +5 <span class="rws-x">&times;2</span></div></div></div></div></div>';
+  const america = row(
+    'America',
+    'Jewel|Perfect Sapphire|Perfect Ruby|Perfect Diamond',
+    'Jewel<br><FONT COLOR="LIGHTBLUE">Perfect Sapphire</FONT><br><FONT COLOR="RED">Perfect Ruby</FONT><br>Perfect Diamond'
+  );
+  const page = (rows: string): string => `<main><div class="dg"><div class="dg-h"><div>Gemword</div></div>${rows}</div></main>`;
 
-  it('parses the same rows in the same order (variant numbers stay stable across the layouts)', () => {
-    expect(previous.length).toBeGreaterThanOrEqual(720);
-    expect(previous.map((gemword) => `${gemword.name}:${String(gemword.variant)}`)).toEqual(
-      current.map((gemword) => `${gemword.name}:${String(gemword.variant)}`)
-    );
-  });
-
-  it('drops the trailing gem bonus group, keeps the pools and stores no socketable bonus groups', () => {
-    const holyArmor = previous.find(
-      (gemword) => gemword.name === 'Holy' && gemword.allowedItems.includes('Body Armor') && gemword.gems.join() === 'Chipped Diamond'
-    );
-    expect(holyArmor?.affixes.map((affix) => affix.rawText)).toEqual([
-      '5% Chance to Cast Level 5 Magic Surge when Struck',
-      'Socketables cannot be removed',
+  it('parses a row into the stored shape: gems (coloured or plain text), the required jewel, pools and gem bonuses', () => {
+    const texts = (rawTexts: readonly string[]): unknown[] => rawTexts.map((rawText) => expect.objectContaining({ rawText }) as unknown);
+    const pools = [{ label: '1-2 of the following:', affixes: texts(['+(20 to 30) Defense', 'All Resists +(5 to 7)']) }];
+    expect(parseGemwordsHtml(page(america))).toEqual([
+      {
+        name: 'America',
+        variant: 1,
+        sockets: 4,
+        reqLevel: 35,
+        sortKey: 35,
+        gems: ['Perfect Sapphire', 'Perfect Ruby', 'Perfect Diamond'],
+        ingredients: ['Perfect Sapphire', 'Perfect Ruby', 'Perfect Diamond'],
+        allowedItems: ['Body Armor'],
+        affixes: texts(['+1 to All Skills', 'Socketables cannot be removed']),
+        columnAffixes: {
+          weaponsGloves: [],
+          helmsBoots: [],
+          armorShieldsBelts: texts(['+1 to All Skills', 'Socketables cannot be removed']),
+        },
+        columnBonusPools: { weaponsGloves: [], helmsBoots: [], armorShieldsBelts: pools },
+        jewelInfo: 'Jewel',
+        socketableBonuses: [{ label: '', itemTypes: [], affixes: texts(['Magic Resist +2%', 'All Resists +5', 'All Resists +5']) }],
+      },
     ]);
-    expect(poolTexts(holyArmor?.columnBonusPools?.armorShieldsBelts)?.map((pool) => pool.lines.length)).toEqual([6, 7]);
-    expect(holyArmor?.socketableBonuses).toBeUndefined();
   });
 
-  it('fills the same bonus columns as the ESR 3.3 layout (builds compare saved column snapshots)', () => {
-    const filled = (gemword: Gemword) =>
-      (['weaponsGloves', 'helmsBoots', 'armorShieldsBelts'] as const).map((c) => gemword.columnAffixes[c].length > 0);
-    expect(current.map(filled)).toEqual(previous.map(filled));
+  it('skips a row that repeats an earlier row verbatim, and numbers the others per name in page order', () => {
+    const holy = row('Holy', 'Chipped Diamond', 'Chipped Diamond', 1);
+    const holyFlawed = row('Holy', 'Flawed Diamond', 'Flawed Diamond', 1);
+    const gemwords = parseGemwordsHtml(page(america + holy + america + holyFlawed));
+    expect(gemwords.map((gemword) => `${gemword.name}:${String(gemword.variant)}`)).toEqual(['America:1', 'Holy:1', 'Holy:2']);
+  });
+
+  it('reads the gems from the "Gems" cell for a row without data-runes', () => {
+    const html = page(america).replace(/ data-runes="[^"]*"/, '');
+    const [gemword] = parseGemwordsHtml(html);
+    expect(gemword.gems).toEqual(['Perfect Sapphire', 'Perfect Ruby', 'Perfect Diamond']);
+    expect(gemword.jewelInfo).toBe('Jewel');
+  });
+
+  it('finds nothing on the table markup the page had before ESR 3.4', () => {
+    const table =
+      '<table><tr class="recipeRow"><td><font color="#908858"><b>Holy</b></font><br><br>(1 Socket)</td>' +
+      '<td class="ingredients">Chipped Diamond</td><td>Charm</td><td>+1 to All Skills</td><td>All Resists +5</td></tr></table>';
+    expect(parseGemwordsHtml(table)).toEqual([]);
   });
 });
 

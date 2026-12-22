@@ -41,6 +41,9 @@ const HTM_CATEGORY_GROUPS: readonly HtmCategoryDefinition[] = [
     label: 'Weapons',
     categories: [
       'Axe',
+      // The assassin claws: one "Claws" category since ESR 3.4, "Hand to Hand 1" / "Hand to Hand 2" before (data
+      // cached from an older page still has those two)
+      'Claws',
       'Club',
       'Hammer',
       'Hand to Hand 1',

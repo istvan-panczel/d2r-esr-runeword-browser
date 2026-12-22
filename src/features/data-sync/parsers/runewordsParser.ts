@@ -1,8 +1,7 @@
 import type { Runeword, Affix, SocketableBonusGroup, SocketableBonuses, TierPointTotal, RuneCategory } from '@/core/db';
-import { parseRecipeAffixes, parseReqLevel } from './shared/parserUtils';
-import { extractRecipeRowBonuses, recipeRowLayout } from './shared/recipeRowBonuses';
+import { extractCellLines, labelledCell, parseReqLevel } from './shared/parserUtils';
+import { extractRecipeRowBonuses, RECIPE_ROW_SELECTOR, recipeIngredientLines, recipeNameCell } from './shared/recipeRowBonuses';
 import { isGemName } from './gemsParser';
-import { stripHtmlTags } from '@/lib/html';
 
 export interface RunePointInfo {
   points: number;
@@ -46,7 +45,7 @@ interface RawRuneword {
   columnAffixes: SocketableBonuses;
   tierPointTotals: TierPointTotal[];
   jewelInfo?: string;
-  socketableBonuses?: SocketableBonusGroup[];
+  socketableBonuses: SocketableBonusGroup[];
 }
 
 interface AllowedItemsResult {
@@ -55,15 +54,11 @@ interface AllowedItemsResult {
 }
 
 /**
- * Extracts runeword name from the first column cell.
- * Format: <font color="#908858"><b>Stone</b></font><br><br>(2 Socket)<br><br>
+ * Extracts the recipe name of a runewords.htm / gemwords.htm row (or of its name cell):
+ * `<span class="gold rw-name">Stone</span><br>(2 Socket)<br>Req Lvl: 4`. '' when there is none.
  */
-export function extractName(cell: Element): string {
-  const fontTag = cell.querySelector('font[color="#908858"] b, FONT[color="#908858"] b');
-  if (fontTag?.textContent) {
-    return fontTag.textContent.trim();
-  }
-  return '';
+export function extractName(rowOrCell: Element): string {
+  return (rowOrCell.querySelector('.rw-name')?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
 export interface ExtractedSockets {
@@ -72,7 +67,7 @@ export interface ExtractedSockets {
 }
 
 /**
- * Extracts the socket count from the first column cell.
+ * Extracts the socket count from the name cell.
  *
  * Two formats exist:
  * 1. Fixed: `(N Socket)` — the recipe always uses exactly N sockets.
@@ -98,7 +93,7 @@ export function extractSocketRange(cell: Element): ExtractedSockets {
 }
 
 /**
- * Extracts the base socket count from the first column cell.
+ * Extracts the base socket count from the name cell.
  * @see extractSocketRange for the full extraction including the optional maximum.
  */
 export function extractSockets(cell: Element): number {
@@ -112,58 +107,48 @@ export interface ExtractedIngredients {
   jewelInfo?: string;
 }
 
+/** A required jewel: one plain "Jewel" line per jewel. */
+const REQUIRED_JEWEL_LINE = /^Jewel$/;
+
+/** Optional jewels: "(0-2) Jewels", or a single count "(2) Jewels". */
+const OPTIONAL_JEWELS_LINE = /^\((\d+(?:-\d+)?)\) Jewels?$/;
+
 /**
- * Extracts all ingredients (runes and gems) from the ingredients cell, preserving original order.
+ * Sorts the ingredient lines of a runeword row (see `recipeIngredientLines`) into runes (ending with " Rune") and gems
+ * (matching isGemName), preserving their order, and reads the jewels the row takes from the jewel lines.
  *
- * Two formats exist:
- * 1. ESR format: Each item is in its own <FONT COLOR="...">X Rune</FONT> or <FONT COLOR="...">Perfect Topaz</FONT> tag
- * 2. LoD format: Items are plain text separated by <br> inside a wrapper font
- *
- * Items are classified as runes (ending with " Rune") or gems (matching isGemName).
+ * The row lists jewels two ways, alone or (ESR 3.3) together:
+ * 1. Optional jewels: a "(0-K) Jewels" line on a "(N-M Socket)" row.
+ * 2. Required jewels: one plain "Jewel" line per jewel (sockets = runes + gems + required jewels).
+ * E.g. ESR 3.4 Moonlight "(3-6 Socket)": "(0-3) Jewels" → "(0-3) Jewels"; an ESR 3.3 row "(4-6 Socket)":
+ * "(0-2) Jewels" + one "Jewel" line → "(1-3) Jewels"; "(5 Socket)" with two "Jewel" lines → "(2) Jewels".
  */
-export function extractIngredients(cell: Element): ExtractedIngredients {
-  const fontTags = cell.querySelectorAll('FONT[color], font[color]');
+export function classifyIngredients(lines: readonly string[]): ExtractedIngredients {
   const runes: string[] = [];
   const gems: string[] = [];
   const ingredients: string[] = [];
+  let requiredJewels = 0;
+  let optionalMin = 0;
+  let optionalMax = 0;
 
-  const classifyAndAdd = (text: string): void => {
-    if (text.endsWith(' Rune')) {
-      runes.push(text);
-      ingredients.push(text);
-    } else if (isGemName(text)) {
-      gems.push(text);
-      ingredients.push(text);
-    }
-  };
-
-  for (const tag of fontTags) {
-    // Skip wrapper elements that contain child FONT tags (ESR format)
-    if (tag.querySelector('FONT, font')) continue;
-
-    // Check if this is a wrapper with br-separated items (LoD format)
-    // by looking for <br> in innerHTML
-    const innerHTML = tag.innerHTML;
-    if (innerHTML.includes('<br>') || innerHTML.includes('<BR>')) {
-      // LoD format: split by <br> and extract item names
-      const parts = innerHTML.split(/<br\s*\/?>/i);
-      for (const part of parts) {
-        // Strip any remaining HTML tags and normalize whitespace
-        const text = stripHtmlTags(part).replace(/\s+/g, ' ').trim();
-        if (text) classifyAndAdd(text);
-      }
-    } else {
-      // ESR format: single item in this FONT tag
-      const rawText = tag.textContent;
-      if (!rawText) continue;
-
-      // Normalize whitespace (handles names split across lines like "Ist\n  Rune")
-      const itemName = rawText.replace(/\s+/g, ' ').trim();
-      if (itemName) classifyAndAdd(itemName);
+  for (const line of lines) {
+    const optional = OPTIONAL_JEWELS_LINE.exec(line);
+    if (REQUIRED_JEWEL_LINE.test(line)) {
+      requiredJewels += 1;
+    } else if (optional) {
+      const bounds = optional[1].split('-').map((bound) => parseInt(bound, 10));
+      optionalMin = Math.min(...bounds);
+      optionalMax = Math.max(...bounds);
+    } else if (line.endsWith(' Rune')) {
+      runes.push(line);
+      ingredients.push(line);
+    } else if (isGemName(line)) {
+      gems.push(line);
+      ingredients.push(line);
     }
   }
 
-  return { runes, gems, ingredients, jewelInfo: extractJewelInfo(cell) };
+  return { runes, gems, ingredients, jewelInfo: formatJewelInfo(requiredJewels + optionalMin, requiredJewels + optionalMax) };
 }
 
 /** The jewel info text: "(0-3) Jewels" for a range, "(1) Jewel" / "(2) Jewels" for a count; undefined without jewels. */
@@ -174,47 +159,21 @@ export function formatJewelInfo(minJewels: number, maxJewels: number): string | 
 }
 
 /**
- * Extracts the jewel info from the ingredients cell, as the range of jewels the row takes.
- *
- * The cell lists jewels two ways, alone or (since ESR 3.3) together:
- * 1. Optional jewels: a "(0-K) Jewels" line on a "(N-M Socket)" row.
- * 2. Required jewels: one plain "Jewel" line per jewel (sockets = runes + gems + required jewels).
- * E.g. ESR 3.3 Moonlight "(4-6 Socket)": "(0-2) Jewels" + one "Jewel" line → "(1-3) Jewels"; ESR 3.2 Moonlight
- * "(5 Socket)": two "Jewel" lines → "(2) Jewels"; "(3-6 Socket)": "(0-3) Jewels" → "(0-3) Jewels".
+ * Extracts all ingredients (runes and gems) of a runeword row, in socket order, and its jewel info: the row's
+ * `data-runes` list, else the lines of its "Runes" cell (see `recipeIngredientLines`).
  */
-function extractJewelInfo(cell: Element): string | undefined {
-  const cellText = cell.textContent.replace(/\s+/g, ' ');
-  // "(0-2) Jewels", or a single count "(2) Jewels"
-  const optionalBounds = /\((\d+(?:-\d+)?)\) Jewels?/
-    .exec(cellText)?.[1]
-    .split('-')
-    .map((bound) => parseInt(bound, 10)) ?? [0];
-  const optionalMin = Math.min(...optionalBounds);
-  const optionalMax = Math.max(...optionalBounds);
-
-  const lines = cell.innerHTML.split(/<br\s*\/?>/i).map((line) => stripHtmlTags(line).trim());
-  const requiredJewels = lines.filter((line) => line === 'Jewel').length;
-  return formatJewelInfo(requiredJewels + optionalMin, requiredJewels + optionalMax);
+export function extractIngredients(row: Element): ExtractedIngredients {
+  return classifyIngredients(recipeIngredientLines(row, 'Runes'));
 }
 
 /**
- * Extracts rune names from the ingredients cell (backward-compatible wrapper).
- * @see extractIngredients for full extraction including gems.
- */
-export function extractRunes(cell: Element): string[] {
-  return extractIngredients(cell).runes;
-}
-
-/**
- * Extracts allowed items and excluded items from the third column.
- * Items are plain text separated by <br>
- * Format: "Staff<br><br>Excluded:<br>Orb<br>Sorceress Mana Blade<br>"
+ * Extracts allowed items and excluded items from the "Allowed Items" cell: one item type per line, the excluded
+ * ones after an "Excluded:" line.
+ * Format: "Staff<br><br>Excluded:<br>Orb<br>Sorceress Mana Blade"
  */
 export function extractAllowedItems(cell: Element): AllowedItemsResult {
-  const html = cell.innerHTML;
-  const items = html
-    .split(/<br\s*\/?>/i)
-    .map((item) => stripHtmlTags(item).replace(/\s+/g, ' ').trim())
+  const items = extractCellLines(cell)
+    .map((line) => line.text)
     .filter((item) => item.length > 0);
 
   const excludedIndex = items.findIndex((item) => item === 'Excluded:');
@@ -226,33 +185,6 @@ export function extractAllowedItems(cell: Element): AllowedItemsResult {
   return {
     allowedItems: items.slice(0, excludedIndex),
     excludedItems: items.slice(excludedIndex + 1),
-  };
-}
-
-interface ExtractedAffixes {
-  affixes: Affix[];
-  columnAffixes: SocketableBonuses;
-}
-
-/**
- * Extracts runeword affixes from the 3 bonus columns (weapon/helm/armor) of the pre-ESR 3.3 layout
- * (`extractRecipeRowBonuses` reads both layouts).
- *
- * Returns both the legacy `affixes` (first non-empty column, for backward compat)
- * and `columnAffixes` with all 3 columns separately.
- */
-export function extractAffixes(cells: NodeListOf<Element>): ExtractedAffixes {
-  // Cells 3, 4, 5 are columns 4-6 (0-indexed)
-  const weaponsGloves = parseRecipeAffixes(cells[3]);
-  const helmsBoots = parseRecipeAffixes(cells[4]);
-  const armorShieldsBelts = parseRecipeAffixes(cells[5]);
-
-  // Legacy: first non-empty column
-  const affixes = weaponsGloves.length > 0 ? weaponsGloves : helmsBoots.length > 0 ? helmsBoots : armorShieldsBelts;
-
-  return {
-    affixes,
-    columnAffixes: { weaponsGloves, helmsBoots, armorShieldsBelts },
   };
 }
 
@@ -350,10 +282,9 @@ export function isLodRuneword(runes: readonly string[], runePriorityLookup: Rune
 }
 
 /**
- * Parses runewords from runewords.htm HTML, in either table layout (see `RecipeTableLayout`: the ESR 3.3+ "Bonuses" /
- * "Socketable Bonuses" layout, or the older per-category bonus columns, kept for a cached or lagging page).
- * Each row becomes a separate runeword entry with its variant number (page order, so saved `[name, variant]` ids stay
- * valid across both layouts).
+ * Parses runewords from runewords.htm HTML: one entry per `.recipeRow` (see `RECIPE_ROW_SELECTOR` for the markup),
+ * with its variant number = its place in page order among the rows of the same name, so saved `[name, variant]` ids
+ * stay valid as long as the page keeps its rows and their order.
  * @param html The runewords.htm HTML content
  * @param runePointsLookup Optional lookup map for calculating tier point totals
  * @param runeReqLevelLookup Optional lookup map for calculating required level
@@ -372,29 +303,26 @@ export function parseRunewordsHtml(
   const rawRunewords: RawRuneword[] = [];
   const variantCounters = new Map<string, number>();
 
-  const rows = doc.querySelectorAll('tr.recipeRow');
+  const rows = doc.querySelectorAll(RECIPE_ROW_SELECTOR);
 
   for (const row of rows) {
-    const cells = row.querySelectorAll('td');
-    if (recipeRowLayout(cells) === null) continue;
-
-    const nameCell = cells[0];
-    const ingredientsCell = cells[1];
-    const allowedItemsCell = cells[2];
-
-    const name = extractName(nameCell);
-    if (!name) continue;
+    const nameCell = recipeNameCell(row);
+    const name = extractName(row);
+    if (!nameCell || !name) continue;
 
     // Assign variant number (incrementing per runeword name)
     const variantNum = (variantCounters.get(name) ?? 0) + 1;
     variantCounters.set(name, variantNum);
 
     const { sockets, socketsMax } = extractSocketRange(nameCell);
-    const { runes, gems, ingredients, jewelInfo } = extractIngredients(ingredientsCell);
-    const { allowedItems, excludedItems } = extractAllowedItems(allowedItemsCell);
-    const { affixes, columnAffixes, socketableBonuses } = extractRecipeRowBonuses(cells, allowedItems);
+    const { runes, gems, ingredients, jewelInfo } = extractIngredients(row);
+    const allowedItemsCell = labelledCell(row, 'Allowed Items');
+    const { allowedItems, excludedItems } = allowedItemsCell
+      ? extractAllowedItems(allowedItemsCell)
+      : { allowedItems: [], excludedItems: [] };
+    const { affixes, columnAffixes, socketableBonuses } = extractRecipeRowBonuses(row, allowedItems);
 
-    // Required level: the one the ESR 3.3+ page prints ("Req Lvl: N"), else the highest among the runes and gems. The
+    // Required level: the one the page prints ("Req Lvl: N"), else the highest among the runes and gems. The
     // page wins because the name-keyed lookup cannot tell ESR Ko (level 27) from LoD Ko (39); otherwise they agree
     const pageReqLevel = parseReqLevel(nameCell.textContent);
     const reqLevel =
@@ -447,7 +375,7 @@ export function parseRunewordsHtml(
     tierPointTotals: rw.tierPointTotals,
     ...(rw.socketsMax !== undefined && { socketsMax: rw.socketsMax }),
     ...(rw.jewelInfo !== undefined && { jewelInfo: rw.jewelInfo }),
-    ...(rw.socketableBonuses !== undefined && { socketableBonuses: rw.socketableBonuses }),
+    socketableBonuses: rw.socketableBonuses,
   }));
 
   console.log(`Parsed ${String(runewords.length)} runewords`);

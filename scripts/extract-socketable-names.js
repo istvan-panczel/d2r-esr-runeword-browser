@@ -12,33 +12,24 @@ const gemsHtml = readFileSync(join(FIXTURES_DIR, 'gems.htm'), 'utf-8');
 const dom = new JSDOM(gemsHtml);
 const doc = dom.window.document;
 
-// Find all header cells (rows with colspan="3" containing item names)
-const headerCells = doc.querySelectorAll('td[colspan="3"]');
+// Every socketable is one `.esr-gem` grid; its name sits in `.esr-gem-name` (ESR 3.4 markup, see
+// src/features/data-sync/parsers/shared/socketableBlocks.ts)
+const nameElements = doc.querySelectorAll('.esr-gem .esr-gem-name');
+if (nameElements.length === 0) {
+  console.error('No socketables found in test-fixtures/gems.htm: has the page layout changed?');
+  process.exit(1);
+}
 
 const runes = [];
 const nonRunes = [];
 
-for (const headerCell of headerCells) {
-  // Get the name from the bold tag
-  const boldTag = headerCell.querySelector('b');
-  if (!boldTag) continue;
-
-  const name = boldTag.textContent?.trim();
+for (const nameElement of nameElements) {
+  const name = nameElement.textContent?.replace(/\s+/g, ' ').trim();
   if (!name) continue;
 
-  // Get the color - look for font with color that directly contains the name
-  // The structure is: <font color="GRAY"><FONT COLOR="PURPLE">Name</FONT></font>
-  // We want the innermost font color that's not GRAY
-  let color = null;
-  const fonts = headerCell.querySelectorAll('font[color]');
-  for (const font of fonts) {
-    const fontColor = font.getAttribute('color');
-    // Skip the GRAY wrapper, we want the actual item color
-    if (fontColor && fontColor !== 'GRAY' && font.textContent?.includes(name)) {
-      color = fontColor;
-      break;
-    }
-  }
+  // The colour of the name: `<span class="esr-gem-name"><FONT COLOR="PURPLE">Name</FONT></span>`; LoD runes (and
+  // diamonds) are printed without a font
+  const color = nameElement.querySelector('font[color]')?.getAttribute('color') ?? null;
 
   if (name.endsWith(' Rune')) {
     runes.push({ name, color });

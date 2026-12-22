@@ -32,6 +32,15 @@ describe('groupHtmCategories', () => {
     ]);
   });
 
+  it('should group the claws with the weapons: "Claws" (ESR 3.4) and the two older "Hand to Hand" categories', () => {
+    expect(groupHtmCategories(['Axe', 'Claws', 'Sword'])).toEqual([
+      { id: 'weapons', label: 'Weapons', categories: ['Axe', 'Claws', 'Sword'] },
+    ]);
+    expect(groupHtmCategories(['Hand to Hand 1', 'Hand to Hand 2'])).toEqual([
+      { id: 'weapons', label: 'Weapons', categories: ['Hand to Hand 1', 'Hand to Hand 2'] },
+    ]);
+  });
+
   it('should put unknown categories into a trailing "New" group instead of hiding them', () => {
     expect(groupHtmCategories(['Ring', 'Brand New Category'])).toEqual([
       { id: 'rings', label: 'Rings', categories: ['Ring'] },

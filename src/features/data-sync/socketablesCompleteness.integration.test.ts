@@ -80,6 +80,82 @@ describe('Socketables Completeness', () => {
     });
   });
 
+  describe('Raw page vs parsers', () => {
+    // Read from the page text with regular expressions, not through the DOM reader the parsers share
+    // (`parseSocketableBlocks`), so a block that reader misses or misreads shows up here
+    interface RawSocketable {
+      readonly name: string;
+      readonly color: string | null;
+      readonly reqLevel: number;
+      /** The lines of the three bonus columns, in page order */
+      readonly columns: string[][];
+    }
+
+    const text = (html: string): string =>
+      html
+        .replace(/<[^>]*>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const rawSocketables: RawSocketable[] = gemsHtml
+      .split('<div class="dg esr-gem"')
+      .slice(1)
+      .map((block) => {
+        const title = /<span class="esr-gem-name">([\s\S]*?)<\/span><span class="esr-sub">Req Lvl: (\d+)<\/span>/.exec(block);
+        if (!title) throw new Error(`socketable block without a title: ${block.slice(0, 200)}`);
+        const columns = [...block.matchAll(/<div class="lbl">[\s\S]*?<\/div><div>([\s\S]*?)<\/div>/g)].map((cell) =>
+          cell[1]
+            .split(/<br\s*\/?>/i)
+            .map(text)
+            .filter((line) => line.length > 0)
+        );
+        return {
+          name: text(title[1]).replace(/\s*\(\d+ points?\)$/i, ''),
+          color: /<font color="([^"]+)"/i.exec(title[1])?.[1].toUpperCase() ?? null,
+          reqLevel: parseInt(title[2], 10),
+          columns,
+        };
+      });
+
+    const parsed = [
+      ...parseGemsHtml(gemsHtml).map((gem) => ({ ...gem, color: gem.color === '' ? null : gem.color })),
+      ...parseEsrRunesHtml(gemsHtml),
+      ...parseLodRunesHtml(gemsHtml).map((rune) => ({ ...rune, color: null })),
+      // The Kanji runes are stored without their colour; the name finds them (no other socketable shares one)
+      ...parseKanjiRunesHtml(gemsHtml).map((rune) => ({ ...rune, color: undefined })),
+      ...parseCrystalsHtml(gemsHtml),
+    ];
+
+    it('finds every socketable block of the page (178 in ESR 3.4; a changed layout must not pass with none)', () => {
+      expect(rawSocketables.length).toBeGreaterThanOrEqual(178);
+      expect(gemsHtml.match(/class="esr-gem-name"/g)).toHaveLength(rawSocketables.length);
+      for (const raw of rawSocketables) expect(raw.columns, raw.name).toHaveLength(3);
+    });
+
+    it('lists the same names and colours, in page order, as the name extractor', () => {
+      expect(extractAllSocketableNames(gemsHtml).map(({ name, color }) => [name, color])).toEqual(
+        rawSocketables.map(({ name, color }) => [name, color])
+      );
+    });
+
+    it('parses every block into exactly one socketable with its level and its three bonus columns', () => {
+      expect(parsed).toHaveLength(rawSocketables.length);
+      for (const raw of rawSocketables) {
+        const matches = parsed.filter((item) => item.name === raw.name && (item.color === undefined || item.color === raw.color));
+        expect(matches, `${raw.name} (${String(raw.color)})`).toHaveLength(1);
+        const [item] = matches;
+        expect(item.reqLevel, `${raw.name}: reqLevel`).toBe(raw.reqLevel);
+        expect(
+          [item.bonuses.weaponsGloves, item.bonuses.helmsBoots, item.bonuses.armorShieldsBelts].map((column) =>
+            column.map((a) => a.rawText)
+          ),
+          `${raw.name}: bonuses`
+        ).toEqual(raw.columns);
+      }
+    });
+  });
+
   describe('Socketables are categorized correctly', () => {
     it('should categorize runes like the parsers do (page order vs color)', () => {
       const allSocketables = extractAllSocketableNames(gemsHtml);

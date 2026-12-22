@@ -1,40 +1,56 @@
 import type { Affix, BonusPool, ColumnBonusPools, SocketableBonusGroup, SocketableBonuses } from '@/core/db';
 import { BONUS_CATEGORIES, getItemCategory, getRelevantCategories, type BonusCategory } from '@/core/utils/itemCategoryMapping';
-import { parseRecipeAffixes, parseRecipeBonusesCell, parseRecipeBonusPools, parseSocketableBonusGroups } from './parserUtils';
+import { extractCellLines, labelledCell, parseRecipeBonusesCell, parseSocketableBonusGroups } from './parserUtils';
 
 /**
- * The two layouts of the runewords.htm / gemwords.htm recipe table:
- * - `columns` (before ESR 3.3): 6 cells — name, ingredients, allowed items, then one bonus column per item category
- *   ("Weapons / Gloves", "Helms / Boots", "Armor / Shields / Belts"), each holding
- *   [recipe bonuses]<br><br>[pools]...<br><br>[rune / gem bonuses]; columns that no allowed base uses are empty.
- * - `socketable-bonuses` (ESR 3.3+): 5 cells — name (now with "Req Lvl: N"), ingredients, allowed items, "Bonuses"
- *   (the recipe's own bonuses and pools, the same for every base) and "Socketable Bonuses" (the rune / gem bonuses,
- *   one list or one group per item-type label).
+ * A recipe of runewords.htm / gemwords.htm (ESR 3.4 markup): one `<div class="dg-r recipeRow">` grid row with
+ * - `data-runes`: the ingredients in socket order, "|"-separated ("(0-3) Jewels|Moon Rune|Ko Rune|U Rune"), the
+ *   list the page's own search filters on;
+ * - a name cell: `<span class="rw-name">Name</span>`, "(N Socket)" or "(N-M Socket)" and "Req Lvl: N";
+ * - cells named by `data-label`: "Runes" / "Gems" (the ingredients again, as coloured text), "Allowed Items",
+ *   "Bonuses" (the recipe's own bonuses and random pools, the same for every base) and "Socketable Bonuses" (the
+ *   rune / gem bonuses, one group per item-type label).
  */
-export type RecipeTableLayout = 'columns' | 'socketable-bonuses';
+export const RECIPE_ROW_SELECTOR = '.recipeRow';
 
-/** The layout of a recipe row by its cell count (the header row says the same: "Weapons / Gloves" vs "Bonuses"). */
-export function recipeRowLayout(cells: ArrayLike<Element>): RecipeTableLayout | null {
-  if (cells.length >= 6) return 'columns';
-  if (cells.length === 5) return 'socketable-bonuses';
-  return null;
+const INGREDIENT_SEPARATOR = '|';
+
+/** The row's own cell around the recipe name (sockets and required level are printed in it); null without a name. */
+export function recipeNameCell(row: Element): Element | null {
+  let cell = row.querySelector('.rw-name');
+  while (cell?.parentElement && cell.parentElement !== row) cell = cell.parentElement;
+  return cell;
+}
+
+/**
+ * The ingredient lines of a recipe row, in socket order: its `data-runes` list, else (a row without the attribute)
+ * the lines of the ingredients cell. The attribute comes first because the cell marks up the names differently per
+ * kind (ESR runes in a coloured <font>, LoD runes and some gems as plain text).
+ */
+export function recipeIngredientLines(row: Element, ingredientsLabel: string): string[] {
+  const listed = (row.getAttribute('data-runes') ?? '')
+    .split(INGREDIENT_SEPARATOR)
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .filter((part) => part.length > 0);
+  if (listed.length > 0) return listed;
+
+  const cell = labelledCell(row, ingredientsLabel);
+  return cell
+    ? extractCellLines(cell)
+        .map((line) => line.text)
+        .filter((text) => text.length > 0)
+    : [];
 }
 
 export interface RecipeRowBonuses {
   readonly affixes: Affix[];
   readonly columnAffixes: SocketableBonuses;
   readonly columnBonusPools: ColumnBonusPools;
-  /** Only for the ESR 3.3+ layout */
-  readonly socketableBonuses?: SocketableBonusGroup[];
+  readonly socketableBonuses: SocketableBonusGroup[];
 }
 
 function perCategory<T>(valueFor: (category: BonusCategory) => T): Record<BonusCategory, T> {
   return { weaponsGloves: valueFor('weaponsGloves'), helmsBoots: valueFor('helmsBoots'), armorShieldsBelts: valueFor('armorShieldsBelts') };
-}
-
-/** Legacy: the first non-empty column. */
-function firstNonEmpty<T>(columns: Record<BonusCategory, readonly T[]>): T[] {
-  return [...(BONUS_CATEGORIES.map((category) => columns[category]).find((column) => column.length > 0) ?? [])];
 }
 
 /**
@@ -51,22 +67,18 @@ export function socketableBonusCategories(groups: readonly SocketableBonusGroup[
 }
 
 /**
- * The recipe's own bonuses (and random bonus pools) of a runewords.htm / gemwords.htm row in either layout.
+ * The recipe's own bonuses (and random bonus pools) and the socketable bonus groups of a runewords.htm / gemwords.htm
+ * row. A row without a "Bonuses" or "Socketable Bonuses" cell has none of that kind.
  *
- * `columnAffixes` / `columnBonusPools` keep the pre-3.3 shape: in the ESR 3.3 layout the one "Bonuses" list goes into
- * every category the row's bases use and the others stay empty, as the old per-category columns were. So builds saved
- * with old data (whose snapshots hold the columns) do not all read as changed. `socketableBonuses` holds the
- * "Socketable Bonuses" groups (3.3+ only).
+ * `columnAffixes` / `columnBonusPools` keep the shape of the pre-3.3 page, which had one bonus column per item
+ * category: the one "Bonuses" list goes into every category the row's bases use and the others stay empty. So builds
+ * saved with old data (whose snapshots hold the columns) do not all read as changed.
  */
-export function extractRecipeRowBonuses(cells: ArrayLike<Element>, allowedItems: readonly string[]): RecipeRowBonuses {
-  if (recipeRowLayout(cells) === 'columns') {
-    const columnAffixes = perCategory((category) => parseRecipeAffixes(cells[3 + BONUS_CATEGORIES.indexOf(category)]));
-    const columnBonusPools = perCategory((category) => parseRecipeBonusPools(cells[3 + BONUS_CATEGORIES.indexOf(category)]));
-    return { affixes: firstNonEmpty(columnAffixes), columnAffixes, columnBonusPools };
-  }
-
-  const { affixes, pools } = parseRecipeBonusesCell(cells[3]);
-  const socketableBonuses = parseSocketableBonusGroups(cells[4]);
+export function extractRecipeRowBonuses(row: Element, allowedItems: readonly string[]): RecipeRowBonuses {
+  const bonusesCell = labelledCell(row, 'Bonuses');
+  const socketableCell = labelledCell(row, 'Socketable Bonuses');
+  const { affixes, pools } = bonusesCell ? parseRecipeBonusesCell(bonusesCell) : { affixes: [], pools: [] };
+  const socketableBonuses = socketableCell ? parseSocketableBonusGroups(socketableCell) : [];
   const categories = socketableBonusCategories(socketableBonuses, allowedItems);
   return {
     affixes,

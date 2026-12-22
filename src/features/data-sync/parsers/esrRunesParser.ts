@@ -1,5 +1,6 @@
 import type { EsrRune } from '@/core/db';
-import { parseReqLevel, parseBonuses, hasColoredInnerFont, getInnerFontColor, getItemName, normalizeRuneName } from './shared/parserUtils';
+import { normalizeRuneName } from './shared/parserUtils';
+import { parseSocketableBlocks } from './shared/socketableBlocks';
 import { isGemName } from './gemsParser';
 import { isCrystalName } from './crystalsParser';
 import { ESR_COLOR_TO_TIER } from '../constants/constants.ts';
@@ -14,7 +15,7 @@ export function isEsrTierColor(color: string): boolean {
 
 /**
  * Checks if a name is an ESR rune.
- * ESR runes: have a colored inner font in one of the ESR tier colors, end with " Rune",
+ * ESR runes: have a name colored in one of the ESR tier colors, end with " Rune",
  * and are not gems or crystals.
  * Note: Some rune names (like "Ko") exist in both ESR and LoD - the color distinguishes them.
  */
@@ -28,46 +29,28 @@ export function isEsrRuneName(name: string, color: string | null): boolean {
 }
 
 export function parseEsrRunesHtml(html: string): EsrRune[] {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
   const esrRunes: EsrRune[] = [];
   let order = 0;
 
-  const headerCells = doc.querySelectorAll('td[colspan="3"]');
-
-  for (const headerCell of headerCells) {
-    const headerRow = headerCell.parentElement;
-    if (!headerRow) continue;
-
-    // ESR runes must have colored inner font
-    if (!hasColoredInnerFont(headerCell)) continue;
-
-    const rawName = getItemName(headerCell);
-    if (!rawName) continue;
+  for (const block of parseSocketableBlocks(html)) {
+    // ESR runes must have a colored name
+    const { color } = block;
+    if (color === null) continue;
 
     // Normalize name to strip "(X points)" suffix if present
-    const { name, points } = normalizeRuneName(rawName);
-
-    const color = getInnerFontColor(headerCell);
+    const { name, points } = normalizeRuneName(block.name);
     if (!isEsrRuneName(name, color)) continue;
-
-    // Derive tier from color
-    const tier = color ? (ESR_COLOR_TO_TIER[color] ?? 1) : 1;
-
-    const headerText = headerCell.textContent;
-    const reqLevel = headerText ? parseReqLevel(headerText) : 0;
-
-    const bonuses = parseBonuses(headerRow);
 
     order += 1;
     esrRunes.push({
       name,
       order,
-      tier,
-      color: color ?? '',
-      reqLevel,
+      // Derive tier from color
+      tier: ESR_COLOR_TO_TIER[color] ?? 1,
+      color,
+      reqLevel: block.reqLevel,
       points,
-      bonuses,
+      bonuses: block.bonuses,
     });
   }
 
