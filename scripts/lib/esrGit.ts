@@ -8,9 +8,12 @@ import {
   findLootFilterDll,
   LAUNCHER_CONFIG_FILE,
   LAUNCHER_METADATA_FILE,
+  LOADER_CORE_FILE,
   parseLauncherMetadata,
   parseSaveFormatMode,
+  readCoreVersion,
   readPluginVersion,
+  readSaveRevision,
   type LauncherVersions,
 } from './launcherInfo.ts';
 
@@ -52,13 +55,16 @@ export function resolveOrFetch(cwd: string, rev: string, log: (message: string) 
   return resolveCommit(cwd, rev) ?? (/^[0-9a-f]{7,40}$/i.test(rev) ? null : resolveCommit(cwd, 'FETCH_HEAD'));
 }
 
-/** The launcher versions at a commit of the ESR clone (metadata.json, d2rloader.toml, the loot filter DLL). */
+/** The launcher versions at a commit of the ESR clone (metadata.json, d2rloader.toml, the loot filter DLL, D2RCore.dll). */
 export function readLauncherVersionsAt(esrDir: string, commit: string): LauncherVersions {
   const show = (path: string) => runGit(esrDir, ['show', `${commit}:${path}`]);
   const dll = findLootFilterDll((runGit(esrDir, ['ls-tree', '-r', '--name-only', commit, 'd2rloader/']) ?? '').split('\n'));
+  const core = runGitBuffer(esrDir, ['show', `${commit}:${LOADER_CORE_FILE}`]);
   return {
     ...parseLauncherMetadata(show(LAUNCHER_METADATA_FILE)),
     saveFormatMode: parseSaveFormatMode(show(LAUNCHER_CONFIG_FILE)),
     lootFilterPlugin: dll === null ? null : readPluginVersion(runGitBuffer(esrDir, ['show', `${commit}:${dll}`])),
+    coreVersion: readCoreVersion(core),
+    saveRevision: readSaveRevision(core),
   };
 }

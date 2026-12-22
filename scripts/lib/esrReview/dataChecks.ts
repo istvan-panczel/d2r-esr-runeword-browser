@@ -2,7 +2,7 @@
  * Pure checks over the manifest and the bundles (HEAD vs working tree) and the clone's versions: everything that needs
  * no network and no guide. The CLI reads the files and passes parsed JSON.
  */
-import { compareLauncherVersions, type LauncherVersions } from '../launcherInfo.ts';
+import { compareLauncherVersions, sameLoaderVersion, type LauncherVersions } from '../launcherInfo.ts';
 import { capLines, finding, info, ok, type Check } from './report.ts';
 
 type Doc = Readonly<Record<string, unknown>>;
@@ -41,7 +41,22 @@ export interface VersionInputs {
   /** Launcher versions at the old revision and at the clone's HEAD */
   launcherOld: LauncherVersions;
   launcherNew: LauncherVersions;
+  /**
+   * The extended save revisions the app's stash and character parsers read (`SUPPORTED_SAVE_REVISIONS`,
+   * src/features/stash/parser/saveRevision.ts); null or absent when the CLI could not read them.
+   */
+  supportedSaveRevisions?: readonly number[] | null;
 }
+
+/** The fields of the `versions.launcher` check (modVersion and the loot filter plugin have checks of their own). */
+const LAUNCHER_CHECK_FIELDS: ReadonlySet<keyof LauncherVersions> = new Set([
+  'loaderVersion',
+  'gameVersion',
+  'gameBuild',
+  'saveFormatMode',
+  'coreVersion',
+  'saveRevision',
+]);
 
 export function versionChecks(input: VersionInputs): Check[] {
   const { head, working, cloneCommit, cloneTag, launcherOld, launcherNew } = input;
@@ -101,25 +116,43 @@ export function versionChecks(input: VersionInputs): Check[] {
     checks.push(ok('versions.mod-version', 'metadata.modVersion', `modVersion ${mod ?? '—'}${cloneTag === null ? '' : ' = tag'}.`));
   }
 
-  const launcher = compareLauncherVersions(launcherOld, launcherNew).filter(
-    ({ field }) => field === 'loaderVersion' || field === 'gameVersion' || field === 'gameBuild' || field === 'saveFormatMode'
-  );
+  const launcher = compareLauncherVersions(launcherOld, launcherNew).filter(({ field }) => LAUNCHER_CHECK_FIELDS.has(field));
   const launcherLines = launcher.map(
     ({ label, before, after, changed }) => `${label}: ${changed ? `${before ?? '—'} → ${after ?? '—'}` : (after ?? '—')}`
   );
-  if (launcher.some(({ changed }) => changed)) {
-    checks.push(
-      finding(
-        'versions.launcher',
-        'D2RLoader and game build',
-        `Changed: ${launcher
-          .filter(({ changed }) => changed)
-          .map(({ label }) => label)
-          .join(', ')}`,
-        "the stash parser hard-codes D2RLoader's extended save format: uploads may fail or misread until a stash saved by the new version is tested (test-fixtures/stash/)",
-        launcherLines
-      )
+  const changedLabels = launcher.filter(({ changed }) => changed).map(({ label }) => label);
+  const { loaderVersion, coreVersion, saveRevision } = launcherNew;
+  const supported = input.supportedSaveRevisions ?? null;
+  const supportedText = supported === null ? null : supported.join(' and ');
+  const unreadRevision = saveRevision !== null && supported !== null && !supported.includes(Number(saveRevision));
+  const metadataStale = !sameLoaderVersion(loaderVersion, coreVersion);
+  if (saveRevision !== null && supportedText !== null) {
+    launcherLines.push(
+      unreadRevision
+        ? `save revision ${saveRevision}: NOT read by the app's parsers (they read ${supportedText})`
+        : `save revision ${saveRevision}: read by the app's parsers (${supportedText})`
     );
+  }
+
+  const what: string[] = [];
+  if (unreadRevision) {
+    what.push(
+      `HIGH PRIORITY: D2RCore.dll writes save revision ${saveRevision}, which the app's stash and character parsers do not read (they read ${supportedText ?? '—'})`
+    );
+  }
+  if (changedLabels.length > 0) what.push(`Changed: ${changedLabels.join(', ')}`);
+  if (metadataStale) {
+    what.push(
+      `metadata.json says d2rloader.version ${loaderVersion ?? '—'} but D2RCore.dll is ${coreVersion ?? '—'} (the DLL is what players run)`
+    );
+  }
+  if (what.length > 0) {
+    const savesNeeded =
+      'saves written by the new version are needed: ask the owner for a character (.d2s with its .d2rl) and a shared stash (.d2i) saved by it and run the stash and character fixture tests (test-fixtures/stash/, test-fixtures/character/) before the update is called done';
+    const why = unreadRevision
+      ? `every stash and character upload from the new version is rejected until the parsers read this revision (SUPPORTED_SAVE_REVISIONS in src/features/stash/parser/saveRevision.ts, the item layout in parseItem.ts); ${savesNeeded}`
+      : `the stash and character parsers read only the extended save revisions they list (src/features/stash/parser/saveRevision.ts), and a new launcher build can change the layout inside a revision: uploads may fail or misread; ${savesNeeded}`;
+    checks.push(finding('versions.launcher', 'D2RLoader and game build', what.join('; '), why, launcherLines));
   } else {
     checks.push(ok('versions.launcher', 'D2RLoader and game build', 'Unchanged since the old revision.', launcherLines));
   }
