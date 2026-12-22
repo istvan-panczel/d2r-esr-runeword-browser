@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.80.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.79.0...v1.80.0) (2026-12-22)
+
+### Features
+
+* **game-data:** read the ESR 3.4 docs grids, moved configs and new stats ([c9774b2](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/c9774b2ff3a99da7b845011255dbb2f16e721009))
+* **patch-notes:** esr:changes report and the ESR 3.4 reports ([611b4b8](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/611b4b89f70d4c9ecc553f2e27173e6ff1a5e18d))
+* **stash:** read save format revision 6 (ESR 3.4, D2RLoader 1.4.2) ([cd400cd](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/cd400cdc2992e5797313f57bcc1967239e850072))
+
+### Bug Fixes
+
+* **builds:** no forging on any runeword since ESR 3.4 ([d9e9da6](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/d9e9da65970c679e9a25c22773c297dbd8e08faa))
+* **data-sync:** read the ESR 3.4 docs page layout ([5d6d30a](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5d6d30ad0c5c5d1f1064143a66e712543d85b06b))
+
+### Documentation
+
+* **guide:** rule changes of ESR 3.4 in the guide, modifiers and help ([5e7e5fa](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/5e7e5fadbd0c84a6a29f3b4bbeb39e9b4759b0ed))
+
+### Chores
+
+* **esr-update:** what the ESR 3.4 update taught the skill ([6bdce17](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/6bdce17f4fe40ac54d7973ac8aa5471edc3fd16c))
+* **game-data:** update to ESR 3.4 ([146bd82](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/146bd82cdd092d7487d9e304d84f10e15b5973cd))
+* **loot-filter:** refresh Sully's QoL template to v0.9.10 ([b290008](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/b290008091f282eae4b742cfb1f06a404d4e0fa3))
+
 ## [1.79.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.78.0...v1.79.0) (2026-12-07)
 
 ### Features
