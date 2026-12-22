@@ -2,35 +2,40 @@ import { describe, expect, it } from 'vitest';
 import { parseMasteryPage } from './masteryPage.ts';
 
 const PAGE = `
-<td><font>
+<div class="dg dg-legacy dg-2"><div class="dg-note"><font>
   endgame map bosses (25% chance, not scaled by /players).<br>
   have a chance to drop a weapon mastery token (up to 75%, not scaled by /players) and more.
-</font></td>
+</font></div></div>
+<a name="recipes"></a>
+<div class="dg dg-legacy dg-2"><div class="dg-t"><font><b>General Recipes</b><br></font></div>
+  <div class="dg-r"><div class="dg-c"><div>Any Class Weapon<br>Weapon Mastery Token</div></div><div class="dg-c"><div>Same Item*</div></div></div>
+</div>
 <a name="specializations"></a>
-<table>
-  <tr><td colspan="2"><b>Specializations</b></td></tr>
-  <tr>
-    <td bgcolor="#101010"><font size="-1">Reflex Bow Variant<br>
+<div class="dg dg-legacy dg-2"><div class="dg-t"><font><b>
+    Specializations
+  </b><br></font></div>
+  <div class="dg-r">
+    <div class="dg-c"><div><font size="-1">Reflex Bow Variant<br>
       <FONT color="#706850">Awakened Weapon Mastery Token</FONT><br>
       <FONT color="gray">Spider's Silk</FONT><br>
-      <FONT color="purple">Anvil Stone</FONT></font></td>
-    <td bgcolor="#101010"><font size="-1">
+      <FONT color="purple">Anvil Stone</FONT></font></div></div>
+    <div class="dg-c"><div><font size="-1">
       <font color="orange">Strafe</font><br>
       Triples the number of targets, but applies a<br>penalty<br>
       <br>
       <font color="orange">Multiple Shot</font><br>
       Fires a nova
-    </font></td>
-  </tr>
-  <tr>
-    <td bgcolor="#101010"><font>Assassin Claw<br><FONT>Awakened Weapon Mastery Token</FONT><br><FONT>Chipped Skull</FONT></font></td>
-    <td bgcolor="#101010"><font size="-1">
+    </font></div></div>
+  </div>
+  <div class="dg-r">
+    <div class="dg-c"><div><font>Assassin Claw<br><FONT>Awakened Weapon Mastery Token</FONT><br><FONT>Chipped Skull</FONT></font></div></div>
+    <div class="dg-c"><div><font size="-1">
       <font color="orange">Elemental Charge-up Skills</font><br>
       Lowers the base damage<br>
       This effect stacks*
-      </font><br><br><font size="-1" color="gray">*this damage bonus does not apply for discharge procs</font></td>
-  </tr>
-</table>`;
+      </font><br><br><font size="-1" color="gray">*this damage bonus does not apply for discharge procs</font></div></div>
+  </div>
+</div>`;
 
 describe('parseMasteryPage', () => {
   const page = parseMasteryPage(PAGE);
@@ -67,5 +72,11 @@ describe('parseMasteryPage', () => {
       'docs/weapon_mastery.html: no map boss drop chance sentence found',
       'docs/weapon_mastery.html: no Corrupted Zakarum drop chance sentence found',
     ]);
+  });
+
+  it('warns about a specializations table without rows (a layout the reader does not know)', () => {
+    const emptied = PAGE.replace(/<div class="dg-r">/g, '<div class="row">');
+    expect(parseMasteryPage(emptied).rows).toEqual([]);
+    expect(parseMasteryPage(emptied).warnings).toEqual(['docs/weapon_mastery.html: the specializations table has no rows']);
   });
 });

@@ -85,6 +85,7 @@ export const BUNDLE_SPECS: Readonly<Record<string, Readonly<Record<string, Secti
   // the My Character Combat tab: a changed pool spread, boss value or bonus moves its hit chances
   'combat.json': {
     curve: VALUE,
+    monsterCurve: VALUE,
     levelRatios: list((_entry, index) => `level ${String(index)}`),
     modifiers: VALUE,
     randomBonus: VALUE,

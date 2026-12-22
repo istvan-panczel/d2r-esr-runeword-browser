@@ -155,6 +155,10 @@ export function buildItemTextBundle(input: ItemTextInput, strings: ReadonlyMap<s
   const ids = new Set(input.skillIds);
   input.statTables.skills.forEach((row, id) => {
     if (row.charclass !== '' && lookup.classIndex(row.charclass) !== null) ids.add(id);
+    // Every skill with a name string of its own, on a current item or not: a save keeps the skill of an old item after
+    // a release takes it off every item (Cold Damage Aura 876 at ESR 3.4), and would read "Level 5 876 Aura" without it
+    const nameKey = input.statTables.skillDescNames.get(row.skilldesc);
+    if (nameKey !== undefined && nameKey !== '' && strings.has(nameKey)) ids.add(id);
   });
   // The skills a property puts on items, by name or id: lootfilter.json leaves out ids above 1023 (the plugin's
   // layer encoding cannot hold them), but a save stores them (event / charged params are `skill << 6 | level` in 32

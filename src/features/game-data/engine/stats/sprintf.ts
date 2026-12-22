@@ -1,6 +1,7 @@
 /**
  * Minimal printf for the game's description strings: `%d`, `%+d`, `%i`, `%s`, `%%`, positional `%0`–`%9` and `%.Nf`
  * (fixed decimals, as C printf writes them: ESR 3.3's bleed line "over %.2f seconds" reads "over 2.00 seconds").
+ * `sprintfSeconds` at the end is the descfunc 26 writer (frames shown as seconds, ESR 3.4).
  * Numeric arguments may be a `{ min, max }` range, written like the ESR docs pages (prefixes.htm / suffixes.htm):
  * `%+d` → `+(10 to 20)`, `%d` → `(10 to 20)`, negative ranges `-(10 to 20)`.
  */
@@ -68,4 +69,69 @@ export function sprintf(format: string, args: readonly SprintfArg[]): string {
     if (token.endsWith('f') && arg !== undefined && typeof arg !== 'string') return fixed(arg, Number(token.slice(1, -1)));
     return formatArg(arg, token === '+d');
   });
+}
+
+// --- descfunc 26: frames shown as seconds ------------------------------------------------------------------------------
+
+/** The game's frames per second ("25 frames = 1 second") */
+const FRAMES_PER_SECOND = 25;
+
+/** A placeholder of a descfunc 26 string: flags, width, precision, conversion (`%1$…` is the same placeholder numbered) */
+const SECONDS_TOKEN = /%(?:1\$)?([-+ #0]*)(\d*)(?:\.(\d+))?([diuoxXfFeEgG])|%%/g;
+const WHOLE_CONVERSIONS = 'diuoxX';
+
+/**
+ * Seconds as a placeholder writes them, without sign: `%d` and the other integer conversions give whole seconds with
+ * the fraction dropped (62 frames → 2); `%f` and the other float conversions give exact seconds without trailing zeros
+ * (`%.2f`: 50 frames → 2, 62 → 2.48, 63 → 2.52).
+ */
+function secondsDigits(frames: number, precision: string | undefined, conversion: string): string {
+  const seconds = Math.abs(frames) / FRAMES_PER_SECOND;
+  if (WHOLE_CONVERSIONS.includes(conversion)) return String(Math.trunc(seconds));
+  const fixed = seconds.toFixed(precision === undefined ? 6 : Number(precision));
+  return fixed.includes('.') ? fixed.replace(/0+$/, '').replace(/\.$/, '') : fixed;
+}
+
+/** One number with the placeholder's flags and width, as C printf places them (`+`, space, `0`, `-`) */
+function secondsField(frames: number, flags: string, width: string, precision: string | undefined, conversion: string): string {
+  const digits = secondsDigits(frames, precision, conversion);
+  const sign = frames < 0 && Number(digits) !== 0 ? '-' : flags.includes('+') ? '+' : flags.includes(' ') ? ' ' : '';
+  const size = width === '' ? 0 : Number(width);
+  if (flags.includes('-')) return `${sign}${digits}`.padEnd(size);
+  if (flags.includes('0')) return `${sign}${digits.padStart(size - sign.length, '0')}`;
+  return `${sign}${digits}`.padStart(size);
+}
+
+/**
+ * A descfunc 26 line (ESR 3.4, the descfunc-seconds plugin): the stat counts frames and the text shows seconds, the
+ * number going where the string's placeholder is (`%%` is a percent sign, any other placeholder is copied as written).
+ * A range shows both ends in seconds in this app's range notation, with one sign in front of it: `+(1 to 2.48)`, and
+ * `-(1 to 2)` when both ends are negative; ends that read the same collapse to one number.
+ */
+export function sprintfSeconds(format: string, frames: Range | number): string {
+  const range = typeof frames === 'number' ? { min: frames, max: frames } : frames;
+  const lo = Math.min(range.min, range.max);
+  const hi = Math.max(range.min, range.max);
+  return format.replace(
+    SECONDS_TOKEN,
+    (match, flags: string | undefined, width: string | undefined, precision: string | undefined, conversion: string | undefined) => {
+      if (match === '%%') return '%';
+      if (conversion === undefined) return match;
+      const digits = (value: number) => secondsDigits(value, precision, conversion);
+      if (digits(lo) === digits(hi) && Math.sign(lo) === Math.sign(hi))
+        return secondsField(hi, flags ?? '', width ?? '', precision, conversion);
+      if (hi <= 0) return `-(${digits(hi)} to ${digits(lo)})`;
+      const sign = lo >= 0 && (flags ?? '').includes('+') ? '+' : '';
+      return `${sign}(${lo < 0 ? '-' : ''}${digits(lo)} to ${digits(hi)})`;
+    }
+  );
+}
+
+/** The number the first placeholder of a descfunc 26 string shows for a frame count (62 frames: 2 with `%d`, 2.48 with `%.2f`) */
+export function secondsShown(format: string, frames: number): number {
+  for (const match of format.matchAll(SECONDS_TOKEN)) {
+    const conversion = match.at(4);
+    if (conversion !== undefined) return Math.sign(frames) * Number(secondsDigits(frames, match.at(3), conversion));
+  }
+  return frames / FRAMES_PER_SECOND;
 }

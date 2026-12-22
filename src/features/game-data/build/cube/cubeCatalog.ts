@@ -150,7 +150,8 @@ export const CUBE_SECTIONS: readonly SectionDef[] = [
   cubePage('qui', 'Arrow/Bolt Quivers'),
   cubePage('for', 'Forging', {
     notes: [
-      'An item holds one Forging at a time; remove it to apply another. Wo Forging (Indestructible) cannot be removed.',
+      'An item holds one Forging at a time; remove it to apply another. Runewords cannot be forged or unforged (ESR 3.4).',
+      'Indestructibility (two Wo Runes) can no longer be forged since ESR 3.4, and no recipe removes an old one.',
       'Removing an Aura Forging destroys the Aura Stone. Merc Only Conversion stacks with Forgings.',
     ],
     guide: ['forging', 'mercenaries-oskills'],
@@ -167,6 +168,7 @@ export const CUBE_SECTIONS: readonly SectionDef[] = [
   cubePage('tin', 'Tinkering', {
     notes: [
       'Every item rolls 25-35 hidden tinkering points; each recipe uses some, and an item that cannot be tinkered any more has none left.',
+      'Tinkering does not work on runewords: take the runes out first.',
     ],
     guide: ['tinkering'],
   }),
@@ -790,6 +792,13 @@ export const EXTRA_FAMILIES: readonly ExtraFamily[] = [
     match: /^\[SECRET\d+\] (?!Crucible\b)/,
     collapse: (row) => secretNumber(row.description)?.toString() ?? row.description,
   },
+  {
+    // ESR 3.4: the official page lists them under Secret Recipes 47 and 48, whose socketed charms they take
+    id: 'perfect-form-reshape',
+    label: 'Reshaping Perfect Form charms',
+    section: 'sec',
+    match: /^Reshape Perfect Form (?:Small|Grand) Charm to (?:Square|Odd) Charm$/,
+  },
 ];
 
 const LEGACY_CRAFTS: Readonly<Partial<Record<string, string>>> = {
@@ -853,6 +862,10 @@ export const FAMILY_NOTES: Readonly<Partial<Record<string, readonly string[]>>> 
   'multi-stocker': ['Cube the Multi Stocker alone to cycle the selected item; storing and taking items out is left out.'],
   crucible: [
     'With the Blacksmith perk The Secret Crucible, a weapon or armor takes one more forging on top of its first: the same recipes and bonuses as the forging families above, removed the same way.',
+  ],
+  'perfect-form-reshape': [
+    'For a unique Small or Grand Charm socketed with the Jeweler perk Perfect Form: reshaped into a Square or Odd Charm with the same mods, a character without the perk can use it. The recipe only works on a character without Perfect Form.',
+    'These two need no Ancient Scroll; the official page lists them with Secret Recipes 47 and 48.',
   ],
   'rerolling-orb': [
     'The orb stores magic and rare rings, amulets, jewels, charms and quivers as points (one per item); cube it alone to pick which points it spends.',

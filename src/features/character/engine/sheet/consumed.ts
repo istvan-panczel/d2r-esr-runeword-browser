@@ -96,6 +96,9 @@ const APPLIED_OPS = [
 /** Stat ids the sheet applies at the character level: SHEET_STATS and the per-level stats (op 2) that land on one */
 export function consumedStats(data: SheetData): Set<number> {
   const ids = new Set<number>(SHEET_STATS.map((name) => data.stat[name]));
+  // Maximum physical resist: its id comes from the plugin config (charsheet.json rules), not from a name
+  const maxPhysicalResist = data.bundle.rules.maxPhysicalResistStat;
+  if (maxPhysicalResist !== null) ids.add(maxPhysicalResist);
   for (const op of data.perLevelOps) if (op.op === 2 && op.targets.some((id) => ids.has(id))) ids.add(op.id);
   return ids;
 }

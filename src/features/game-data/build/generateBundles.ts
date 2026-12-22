@@ -71,7 +71,7 @@ import {
   readMercenarySources,
   readSetBonusSources,
 } from './skillGrantSources.ts';
-import { readItemNotes } from './skillItemTexts.ts';
+import { ITEM_NOTES_FILE, readItemNotes } from './skillItemTexts.ts';
 import { buildSkillCalcBundle } from './bundleSkillCalc.ts';
 import { buildStaticSkillFacts, readSkillFactPlugins } from './skillFacts.ts';
 import { buildSkillNotesBundle } from './bundleSkillNotes.ts';
@@ -405,6 +405,9 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
   const cubeFamilies = new Map<CubeRow, { id: string; label: string }>();
   for (const { family, rows } of assignCubeRows(cubeTables).assigned.values())
     for (const row of rows) cubeFamilies.set(row, cubePageFamily(family));
+  // The item notes column of the mythicals page; a page that yields no note at all has changed its layout
+  const itemNotes = sources.itemNotesPage === null ? undefined : readItemNotes(sources.itemNotesPage);
+  const itemNotesWarnings = itemNotes?.size === 0 ? [`skilldetails: ${ITEM_NOTES_FILE} has no item notes (no rows read)`] : [];
   const skillDetails = buildSkillDetailsBundle({
     skills: table('skills'),
     skilldesc: table('skilldesc'),
@@ -446,7 +449,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     missiles: table('missiles'),
     // mythicaldesc's param is a monstats.txt row (its NameStr holds the text), as the stat renderer reads it
     mythicalKey: (param) => (/^\d+$/.test(param) ? (statTables.monsterNames[Number(param)] ?? null) : null),
-    itemNotes: sources.itemNotesPage === null ? undefined : readItemNotes(sources.itemNotesPage),
+    itemNotes,
   });
   // An anointment grant's item types: an Enhance page slot group it covers whole or mostly by its name (compactSlots)
   const slotGroups = [...new Set(enhance.bundle.anointmentSlots.map((slot) => slot.group))].map((group) => {
@@ -782,7 +785,8 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     configs: {
       ...sources.charSheet,
       dodgeCap: sources.modifierConfigs['dodge-avoid-evade-cap'],
-      resistFloor: sources.modifierPatches['esr-resistance-floor-minus-1000'],
+      engineImprovements: sources.modifierConfigs['engine-improvements'],
+      maxPhysicalResist: sources.modifierConfigs['max-physical-resist'],
       ascendancies: sources.plugins.ascendancies,
     },
   });
@@ -872,6 +876,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
     areas: areas.bundle.areas,
     mapBosses: areas.bundle.mapBosses,
     curve: modifiers.bundle.facts.find((fact) => fact.key === 'attackRating.curve'),
+    monsterCurve: modifiers.bundle.facts.find((fact) => fact.key === 'attackRating.defenseCurve'),
     strings,
   });
   // --- end combat.json ---
@@ -1095,6 +1100,7 @@ export function generateBundles(sources: EsrSources): GeneratedBundles {
       ...skills.warnings,
       ...skillDetails.warnings,
       ...skillInfoWarnings,
+      ...itemNotesWarnings,
       ...skillCalc.warnings,
       ...staticFacts.warnings,
       ...skillNotes.warnings,

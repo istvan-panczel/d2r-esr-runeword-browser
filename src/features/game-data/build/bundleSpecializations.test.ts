@@ -272,6 +272,8 @@ describe('buildSpecializationsBundle', () => {
       'specializations: celestialrayone.alchemy.toml missing in the ESR clone',
       'specializations: Archaeologist › Alien Artefacts (archaeology_15): Alien Artefact (aa1, aa2, aa3, aa4, aa5) drop from 1 monster with no perk condition',
       'specializations: Archaeologist: no icon sheet archaeologist.sprite',
+      // The page fixture's Archaeologist tab is empty: the reader says so (the difference list counts it too)
+      'specializations: docs/specializations.htm: tab Archaeologist has no perks (spw-perk)',
     ]);
   });
 

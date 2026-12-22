@@ -11,6 +11,7 @@ import {
   chanceToHit,
   defenseNeeded,
   editedFor,
+  MONSTER_ATTACKS,
   neededValues,
   poolTarget,
   prepareCombatData,
@@ -20,7 +21,7 @@ import {
 } from './combatRows';
 import { withPlayerCount } from './monsterStats';
 
-// The committed bundle (ESR 3.3.03); bundleIntegrity.test.ts checks it matches the generator
+// The committed bundle (ESR 3.4); bundleIntegrity.test.ts checks it matches the generator
 const bundle = JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data/combat.json'), 'utf-8')) as CombatBundle;
 const data = prepareCombatData(bundle);
 
@@ -44,11 +45,12 @@ const hellPool = (area: CombatArea) => {
 const STRONG: CombatPlayer = { attackRating: 61_474, defense: 73_276 };
 
 describe('combat.json worked examples', () => {
-  it('Worldstone Keep Level 2 (Hell): monster level 88; the Death Knight (attack rating 52,189) is its weakest attacker', () => {
+  // ESR 3.4: monstats.txt blackknight5 A1TH(H) 190 → 240; monlvl.txt level 88 L-TH(H) 27,468 × 240 / 100 = 65,923
+  it('Worldstone Keep Level 2 (Hell): monster level 88; the Death Knight (attack rating 65,923) is its weakest attacker', () => {
     const pool = hellPool(areaNamed('Worldstone Keep Level 2'));
     expect(pool[0]).toBe(88);
     expect(pool[2]).toEqual([2580, 3548, 4677]);
-    expect(pool[3]?.[0]).toBe(52_189);
+    expect(pool[3]?.[0]).toBe(65_923);
   });
 
   it('Chasm of Horrors (Tier 1): monster level 100, defense 4,685, attack rating 620,520', () => {
@@ -108,42 +110,44 @@ describe('poolTarget', () => {
 describe('sanity targets (AR 61,474, defense 73,276)', () => {
   const t1 = hellPool(areaNamed('Chasm of Horrors', 1));
 
-  it('hits a Tier 1 regular 86% and is hit by it 76%', () => {
+  // The chance to be hit uses the monsters' own curve since ESR 3.4 (attack-rating.toml [defense_curve], pivot 5,
+  // steepness 0.75): floor(100 × r^0.75 / (r^0.75 + 5^0.75)) with r = monster attack rating ÷ your defense
+  it('hits a Tier 1 regular 86% and is hit by it 59% (620,520 ÷ 73,276 = 8.47×; 76% on the one curve of ESR 3.3)', () => {
     const target = poolTarget(data, t1, 2, 'regular', null);
     expect(chanceToHit(data, target, STRONG, 'regular')?.median).toBe(86);
-    expect(chanceToBeHit(data, target, STRONG)?.median).toBe(76);
+    expect(chanceToBeHit(data, target, STRONG)?.median).toBe(59);
   });
 
-  it('Tier 1 champions and uniques hit it 88 to 90%', () => {
-    for (const kind of ['champion', 'unique'] as const) {
-      const beHit = chanceToBeHit(data, poolTarget(data, t1, 2, kind, null), STRONG)?.median ?? 0;
-      expect(beHit).toBeGreaterThanOrEqual(88);
-      expect(beHit).toBeLessThanOrEqual(90);
-    }
+  it('Tier 1 champions hit it 69% (attack rating 1,106,700) and uniques 71% (1,276,560)', () => {
+    const beHit = (kind: 'champion' | 'unique') => chanceToBeHit(data, poolTarget(data, t1, 2, kind, null), STRONG)?.median;
+    expect(beHit('champion')).toBe(69);
+    expect(beHit('unique')).toBe(71);
   });
 
-  it('Hell Act 5 regulars (median) never hit it, the strongest 2% at most but in one area; the Lich King 95%', () => {
+  it('Hell Act 5 regulars (median) hit it 23 to 36%, the strongest 51% in three areas; the Lich King 81%', () => {
     const act5 = bundle.areas.filter((area) => area.tier === undefined && area.act === 4 && area.pools[2] !== null);
     expect(act5.length).toBeGreaterThan(10);
-    const above2: string[] = [];
+    const medians: number[] = [];
+    const above40: string[] = [];
     for (const area of act5) {
       const beHit = chanceToBeHit(data, poolTarget(data, hellPool(area), 2, 'regular', null), STRONG);
-      expect(beHit?.median, area.name).toBe(0);
-      if ((beHit?.high ?? 0) > 2) above2.push(`${area.name} ${String(beHit?.high)}`);
+      medians.push(beHit?.median ?? -1);
+      if ((beHit?.high ?? 0) > 40) above40.push(`${area.name} ${String(beHit?.high)}`);
     }
-    // ESR 3.3.03: Nosliwyaj's Reign (Frost Pool 1) has a monster type with attack rating 248,734
-    expect(above2).toEqual(["Nosliwyaj's Reign 12"]);
+    // 75,359 ÷ 73,276 = 1.03× → 23% (Bloody Foothills) up to 175,387 ÷ 73,276 = 2.39× → 36% (Arreat Summit)
+    expect([Math.min(...medians), Math.max(...medians)]).toEqual([23, 36]);
+    // ESR 3.4: a monster type with attack rating 394,290 (5.38×) in these three
+    expect(above40).toEqual(['Frigid Highlands 51', 'Arreat Plateau 51', 'Frozen Tundra 51']);
     const lich = bossTarget(bossNamed('thelichking'), 2);
-    expect(lich && chanceToBeHit(data, lich, STRONG)?.median).toBe(95);
+    expect(lich && chanceToBeHit(data, lich, STRONG)?.median).toBe(81);
   });
 
-  it('defense 2,430 is hit 92 to 100% by the median monster of every Hell Act 5 area and map', () => {
+  it('defense 2,430 is hit 79 to 95% by the median monster of every Hell Act 5 area and map', () => {
     const weak: CombatPlayer = { defense: 2430 };
     const hell = bundle.areas.filter((area) => (area.tier !== undefined || area.act === 4) && area.pools[2]?.[3] != null);
-    for (const area of hell) {
-      const median = chanceToBeHit(data, poolTarget(data, hellPool(area), 2, 'regular', null), weak)?.median ?? 0;
-      expect(median, area.name).toBeGreaterThanOrEqual(92);
-    }
+    const medians = hell.map((area) => chanceToBeHit(data, poolTarget(data, hellPool(area), 2, 'regular', null), weak)?.median ?? -1);
+    // 75,359 ÷ 2,430 = 31× → 79% (Bloody Foothills); every map 620,520 ÷ 2,430 = 255× and up → 95%
+    expect([Math.min(...medians), Math.max(...medians)]).toEqual([79, 95]);
   });
 });
 
@@ -207,9 +211,12 @@ describe('needed values', () => {
     for (const chance of [25, 5]) {
       const defense = defenseNeeded(chance, 620_520, data);
       expect(defense).not.toBeNull();
-      expect(hitChance(620_520, defense ?? 0, data.facts)).toBeLessThanOrEqual(chance);
-      expect(hitChance(620_520, (defense ?? 0) - 1, data.facts)).toBeGreaterThan(chance);
+      expect(hitChance(620_520, defense ?? 0, data.facts, MONSTER_ATTACKS)).toBeLessThanOrEqual(chance);
+      expect(hitChance(620_520, (defense ?? 0) - 1, data.facts, MONSTER_ATTACKS)).toBeGreaterThan(chance);
     }
+    // On the monsters' curve 25% needs r below 1.24 and 5% r below 0.128
+    expect(defenseNeeded(25, 620_520, data)).toBe(500_569);
+    expect(defenseNeeded(5, 620_520, data)).toBe(4_865_057);
     expect(defenseNeeded(100, 1000, data)).toBe(0);
   });
 
@@ -254,8 +261,9 @@ describe('players', () => {
     expect(eight.defense).toEqual(one.defense);
     expect(eight.level).toBe(one.level);
     expect(chanceToHit(data, eight, STRONG, 'regular')).toEqual(chanceToHit(data, one, STRONG, 'regular'));
-    expect(chanceToBeHit(data, one, STRONG)?.median).toBe(76);
-    expect(chanceToBeHit(data, eight, STRONG)?.median).toBe(85);
+    // 620,520 ÷ 73,276 = 8.47× → 59%; 891,997 ÷ 73,276 = 12.17× → 66%
+    expect(chanceToBeHit(data, one, STRONG)?.median).toBe(59);
+    expect(chanceToBeHit(data, eight, STRONG)?.median).toBe(66);
   });
 
   it('scales a boss and the rows of the table, and asks for more defense', () => {
@@ -266,8 +274,8 @@ describe('players', () => {
       buildCombatSections(data, STRONG, { difficulty: 2, kind: 'regular', players })
         .flatMap((section) => section.groups.flatMap((group) => group.rows))
         .find((row) => row.name === 'Chasm of Horrors');
-    expect(find(8)?.beHit?.median).toBe(85);
-    expect(find(1)?.beHit?.median).toBe(76);
+    expect(find(8)?.beHit?.median).toBe(66);
+    expect(find(1)?.beHit?.median).toBe(59);
     const need = (players: number) =>
       neededValues(data, poolTarget(data, t1, 2, 'regular', null, players), STRONG, 'regular').defense[0]?.typical ?? 0;
     expect(need(8)).toBeGreaterThan(need(1));

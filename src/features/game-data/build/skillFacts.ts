@@ -72,6 +72,7 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 const PROC_HOWS: ReadonlySet<SkillGrantHow> = new Set([
   'hit-skill',
   'att-skill',
+  'rangedatt-skill',
   'gethit-skill',
   'kill-skill',
   'death-skill',
@@ -85,6 +86,18 @@ export function isProcOnly(detail: Pick<SkillDetail, 'cls' | 'origin' | 'granted
   if (detail.cls !== null || detail.origin !== undefined) return false;
   const grants = detail.grantedBy ?? [];
   return grants.length > 0 && grants.every((grant) => PROC_HOWS.has(grant.how));
+}
+
+/**
+ * A class-less skill that items only give as an aura ("Level N … Aura When Equipped"): the item keeps it on and nothing
+ * casts it, so the facts of a cast (speed, button, interruption, shapeshift forms, cast-on-cast) say nothing about it,
+ * whatever its row's animation and mana columns hold (ESR 3.4: Fade Aura, Venom Aura, … are copies of class skills
+ * without `aura` 1)
+ */
+export function isItemAuraOnly(detail: Pick<SkillDetail, 'cls' | 'origin' | 'grantedBy'>): boolean {
+  if (detail.cls !== null || detail.origin !== undefined) return false;
+  const grants = detail.grantedBy ?? [];
+  return grants.length > 0 && grants.every((grant) => grant.how === 'aura');
 }
 
 const set = (row: TsvRow, column: string) => row.has(column) && row.str(column) === '1';
@@ -164,12 +177,14 @@ export function buildStaticSkillFacts(input: StaticFactsInput): StaticFactsResul
     }
     const passive = set(row, 'passive');
     const aura = set(row, 'aura') && !passive;
-    const active = !passive && !aura;
+    // An item aura without the `aura` column: kept on by the item, so not a cast either (and not called an aura row)
+    const itemAura = !passive && !aura && isItemAuraOnly(detail);
+    const active = !passive && !aura && !itemAura;
     const procOnly = isProcOnly(detail);
     // A hireling's own copy: monsters play monanim, and town / shapeshift rules are the player's
     const hireling = detail.origin === 'mercenary';
     const out: SkillFacts = {};
-    const speed = passive || aura || procOnly || hireling ? null : speedOf(text(row, 'anim'), text(row, 'seqtrans'));
+    const speed = passive || aura || itemAura || procOnly || hireling ? null : speedOf(text(row, 'anim'), text(row, 'seqtrans'));
     if (speed !== null) out.speed = speed;
     const allowed = types(row, ['itypea1', 'itypea2', 'itypea3']);
     const excluded = types(row, ['etypea1', 'etypea2']);
@@ -185,13 +200,17 @@ export function buildStaticSkillFacts(input: StaticFactsInput): StaticFactsResul
     if (!passive && !procOnly && !hireling) out.inTown = set(row, 'InTown');
     // Auras and passives are never blocked (restrict-state-block.toml: the game classifies them before it reads
     // restrict); item procs follow restrict only with ItemUseRestrict 1 (Data Guide)
-    if (!passive && !aura && !hireling && (!procOnly || set(row, 'ItemUseRestrict')))
-      out.forms = formsOf(
-        text(row, 'restrict'),
-        [1, 2, 3].map((n) => text(row, `State${String(n)}`)),
-        formName,
-        plugins.restrictBlock
-      );
+    if (!passive && !aura && !itemAura && !hireling && (!procOnly || set(row, 'ItemUseRestrict'))) {
+      const states = [1, 2, 3].map((n) => text(row, `State${String(n)}`));
+      // A state no skill sets has no name a player knows (ESR 3.4: Fanatic Swing restrict 4 in `dragonstaff`, which
+      // only monstats.txt names): the rule is left out rather than shown with the internal state id
+      const unnamed = ['2', '4'].includes(text(row, 'restrict')) ? states.filter((state) => state !== '' && !formOf.has(state)) : [];
+      if (unnamed.length > 0)
+        warnings.push(
+          `skillfacts: ${detail.id} restrict ${text(row, 'restrict')} names the state ${unnamed.join(', ')}, which no skill sets (form rule left out)`
+        );
+      else out.forms = formsOf(text(row, 'restrict'), states, formName, plugins.restrictBlock);
+    }
     if (active && !procOnly && !hireling) {
       const left = set(row, 'leftskill');
       const right = set(row, 'rightskill');

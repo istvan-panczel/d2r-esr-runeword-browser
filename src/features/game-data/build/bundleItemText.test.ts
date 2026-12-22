@@ -109,7 +109,7 @@ const BASES = {
   ]),
 };
 
-function build(strings: ReadonlyMap<string, string> = TEST_STRINGS) {
+function build(strings: ReadonlyMap<string, string> = TEST_STRINGS, skillIds: readonly number[] = [0]) {
   return buildItemTextBundle(
     {
       itemstatcost: tsv([
@@ -139,7 +139,7 @@ function build(strings: ReadonlyMap<string, string> = TEST_STRINGS) {
         ['Gapped', '', '', 'str', '', '', '', 'dex', '', '', ''],
       ]),
       statTables: testTables(),
-      skillIds: [0],
+      skillIds: [...skillIds],
       bases: BASES,
       mods: [
         { code: 'mythicaldesc', param: '2' },
@@ -199,6 +199,13 @@ describe('buildItemTextBundle', () => {
     ]);
     expect(bundle.classes.map((cls) => cls.name)).toEqual(['Amazon', 'Sorceress']);
     expect(bundle.classes[1]).toMatchObject({ allSkills: '%+d to Sorceress Skill Levels', only: '(Sorceress Only)' });
+  });
+
+  it('lists a skill no class or item has when it has a name string of its own (a save can still name it)', () => {
+    // Attack (row 0, no class) is on no item here: left out without a name string, listed with one
+    expect(build(TEST_STRINGS, []).bundle.skills.map((skill) => skill.id)).toEqual([1, 2, 3]);
+    const named = build(new Map([...TEST_STRINGS, ['skillname0', 'Attack']]), []);
+    expect(named.bundle.skills[0]).toEqual({ id: 0, name: 'Attack' });
   });
 
   it('keeps the monster texts a descfunc 23 property names by id, and warns about names', () => {

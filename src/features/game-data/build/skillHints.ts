@@ -51,13 +51,23 @@ export function skillHintsOf(mods: readonly ModLike[], skillIdOf: SkillIdOf, gro
   return hints;
 }
 
-/** skills.txt row (as written in a numeric param) → `skill` id for every numeric skill param of the lists, by row */
+/**
+ * A skill param as the lists write it → `skill` id, for every skill property param of the lists: a skills.txt row
+ * number (cubemain before ESR 3.4) or a skill name (ESR 3.4, the skill-name-params plugin; in whatever case the cell
+ * has). Rows first by number, then names by text.
+ */
 export function skillRowIds(mods: Iterable<ModLike>, skillIdOf: SkillIdOf): Record<string, string> {
-  const rows = new Map<number, string>();
+  const params = new Map<string, string>();
   for (const mod of mods) {
-    if (!isSkillProperty(mod.code) || mod.param === null || !/^\d+$/.test(mod.param)) continue;
+    if (!isSkillProperty(mod.code) || mod.param === null || mod.param === '') continue;
     const id = skillIdOf(mod.param);
-    if (id !== null) rows.set(Number(mod.param), id);
+    if (id !== null) params.set(mod.param, id);
   }
-  return Object.fromEntries([...rows].sort(([a], [b]) => a - b).map(([row, id]) => [String(row), id]));
+  const isRow = (param: string) => /^\d+$/.test(param);
+  return Object.fromEntries(
+    [...params].sort(([a], [b]) => {
+      if (isRow(a) !== isRow(b)) return isRow(a) ? -1 : 1;
+      return isRow(a) ? Number(a) - Number(b) : a < b ? -1 : a > b ? 1 : 0;
+    })
+  );
 }

@@ -220,8 +220,8 @@ describe('findSkillRefs: exact skills (hints), the added-chance suffix and the c
   it('links the curated skill-specific stat lines as mentions of that skill', () => {
     expect(show(findSkillRefs('Increase Twister Count by +20%', real))).toBe('Increase [Twister→Twister mention 1-1] Count by +20%');
     expect(show(findSkillRefs('+(1 to 3) Hatchet Flurry Axes', real))).toBe('+(1 to 3) [Hatchet Flurry→Hatchet Flurry mention 1-1] Axes');
-    expect(show(findSkillRefs('Melee Attacks and Base Smite Damage +40', real))).toBe(
-      'Melee Attacks and Base [Smite→Smite mention 1-1] Damage +40'
+    expect(show(findSkillRefs('Melee Swings and Base Smite Damage +40', real))).toBe(
+      'Melee Swings and Base [Smite→Smite mention 1-1] Damage +40'
     );
     expect(show(findSkillRefs('Increase the bonuses granted by Blade Nova by 50%', real))).toBe(
       'Increase the bonuses granted by [Blade Nova→Blade Nova mention 1-1] by 50%'

@@ -121,6 +121,14 @@ const CURVE = {
   source: { file: 'x', key: 'curve' },
 } as ModifierFact;
 
+const MONSTER_CURVE = {
+  key: 'attackRating.defenseCurve',
+  label: 'monster curve',
+  value: {},
+  origin: 'esr-config',
+  source: { file: 'x', key: 'defense_curve' },
+} as ModifierFact;
+
 const build = () =>
   buildCombatBundle({
     levels: LEVELS,
@@ -131,6 +139,7 @@ const build = () =>
     areas: AREAS,
     mapBosses: MAP_BOSSES,
     curve: CURVE,
+    monsterCurve: MONSTER_CURVE,
     strings: new Map(),
   });
 
@@ -210,9 +219,29 @@ describe('buildCombatBundle', () => {
         areas: AREAS,
         mapBosses: [],
         curve: undefined,
+        monsterCurve: MONSTER_CURVE,
         strings: new Map(),
       })
     ).toThrow(/attackRating.curve/);
+  });
+
+  it("throws without the monsters' hit curve and copies both curves into the bundle", () => {
+    expect(() =>
+      buildCombatBundle({
+        levels: LEVELS,
+        monstats: MONSTATS,
+        monprop: MONPROP,
+        monlvl: MONLVL,
+        monumodText: MONUMOD,
+        areas: AREAS,
+        mapBosses: [],
+        curve: CURVE,
+        monsterCurve: undefined,
+        strings: new Map(),
+      })
+    ).toThrow(/attackRating.defenseCurve/);
+    expect(build().bundle.curve).toBe(CURVE);
+    expect(build().bundle.monsterCurve).toBe(MONSTER_CURVE);
   });
 });
 

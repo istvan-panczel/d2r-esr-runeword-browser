@@ -183,8 +183,11 @@ describeWithFixture('item text of the stash fixture', (fixture) => {
     // 94 since the ESR 3.3 save (2026-11-07): many owned uniques dropped before 3.3 and keep their old rolls
     // (e.g. "Weapon Mastery Applied" on the old stat 399), while the docs pages show the reworked 3.3 uniques;
     // 93.5 since ESR 3.3.03 reworked 10 more uniques (Requier's Skill, Wizardspike, ...) and the save predates that;
-    // 92 since ESR 3.3.04 reworked 32 more (15 of them owned in the fixture, e.g. Raka's Folly)
-    expect(share).toBeGreaterThanOrEqual(92);
+    // 92 since ESR 3.3.04 reworked 32 more (15 of them owned in the fixture, e.g. Raka's Folly);
+    // 88 since ESR 3.4 (stash saved 2026-12-22): uniqueitems.txt changed the rows of 141 owned uniques ("certain
+    // unique items and most runewords" reworked), whose old rolls agree with the 3.4 pages on 73.7% of their lines
+    // (98.7% on the 3.3.04 pages); the owned uniques with an unchanged row are at 91.8%
+    expect(share).toBeGreaterThanOrEqual(88);
   });
 
   it.skipIf(!existsSync(RUNEWORDS))('writes the runeword lines like runewords.json (numbers masked)', () => {

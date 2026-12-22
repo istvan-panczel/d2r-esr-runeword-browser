@@ -61,8 +61,10 @@ export interface CharSheetConfigs {
   charmInventory: string | null;
   /** celestialrayone.dodge-avoid-evade-cap.toml */
   dodgeCap: string | null;
-  /** patches/esr-resistance-floor-minus-1000.json (gameplay floor) */
-  resistFloor: string | null;
+  /** celestialrayone.engine-improvements.toml (`resistance_floor`: the gameplay floor; a memory patch before ESR 3.4) */
+  engineImprovements: string | null;
+  /** celestialrayone.max-physical-resist.toml (`[stat] stat_id`: the stat that raises the physical resist cap) */
+  maxPhysicalResist: string | null;
   /** patches/esr-resistance-floor-minus-1000-player-display.json (character screen floor; names the cap formula) */
   resistFloorDisplay: string | null;
   /** celestialrayone.ascendancies.toml (the ascendancy panel, ESR 3.3.04+) */
@@ -211,11 +213,37 @@ function readRules(input: CharSheetInput, statIds: ReadonlyMap<string, number>, 
     dodgeCap = { dodge: kind('dodge'), avoid: kind('avoid'), evade: kind('evade') };
   }
 
-  // The floor patches carry the engine's cap formula in their description: the cap constants are checked against it
+  // The display patch carries the engine's cap formula in its description: the cap constants are checked against it
   const resistFloorDisplay = input.configs.resistFloorDisplay;
   if (resistFloorDisplay !== null && !resistFloorDisplay.includes(CAP_FORMULA))
     throw new Error(`charsheet: the resistance floor display patch no longer describes the cap as "${CAP_FORMULA}"`);
-  const resistFloor = input.configs.resistFloor !== null && resistFloorDisplay !== null ? -1000 : -100;
+  // The floor itself: engine-improvements.toml `resistance_floor` (ESR 3.4). No silent fallback to the game's -100: a
+  // missing file or key stops the run, and only the plugin's own switches (or the missing display patch) give -100
+  if (input.configs.engineImprovements === null)
+    throw new Error('charsheet: celestialrayone.engine-improvements.toml is missing (the resistance floor is read from it)');
+  const engine = tomlValues(input.configs.engineImprovements);
+  const floorSetting = engine.get('resistance_floor');
+  const engineEnabled = engine.get('enabled');
+  if (!isNumber(floorSetting) || typeof engineEnabled !== 'boolean')
+    throw new Error('charsheet: celestialrayone.engine-improvements.toml has no enabled / resistance_floor');
+  if (resistFloorDisplay === null)
+    warnings.push('charsheet: the resistance floor display patch is missing, the sheet keeps the -100 floor of the game');
+  const resistFloor = engineEnabled && resistFloorDisplay !== null ? floorSetting : -100;
+
+  // max-physical-resist.toml (ESR 3.4): "physical cap = 50 + the unit's value of the stat", "-1 = not set"
+  let maxPhysicalResistStat: number | null = null;
+  if (input.configs.maxPhysicalResist === null)
+    warnings.push('charsheet: celestialrayone.max-physical-resist.toml missing, the physical resist cap stays fixed');
+  else {
+    const maxPhysical = tomlValues(input.configs.maxPhysicalResist);
+    const stat = maxPhysical.get('stat.stat_id');
+    if (!isNumber(stat)) throw new Error('charsheet: max-physical-resist.toml has no [stat] stat_id');
+    if (maxPhysical.get('enabled') === true && stat >= 0) {
+      if ((input.itemstatcost.rows.at(stat)?.str('Stat') ?? '') === '')
+        throw new Error(`charsheet: max-physical-resist stat_id ${String(stat)} is no itemstatcost.txt row`);
+      maxPhysicalResistStat = stat;
+    }
+  }
 
   for (const name of ['maxfireresist', 'damageresist', 'passive_dodge', 'item_maxhp_percent'])
     if (!statIds.has(name)) throw new Error(`charsheet: itemstatcost.txt has no ${name}`);
@@ -226,6 +254,7 @@ function readRules(input: CharSheetInput, statIds: ReadonlyMap<string, number>, 
     resistCeiling: RESIST_CEILING,
     resistFloor,
     physicalResistCap: PHYSICAL_RESIST_CAP,
+    maxPhysicalResistStat,
     anyaResist: ANYA_RESIST,
     dodgeCap,
     runicInsight,

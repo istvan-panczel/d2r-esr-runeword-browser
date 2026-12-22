@@ -2,11 +2,12 @@
  * ESR's official Kill Ledger page (docs/kill_ledger.htm in the clone, the same file as
  * https://easternsunresurrected.com/kill_ledger.htm) → the page's side of killledger.json `pageDiffs`.
  *
- * The page has an intro, then two two-column tables: the kill bonuses (left cell: the ledger, "(At least 500 kills)"
+ * The page has an intro, then two two-column grids (`docsGrid.ts`): the kill bonuses (left cell: the ledger, "(At least 500 kills)"
  * and the ingredients; right cell: the ledger and the bonus lines) and the boss bonuses (left cell ending in
  * "<boss> just killed"). The generator only compares these with the game files; nothing from the page is shown.
  */
-import { cellParagraphs, tableRows } from './skillInfoPage.ts';
+import { gridRows } from './docsGrid.ts';
+import { cellParagraphs } from './skillInfoPage.ts';
 
 /** Path of the page inside the ESR clone */
 export const KILL_LEDGER_PAGE_FILE = 'docs/kill_ledger.htm';
@@ -41,7 +42,7 @@ export function parseKillLedgerPage(html: string): KillLedgerPage {
   const warnings: string[] = [];
   const tiers: KillLedgerPageTier[] = [];
   const bosses: KillLedgerPageBoss[] = [];
-  for (const [left = '', right = ''] of tableRows(html)) {
+  for (const [left = '', right = ''] of gridRows(html)) {
     const lines = cellParagraphs(left).filter((line) => !LEDGER_LINE.test(line));
     const bonus = cellParagraphs(right).filter((line) => !LEDGER_LINE.test(line));
     const killsLine = lines.find((line) => KILLS_LINE.test(line));

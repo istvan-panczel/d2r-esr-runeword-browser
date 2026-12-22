@@ -54,6 +54,7 @@ const EVENTS: Readonly<Partial<Record<string, SkillGrantHow>>> = {
   'on striking': 'hit-skill',
   'on melee attack': 'att-skill',
   'on attack': 'att-skill',
+  'on ranged attack': 'rangedatt-skill',
   'when struck': 'gethit-skill',
   'when you kill an enemy': 'kill-skill',
   'when you die': 'death-skill',
@@ -99,10 +100,12 @@ export const STAT_MENTIONS: readonly { readonly id: string; readonly pattern: Re
     { id: 'Twister', text: String.raw`increase (twister) count by ${STAT_VALUE}%` },
     { id: 'Blade Nova', text: String.raw`increase the bonuses granted by (blade nova) by ${STAT_VALUE}%` },
     { id: 'Hatchet Flurry', text: String.raw`${STAT_VALUE} (hatchet flurry) axes` },
-    { id: 'Smite', text: String.raw`melee attacks and base (smite) damage ${STAT_VALUE}` },
+    // ESR 3.4 wording (string ModStr5b; "Melee Attacks and Base Smite Damage" before)
+    { id: 'Smite', text: String.raw`melee swings and base (smite) damage ${STAT_VALUE}` },
     { id: 'Raise Skeletal Mage', text: String.raw`increase the (raise skeletal mage)'s spell level by ${STAT_VALUE}` },
     { id: 'Cataclysm', text: String.raw`increase (cataclysm)'s total damage and cooldown by ${STAT_VALUE}%` },
-    { id: 'Strafe', text: String.raw`adds ${STAT_VALUE} additional minimum and maximum targets to (strafe)` },
+    // ESR 3.4 wording ("additional minimum and maximum targets" before)
+    { id: 'Strafe', text: String.raw`adds ${STAT_VALUE} additional targets to (strafe)` },
     { id: 'Strafe', text: String.raw`converts ${STAT_VALUE}% of the physical damage dealt by (strafe) to magic damage` },
     { id: 'Bone Armor', text: String.raw`bonuses are based on your current (bone armor) level` },
     { id: 'Shout of the Ancients', text: String.raw`bonuses are based on your current (shout of the ancients) level` },

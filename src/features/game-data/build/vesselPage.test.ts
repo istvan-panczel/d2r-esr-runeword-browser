@@ -1,25 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { parseVesselPage } from './vesselPage.ts';
 
-const row = (left: string, right: string) => `<tr><td>${left}</td><td>${right}</td></tr>`;
+const row = (left: string, right: string) =>
+  `<div class="dg-r"><div class="dg-c"><div><font size="-1">${left}</font></div></div><div class="dg-c"><div><font size="-1">${right}</font></div></div></div>`;
+const grid = (title: string) =>
+  `<div class="dg dg-legacy dg-2"><div class="dg-t"><font><b>${title.replace('<br>', '</b><br>')}</font></div>`;
 const PAGE = [
-  '<table><tr><td>The vessel spawns with 2000 souls and every recipe consumes a number of souls.</td></tr></table>',
-  '<table><tr><td colspan="2">Tier 2<br>Each tier 2 recipe consumes 42 souls per use.<br>Note: You can apply any specific recipe a maximum of two times.</td></tr>',
+  '<div class="dg dg-legacy dg-2"><div class="dg-note">The vessel spawns with 2000 souls and every recipe consumes a number of souls.</div></div>',
+  grid('Tier 2<br>Each tier 2 recipe consumes 42 souls per use.<br>Note: You can apply any specific recipe a maximum of two times.'),
   row('Vessel of Souls<br>2x Heart<br>Quill<br>Quill<br>Soul', 'Same Item<br>+(13 to 16)% Bonus to Strength'),
-  '</table>',
-  '<table><tr><td colspan="2">Tier 4<br>Recipes here have varying amount of soul cost.</td></tr>',
+  '</div>',
+  grid('Tier 4<br>Recipes here have varying amount of soul cost.'),
   row(
     'Vessel of Souls<br>(with 5 souls remaining)<br>Orb of Anointment',
     'Same Item<br>Stores Weapon Anointment Bonus*<br>-5 Souls<br>*You need to transform the amulet into a weapon to get the bonus.'
   ),
   row('Vessel of Souls<br>2x Heart<br>Horn', 'Same Item<br>Reduces all Vendor Prices 5%<br>-1 Soul<br>(Only works once)'),
-  '</table>',
-  '<table><tr><td colspan="2">Completion<br>After you exhausted all souls, you can transform the amulet in 1 out of 8 mythical weapon bases.</td></tr>',
+  '</div>',
+  grid('Completion<br>After you exhausted all souls, you can transform the amulet in 1 out of 8 mythical weapon bases.'),
   row(
     'Vessel of Souls<br>Blemished Diamond<br>Blemished Amethist',
     'Mythical Razor Axe<br>All Applied Bonuses<br>+(50 to 75) Tinkering Points'
   ),
-  '</table>',
+  '</div>',
 ].join('\n');
 
 describe('parseVesselPage', () => {

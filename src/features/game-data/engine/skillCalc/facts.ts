@@ -14,7 +14,7 @@
  */
 import type { SkillCalcFact, SkillCalcFactStat, SkillCalcSkill } from '../schema.ts';
 import { renderStat, statValue, type DescContext } from '../stats/descfunc.ts';
-import { formatSigned, formatValue } from '../stats/sprintf.ts';
+import { formatSigned, formatValue, secondsShown } from '../stats/sprintf.ts';
 import type { StatDef } from '../stats/types.ts';
 import { CalcRun, type CalcReads, type SkillCalcContext, type SkillCalcSource } from './evaluate.ts';
 import { oneDecimal, type SkillLineResult } from './lines.ts';
@@ -56,9 +56,10 @@ function statDef(stat: SkillCalcFactStat): StatDef {
   };
 }
 
-/** The number a stat line shows for a value (descfunc.ts: the per-level divisor, ×100/128, negated) */
+/** The number a stat line shows for a value (descfunc.ts: the per-level divisor, ×100/128, negated, frames as seconds) */
 function shownStatValue(stat: SkillCalcFactStat, value: number): number {
   const shown = statValue({ min: value, max: value }, { op: stat.op ?? 0, opParam: stat.opParam ?? 0 }).min;
+  if (stat.descfunc === 26) return secondsShown(shown < 0 && (stat.neg ?? '') !== '' ? (stat.neg ?? '') : stat.pos, shown);
   if (stat.descfunc === 5 || stat.descfunc === 10) return Math.floor((shown * 100) / 128);
   if (stat.descfunc === 20 || stat.descfunc === 21) return -shown;
   return shown;

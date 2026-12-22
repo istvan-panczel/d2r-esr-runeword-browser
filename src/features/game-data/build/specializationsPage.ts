@@ -114,7 +114,9 @@ export function parseSpecializationsPage(html: string): SpecializationsPage {
       warnings.push(`${SPECIALIZATIONS_PAGE_FILE}: tab ${tab.name} has no page (spw-page${String(tab.index)})`);
       return { name: tab.name, perks: [] };
     }
-    return { name: tab.name, perks: readPerks(html.slice(starts[at].at, starts[at + 1]?.at)) };
+    const perks = readPerks(html.slice(starts[at].at, starts[at + 1]?.at));
+    if (perks.length === 0) warnings.push(`${SPECIALIZATIONS_PAGE_FILE}: tab ${tab.name} has no perks (spw-perk)`);
+    return { name: tab.name, perks };
   });
   return { intro: readIntro(html), trees, warnings };
 }

@@ -2,7 +2,18 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import type { ModifierFact, ModifiersBundle } from '@/features/game-data/engine/schema';
-import { crushingBlow, curveChance, effectiveLeech, effectiveMagicFind, hitChance, hitCurve, recordFact, type Facts } from './modifierMath';
+import {
+  crushingBlow,
+  curveChance,
+  effectiveLeech,
+  effectiveMagicFind,
+  hitChance,
+  hitCurve,
+  monsterCurveChance,
+  monsterHitCurve,
+  recordFact,
+  type Facts,
+} from './modifierMath';
 
 const { facts } = JSON.parse(readFileSync(resolve(__dirname, '../../../../public/game-data/modifiers.json'), 'utf-8')) as ModifiersBundle;
 
@@ -91,6 +102,51 @@ describe('hitChance (committed ESR facts)', () => {
     expect(hitChance(3000, 1000, facts, { vanilla: true, levels: [50, 50] })).toBe(75);
     expect(hitChance(3000, 1000, facts, { vanilla: true, levels: [90, 10] })).toBe(95);
     expect(hitChance(100, 1000, facts, { vanilla: true, levels: [10, 90] })).toBe(5);
+  });
+});
+
+describe("hitChance of a monster's attack (attack-rating.toml [defense_curve], ESR 3.4)", () => {
+  const MONSTER = { attacker: 'monster' } as const;
+
+  it('reads pivot 5 and steepness 0.75 from the facts', () => {
+    expect(monsterHitCurve(facts)).toEqual({ pivotRatio: 5, steepness: 0.75 });
+    expect(monsterHitCurve(facts, true)).toEqual({ pivotRatio: 1, steepness: 1 });
+  });
+
+  it("reproduces the config's table: your defense as % of the monster's attack rating → chance", () => {
+    const table = recordFact(facts, 'attackRating.defenseTable');
+    // 5% 10% 20% 33% 50% 100% 200% 400% 1000% → 73 62 50 40 33 23 15 9 5
+    expect(Object.keys(table)).toHaveLength(9);
+    for (const [defensePercent, chance] of Object.entries(table))
+      expect(hitChance(100, Number(defensePercent), facts, MONSTER), `defense ${defensePercent}%`).toBe(chance);
+    expect(table).toEqual({ '5': 73, '10': 62, '20': 50, '33': 40, '50': 33, '100': 23, '200': 15, '400': 9, '1000': 5 });
+  });
+
+  it('has no tail and no snap: one formula at every ratio, within the shared limits', () => {
+    const curve = monsterHitCurve(facts);
+    expect(monsterCurveChance(5, curve)).toBe(50);
+    // Above the pivot your curve climbs on its tail (75% at 8×, 100% from 104×); the monsters' stays on the sigmoid
+    expect(hitChance(8000, 1000, facts)).toBe(75);
+    expect(hitChance(8000, 1000, facts, MONSTER)).toBe(58);
+    expect(hitChance(104_000, 1000, facts, MONSTER)).toBe(90);
+    expect(hitChance(1000, 0, facts, MONSTER)).toBe(100);
+    expect(hitChance(0, 1000, facts, MONSTER)).toBe(0);
+  });
+
+  it('is the same vanilla formula for both attackers', () => {
+    for (const [attack, defense] of [
+      [500, 1000],
+      [1000, 1000],
+      [9000, 1000],
+    ] as const)
+      expect(hitChance(attack, defense, facts, { vanilla: true, levels: [50, 50], attacker: 'monster' })).toBe(
+        hitChance(attack, defense, facts, { vanilla: true, levels: [50, 50] })
+      );
+  });
+
+  it('follows a changed curve', () => {
+    const flatter = withFact('attackRating.defenseCurve', { pivotRatio: 5, steepness: 1 });
+    expect(hitChance(1000, 1000, flatter, MONSTER)).toBe(16);
   });
 });
 

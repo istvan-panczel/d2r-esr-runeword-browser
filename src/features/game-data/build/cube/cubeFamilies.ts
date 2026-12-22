@@ -518,10 +518,13 @@ function genericMercOnly(recipe: RecipeVariant, row: CubeRow): RecipeVariant {
 
 /**
  * ESR 3.3 added "True Master - Apply Awaken …" (any weapon, Blacksmith perk) and "Remove Weapon Mastery - …" (any
- * weapon with that mastery); the "Remove Awaken …" rows still clear the ESR 3.2 `weaponmastery` stat.
+ * weapon with that mastery); the "Remove Awaken …" rows still clear the ESR 3.2 `weaponmastery` stat. ESR 3.4 added
+ * "Remove Blacksmith Weapon Mastery - …": the same inputs on a weapon whose mastery came through True Master (it
+ * carries `blacksmith_weapon_mastery_*`, the stat that makes it unusable without the perk: unusable-items.toml); the
+ * row removes the mastery and that stat.
  */
 const MASTERY_VERB =
-  /^(Awaken|Apply Awaken|Remove Awaken|Unawaken|True Master - Apply Awaken) Weapon Mastery Token|^(Remove) Weapon Mastery - /;
+  /^(Awaken|Apply Awaken|Remove Awaken|Unawaken|True Master - Apply Awaken) Weapon Mastery Token|^(Remove Blacksmith|Remove) Weapon Mastery - /;
 
 function masteryVerb(row: CubeRow): string {
   const match = MASTERY_VERB.exec(row.description);
@@ -546,6 +549,7 @@ function genericMastery(recipe: RecipeVariant, row: CubeRow, esr: FamilyTables):
     Awaken: `A class weapon (any of ${String(bases.length)} bases)`,
     'True Master - Apply Awaken': 'Any weapon (no runeword)',
     Remove: 'A weapon with that mastery',
+    'Remove Blacksmith': 'A weapon with that mastery applied through True Master',
   };
   const inputs = recipe.inputs.map((text, i) => {
     if (i === 0) return first[verb] ?? 'The class weapon (no runeword)';
@@ -555,6 +559,8 @@ function genericMastery(recipe: RecipeVariant, row: CubeRow, esr: FamilyTables):
   if (verb === 'Awaken')
     return { inputs, output: recipe.output.replace(/^The same item \+ (.+)$/, 'The same weapon + $1 (for that weapon type)') };
   if (applies) return { inputs, output: 'The same weapon with its mastery' };
+  if (verb === 'Remove Blacksmith')
+    return { inputs, output: 'The same weapon without the mastery and without its True Master requirement (the token is not returned)' };
   return { inputs, output: 'The same weapon without the mastery (the token is not returned)' };
 }
 
@@ -945,7 +951,7 @@ export const CUBE_FAMILIES: readonly CubeFamily[] = [
     id: 'weapon-mastery',
     label: 'Weapon mastery',
     match:
-      /^(?:(?:Apply |Remove |True Master - Apply )?Awaken Weapon Mastery Token - .+|Unawaken Weapon Mastery Token|Remove Weapon Mastery - .+)$/,
+      /^(?:(?:Apply |Remove |True Master - Apply )?Awaken Weapon Mastery Token - .+|Unawaken Weapon Mastery Token|Remove (?:Blacksmith )?Weapon Mastery - .+)$/,
     rewrite: genericMastery,
     // One row per step (the bases merged); applying with a chipped gem (orbs, Voidblades) is its own row.
     collapse: masteryVerb,

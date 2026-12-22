@@ -190,7 +190,8 @@ describe('placeholders', () => {
     expect(resolvePlaceholder('config.crushing-blow.targets.unique', facts)).toEqual({ text: '25', fact: 'crushingBlow.settings' });
     expect(resolvePlaceholder('config.attack-rating.chance.level_scaling', facts)?.text).toBe('false');
     expect(resolvePlaceholder('patch.esr-resistance-floor-minus-1000.floor', facts)?.text).toBe('-1000');
-    expect(resolvePlaceholder('monstats.drainH.blankCount', facts)?.text).toBe('665');
+    // monstats.txt ESR 3.4: 690 enabled rows with a blank or 0 Drain(H) (665 at 3.3.04; 25 of the 38 new rows)
+    expect(resolvePlaceholder('monstats.drainH.blankCount', facts)?.text).toBe('690');
     expect(resolvePlaceholder('derived.crushing-blow.unique', facts)?.text).toBe('6.25%');
     expect(resolvePlaceholder('derived.leech.life.20.hell', facts)?.text).toBe('0.125%');
     expect(resolvePlaceholder('derived.leech.mana.10.nightmare', facts)?.text).toBe('0.656%');

@@ -3,34 +3,36 @@ import type { SkillDetail } from '../engine/schema.ts';
 import { serializeBundle } from './writeBundle.ts';
 import { applySkillInfoPage, cellParagraphs, createNameResolver, expandSkillHeading, parseSkillInfoPage } from './skillInfoPage.ts';
 
-/** A cell as the page writes it (inline styles, a <font> wrapper, hand-wrapped text) */
-const cell = (html: string) => `<td style="background-color:#262322; border:2px solid #000;">
+/** A cell as the page writes it since ESR 3.4 (a grid cell, an inner div, a <font> wrapper, hand-wrapped text) */
+const cell = (html: string) => `<div class="dg-c" data-label="x"><div>
                     <font face="arial,helvetica" size="-1">${html}
                     </font>
-                </td>`;
-const row = (...cells: string[]) => `<tr>${cells.map(cell).join('\n')}</tr>`;
+                </div></div>`;
+const row = (...cells: string[]) => `<div class="dg-r">${cells.map(cell).join('')}</div>`;
+const header = (...cells: string[]) =>
+  `<div class="dg-h">${cells.map((text) => `<div class="dg-c"><div>${text}</div></div>`).join('')}</div>`;
+const title = (text: string) => `<div class="dg-t" style="text-align: center">
+                    <b>${text}</b>
+                </div>`;
 
 const PAGE = `<html><body>
-  <table width="100%"><tr><td><font>Here you can find information about mercenaries and various oskills.<br></font></td></tr></table>
-  <table cellpadding="5">
-    <tr style="background-color:#402040;"><td colspan="4" style="text-align: center;"><b>Mercenaries</b></td></tr>
-    <tr style="background-color:#402040;"><th>Hireling</th><th>Subtype</th><th>Skills</th></tr>
+  <div class="dg dg-legacy dg-2"><div class="dg-note"><font>Here you can find information about mercenaries and various oskills.<br></font></span></div></div>
+  <!-- <div class="dg dg-legacy dg-3"> a commented-out grid opens nothing -->
+  <div class="dg dg-legacy dg-3" style="--cols:repeat(3,minmax(0,1fr))">${title('Mercenaries')}${header('Hireling', 'Subtype', 'Skills')}
     <!-- Desert Mercenary -->
     ${row('Desert Mercenary', 'Comb - Nightmare', 'Fanaticism, Fend, Spearstorm, Dance of\n                        Death')}
     ${row('Eastern Sorcerer', 'Lightning', 'Lightning Damage Aura, Conduit, Ancients&#39; Presence')}
     ${row('Eastern Sorcerer', 'Cold', 'Whirlpool')}
-  </table>
+  </div>
   <a name="oskills"></a>
-  <table cellpadding="5">
-    <tr style="background-color:#402040;"><td colspan="3" style="text-align: center;"><b>Oskills</b></td></tr>
-    <tr style="background-color:#402040;"><th>Skill</th><th>Description</th></tr>
+  <div class="dg dg-legacy dg-2" style="--cols:repeat(2,minmax(0,1fr))">${title('Oskills')}${header('Skill', 'Description')}
     ${row('Fire/Cold/Lightning/Poison/Magic/Wind Surge', 'A small area of effect instant spell damage\n   skill. Each skill gets synergy bonuses.')}
     ${row('Warm Up', 'A buff that grants 2% attack speed per level.<br>Also regenerates life.')}
     ${row('Delirium', 'Curse Immunity (does <strong>NOT</strong> clear present curses) for 4 seconds.')}
     ${row('Axe Throw', 'A simple axe.')}
     ${row('Empowered Enchant', 'Every variant.')}
     ${row('Made Up Skill', 'Nobody has it.')}
-  </table>
+  </div>
 </body></html>`;
 
 function detail(id: string, name: string, cls: SkillDetail['cls'] = null, description: string[] = []): SkillDetail {

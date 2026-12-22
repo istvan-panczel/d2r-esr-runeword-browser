@@ -56,6 +56,10 @@ export const DAMAGE_GROUPS: readonly DamageGroup[] = [
   { name: 'pois', min: 57, max: 58, pair: DAMAGE_PAIRS.find((pair) => pair.min === 'poisonmindam') },
 ];
 
+/** descfunc 26 (ESR 3.4, descfunc-seconds): the stat counts frames, the tooltip shows seconds */
+const SECONDS_DESCFUNC = 26;
+const FRAMES_PER_SECOND = 25;
+
 const labelCache = new WeakMap<TextData, Map<string, Labels>>();
 
 /** Raw saved value whose displayed value is `shown` (inverse of `displayed`) */
@@ -63,6 +67,7 @@ function rawFor(def: StatDef, shown: number): number {
   if (PER_LEVEL_OPS.has(def.op)) return shown * 2 ** def.opParam;
   if (def.descfunc === 5 || def.descfunc === 10) return (shown * 128) / 100;
   if (def.descfunc === 20 || def.descfunc === 21) return -shown;
+  if (def.descfunc === SECONDS_DESCFUNC) return shown * FRAMES_PER_SECOND;
   return shown;
 }
 
@@ -71,6 +76,8 @@ function displayed(def: StatDef, raw: number): number {
   if (PER_LEVEL_OPS.has(def.op)) return raw / 2 ** def.opParam;
   if (def.descfunc === 5 || def.descfunc === 10) return Math.floor((raw * 100) / 128);
   if (def.descfunc === 20 || def.descfunc === 21) return -raw;
+  // Exact seconds; a string with %d shows them without the fraction (62 frames: "2 seconds")
+  if (def.descfunc === SECONDS_DESCFUNC) return raw / FRAMES_PER_SECOND;
   return raw;
 }
 

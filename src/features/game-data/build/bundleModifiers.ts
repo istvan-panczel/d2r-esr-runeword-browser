@@ -141,7 +141,15 @@ export const KEY_KINDS: readonly KeyKind[] = [
     key: 'cast-on-strike',
     title: 'Chance to Cast on Striking / Attack',
     category: 'procs',
-    stats: ['item_skillonhit', 'item_skillonattack', 'item_skillonhit_hidden', 'item_skillonattack_hidden'],
+    stats: [
+      'item_skillonhit',
+      'item_skillonattack',
+      // "on Ranged Attack" (ESR 3.4, the ranged-attack-event plugin's event dorangedattack)
+      'item_skillonrangedattack',
+      'item_skillonhit_hidden',
+      'item_skillonattack_hidden',
+      'item_skillonrangedattack_hidden',
+    ],
   },
   {
     key: 'cast-when-struck',
@@ -206,7 +214,13 @@ export const KEY_KINDS: readonly KeyKind[] = [
     category: 'defense',
     stats: ['maxfireresist', 'maxcoldresist', 'maxlightresist', 'maxpoisonresist', 'maxmagicresist'],
   },
-  { key: 'physical-resist', title: 'Physical Resist', category: 'defense', stats: ['damageresist', 'total_physical_resist'] },
+  {
+    key: 'physical-resist',
+    title: 'Physical Resist',
+    category: 'defense',
+    // maxdamageresist: the max-physical-resist plugin's stat (ESR 3.4)
+    stats: ['damageresist', 'total_physical_resist', 'maxdamageresist'],
+  },
   { key: 'magic-resist', title: 'Magic Resist', category: 'defense', stats: ['magicresist', 'total_magic_resist'] },
   { key: 'damage-reduced', title: 'Damage Reduced', category: 'defense', stats: ['normal_damage_reduction'] },
   { key: 'magic-damage-reduced', title: 'Magic Damage Reduced', category: 'defense', stats: ['magic_damage_reduction'] },
@@ -276,6 +290,8 @@ const EVENT_TRIGGERS: Readonly<Record<string, string>> = {
   domissiledamage: 'on a missile hit',
   domeleeattack: 'on a melee attack',
   domissileattack: 'on a missile attack',
+  // events.txt row 17, appended by ESR 3.4 for the ranged-attack-event plugin
+  dorangedattack: 'on a ranged attack',
   kill: 'on a kill',
   killed: 'on death',
   absorbdamage: 'when taking damage',
@@ -753,6 +769,39 @@ function configFacts(input: ModifiersInput, warnings: string[]): ModifierFact[] 
         });
       else warnings.push('modifiers: attack-rating.toml curve table rows differ in length');
     } else warnings.push('modifiers: attack-rating.toml has no curve table comment');
+
+    // [defense_curve] (ESR 3.4): "Used instead of [curve] whenever a monster attacks a player, a hireling or a summon"
+    const defenseCurve = record(ar, { pivotRatio: 'defense_curve.pivot_ratio', steepness: 'defense_curve.steepness' });
+    if (defenseCurve !== null)
+      push(ar, 'defense_curve', {
+        key: 'attackRating.defenseCurve',
+        label: 'Hit chance curve of monsters',
+        value: defenseCurve,
+        vanilla: { pivotRatio: 1, steepness: 1 },
+        unit: 'ratio',
+        note:
+          'Used instead of the hit chance curve whenever a monster attacks a player, a hireling or a summon. r = attack rating / defense; ' +
+          '100 × r^s / (r^s + pivot^s) for every ratio, no tail; whole percents, then the same limits.',
+      });
+    // Its comment table: "#             5%  10%  20% …" (your defense as % of the monster's attack rating) / "#   chance    73   62 …"
+    const percentsAt = commentLines.findIndex((line) => /^\d+%(\s+\d+%)+$/.test(line.trim()));
+    const defenseChances = percentsAt === -1 ? undefined : commentLines[percentsAt + 1];
+    if (percentsAt !== -1 && defenseChances !== undefined && /^chance\s+\d/.test(defenseChances)) {
+      const d = commentLines[percentsAt]
+        .trim()
+        .split(/\s+/)
+        .map((cell) => Number(cell.replace('%', '')));
+      const c = defenseChances.trim().split(/\s+/).slice(1).map(Number);
+      if (d.length === c.length)
+        push(ar, 'defense_curve (comment table)', {
+          key: 'attackRating.defenseTable',
+          label: "Monster hit chance by your defense as % of the monster's attack rating (config comment)",
+          value: Object.fromEntries(d.map((percent, i) => [String(percent), c[i]])),
+          unit: 'percent',
+          note: 'The default monster curve as the plugin author lists it, before min_chance and max_chance.',
+        });
+      else warnings.push('modifiers: attack-rating.toml defense curve table rows differ in length');
+    } else warnings.push('modifiers: attack-rating.toml has no defense curve table comment');
   }
 
   // bleed.toml
@@ -800,6 +849,66 @@ function configFacts(input: ModifiersInput, warnings: string[]): ModifierFact[] 
       label: 'Allied summons have capped resists',
       note: 'Allies (monstats Align 1) use the player caps: 75 + max resist, at most 95; physical 50; no difficulty penalty.',
     });
+
+  // engine-improvements.toml: the resistance floor (a memory patch before ESR 3.4)
+  const engine = read('engine-improvements');
+  if (engine !== null) {
+    const enabled = value(engine, 'enabled');
+    const floor = num(engine, 'resistance_floor');
+    if (typeof enabled !== 'boolean')
+      warnings.push(`modifiers: ${engine.file} enabled is not true / false; the resistance floor is left out`);
+    else if (floor !== null)
+      push(engine, 'resistance_floor', {
+        key: 'resist.floor',
+        label: 'Lowest resistance',
+        // "Master switch. false turns every fix in this plugin off."; "-100 is the game's own limit and turns this off"
+        value: enabled ? floor : -100,
+        vanilla: -100,
+        unit: 'points',
+        note: 'Every unit and every damage type; the 95 ceiling is unchanged. Damage taken = (100 − resist) %.',
+      });
+  }
+
+  // max-physical-resist.toml (ESR 3.4): the stat that raises the physical resist cap
+  const maxPhysical = read('max-physical-resist');
+  if (maxPhysical !== null) {
+    const enabled = value(maxPhysical, 'enabled');
+    const stat = num(maxPhysical, 'stat.stat_id');
+    if (typeof enabled !== 'boolean') warnings.push(`modifiers: ${maxPhysical.file} enabled is not true / false`);
+    else if (stat !== null) {
+      // "-1 = not set: the plugin stays idle and the physical cap stays 50"
+      const active = enabled && stat >= 0;
+      if (active && (input.itemstatcost.rows.at(stat)?.str('Stat') ?? '') === '')
+        warnings.push(`modifiers: ${maxPhysical.file} stat.stat_id ${String(stat)} is no itemstatcost.txt row`);
+      push(maxPhysical, 'stat.stat_id', {
+        key: 'physicalResist.maxStat',
+        label: 'Maximum physical resist stat id',
+        value: active ? stat : -1,
+        vanilla: -1,
+        unit: 'stat',
+        note: 'Physical resist cap = 50 + the stat, at most 95 (the elemental ceiling); players and hirelings, allied summons with Summon Resist Cap.',
+      });
+    }
+  }
+
+  // d2rloader.toml [d2rcore.game_rules] (ESR 3.4): the running penalties (a memory patch before)
+  const loader = read('d2rloader');
+  if (loader !== null) {
+    const running = record(loader, {
+      blockPercent: 'd2rcore.game_rules.running_block_percent',
+      defensePercent: 'd2rcore.game_rules.running_defense_percent',
+    });
+    if (running !== null)
+      push(loader, 'd2rcore.game_rules.running_block_percent', {
+        key: 'block.noRunPenalty',
+        label: 'Running keeps block and defense',
+        value: running.blockPercent === 100 && running.defensePercent === 100,
+        vanilla: false,
+        note:
+          'Vanilla keeps 33 % of the block chance while running (divides it by three) and 0 % of the defense (melee attacks skip the hit ' +
+          'roll on a running player); ESR keeps 100 % of both (running_block_percent, running_defense_percent).',
+      });
+  }
 
   // soft-hit-removal.toml
   const softHit = read('soft-hit-removal');
@@ -1050,27 +1159,6 @@ function patchFacts(input: ModifiersInput, warnings: string[]): ModifierFact[] {
       return null;
     }
   };
-  const floor = read('esr-resistance-floor-minus-1000');
-  if (floor !== null) {
-    // `mov ecx, imm32` (B9 xx xx xx xx): the patched immediate is the floor
-    const site = floor.patches.find(
-      (patch) => patch.expected?.startsWith('B9 9C FF FF FF') === true && patch.bytes?.startsWith('B9') === true
-    );
-    const bytes = site?.bytes?.split(' ').slice(1, 5);
-    if (bytes?.length === 4) {
-      const value = bytes.reduce((sum, byte, i) => sum | (parseInt(byte, 16) << (8 * i)), 0);
-      facts.push({
-        key: 'resist.floor',
-        label: 'Lowest resistance',
-        value,
-        vanilla: -100,
-        unit: 'points',
-        origin: 'esr-config',
-        source: { file: modifierPatchFile('esr-resistance-floor-minus-1000'), key: 'patches[].bytes (mov ecx, imm32)' },
-        note: 'Every unit; the 95 ceiling and the 50 physical cap are unchanged. Damage taken = (100 − resist) %.',
-      });
-    } else warnings.push('modifiers: esr-resistance-floor-minus-1000.json has no mov ecx floor patch');
-  }
   const presence = (name: EsrModifierPatch, key: string, label: string, note: string) => {
     const patch = read(name);
     if (patch !== null)
@@ -1084,12 +1172,6 @@ function patchFacts(input: ModifiersInput, warnings: string[]): ModifierFact[] {
         note,
       });
   };
-  presence(
-    'no-run-penalties',
-    'block.noRunPenalty',
-    'Running keeps block and defense',
-    'Vanilla divides block by 3 while moving and makes attacks always hit a running player; ESR removes both.'
-  );
   presence(
     'pet-damage-vs-prime-evil',
     'summons.primeEvilDamage',

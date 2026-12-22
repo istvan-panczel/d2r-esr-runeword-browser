@@ -927,16 +927,26 @@ describe('committed game-data bundles', () => {
     expect(costs(2)).toEqual({ 42: 36 });
     expect(costs(3)).toEqual({ 7: 23 });
     expect(costs(4)).toEqual({ 1: 6, 2: 74, 3: 4, 5: 20 });
-    // The disabled "oskill axe swarm" pair is skipped; the "oskill shuriken trap" recipe is real
-    expect(tier(4).some((recipe) => recipe.mods.some((mod) => mod.code === 'oskill' && mod.param === '561'))).toBe(false);
-    expect(tier(4).some((recipe) => recipe.mods.some((mod) => mod.code === 'oskill' && mod.param === '643'))).toBe(true);
+    // The disabled "oskill axe swarm" pair is skipped; the "oskill shuriken trap" recipe is real. cubemain names the
+    // skills since ESR 3.4 (the skill-name-params plugin; rows 561 and 643 before)
+    expect(tier(4).some((recipe) => recipe.mods.some((mod) => mod.code === 'oskill' && mod.param === 'Axe Swarm'))).toBe(false);
+    expect(tier(4).some((recipe) => recipe.mods.some((mod) => mod.code === 'oskill' && mod.param === 'Shuriken Trap'))).toBe(true);
+    // No numeric skill param is left, and every skill param has its id for the skill peek (enhance.json `skills`)
+    const skillParams = [...enhance.anointmentOutcomes, ...enhance.vesselRecipes, ...enhance.corruptionOutcomes]
+      .flatMap((bonus) => bonus.mods)
+      .filter((mod) => ['oskill', 'skill', 'aura', 'hit-skill', 'att-skill', 'gethit-skill', 'kill-skill', 'cast-skill'].includes(mod.code))
+      .map((mod) => mod.param ?? '');
+    expect(skillParams.length).toBeGreaterThan(3000);
+    expect(skillParams.filter((param) => /^\d+$/.test(param))).toEqual([]);
+    expect(skillParams.filter((param) => !Object.hasOwn(enhance.skills ?? {}, param))).toEqual([]);
     expect(enhance.vesselRecipes.filter((recipe) => recipe.maxTimes !== undefined)).toHaveLength(63);
     // A material listed twice in cubemain (eyz on the two tier 1 Cold Blast rows) is one entry: "2× Eye"
     for (const recipe of enhance.vesselRecipes) {
       const codes = recipe.materials.map((material) => material.code);
       expect(new Set(codes).size, codes.join(' + ')).toBe(codes.length);
     }
-    expect(enhance.vesselTransforms).toHaveLength(29);
+    // 30 since ESR 3.4: cubemain "Vessel of Souls Transform to Mythical Matriarchal Javelin" (m31), also on the page
+    expect(enhance.vesselTransforms).toHaveLength(30);
     expect(enhance.vesselTransforms.every((transform) => transform.keepsMods && transform.output.name.startsWith('Mythical '))).toBe(true);
     // cubemain tinkerflag2 50–75 on every transform (Marksman Crossbow and the two throwing weapons inside a property
     // group); vessel_of_souls.htm "+(50 to 75) Tinkering Points"
@@ -945,7 +955,7 @@ describe('committed game-data bundles', () => {
     );
   });
 
-  it('list the known differences from the official Special Crafting and Vessel of Souls pages (ESR 3.3.04)', () => {
+  it('list the known differences from the official Special Crafting and Vessel of Souls pages (ESR 3.4)', () => {
     // The corruption thorns row is not compared (the page prints the raw thorns/lvl parameter, 80 for 10 per level)
     expect(enhance.pageDiffs.map(({ subject, files, page }) => [subject, files, page])).toEqual([
       ['Unique Charm anointment roll 3', '+(5 to 6)% Bonus to All Attributes', '+(8 to 10)% Bonus to All Attributes'],
@@ -953,13 +963,8 @@ describe('committed game-data bundles', () => {
       // cubemain has no "max 2 trap" row for the magic damage recipe; every other tier 3 recipe has one
       ['Vessel tier 3: 2× Heart + Brain + Soul + Spleen limit', 'no limit row', 'max 2× (every tier 3 recipe)'],
       ['Vessel tier 4: 2× Heart + Jawbone + Soul + Scalp soul cost', '2', '1'],
-      ['Vessel completion: number of mythical weapon bases', '29', '8'],
-      // The page repeats the Balanced Hatchet's gems; cubemain: gpr gpk gpg
-      [
-        'Vessel completion: Mythical Balanced Dagger materials',
-        'Blemished Ruby + Blemished Obsidian + Blemished Emerald',
-        'Blemished Diamond + Blemished Emerald + Blemished Amethist',
-      ],
+      // Gone at ESR 3.4, the page caught up: "1 out of 30 mythical weapon bases" (8 before; cubemain has 30 transforms),
+      // and the Mythical Balanced Dagger row lists Ruby + Obsidian + Emerald like cubemain (gpr gpk gpg)
     ]);
     expect(manifest.counts.enhancePageDiffs).toBe(enhance.pageDiffs.length);
     // Every row a difference names exists on the page
@@ -1297,7 +1302,9 @@ describe('committed game-data bundles', () => {
     const byId = (id: string) => details.find((skill) => skill.id === id);
     const withInfo = details.filter((skill) => skill.infoPage !== undefined);
     const withMercs = details.filter((skill) => skill.mercenaries !== undefined);
-    expect(manifest.counts.skillInfoEntries).toBe(38);
+    // 39 since ESR 3.4: the page's Oskills table has a "Barrage" row (38 before)
+    expect(manifest.counts.skillInfoEntries).toBe(39);
+    expect(byId('Barrage')?.infoPage?.text.join(' ')).toContain('Fire an arrow at 5 enemies within 10 yards');
     expect(manifest.counts.skillInfoSkills).toBe(withInfo.length);
     expect(manifest.counts.skillInfoMercenarySkills).toBe(withMercs.length);
     expect(manifest.counts.skillInfoUnmatched).toBe(0);
@@ -1345,10 +1352,12 @@ describe('committed game-data bundles', () => {
     expect(amethyst?.bySlot.amulet).toEqual(['+12% Chance of Crushing Blow']);
     expect(amethyst?.bySlot.ring).toEqual(['+12% Chance of Crushing Blow']);
 
-    // ES runes (I … Wo, r01–r46) and Kanji runes (Moon … God, r84–r97); ESR has no rune forging rows for the LoD runes
+    // ES runes (I … Nul, r01–r45) and Kanji runes (Moon … God, r84–r97); ESR has no rune forging rows for the LoD runes.
+    // ESR 3.4 took the Wo rows (r46) out of cubemain: "Indestructibility can no longer be forged (2x Wo)" (60 / 46 before)
     const runes = ofKind('rune');
-    expect(runes).toHaveLength(60);
-    expect(runes.filter((option) => option.key <= 'r46')).toHaveLength(46);
+    expect(runes).toHaveLength(59);
+    expect(runes.filter((option) => option.key <= 'r46')).toHaveLength(45);
+    expect(runes.some((option) => option.key === 'r46')).toBe(false);
     expect(runes.filter((option) => option.key >= 'r84')).toHaveLength(14);
     expect(runes.find((option) => option.key === 'r84')?.label).toBe('Moon Rune');
     // The glove row (the weapon bonus) overrides the armo row on gloves
@@ -1555,20 +1564,23 @@ describe('committed game-data bundles', () => {
 const CODE = /^[a-z0-9]{2,4}$/;
 
 /**
- * Base names keyed by code from the ESR docs pages. weapons.htm rows start with "Name<br>code",
- * armors.htm rows with a name cell followed by a code cell.
+ * Base names keyed by code from the ESR docs pages (the grid layout since ESR 3.4): a `.dg-r` row whose first cell is
+ * the name; armors.htm has the code in its `Code` cell, weapons.htm in a `<span class="code">` inside the name cell.
  */
 function readHtmBaseNames(file: string): Map<string, string> {
   const doc = new DOMParser().parseFromString(readFileSync(file, 'utf-8'), 'text/html');
   const names = new Map<string, string>();
-  for (const row of doc.querySelectorAll('tr')) {
-    const cells = row.querySelectorAll('td');
-    const first = cells[0];
-    if (first === undefined) continue;
-    const [name = '', code = ''] = first.innerHTML.includes('<br>')
-      ? first.innerHTML.split('<br>').map((part) => stripHtmlTags(part).trim())
-      : [first.textContent.trim(), cells[1]?.textContent.trim() ?? ''];
-    if (name !== '' && CODE.test(code) && !names.has(code)) names.set(code, name.replace(/&amp;/g, '&'));
+  for (const row of doc.querySelectorAll('.dg-r')) {
+    const first = row.querySelector(':scope > .dg-c');
+    if (first === null) continue;
+    const codeSpan = first.querySelector('span.code');
+    const code = (codeSpan ?? row.querySelector(':scope > [data-label="Code"]'))?.textContent.trim() ?? '';
+    const name = [...first.childNodes]
+      .filter((node) => node !== codeSpan)
+      .map((node) => node.textContent ?? '')
+      .join('')
+      .trim();
+    if (name !== '' && CODE.test(code) && !names.has(code)) names.set(code, name);
   }
   return names;
 }
@@ -1581,7 +1593,7 @@ interface QualityAffixRow {
   etypes?: string[];
 }
 
-/** One stat cell of docs/quality_affixes.htm as lines (`<br>`-separated, tags stripped, blank lines dropped) */
+/** One Stats cell of docs/quality_affixes.htm as lines (`<br>`-separated, tags stripped, blank lines dropped) */
 function htmLines(cell: Element): string[] {
   return cell.innerHTML
     .split(/<br\s*\/?>/)
@@ -1600,38 +1612,48 @@ function readQualityAffixesPage(file: string): {
   sectionTypes: Map<string, string>;
 } {
   const doc = new DOMParser().parseFromString(readFileSync(file, 'utf-8'), 'text/html');
+  // A data row: `.dg-r` with a Rarity, a Stats and (grouped view) an Item Type cell
+  const cell = (row: Element, label: string) => row.querySelector(`:scope > [data-label="${label}"]`);
   const dataRows = (view: Element | null) =>
-    [...(view?.querySelectorAll('tr') ?? [])].filter(
-      (row) => row.cells.length >= 2 && /^\d+$/.test(row.cells[0]?.textContent.trim() ?? '')
-    );
+    [...(view?.querySelectorAll('.dg-r') ?? [])].filter((row) => /^\d+$/.test(cell(row, 'Rarity')?.textContent.trim() ?? ''));
+  const statLines = (row: Element) => {
+    const stats = cell(row, 'Stats');
+    return stats === null ? [] : htmLines(stats);
+  };
   const grouped = dataRows(doc.getElementById('affix-view-grouped')).map((row) => {
-    const [types = '', excluded = ''] = (row.cells[2]?.textContent ?? '').split('Excluded:');
+    const [types = '', excluded = ''] = (cell(row, 'Item Type')?.textContent ?? '').split('Excluded:');
     const codes = (text: string) =>
       text
         .split(',')
         .map((code) => code.trim())
         .filter((code) => code !== '');
     return {
-      weight: Number(row.cells[0]?.textContent.trim()),
-      lines: htmLines(row.cells[1]),
+      weight: Number(cell(row, 'Rarity')?.textContent.trim()),
+      lines: statLines(row),
       itypes: codes(types),
       etypes: codes(excluded),
     };
   });
   const expanded = doc.getElementById('affix-view-expanded');
   const sectionTypes = new Map(
-    [...(expanded?.querySelectorAll('a[href^="#"]') ?? [])].map((link) => [
+    [...(expanded?.querySelectorAll('.esr-chips a[href^="#"]') ?? [])].map((link) => [
       link.textContent.trim().replace(/^\[|\]$/g, ''),
       link.getAttribute('href')?.slice(1) ?? '',
     ])
   );
   const sections = new Map<string, QualityAffixRow[]>();
-  for (const table of expanded?.querySelectorAll('table') ?? []) {
-    const name = table.querySelector('td[colspan="2"]')?.textContent.trim();
-    if (name === undefined) continue;
+  for (const grid of expanded?.querySelectorAll('.dg') ?? []) {
+    // The title row without its "back to top" link
+    const title = grid.querySelector(':scope > .dg-t');
+    const name = [...(title?.childNodes ?? [])]
+      .filter((node) => !(node instanceof Element && node.classList.contains('esr-top-link')))
+      .map((node) => node.textContent ?? '')
+      .join('')
+      .trim();
+    if (name === '') continue;
     sections.set(
       name,
-      dataRows(table).map((row) => ({ weight: Number(row.cells[0]?.textContent.trim()), lines: htmLines(row.cells[1]) }))
+      dataRows(grid).map((row) => ({ weight: Number(cell(row, 'Rarity')?.textContent.trim()), lines: statLines(row) }))
     );
   }
   return { grouped, sections, sectionTypes };
@@ -1652,24 +1674,28 @@ interface DstoneDocCap {
   cap: number;
 }
 
-/** The "(Capped at N)" of every D-stoning row of the Cube Recipes page, with its section and ingredients */
+/**
+ * The "(Capped at N)" of every D-stoning row of the Cube Recipes page, with its section and ingredients. Since ESR 3.4
+ * a section is a title row (`.dg-t` "D-Stoning Weapon") inside a grid, followed by that grid's `.dg-r` rows up to the
+ * next title row
+ */
 function readDstoneDocCaps(file: string): DstoneDocCap[] {
   const doc = new DOMParser().parseFromString(readFileSync(file, 'utf-8'), 'text/html');
   const caps: DstoneDocCap[] = [];
-  // The section header row and the table it heads (the Tinkering table follows the Ring/Amulet one)
-  let section: { name: string; table: Element | null } | null = null;
-  for (const row of doc.querySelectorAll('tr')) {
-    const text = row.textContent.replace(/\s+/g, ' ').trim();
-    const header = /^D-Stoning (.+)$/.exec(text)?.[1];
-    if (header !== undefined && row.cells.length === 1) {
-      section = header in DSTONE_DOC_SLOTS ? { name: header, table: row.closest('table') } : null;
+  // The section title row and the grid it sits in (the Tinkering grid follows the Ring/Amulet rows)
+  let section: { name: string; grid: Element | null } | null = null;
+  for (const row of doc.querySelectorAll('.dg-t, .dg-r')) {
+    if (row.classList.contains('dg-t')) {
+      const header = /^D-Stoning (.+)$/.exec(row.textContent.replace(/\s+/g, ' ').trim())?.[1];
+      section = header !== undefined && header in DSTONE_DOC_SLOTS ? { name: header, grid: row.closest('.dg') } : null;
       continue;
     }
-    const [inputCell, outputCell] = [...row.cells];
-    if (section === null || row.closest('table') !== section.table) continue;
-    if (row.cells.length !== 2 || inputCell === undefined || outputCell === undefined) continue;
-    // A row of an outer layout table holds whole nested tables
-    if (row.querySelector('table') !== null) continue;
+    if (section === null || row.closest('.dg') !== section.grid) continue;
+    const cells = [...row.querySelectorAll(':scope > .dg-c')];
+    const [inputCell, outputCell] = cells;
+    if (cells.length !== 2 || inputCell === undefined || outputCell === undefined) continue;
+    // A row that holds a whole nested grid is layout, not a recipe
+    if (row.querySelector('.dg') !== null) continue;
     const cap = /Capped at (-?\d+)/.exec(outputCell.textContent)?.[1];
     if (cap === undefined) continue;
     const [, material = '', switchItem] = inputCell.innerHTML
@@ -1724,7 +1750,7 @@ describe.skipIf(!existsSync(ESR_DIR))('game data generated from the ESR clone', 
   // qualityitems.txt frequency column (e.g. +1 to All Skills, row 29: page 100, frequency 5). An upstream page issue
   // (question for the mod author), so the rows, their text, itypes / etypes and every item type section's row set are
   // still checked against the page, the weights are not.
-  it('rolls the superior rows of docs/quality_affixes.htm, per row and per item type (ESR 3.3; weights not compared)', () => {
+  it('rolls the superior rows of docs/quality_affixes.htm, per row and per item type (ESR 3.4; weights not compared)', () => {
     const superior = readSuperiorAffixes(generated.bases);
     expect(superior).not.toBeNull();
     if (superior === null) return;
@@ -1747,21 +1773,27 @@ describe.skipIf(!existsSync(ESR_DIR))('game data generated from the ESR clone', 
 
     // Every item type section: the rows a base of exactly that type rolls, in row order
     const typeByCode = new Map(generated.types.types.map((type) => [type.code, type]));
-    expect(page.sections.size).toBe(52);
-    for (const [name, docRows] of page.sections) {
-      const type = typeByCode.get(page.sectionTypes.get(name) ?? '');
-      expect(type, name).toBeDefined();
-      if (type === undefined) continue;
+    // 51 since ESR 3.4 (52 before): the page shows the two claw types (itemtypes.txt h2h1 "Hand to Hand 1" and h2h2
+    // "Hand to Hand 2", both unchanged) as one section "Claws" (#h2h1); the h2h2 rolls are compared with it below
+    expect(page.sections.size).toBe(51);
+    expect(page.grouped.length).toBeGreaterThan(100);
+    const rollsOf = (code: string) => {
+      const type = typeByCode.get(code);
+      if (type === undefined) return undefined;
       const kind = type.ancestors.includes('weap') ? 'weapon' : 'armor';
-      const { rolls } = superiorRollsFor(superior.rows, { kind, type: type.code, ancestors: type.ancestors });
-      expect(
-        rolls.map((roll) => lines(roll.row)),
-        name
-      ).toEqual(docRows.map((row) => lines(row)));
+      return superiorRollsFor(superior.rows, { kind, type: type.code, ancestors: type.ancestors }).rolls.map((roll) => lines(roll.row));
+    };
+    for (const [name, docRows] of page.sections) {
+      const rolls = rollsOf(page.sectionTypes.get(name) ?? '');
+      expect(rolls, name).toBeDefined();
+      expect(docRows.length, name).toBeGreaterThan(0);
+      expect(rolls, name).toEqual(docRows.map((row) => lines(row)));
     }
+    expect(page.sectionTypes.get('Claws')).toBe('h2h1');
+    expect(rollsOf('h2h2')).toEqual(page.sections.get('Claws')?.map((row) => lines(row)));
   });
 
-  it('caps the D-stonings like the official D-Stoning Caps, within one step (ESR 3.3.03)', () => {
+  it('caps the D-stonings like the official D-Stoning Caps, within one step (ESR 3.4)', () => {
     const docCaps = readDstoneDocCaps(resolve(ESR_DIR, 'docs/Eastern Sun Resurrected Cube Recipes.html'));
     // 22 weapon, 16 torso / helm / shield, 16 gloves / belt / boots and 21 ring / amulet rows
     expect(docCaps).toHaveLength(75);
@@ -1824,6 +1856,8 @@ describe.skipIf(!existsSync(ESR_DIR))('game data generated from the ESR clone', 
   });
 
   it('names spawnable bases like the ESR docs pages (≥ 95 % overlap)', () => {
+    // The pages are read at all: 660 weapons.htm rows and 414 armors.htm rows with a name and a code (ESR 3.4)
+    expect(htm.size).toBe(660 + 414);
     const htmNames = new Set(htm.values());
     const missing = gear.filter((base) => !htmNames.has(base.name));
     const differing = gear.filter((base) => htm.has(base.code) && htm.get(base.code) !== base.name);
@@ -2046,9 +2080,7 @@ describe('committed skillcalc bundle', () => {
     expect(spans('Werewolf', lineKey('Werewolf', 'Max Life: …%'), true, [20])).toEqual(['+96']);
     for (const [id, keys] of [
       ['Fire Claws', ['desc4']],
-      ['Fury', ['desc4']],
       ['Poison Weapon', ['desc4', 'desc5']],
-      ['Reap Souls', ['dsc2-1']],
       ['Bone Armor', ['desc4', 'desc5']],
       ['Werebear', ['desc5']],
     ] as const)
@@ -2057,6 +2089,13 @@ describe('committed skillcalc bundle', () => {
           index.record(id)?.lines.some((line) => line.key === key),
           `${id} ${key}`
         ).toBe(true);
+    // ESR 3.4 took two lines out of this group. Fury's "Enemy Physical Resist" (desc4 → desc5, ast1*clc6): calc6 gained
+    // *(stat('randomgenerator'.accr)>850), the combo's 15% roll, so it has no value to show. Reap Souls' "Up to -N%
+    // Enemy Poison Resist" (dsc2-1) prints ast6 (ast5 before), and the row has no aurastat6: it always reads 0
+    expect(index.record('Fury')?.lines.some((line) => line.ca === 'ast1*clc6')).toBe(false);
+    expect(index.record('Reap Souls')?.lines.some((line) => line.key === 'dsc2-1')).toBe(false);
+    expect(index.record('Fury')?.hiddenOtherLines).toBe(1);
+    expect(index.record('Reap Souls')?.hiddenOtherLines).toBe(1);
     for (const skill of skillCalc.skills)
       for (const id of skill.unlistedSynergies ?? []) expect(index.skill(id)?.maxlvl, id).toBeGreaterThan(0);
   });
@@ -2079,7 +2118,8 @@ describe('committed skillcalc bundle', () => {
     // Bone Mastery (Bone Prison) and Call of the Wild (Spirit of Nature); Legendary Arrow's Weapon Damage line (clc0) Pierce
     // Corpse Explosion's and Sanctuary's "A, B, C: bonus" dsc3 lists are listed synergies since 2026-11 (5 + 6 inputs)
     // The summon life lines are hidden as uncertain since 2026-11-15 (owner rule), and their inputs with them
-    expect(counts).toEqual({ skills: 64, inputs: 214 });
+    // ESR 3.4: Reap Souls (Bone Armor) and Fury (Werewolf) left the list with the two lines above (64 / 214 before)
+    expect(counts).toEqual({ skills: 62, inputs: 212 });
     // Blizzard's tooltip lists Orb of Winter twice: one input
     const blizzard = index.record('Blizzard');
     expect(blizzard === undefined ? [] : synergyInputs(blizzard, index).map((input) => input.id)).toEqual([
@@ -2142,12 +2182,13 @@ describe('committed skillcalc bundle', () => {
   });
 
   it('hides the lines whose value is uncertain (owner rule 2026-11-15)', () => {
-    // skill('Lumberjack Passive'.lvl) names no skills.txt row (the game reads Attack); StrSkillManaCostPerSecond is only
-    // in strings-legacy; summon life (line function 13: the tooltip may show monstats minHP or maxHP)
-    expect(index.record('Hatchet Flurry')?.lines.some((line) => line.key === 'desc2')).toBe(false);
+    // StrSkillManaCostPerSecond is only in strings-legacy; summon life (line function 13: the tooltip may show monstats
+    // minHP or maxHP). ESR 3.4 fixed Hatchet Flurry's axes line: calc1 reads stat('hatchetflurryaxebonus') where 3.3 read
+    // skill('Lumberjack Passive'.lvl), no skills.txt row, so the line is shown again (25 hidden lines before)
+    expect(textAt('Hatchet Flurry', 'desc4', 20)).toBe('4 Axes');
     expect(index.record('Bind Demon')?.lines.some((line) => line.key === 'desc1')).toBe(false);
     expect(skillCalc.skills.flatMap((skill) => skill.lines).some((line) => line.type === 13)).toBe(false);
-    expect(manifest.counts.skillCalcHiddenUncertain).toBe(25);
+    expect(manifest.counts.skillCalcHiddenUncertain).toBe(24);
     expect(manifest.counts.skillCalcSummonLifeLines).toBe(0);
     expect(manifest.counts.skillCalcLegacyStrings).toBe(0);
     // No shown line carries an in-game check reason: what stays is well-founded
@@ -2158,7 +2199,8 @@ describe('committed skillcalc bundle', () => {
 
   it("evaluates with the bare character's base speed stats and prints printf flags", () => {
     // Attack calc5 reads attackrate - 100: 0 for the base 100, so Maelstrom Cascade keeps 1 javelin per second
-    expect([1, 40, 110].map((level) => textAt('Maelstrom Cascade', 'desc3', level))).toEqual([
+    // (desc4 since ESR 3.4: skilldesc.txt gained a "Damage" line at descline2)
+    expect([1, 40, 110].map((level) => textAt('Maelstrom Cascade', 'desc4', level))).toEqual([
       '1 Javelins per Second',
       '1 Javelins per Second',
       '1 Javelins per Second',

@@ -36,6 +36,14 @@ import type { TsvTable } from './tsv.ts';
 
 /** The treasure class every elixir drop goes through */
 export const ROOT_TC = 'Utility Elixir';
+
+/**
+ * Zone drop-bias classes (ESR 3.4, the Moonshine Distillery's "25% more elixirs"): each difficulty's class holds the
+ * elixir roll next to the perk-gated Unstable Mixtures route, and only the bias "Roll" classes of that area's monsters
+ * reach it. They are left out of the drop sources: their shares are not "how many potion drops become an elixir", and
+ * what a failed perk gate leaves of such a class is not stated by the files.
+ */
+export const ZONE_BIAS_TC = /^Moonshine Elixirs \d+$/;
 /** misc.txt item type of the utility potions that are elixirs, and the type2 of each variant */
 const ELIXIR_TYPE = 'upot';
 const VARIANT_TYPES: Readonly<Record<string, ElixirVariant>> = { relx: 'regular', gelx: 'greater' };
@@ -427,6 +435,7 @@ export function buildElixirsBundle(input: ElixirsInputs): ElixirsResult {
 
   const sources: ElixirDropSource[] = [];
   for (const parent of parents.get(ROOT_TC) ?? []) {
+    if (ZONE_BIAS_TC.test(parent.name)) continue;
     const share = (row: TcRow, ref: string) => {
       const total = row.entries.reduce((sum, entry) => sum + entry.prob, 0) + Math.max(row.noDrop, 0);
       return total <= 0 ? 0 : ((row.entries.find((entry) => entry.ref === ref)?.prob ?? 0) * 100) / total;
@@ -438,6 +447,7 @@ export function buildElixirsBundle(input: ElixirsInputs): ElixirsResult {
     }
     // A perk route (Unstable Mixtures): the classes above it are the sources
     for (const grand of parents.get(parent.name) ?? []) {
+      if (ZONE_BIAS_TC.test(grand.name)) continue;
       const potions = grand.entries.filter((entry) => !tcRows.has(entry.ref)).map((entry) => nameOf(entry.ref));
       const chance = round6(share(grand, parent.name));
       sources.push({ tc: grand.name, label: listNames(potions) || grand.name, chance, perk });

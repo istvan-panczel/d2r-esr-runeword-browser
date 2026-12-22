@@ -5,7 +5,8 @@
  * always comes from the files, so a changed string or note shows up, and a missing one is a manifest warning.
  * See docs/features/SKILLS.md ("itemText").
  */
-import { cellParagraphs, tableRows } from './skillInfoPage.ts';
+import { gridRows } from './docsGrid.ts';
+import { cellParagraphs } from './skillInfoPage.ts';
 
 /** The docs page with the item notes */
 export const ITEM_NOTES_PAGE = 'unique_mythicals.htm';
@@ -58,7 +59,7 @@ export const ITEM_TEXT_NOTES: Readonly<Partial<Record<string, string>>> = {
  */
 export function readItemNotes(html: string): Map<string, string[]> {
   const notes = new Map<string, string[]>();
-  for (const cells of tableRows(html)) {
+  for (const cells of gridRows(html)) {
     const first = cells.at(0);
     const last = cells.at(-1);
     if (first === undefined || last === undefined || cells.length < 4) continue;

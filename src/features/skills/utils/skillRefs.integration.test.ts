@@ -1,7 +1,7 @@
 /**
  * The skill peek's line matching against the real item lines of every surface: the HTM fixtures (npm run test:fixtures)
  * parsed as the app parses them, and the game-data bundles' lines with the item context or exact skills the renderers
- * pass. Pins the linked-line counts (ESR 3.3.04 data; an ESR update that moves them is reviewed, then re-pinned) and
+ * pass. Pins the linked-line counts (ESR 3.4 data; an ESR update that moves them is reviewed, then re-pinned) and
  * checks the safety rules: exact skill hints never change a line that already links, and never link a skill the line's
  * properties do not name. See docs/features/SKILLS.md ("Skill peek on item lines").
  */
@@ -55,7 +55,7 @@ function rawTexts(value: unknown): string[] {
   return Object.entries(value).flatMap(([key, entry]) => (key === 'rawText' && typeof entry === 'string' ? [entry] : rawTexts(entry)));
 }
 
-describe('skill names on the HTM item pages (ESR 3.3.04 fixtures)', () => {
+describe('skill names on the HTM item pages (ESR 3.4 fixtures)', () => {
   const uniques = (
     [
       ['unique_weapons.htm', 'weapons'],
@@ -83,7 +83,11 @@ describe('skill names on the HTM item pages (ESR 3.3.04 fixtures)', () => {
       mythicals: count(mythicals),
       runewords: count(runewords),
       ascendancies: count(ascendancies),
-    }).toEqual({ uniques: 1617, mythicals: 83, runewords: 1664, ascendancies: 20 });
+      // ESR 3.4, compared line by line with the 3.3.04 pages: uniques 1617 → 1634 (uniqueitems.txt: 192 linked lines
+      // new, 175 gone, on 47 items); runewords 1664 → 1536: runewords.htm no longer has a row per jewel count
+      // (Shinigami −36, Tourbillion −30, Storm, Earth and Fire −27, Dragon Master −12, Work of God −12, Might of the
+      // Earth −6, Moonlight −6, Gold Scarab −4, Sunlight −4), the rest is runes.txt (Treachery +6, Passion −3, …)
+    }).toEqual({ uniques: 1634, mythicals: 83, runewords: 1536, ascendancies: 20 });
   });
 
   it('links the curated skill-specific stat lines (as mentions)', () => {
@@ -103,7 +107,8 @@ describe('skill names on the HTM item pages (ESR 3.3.04 fixtures)', () => {
         'Shout of the Ancients',
       ])
     );
-    expect(mentions.length).toBe(75);
+    // 75 at ESR 3.3.04: the 24 fewer are on the runeword rows per jewel count the 3.4 page no longer has
+    expect(mentions.length).toBe(51);
   });
 
   it('links the gemword lines', () => {
@@ -166,14 +171,18 @@ describe('skill names in the game-data bundles', () => {
       // Claws no longer link without hints (Judgement Proc / Freezing Claws Proc share the names), the hinted ones do.
       // 2026-11-25: anointment grants per level (`slots`) instead of one range per skill let 3 affix and 9 anointment
       // lines of same-name skills link without hints too (the grant fits the line's level and chance; the hints agree)
-      affixes: [702, 725],
+      // ESR 3.4: skills.txt has new same-name copies that items grant (Shade Armor Aura is named "Shade Armor", Lower
+      // Resist Aura "Lower Resist"), so 10 affix lines (Shade Armor ×8, Lower Resist ×2) and Cow King's Steels' Judgement
+      // line need their hints to link (702 → 692, 91 → 90 without; all link with); the best-base lines follow runes.txt
+      // (911 → 917: Treachery +3, Hand of Justice renamed, Harmony, Lionheart, Venom, Breath of the Dying, Unbending Will)
+      affixes: [692, 725],
       anointments: [3524, 3524],
       vessels: [306, 306],
       corruptions: [1, 1],
-      setWide: [91, 91],
+      setWide: [90, 91],
       setItems: 202,
       cube: [44, 44],
-      bestBase: 911,
+      bestBase: 917,
       charsheetAscendancies: 20,
     });
   });

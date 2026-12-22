@@ -142,6 +142,15 @@ blend_start_ratio = 30.0
 blend_end_ratio = 100.0
 snap_to_100_at = 99.5
 
+[defense_curve]
+# The default curve, as whole percents before min_chance and max_chance:
+#   your defense, % of the monster's attack rating
+#             5%  20% 100%
+#   chance    73   50   23
+
+pivot_ratio = 5.0
+steepness = 0.75
+
 [chance]
 min_chance = 0
 max_chance = 100
@@ -247,14 +256,11 @@ function input(overrides: Partial<ModifiersInput> = {}): ModifiersInput {
       'crossbow-charges': CROSSBOW_CHARGES,
       'extra-curses': EXTRA_CURSES,
       jeweler: JEWELER,
+      'engine-improvements': 'enabled = true\n\n# -1000 to -100.\nresistance_floor = -1000\n',
+      'max-physical-resist': 'config_version = 1\nenabled = true\n\n[stat]\nstat_id = 1\n',
+      d2rloader: '[d2rcore.game_rules]\nrunning_block_percent = 100\nrunning_defense_percent = 100\n',
     },
-    patches: {
-      'esr-resistance-floor-minus-1000': JSON.stringify({
-        name: 'Resistance Floor -1000',
-        description: '',
-        patches: [{ expected: 'B9 9C FF FF FF', bytes: 'B9 18 FC FF FF' }],
-      }),
-    },
+    patches: {},
     ...overrides,
   };
 }
@@ -371,6 +377,13 @@ describe('buildModifiersBundle', () => {
     });
     expect(fact('attackRating.curve')?.value).toMatchObject({ pivotRatio: 5, steepness: 5, tail: 3, lateTail: 1, levelScaling: 0 });
     expect(fact('attackRating.table')?.value).toEqual({ '1': 0, '5': 50, '104': 100 });
+    // [defense_curve] (ESR 3.4): the monsters' curve and its comment table
+    expect(fact('attackRating.defenseCurve')).toMatchObject({
+      value: { pivotRatio: 5, steepness: 0.75 },
+      vanilla: { pivotRatio: 1, steepness: 1 },
+      source: { file: 'd2rloader/config/celestialrayone.attack-rating.toml', key: 'defense_curve' },
+    });
+    expect(fact('attackRating.defenseTable')?.value).toEqual({ '5': 73, '20': 50, '100': 23 });
     expect(warnings).toContain('modifiers: d2rloader/config/celestialrayone.dodge-avoid-evade-cap.toml is missing; its facts are left out');
   });
 
@@ -424,9 +437,50 @@ describe('buildModifiersBundle', () => {
     );
   });
 
-  it('decodes the resistance floor from the patch bytes and adds the engine constants', () => {
-    expect(fact('resist.floor')).toMatchObject({ value: -1000, vanilla: -100, origin: 'esr-config' });
+  it('reads the resistance floor from engine-improvements.toml and adds the engine constants', () => {
+    expect(fact('resist.floor')).toMatchObject({
+      value: -1000,
+      vanilla: -100,
+      origin: 'esr-config',
+      source: { file: 'd2rloader/config/celestialrayone.engine-improvements.toml', key: 'resistance_floor' },
+    });
     expect(fact('magicFind.dim')).toMatchObject({ value: { unique: 250, set: 500, rare: 600 }, origin: 'vanilla-engine' });
+  });
+
+  it('never gives the resistance floor a silent default', () => {
+    const withEngine = (text: string | null) =>
+      buildModifiersBundle(input({ configs: { ...input().configs, 'engine-improvements': text } }));
+    const missing = withEngine(null);
+    expect(missing.bundle.facts.some((entry) => entry.key === 'resist.floor')).toBe(false);
+    expect(missing.warnings).toContain(
+      'modifiers: d2rloader/config/celestialrayone.engine-improvements.toml is missing; its facts are left out'
+    );
+    const noKey = withEngine('enabled = true\n');
+    expect(noKey.bundle.facts.some((entry) => entry.key === 'resist.floor')).toBe(false);
+    expect(noKey.warnings).toContain('modifiers: d2rloader/config/celestialrayone.engine-improvements.toml has no resistance_floor');
+    // The plugin's master switch off: the game's own limit
+    expect(
+      withEngine('enabled = false\nresistance_floor = -1000\n').bundle.facts.find((entry) => entry.key === 'resist.floor')?.value
+    ).toBe(-100);
+  });
+
+  it('reads the maximum physical resist stat and the running rules of the loader', () => {
+    expect(fact('physicalResist.maxStat')).toMatchObject({
+      value: 1,
+      vanilla: -1,
+      source: { file: 'd2rloader/config/celestialrayone.max-physical-resist.toml', key: 'stat.stat_id' },
+    });
+    expect(fact('block.noRunPenalty')).toMatchObject({
+      value: true,
+      vanilla: false,
+      source: { file: 'd2rloader/config/d2rloader.toml', key: 'd2rcore.game_rules.running_block_percent' },
+    });
+    const vanillaRunning = buildModifiersBundle(
+      input({
+        configs: { ...input().configs, d2rloader: '[d2rcore.game_rules]\nrunning_block_percent = 33\nrunning_defense_percent = 0\n' },
+      })
+    );
+    expect(vanillaRunning.bundle.facts.find((entry) => entry.key === 'block.noRunPenalty')?.value).toBe(false);
   });
 });
 

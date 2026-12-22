@@ -2,6 +2,7 @@ import { hitChance } from '@/features/modifiers/utils/modifierMath';
 import { HitCurveChart } from './HitCurveChart';
 import {
   DIFFICULTY_NAMES,
+  MONSTER_ATTACKS,
   neededValues,
   ratio,
   reducedDefense,
@@ -38,7 +39,8 @@ export function CombatDetails({ data, row, player, difficulty, kind }: CombatDet
   const needed = neededValues(data, target, player, kind);
   const bonus = target.randomBonus;
   const boostedAttack = bonus === null || monsterAttack === null ? null : withAttackBonus(monsterAttack, bonus[1]);
-  const boostedChance = boostedAttack === null || playerDefense === undefined ? null : hitChance(boostedAttack, playerDefense, data.facts);
+  const boostedChance =
+    boostedAttack === null || playerDefense === undefined ? null : hitChance(boostedAttack, playerDefense, data.facts, MONSTER_ATTACKS);
 
   return (
     <div className="space-y-4">
