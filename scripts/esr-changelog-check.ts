@@ -9,57 +9,16 @@
  * without a verdict, writes <report>.html and prints it to <report>.pdf with headless Chrome (CHROME_PATH, the macOS
  * app or `google-chrome` / `chromium` on the PATH); without Chrome only the HTML is written. Exit 1 on errors.
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { changelogCheckErrors, changelogSkeleton, renderChangelogCheck, type ChangelogCheck } from './lib/esrChangelogCheck.ts';
 import type { ReleaseDiff } from './lib/releaseDiff.ts';
-
-const MAC_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+import { htmlPathOf, printReport } from './lib/reportPdf.ts';
 
 function fail(message: string): never {
   console.error(message);
   process.exit(1);
-}
-
-function findChrome(): string | null {
-  const configured = process.env['CHROME_PATH'];
-  if (configured !== undefined && configured !== '') return configured;
-  if (existsSync(MAC_CHROME)) return MAC_CHROME;
-  for (const command of ['google-chrome', 'chromium', 'chromium-browser']) {
-    try {
-      execFileSync(command, ['--version'], { stdio: 'ignore' });
-      return command;
-    } catch {
-      // not installed: try the next name
-    }
-  }
-  return null;
-}
-
-/** Prints the page with a throwaway Chrome profile, so a running browser and its profile are not touched */
-function printPdf(chrome: string, htmlPath: string, pdfPath: string): void {
-  const profile = mkdtempSync(join(tmpdir(), 'esr-changelog-chrome-'));
-  try {
-    execFileSync(
-      chrome,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-pdf-header-footer',
-        `--user-data-dir=${profile}`,
-        `--print-to-pdf=${pdfPath}`,
-        pathToFileURL(htmlPath).href,
-      ],
-      { stdio: 'ignore', timeout: 60_000 }
-    );
-  } finally {
-    rmSync(profile, { recursive: true, force: true });
-  }
 }
 
 function main(): void {
@@ -83,15 +42,14 @@ function main(): void {
   const errors = changelogCheckErrors(check, diff);
   if (errors.length > 0) fail(`${values.in} is not complete:\n${errors.map((error) => `  - ${error}`).join('\n')}`);
 
-  const htmlPath = out.replace(/\.pdf$/i, '') + '.html';
+  const htmlPath = htmlPathOf(out);
   writeFileSync(htmlPath, renderChangelogCheck(check, diff));
-  const chrome = findChrome();
-  if (chrome === null) {
+  const printed = printReport(htmlPath, out);
+  if (printed === 'no-chrome') {
     console.warn(`No Chrome found (set CHROME_PATH): wrote only ${htmlPath}`);
     return;
   }
-  printPdf(chrome, htmlPath, out);
-  if (!existsSync(out)) fail(`Chrome did not write ${out}; the page is at ${htmlPath}`);
+  if (printed === 'failed') fail(`Chrome did not write ${out}; the page is at ${htmlPath}`);
   console.log(`Wrote ${out} and ${htmlPath}`);
 }
 

@@ -7,14 +7,15 @@ export const PATCH_NOTES_PATH = '/patch-notes';
 
 export const VIEW_LABELS: Readonly<Record<PatchNotesView, string>> = {
   notes: 'Patch notes',
-  items: 'Item changes',
+  items: 'Item and skill changes',
   check: 'Patch-note check',
 };
 
 /** One line under the tabs: what the open view is. */
 export const VIEW_DESCRIPTIONS: Readonly<Record<PatchNotesView, string>> = {
   notes: "The mod author's patch notes, as published in the ESR repository.",
-  items: 'Every unique and runeword that changed in this release, old and new values side by side, read from the game files.',
+  items:
+    'What changed for players in this release, old and new values side by side, read from the game files: uniques and runewords in every report; sets, skills, affixes and recipes from ESR 3.4 on.',
   check:
     'Each patch-note line checked against the game files, plus the changes the notes do not mention. Nothing in it was tested in game.',
 };
