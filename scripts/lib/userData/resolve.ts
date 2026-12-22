@@ -632,7 +632,7 @@ const CATEGORY_KINDS: Readonly<Partial<Record<string, string>>> = { gloves: 'glo
  * for a base bases.json does not have, the unique-only bases); one in its own slot is transformed with its flag
  * `transformed`, a planned item with a valid `rolledAs` (isTransformedItem). A forging or meld made `as` a type other
  * than the item's own on an item that is not transformed adds nothing (`craft as`); a runeword (a gemword too) takes no
- * corruption, no anointment and not every forging (`craft runeword`, runewordBlocks).
+ * corruption, no anointment and no forging (`craft runeword`, runewordBlocks).
  */
 function checkSlotTransform(
   collector: Collector,
@@ -677,18 +677,9 @@ function checkSlotTransform(
     plannedBase !== undefined &&
     isTransformedItem({ rolledAs, q: asString(item.q) ?? '' }, { code: plannedCode, transforms: plannedBase.transforms });
   const transformed = placed || plannedTransformed || (kind === slot && isRecord(flags) && flags.transformed === true);
-  // a runeword ref (magic with a magicBase), a gemword ref (a runes.txt runeword too), or a planned item with its own
-  // runeword (always magic)
-  const runeword =
-    type === 'runeword'
-      ? ref.magicBase === undefined
-        ? 'normal'
-        : 'magic'
-      : type === 'gemword'
-        ? 'normal'
-        : type === 'planned' && item.rw !== undefined
-          ? 'magic'
-          : undefined;
+  // a runeword ref (normal, or magic with a magicBase), a gemword ref (a runes.txt runeword too), or a planned item
+  // with its own runeword (always magic)
+  const runeword = type === 'runeword' || type === 'gemword' || (type === 'planned' && item.rw !== undefined);
   if (!Array.isArray(crafts)) return;
   for (const craft of crafts as readonly unknown[]) {
     if (!isRecord(craft)) continue;
@@ -702,20 +693,18 @@ function checkSlotTransform(
         transformed || as === slot ? null : `made as ${as}, and the item is not transformed`
       );
     }
-    if (runeword !== undefined && runewordBlocks(craft, runeword))
+    if (runeword && runewordBlocks(craft))
       collector.add('craft runeword', `${craftsPath} ${craftKind ?? ''}`, `a runeword cannot take it (cubemain nru)`);
   }
 }
 
 /**
  * Whether cubemain keeps a craft off a runeword (`nru` on every row that could take it; builds `craftUnfitReason`): any
- * corruption or anointment; Rune and Skill Forging; All Skills and Stat Forging on a normal runeword (their magic rows
- * have no `nru`).
+ * corruption, anointment or forging, on a magic runeword too (since ESR 3.4 the magic All Skills and Stat Forging rows
+ * for weapons and armour have `nru` as well).
  */
-function runewordBlocks(craft: UnknownRecord, runeword: 'normal' | 'magic'): boolean {
-  if (craft.kind === 'corruption' || craft.kind === 'anointment') return true;
-  if (craft.kind !== 'forge') return false;
-  return craft.forge === 'rune' || craft.forge === 'skill' || ((craft.forge === 'all' || craft.forge === 'stat') && runeword === 'normal');
+function runewordBlocks(craft: UnknownRecord): boolean {
+  return craft.kind === 'corruption' || craft.kind === 'anointment' || craft.kind === 'forge';
 }
 
 /** The ref of a variant-level reference (skill id, ascendancy): bare on the top level, `variants[i] <ref>` otherwise. */

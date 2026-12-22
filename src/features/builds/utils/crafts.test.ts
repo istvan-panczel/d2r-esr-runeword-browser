@@ -711,25 +711,31 @@ describe('forging on a runeword (committed bundles)', () => {
     expect(itemEnhancementTarget('weapon', sword, lookups).runeword).toBeUndefined();
   });
 
-  it('rejects the forgings cubemain marks nru: rune and skill on any runeword, all skills and stat on a normal one', () => {
-    for (const kind of ['rune', 'skill', 'all', 'stat'] as const) {
-      expect(craftUnfitReason(forge(kind), normal, lookups), kind).toBe(RUNEWORD_FORGING);
+  it('rejects every forging on a runeword, a magic one too (ESR 3.4: every weapon and armour row has nru)', () => {
+    // cubemain 3.4: "Mag Stat Forging" and "All Skill Forging Magic" (weap / armo) gained nru, with their remove and
+    // Crucible rows; patch note "You can no longer forge or unforge runewords, regardless if they're magic or not"
+    for (const target of [normal, magic]) {
+      for (const kind of ['rune', 'skill', 'all', 'stat'] as const) {
+        expect(craftUnfitReason(forge(kind), target, lookups), kind).toBe(RUNEWORD_FORGING);
+        expect(renderCraft(forge(kind), target, lookups), kind).toMatchObject({ lines: [], unfit: RUNEWORD_FORGING });
+      }
     }
-    expect(craftUnfitReason(forge('rune'), magic, lookups)).toBe(RUNEWORD_FORGING);
-    expect(craftUnfitReason(forge('skill'), magic, lookups)).toBe(RUNEWORD_FORGING);
-    // the magic rows of all skills and stat forging have no nru: not rejected
-    expect(craftUnfitReason(forge('all'), magic, lookups)).toBeUndefined();
-    expect(craftUnfitReason(forge('stat'), magic, lookups)).toBeUndefined();
-    expect(renderCraft(forge('rune'), normal, lookups)).toMatchObject({ lines: [], unfit: RUNEWORD_FORGING });
+    // the same forgings fit the sword when it is no runeword
+    const sword = { type: 'unique', id: 1, snapshot: { baseItem: 'Crystal Sword' } } as unknown as ItemRef;
+    for (const kind of ['rune', 'skill', 'all', 'stat'] as const) {
+      expect(craftUnfitReason(forge(kind), itemEnhancementTarget('weapon', sword, lookups), lookups), kind).toBeUndefined();
+    }
   });
 
-  it('leaves the rejected forging groups out of the picker', () => {
-    const forging = (target: typeof normal) =>
-      craftPickerGroups(target, lookups, [])
+  it('leaves the forging groups out of the picker, also with a stored forging (it stays listed, nothing replaces it)', () => {
+    const forging = (target: typeof normal, existing: readonly CraftAnnotation[] = []) =>
+      craftPickerGroups(target, lookups, existing)
         .map((group) => group.heading)
         .filter((heading) => heading.includes('Forging'));
     expect(forging(normal)).toEqual([]);
-    expect(forging(magic)).toEqual(['All Skills Forging', 'Stat Forging']);
+    expect(forging(magic)).toEqual([]);
+    expect(forging(magic, [forge('all')])).toEqual([]);
+    expect(forging(magic, [forge('stat')])).toEqual([]);
   });
 
   it('rejects any corruption and anointment on a runeword, magic ones too (every cubemain row has nru); D-stoning and melds fit', () => {
@@ -753,7 +759,7 @@ describe('forging on a runeword (committed bundles)', () => {
     expect(craftUnfitReason(corruption, itemEnhancementTarget('weapon', sword, lookups), lookups)).toBeUndefined();
   });
 
-  it('a gemword is a runeword (runes.txt): no corruption, no anointment, no nru forging, none of them offered', () => {
+  it('a gemword is a runeword (runes.txt): no corruption, no anointment, no forging, none of them offered', () => {
     const gemword = { type: 'gemword', id: 1, name: 'Holy', variant: 1 } as unknown as ItemRef;
     const target = itemEnhancementTarget('weapon', gemword, lookups);
     expect(target.runeword).toBe('normal');
@@ -793,7 +799,8 @@ describe('forging groups and weapon subtypes (committed bundles)', () => {
       'Rune Forging',
     ]);
     const runes = groups.find((group) => group.heading === 'Rune Forging')?.options ?? [];
-    expect(runes).toHaveLength(60);
+    // 59 since ESR 3.4: the Wo rune forging (Indestructible, `rune:r46`) is gone from cubemain
+    expect(runes).toHaveLength(59);
     expect(runes.at(-1)?.label).toBe('God Rune');
     expect(runes.every((entry) => entry.craft?.kind === 'forge')).toBe(true);
     const amulet = craftPickerGroups(slotEnhancementTarget('amulet', undefined, lookups), lookups, []).map((group) => group.heading);

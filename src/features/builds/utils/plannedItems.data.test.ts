@@ -47,8 +47,9 @@ function pick(kind: 'p' | 's', name: string, edMax: number): PlannedAffix {
   const affix = bundles.affixes.affixes.find(
     (entry) => entry.kind === kind && entry.name === name && entry.mods.some((mod) => mod.prop === 'dmg%' && mod.max === edMax)
   );
-  // Pinned to ESR 3.3.04's affixes. When this throws after an ESR update, pick another legal pair whose Enhanced Damage
-  // sums past 500% (the storage limit) on a Dimensional Blade and update the names / numbers here and below.
+  // Pinned to ESR 3.4's affixes (3.3.04 had a second Bloodlust, p61 with +500%: no longer spawnable since 3.4). When
+  // this throws after an ESR update, pick another legal pair whose Enhanced Damage sums past 500% (the storage limit) on
+  // a Dimensional Blade and update the names / numbers here and below.
   if (affix === undefined) throw new Error(`no ${kind} "${name}" with up to ${String(edMax)}% Enhanced Damage: re-pin the test item`);
   return {
     k: kind,
@@ -59,13 +60,13 @@ function pick(kind: 'p' | 's', name: string, edMax: number): PlannedAffix {
   };
 }
 
-/** "Bloodlust Dimensional Blade of Grand Mastery": +500% and +200% Enhanced Damage, more than an item can store */
+/** "Bloodlust Dimensional Blade of Grand Mastery": +400% and +200% Enhanced Damage, more than an item can store (500%) */
 const BLADE: PlannedItem = {
   v: 1,
   base: '9cr',
   q: 'magic',
   ilvl: 99,
-  affixes: [pick('p', 'Bloodlust', 500), pick('s', 'of Grand Mastery', 200)],
+  affixes: [pick('p', 'Bloodlust', 400), pick('s', 'of Grand Mastery', 200)],
 };
 const furyRoll = enhance.anointmentOutcomes.find((outcome) => outcome.pool === 'swor' && outcome.label === 'of Fury')?.roll ?? 0;
 /** The slot's crafts: every kind, Dragon Stones past their cap */
@@ -87,12 +88,14 @@ describe("a build's planned item card and the Item Planner", () => {
   it('show the same numbers for the same item, storage limit included', () => {
     const shown = card([]);
     expect(shown).toEqual(renderPlannedItem(BLADE, planner));
-    // Pinned to ESR 3.3.04 (Dimensional Blade 15 to 37, Enhanced Damage held at 500%: ×6): after an ESR update that changes the
-    // base or the affixes, read the planner page's numbers for this item and re-pin them here
+    // Pinned to ESR 3.4 (Dimensional Blade 15 to 37; the affixes' 400% + 200% Enhanced Damage held at 500%: ×6): after an
+    // ESR update that changes the base or the affixes, read the planner page's numbers for this item and re-pin them here
     expect(shown.base, 'the Dimensional Blade or its affixes changed: re-pin the damage from the Item Planner').toContain(
       'One-Hand Damage: 90 to 222'
     );
-    expect(shown.storage.join(' ')).toMatch(/\+500% Enhanced Damage, the most an item can store/);
+    expect(shown.storage, 'Bloodlust (301 to 400%) or of Grand Mastery (200%) changed: re-pin the sum').toEqual([
+      'Own stats: +500% Enhanced Damage, the most an item can store (the sum is +600% Enhanced Damage).',
+    ]);
   });
 
   it('show the same numbers with the slot crafts as the enhancements', () => {

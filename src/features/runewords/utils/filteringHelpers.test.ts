@@ -686,7 +686,7 @@ describe('compareRunewordsByLevel', () => {
     expect(order(runewords)).toEqual(['Hades v1', 'Nadir v1', 'Serpent v1', 'Serpent v2']);
   });
 
-  it('should compare names case-insensitively (the source has a lowercase "hand of Justice")', () => {
+  it('should compare names case-insensitively (the source had a lowercase "hand of Justice" until ESR 3.4)', () => {
     const runewords = [
       createRuneword({ name: 'Pride', reqLevel: 67, isLod: true }),
       createRuneword({ name: 'hand of Justice', reqLevel: 67, isLod: true }),

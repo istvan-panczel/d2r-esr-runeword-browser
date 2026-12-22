@@ -257,6 +257,9 @@ function blankItem(code: string): StashItem {
     index: 0,
     bitOffset: 0,
     flags: 0,
+    // not read from a file: no item revision, no revision 6 page block (StashItem)
+    revision: 0,
+    pageIdentity: null,
     mode: 0,
     bodyLocation: 0,
     storePage: 0,

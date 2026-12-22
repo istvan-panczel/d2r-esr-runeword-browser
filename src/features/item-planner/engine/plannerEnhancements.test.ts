@@ -61,7 +61,8 @@ describe('enhancementBlocks', () => {
   it('puts every forging kind group in the Forging block', () => {
     const forging = enhancementBlocks(target, lookups, []).find((block) => block.kind === 'forge');
     expect(forging?.picker.map((group) => group.heading)).toEqual(['Skill Forging', 'All Skills Forging', 'Stat Forging', 'Rune Forging']);
-    expect(forging?.picker.find((group) => group.heading === 'Rune Forging')?.options).toHaveLength(60);
+    // 59 since ESR 3.4: the Wo rune forging (Indestructible, `rune:r46`) is gone from cubemain
+    expect(forging?.picker.find((group) => group.heading === 'Rune Forging')?.options).toHaveLength(59);
   });
 
   it('keeps offering a one-choice kind that is set (a pick replaces it) and lists the entries in their block', () => {
