@@ -8,8 +8,10 @@ import { GameDataError } from '@/features/game-data/components/GameDataError';
 import { GameDataLoading } from '@/features/game-data/components/GameDataLoading';
 import { Pills } from '@/features/game-data/components/EnhanceParts';
 import { useGameData } from '@/features/game-data/hooks/useGameData';
+import type { Facts } from '@/features/modifiers/utils/modifierMath';
 import { CombatDetails } from './CombatDetails';
 import { CombatTable } from './CombatTable';
+import { chanceAtRatio } from './curveChart';
 import {
   COMBAT_KINDS,
   DIFFICULTY_NAMES,
@@ -237,7 +239,7 @@ function HitChanceContent({ bundle, ...props }: HitChanceViewProps & { readonly 
         </div>
       </div>
 
-      <CombatNotes />
+      <CombatNotes facts={data.facts} />
     </div>
   );
 }
@@ -274,7 +276,9 @@ function NumberField({ id, label, value, onChange, max = VALUE_LIMIT }: NumberFi
 }
 
 /** What the numbers include and what they do not */
-function CombatNotes() {
+function CombatNotes({ facts }: { facts: Facts }) {
+  const yours = (ratio: number) => String(chanceAtRatio(ratio, facts));
+  const monsters = (ratio: number) => String(chanceAtRatio(ratio, facts, 'monster'));
   return (
     <section className={`${CARD_CLASS} space-y-2 text-sm`} aria-labelledby="combat-notes">
       <h3 id="combat-notes" className="font-semibold">
@@ -282,9 +286,11 @@ function CombatNotes() {
       </h3>
       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
         <li>
-          ESR uses one hit curve for every attacker and defender: the chance depends only on attack rating ÷ defense (50% at 5×, 75% at 8×),
-          with no level term, from 0% to 100%. The game shows these chances only after you hit a monster type; here they come from the game
-          files.
+          ESR has two hit curves. Both depend only on attack rating ÷ defense, with no level term, from 0% to 100%. Your attacks (and those
+          of hirelings and summons): {yours(5)}% at 5×, {yours(8)}% at 8×. Monsters attacking you, a hireling or a summon use their own,
+          flatter curve since ESR 3.4: {monsters(5)}% when their attack rating is 5× your defense, {monsters(1)}% when the two are equal,{' '}
+          {monsters(0.1)}% when your defense is 10× their attack rating. The game shows these chances only after you hit a monster type;
+          here they come from the game files.
         </li>
         <li>
           Chance to be hit is the hit roll only. Block and Dodge / Avoid / Evade come after it, so you are hit less often than shown. Spells

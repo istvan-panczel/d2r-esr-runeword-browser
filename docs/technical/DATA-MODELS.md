@@ -71,7 +71,7 @@ Stores all gem data (8 types x 6 tiers = 48 items).
 
 ### esrRunes
 
-Stores ESR-specific runes (~50 items).
+Stores ESR-specific runes (47 at ESR 3.4).
 
 | Column   | Type              | Index   | Description                          |
 | -------- | ----------------- | ------- | ------------------------------------ |
@@ -199,7 +199,7 @@ Caches written before version 16 of the database also hold `unlockInputs` (the s
 
 ### ascendancyChallenges
 
-Stores the "Tier N Challenge" sections of `ascendancies.htm` (5 at ESR 3.3.04). Not sanity-checked: empty when the
+Stores the "Tier N Challenge" sections of `ascendancies.htm` (5 at ESR 3.4). Not sanity-checked: empty when the
 page has no readable challenge section (the Ascendancies page then hides its tier steps).
 
 | Column      | Type     | Index   | Description                                                            |
@@ -209,7 +209,7 @@ page has no readable challenge section (the Ascendancies page then hides its tie
 
 ### ascendancySections
 
-Stores the other sections of the challenge part of `ascendancies.htm` (1 at ESR 3.3.04: "Lich King Bonus"). Not
+Stores the other sections of the challenge part of `ascendancies.htm` (1 at ESR 3.4: "Lich King Bonus"). Not
 sanity-checked: empty when the page has none.
 
 | Column      | Type     | Index   | Description                                   |

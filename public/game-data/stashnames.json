@@ -1845,7 +1845,7 @@
     {"code":"41e","name":"Ancient Coupon (Spiderweb Sash, Arachnid Mesh)","type":"cpn3"},
     {"code":"42e","name":"Ancient Coupon (Mirrored Boots, Wraithstep)","type":"cpn3"},
     {"code":"43e","name":"Ancient Coupon (Troll Belt, Gheed's Wager)","type":"cpn3"},
-    {"code":"44e","name":"Ancient Coupon (Burnt Text, Measured Wrath)","type":"cpn3"},
+    {"code":"44e","name":"Ancient Coupon (Burnt Text, Measured Wrath)","type":"cpn2"},
     {"code":"45e","name":"Ancient Coupon (Occult Tome, Ars Dul'Mephistos)","type":"cpn3"},
     {"code":"46e","name":"Ancient Coupon (Blasphemous Grimoire, Ars Al'Diabolos)","type":"cpn3"},
     {"code":"47e","name":"Ancient Coupon (Blasphemous Compendium, Ars Tor'Baalos)","type":"cpn3"},
@@ -2733,7 +2733,7 @@
     {"id":394,"name":"Rakanishu's Staff","code":"9sh"},
     {"id":395,"name":"Spirit of the Forest","code":"0sh"},
     {"id":396,"name":"Jugalator","code":"nrd"},
-    {"id":397,"name":"Master of Puppets","code":"nsy"},
+    {"id":397,"name":"The Crimson Toll","code":"nsy"},
     {"id":398,"name":"The Touch of Death","code":"syn"},
     {"id":399,"name":"Jr Eyes","code":"9rd"},
     {"id":400,"name":"Blade of the Reaper","code":"9ns"},
@@ -3725,7 +3725,8 @@
     {"id":1386,"name":"Entropy Locket","code":"au9","coupon":"13i"},
     {"id":1387,"name":"Gheed's Wager","code":"utc","coupon":"43e"},
     {"id":1388,"name":"Hellwarden's Will","code":"4sk","coupon":"51d"},
-    {"id":1389,"name":"Voidforge","code":"m61"}
+    {"id":1389,"name":"Voidforge","code":"m61"},
+    {"id":1390,"name":"Aegis","code":"mrn"}
   ],
   "setItems": [
     {"id":0,"name":"Autolycus' Robes","code":"qui","set":"Autolycus' Magic Tools"},
@@ -4365,7 +4366,7 @@
     {"id":63353,"key":"Runeword851","name":"Exile"},
     {"id":63354,"key":"Runeword852","name":"Famine"},
     {"id":63355,"key":"Runeword853","name":"Gloom"},
-    {"id":63356,"key":"Runeword854","name":"hand of Justice"},
+    {"id":63356,"key":"Runeword854","name":"Hand of Justice"},
     {"id":63357,"key":"Runeword855","name":"Heart of the Oak"},
     {"id":63358,"key":"Runeword856","name":"Kingslayer"},
     {"id":63359,"key":"Runeword857","name":"Passion"},

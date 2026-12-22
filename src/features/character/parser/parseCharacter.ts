@@ -1,11 +1,19 @@
 /**
- * Reads a D2R ESR character save (.d2s, D2RLoader's extended format, revision 0x44520005). Every section is walked to
+ * Reads a D2R ESR character save (.d2s, D2RLoader's extended format, revisions 0x44520005 and 0x44520006: the sections
+ * are the same, the items carry their own revision and parseItem.ts reads either). Every section is walked to
  * its boundary and the file must end exactly there; anything else throws CharacterParseError naming the failure point,
  * except a failure in a never-seen part after the player items, which ends the walk early (`incomplete`).
  * Format notes and what is verified vs inferred: docs/features/CHARACTER-SAVE.md.
  */
 import { BitReader, BitReaderEofError } from '../../stash/parser/bitReader.ts';
 import { ESR_EXTENDED_LAYOUT, ITEM_FLAG, ItemReadError, readItem } from '../../stash/parser/parseItem.ts';
+import {
+  extendedRevision,
+  extendedVersion,
+  isSupportedRevision,
+  LATEST_SAVE_REVISION,
+  SUPPORTED_REVISIONS_TEXT,
+} from '../../stash/parser/saveRevision.ts';
 import type { StashItem } from '../../stash/parser/types.ts';
 import type { CharacterClassDef, CharacterData } from './characterData.ts';
 import {
@@ -33,8 +41,11 @@ import type {
 } from './types.ts';
 
 const FILE_MAGIC = 0xaa55aa55;
-/** D2RLoader's extended save revision: the same on every save from ESR 3.2.10 to 3.3.02 */
-export const SAVE_FORMAT_VERSION = 0x44520005;
+/**
+ * The version field the current launcher writes: revision 6 since ESR 3.4 (D2RLoader 1.4.x), revision 5 on every save
+ * from ESR 3.2.10 to 3.3.04. Both are read (saveRevision.ts).
+ */
+export const SAVE_FORMAT_VERSION = extendedVersion(LATEST_SAVE_REVISION);
 const CHECKSUM_OFFSET = 12;
 const QUESTS_OFFSET = 0x193;
 
@@ -138,12 +149,14 @@ function checkFileHeader(walker: SaveWalker): void {
     walker.fail('bad-magic', 'not a D2R character save (no 0xAA55AA55 magic)', { byteOffset: 0 });
   }
   const version = walker.u32(4);
-  if (version !== SAVE_FORMAT_VERSION) {
-    walker.fail(
-      'unsupported-version',
-      `save format revision 0x${version.toString(16)} is not ESR's extended format 0x${SAVE_FORMAT_VERSION.toString(16)}`,
-      { byteOffset: 4 }
-    );
+  const revision = extendedRevision(version);
+  if (!isSupportedRevision(revision)) {
+    const found = `0x${version.toString(16)}`;
+    const what =
+      revision === null
+        ? `save version ${found} is not ESR's extended format`
+        : `unknown save format revision ${String(revision)} (${found}) of ESR's extended format`;
+    walker.fail('unsupported-version', `${what}: revisions ${SUPPORTED_REVISIONS_TEXT} are supported`, { byteOffset: 4 });
   }
   const declared = walker.u32(8);
   if (declared !== bytes.length) {

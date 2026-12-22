@@ -48,6 +48,7 @@ npm run esr:diff            # What changed in ESR since the committed game data 
 npm run esr:review          # Read-only review of a regenerated update vs HEAD, the clone and the live sites; --out x.md, --offline
 npm run esr:user-data       # Read-only scan of PROD's public builds/favourites/loot filters against the current data
 npm run esr:changelog       # Shareable PDF checking each ESR patch-note line against the file changes (--init, then --in; see the esr-update skill)
+npm run esr:changes         # Shareable PDF of what changed for players: uniques, runewords, sets, skills, affixes, cube, … old → new (--init --from --to, then --in; docs/features/PATCH-NOTES.md)
 
 # Testing
 npm run test:fixtures    # Fetch test fixtures (required once after checkout)

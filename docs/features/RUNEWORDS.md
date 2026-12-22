@@ -15,7 +15,7 @@ One list for ESR, Kanji and LoD runewords: ascending required level, ties by nam
 (case-insensitive, regardless of ESR/Kanji/LoD), then variant.
 The order comes from `compareRunewordsByLevel` (`utils/filteringHelpers.ts`), applied in the
 hook's query (`queryRunewordsInDisplayOrder`) rather than by a Dexie index, because IndexedDB
-compares names by code unit (the source's lowercase "hand of Justice" would land after "Pride").
+compares names by code unit (a lowercase name would land after "Pride": the source had "hand of Justice" until ESR 3.4).
 
 ### Sort control
 
@@ -37,12 +37,28 @@ Gemwords have the same control and state: their list comes from the `sortKey` in
 The game has no optional sockets, so ESR adds one runes.txt row per jewel combination, jewels first: plain Jewels
 (`jew`) or Mythical Jewels (`mjw`). Since ESR 3.3 they mix ("Fixed a bug where certain kanji runewords could not be made
 with certain jewels"): Moonlight has 14 rows, `jew r84 r19 r02`, `mjw …`, `jew mjw …`, `mjw jew …`, …, `mjw mjw mjw …`.
-The site (our source) shows a range row ("(3-6 Socket)", "(0-3) Jewels", the no-jewel recipe) followed by one row
-per required jewel count. ESR 3.3: "(4-6 Socket)" with "(0-2) Jewels" and one "Jewel" line, "(5-6 Socket)" with
-"(0-1) Jewels" and two, "(6 Socket)" with three; the parser reads them as "(1-3) Jewels", "(2-3) Jewels", "(3) Jewels"
-(required … required + optional). ESR 3.2 listed "(4 Socket)" with one "Jewel" line, "(5 Socket)" with two, … It lists
-no `mjw` rows. The parser and the database keep every row (builds and guide refs, favourites and the Best Base finder use
-`[name, variant]`).
+The site (our source) lists no `mjw` rows, and how it shows the jewel rows changed twice:
+
+- **ESR 3.4**: one row per runeword with the whole range ("(3-6 Socket)", `data-runes="(0-3) Jewels|Moon Rune|Ko
+Rune|U Rune"`), read as `sockets` 3, `socketsMax` 6, `jewelInfo` "(0-3) Jewels". The 25 per-jewel-count rows of 10
+  runewords are gone from the page (409 → 384 rows; runes.txt still has every row): Moonlight, Storm, Earth and Fire
+  and Dragon Master variants 2–4, Gold Scarab and Tourbillion 2–3, Wooden Colossus, Might of the Earth, Sunlight and
+  Work of God 2, Shinigami 3–10 (its two item-type rows stay as variants 1 and 2). Every row still on the page kept
+  its variant number. Saved ids of the removed rows (`runeword:Moonlight:3` favourites, build refs) no longer resolve
+  and show as missing; there is no alias table (`npm run esr:user-data` at the update: 6 favourites and 1 build ref on
+  PROD).
+- **ESR 3.3**: a range row (the no-jewel recipe) followed by one row per required jewel count: "(4-6 Socket)" with
+  "(0-2) Jewels" and one "Jewel" line, "(5-6 Socket)" with "(0-1) Jewels" and two, "(6 Socket)" with three; the parser
+  reads them as "(1-3) Jewels", "(2-3) Jewels", "(3) Jewels" (required … required + optional).
+- **ESR 3.2**: "(4 Socket)" with one "Jewel" line, "(5 Socket)" with two, …
+
+The parser and the database keep every row the page has (builds and guide refs, favourites and the Best Base finder
+use `[name, variant]`).
+
+**Known gap (ESR 3.4): two runewords change with a jewel and the page no longer says so.** runes.txt gives Tourbillion
+with any jewel "Inner Sight on hit" in place of its bleed line, and Wooden Colossus with a jewel +150 Strength in place
+of +300. The 3.4 page prints only the no-jewel bonuses for the whole socket range, so the Runewords page (and builds)
+show those for every jewel count. Gold Scarab no longer differs (+25% item quantity on every row).
 
 The Runewords list folds them (`foldJewelVariants`, `utils/foldJewelVariants.ts`, in `useFilteredRunewords` on the
 sorted rows, before the column expansion and the filters; order kept): rows of the same runeword with the same content
@@ -52,17 +68,16 @@ grows: no 4-socket wands, so Storm, Earth and Fire's "Staff / Wand" group is "St
 It is the lowest variant (so the favourite id and its group labels stay), with the socket range min `sockets` … max
 covered count of the group and a regenerated `jewelInfo` in the parser's formats (`formatJewelInfo`: "(0-3) Jewels",
 "(1-2) Jewels", "(1) Jewel"). A row only covers the counts no higher row of its recipe lists, so its own `socketsMax`
-does not leak into an entry those rows are not part of. ESR 3.3 fixture: 409 rows → 387 entries; most jewel runewords
-become one card (Dragon Master, Moonlight, Storm Earth and Fire 3-6 "(0-3) Jewels"; Sunlight 3-4; Might of the Earth and
-Work of God 5-6). Three differ by jewel count:
-
-- **Tourbillion**: "4 Socket" without jewels (Bleed 250-500) and "5-6 Socket" "(1-2) Jewels" (Inner Sight on hit
-  instead)
-- **Wooden Colossus**: "5 Socket" (+300 Strength) and "6 Socket" "(1) Jewel" (+150 Strength)
-- **Gold Scarab** (ESR 3.3): "4 Socket" (+25% item quantity) and "5-6 Socket" "(1-2) Jewels" (+50%)
+does not leak into an entry those rows are not part of. On the ESR 3.4 page there is nothing left to fold (384 rows
+stay 384 entries, pinned in `foldJewelVariants.test.ts`): every jewel runeword is one row and one card (Dragon Master,
+Moonlight, Storm Earth and Fire 3-6 "(0-3) Jewels"; Sunlight 3-4; Might of the Earth and Work of God 5-6; Tourbillion
+4-6 "(0-2) Jewels" with the bleed line; Wooden Colossus 5-6 "(0-1) Jewels" with +300 Strength). The folding stays for
+rows cached from an older page. On the ESR 3.3 page (409 rows) three runewords were split by jewel count: Tourbillion
+"4 Socket" / "5-6 Socket", Wooden Colossus "5 Socket" / "6 Socket", Gold Scarab "4 Socket" +25% item quantity / "5-6
+Socket" +50%.
 
 Shinigami's rows differ by item type (two-handed vs other melee), not by jewel count: two cards, each "2-6 Socket"
-"(0-4) Jewels". The socket filter reads the folded range (a 5-socket filter finds Dragon Master and Tourbillion 5-6).
+"(0-4) Jewels". The socket filter reads the range (a 5-socket filter finds Dragon Master and Tourbillion 4-6).
 Cards with any jewel socket add a muted line: "Each jewel socket takes a Jewel or a Mythical Jewel; jewels go in the
 first sockets."
 
@@ -164,22 +179,37 @@ interface SocketableBonusGroup {
 - **Compound primary key**: `[name+variant]` - some runewords have multiple variants with different recipes
 - **gems**: Runewords can require gems in addition to runes (added in v1.4.0)
 - **ingredients**: The original order of runes + gems interleaved in the recipe
-- **Source layout** (`parsers/shared/recipeRowBonuses.ts`, `recipeRowLayout` by cell count): since ESR 3.3
-  runewords.htm (and gemwords.htm) has 5 cells per row: name (with "Req Lvl: N"), ingredients, allowed items,
-  **Bonuses** (the runeword's own bonuses, one list for every base; every `<br><br>` group is kept, e.g. Able's
-  "Requirements -100%") and **Socketable Bonuses** (the combined rune bonuses: one plain list, or one
-  `<div class="rws-group">` per item-type label). Before 3.3 it had 6: one bonus column per item category
-  ("Weapons / Gloves", "Helms / Boots", "Armor / Shields / Belts"), each [runeword bonuses]<br><br>[rune bonuses].
-  Both layouts are parsed (a cached or lagging page may still serve the old one); rows, order and variants are the
-  same in both (fixtures: `test-fixtures/runewords.htm` = 3.3, `test-fixtures/layout-3.2.24/runewords.htm` = 3.2.24).
-- **columnAffixes**: Per-column bonuses (weapon/helm/armor). In the 3.3 layout the one Bonuses list goes into every
-  column the row's bases use (the categories of its socketable bonus group types, else of its allowed items) and the
-  others stay empty, which reproduces the old columns on every 3.2.24 row, so builds whose snapshots hold the columns
-  do not all read as changed. No runeword's bonuses differ between columns since ESR 3.12.
+- **Source layout** (`parsers/shared/recipeRowBonuses.ts`; CORE-DATA.md "Page markup (ESR 3.4)"): since ESR 3.4
+  runewords.htm (and gemwords.htm) is a grid of `<div class="dg-r recipeRow">` rows, read by class and `data-label`,
+  never by cell position:
+  - the row's `data-runes` attribute lists the ingredients in socket order, "|"-separated ("(0-3) Jewels|Moon Rune|Ko
+    Rune|U Rune"); the parser takes the ingredients from it, because the "Runes" cell marks them up per kind (ESR
+    runes in a coloured `<font>`, LoD runes as plain text) and falls back to the cell's lines only for a row without
+    the attribute. `data-itypes` / `data-etypes` (the allowed and excluded item type codes, as in runes.txt) are not
+    read: the "Allowed Items" cell has the names the app shows
+  - the name cell: `<span class="rw-name">`, "(N Socket)" or "(N-M Socket)" and "Req Lvl: N"
+  - `data-label="Allowed Items"`: one type per line, the excluded ones after an "Excluded:" line
+  - `data-label="Bonuses"`: the runeword's own bonuses, one list for every base; every `<br><br>` group is kept, e.g.
+    Able's "Requirements -100%"
+  - `data-label="Socketable Bonuses"`: the combined rune bonuses, one `<div class="rws-set">` per group of bases with
+    its `<div class="rws-label">` (none when every base gets the same) and one `<div class="s">` per bonus. A bonus
+    several runes give is printed once with "×N" (`<span class="rws-x">`); the parser writes it back out as N lines
+    (`expandRepeatMarkers`), so the stored rows have the shape they had when the page repeated the line
+
+  ESR 3.3.04 and older served `<table>` pages (3.3: 5 cells per row with the same Bonuses / Socketable Bonuses split;
+  before 3.3: 6 cells, one bonus column per item category, each [runeword bonuses]<br><br>[rune bonuses]). Those are
+  no longer parsed: the site serves only the grid pages, and the `test-fixtures/layout-3.2.24/` pages the old-layout
+  tests read are gone from the tests and the fixture script. A page the parser cannot read yields 0 rows: the startup
+  sanity check keeps the cache, and the fixture tests assert at least 380 rows.
+
+- **columnAffixes**: Per-column bonuses (weapon/helm/armor), the shape of the pre-3.3 page. The one Bonuses list goes
+  into every column the row's bases use (the categories of its socketable bonus group types, else of its allowed
+  items) and the others stay empty, which reproduces the old columns, so builds whose snapshots hold the columns do
+  not all read as changed. No runeword's bonuses differ between columns since ESR 3.12.
 - **socketableBonuses**: the Socketable Bonuses groups. A label's item types each carry their own exceptions
   (`parseSocketableGroupLabel`): in "Weapon (except Orb, Staff, Wand) / Mythical Arcane Staff" the exceptions apply
   to Weapon only, so the Mythical Arcane Staff (a staff) still belongs to the group. Undefined on rows cached from the
-  old layout; the card then shows the bonuses computed from the gems.htm rune tables. Stored in IndexedDB as a plain
+  pre-3.3 layout; the card then shows the bonuses computed from the gems.htm rune tables. Stored in IndexedDB as a plain
   field (no index, no Dexie version bump).
 - **reqLevel**: the page's "Req Lvl" when present (ESR 3.3+), else the highest rune / gem level. They agree except
   for runewords with Ko: the saga's name-keyed level lookup holds the LoD Ko (39), ESR Ko is 27 (Fortune, Faith,
@@ -192,10 +222,11 @@ interface SocketableBonusGroup {
   shows (badges, rune bonuses) and the tier-point category. Old cached rows lack it; the card then
   reads it from the legacy sort key (`runewordIsLod`).
 - **jewelInfo**: the row's jewel range: "(0-3) Jewels" — recipes that accept optional jewels on top of their runes.
-  Since ESR 3.2 the source also lists each required jewel count of such a recipe as its own row with plain
-  "Jewel" lines (3.3: plus the remaining optional "(0-K) Jewels"); those rows get "(1-3) Jewels" (1 required, up to 3)
-  or "(2) Jewels" (required only), and `sockets` = runes + gems + required jewels. The database keeps the rows as the
-  site lists them; the list folds them (see [Jewel Recipes](#jewel-recipes-folded-on-the-list)).
+  ESR 3.2 to 3.3.04 also listed each required jewel count of such a recipe as its own row with plain "Jewel" lines
+  (3.3: plus the remaining optional "(0-K) Jewels"); those rows got "(1-3) Jewels" (1 required, up to 3) or "(2)
+  Jewels" (required only), with `sockets` = runes + gems + required jewels. The ESR 3.4 page has only the range rows
+  (11 rows carry a `jewelInfo`). The database keeps the rows as the site lists them; the list folds per-count rows
+  (see [Jewel Recipes](#jewel-recipes-folded-on-the-list)).
 - **socketsMax**: Set only for the optional-jewel recipes, which the source shows as a range,
   e.g. Moonlight `(3-6 Socket)`. `sockets` stays the base count; the socket filter matches when
   its range overlaps `[sockets, socketsMax]` and the card shows "3-6 Socket".
@@ -211,7 +242,7 @@ interface SocketableBonusGroup {
     outline), as runes.txt and the site put the jewels first; the row is as long as the (maximum) socket count. No
     jewel art yet (plain jewels use the itemtypes InvGfx invjw1–6, which the icon extraction does not cover). Counts
     come from the numbers, not the `jewelInfo` text: required = `sockets − ingredients`, optional =
-    `socketsMax − sockets` (Moonlight `3-6`: 3 optional + 3 runes; Tourbillion's folded `5-6`: 1 required + 1
+    `socketsMax − sockets` (Moonlight `3-6`: 3 optional + 3 runes; a per-count entry of an older page, Tourbillion's folded `5-6`: 1 required + 1
     optional + 4 runes). The fixture test checks every row gets `socketsMax ?? sockets` slots and that the counts
     agree with every `jewelInfo` text
   - then the ingredients in recipe order (runes and gems interleaved) with their 30 px HD icon (`ItemIcon`); runes

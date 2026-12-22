@@ -139,6 +139,12 @@ describe('typeSlots', () => {
   it('maps the Mythical Arcane Staff (a two-handed staff) to the weapon slot only', () => {
     expect(typeSlots('Mythical Arcane Staff')).toEqual(['weapon']);
   });
+
+  it('maps the claws to both hands under their ESR 3.4 category and the two older ones', () => {
+    for (const category of ['Claws', 'Hand to Hand 1', 'Hand to Hand 2']) {
+      expect(typeSlots(category), category).toEqual(['weapon', 'shield']);
+    }
+  });
 });
 
 describe('slot mapping covers the real data', () => {

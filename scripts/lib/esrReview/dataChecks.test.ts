@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_LAUNCHER_VERSIONS } from '../launcherInfo.ts';
+import { EMPTY_LAUNCHER_VERSIONS, type LauncherVersions } from '../launcherInfo.ts';
 import {
   craftsCheck,
   cubeFallbackCheck,
@@ -64,6 +64,74 @@ describe('version checks', () => {
     });
     expect(byId(untagged)['versions.clone-tag']).toBe('finding');
     expect(checks.find((check) => check.status === 'finding')?.summary).toContain('Why it matters:');
+  });
+
+  describe('versions.launcher', () => {
+    const core: LauncherVersions = { ...launcher, coreVersion: '1.3.1-beta', saveRevision: '5' };
+    const launcherCheck = (
+      launcherOld: typeof core,
+      launcherNew: typeof core,
+      supportedSaveRevisions: readonly number[] | null = [5, 6]
+    ) => {
+      const checks = versionChecks({
+        head: manifest,
+        working: manifest,
+        cloneCommit: 'b0622767aaaa',
+        cloneTag: '3.2.24',
+        launcherOld,
+        launcherNew,
+        supportedSaveRevisions,
+      });
+      const check = checks.find(({ id }) => id === 'versions.launcher');
+      if (check === undefined) throw new Error('no versions.launcher check');
+      return check;
+    };
+
+    it('is ok when the DLL, the save revision and metadata.json agree and did not move', () => {
+      const check = launcherCheck(core, core);
+      expect(check.status).toBe('ok');
+      expect(check.details).toContain('D2RCore.dll: 1.3.1-beta');
+      expect(check.details).toContain("save revision 5: read by the app's parsers (5 and 6)");
+    });
+
+    it('flags a new D2RCore and save revision although metadata.json did not move, and asks for new saves', () => {
+      const check = launcherCheck(core, { ...core, coreVersion: '1.4.2-beta', saveRevision: '6' });
+      expect(check.status).toBe('finding');
+      expect(check.summary).toContain('Changed: D2RCore.dll, save revision');
+      expect(check.summary).toContain('metadata.json says d2rloader.version 1.3.1 but D2RCore.dll is 1.4.2-beta');
+      expect(check.summary).toContain('saves written by the new version are needed');
+      expect(check.summary).not.toContain('HIGH PRIORITY');
+      expect(check.details).toEqual(
+        expect.arrayContaining(['d2rloader.version: 1.3.1', 'D2RCore.dll: 1.3.1-beta → 1.4.2-beta', 'save revision: 5 → 6'])
+      );
+    });
+
+    it('flags metadata.json disagreeing with the DLL even when nothing changed', () => {
+      const stale = { ...core, coreVersion: '1.4.2-beta', saveRevision: '6' };
+      const check = launcherCheck(stale, stale);
+      expect(check.status).toBe('finding');
+      expect(check.summary).not.toContain('Changed:');
+      expect(check.summary).toContain('metadata.json says d2rloader.version 1.3.1');
+    });
+
+    it('puts a save revision the parsers do not list first, as high priority', () => {
+      const check = launcherCheck(core, { ...core, saveRevision: '7' });
+      expect(check.status).toBe('finding');
+      expect(check.summary.startsWith('HIGH PRIORITY: D2RCore.dll writes save revision 7')).toBe(true);
+      expect(check.summary).toContain('they read 5 and 6');
+      expect(check.summary).toContain('SUPPORTED_SAVE_REVISIONS');
+      expect(check.details).toContain("save revision 7: NOT read by the app's parsers (they read 5 and 6)");
+    });
+
+    it('does not judge the revision when the parsers list could not be read', () => {
+      const check = launcherCheck(core, { ...core, saveRevision: '7' }, null);
+      expect(check.summary).toContain('Changed: save revision');
+      expect(check.summary).not.toContain('HIGH PRIORITY');
+    });
+
+    it('flags a save revision that can no longer be found', () => {
+      expect(launcherCheck(core, { ...core, saveRevision: null }).status).toBe('finding');
+    });
   });
 
   it('notices bundles built from another commit than the clone HEAD', () => {

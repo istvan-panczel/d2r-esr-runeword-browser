@@ -135,6 +135,20 @@ describe('renderStat by descfunc', () => {
     expect(render(def(24, 'ModStre10d'), entry(20, 3, 'Teleport'))).toEqual(['Level 3 Teleport (20/20 Charges)']);
   });
 
+  it('26: frames as seconds at the placeholder (ESR 3.4 descfunc-seconds), S2 after it', () => {
+    // The config's examples: "stunlength 62 with "+%.2f Seconds Stun Length" shows +2.48 Seconds Stun Length", "50 shows +2"
+    const decimals = def(26, '+%.2f Seconds Stun Length', { descval: 0 });
+    expect(render(decimals, entry(62, 62))).toEqual(['+2.48 Seconds Stun Length']);
+    expect(render(decimals, entry(50, 50))).toEqual(['+2 Seconds Stun Length']);
+    expect(render(decimals, entry(63, 63))).toEqual(['+2.52 Seconds Stun Length']);
+    // ESR 3.4's own string (stat 66 stunlength): %d shows whole seconds, the fraction dropped
+    const whole = def(26, 'Your attacks stun for %d seconds', { descval: 0 });
+    expect(render(whole, entry(50, 50))).toEqual(['Your attacks stun for 2 seconds']);
+    expect(render(whole, entry(62, 62))).toEqual(['Your attacks stun for 2 seconds']);
+    expect(render(whole, entry(25, 75))).toEqual(['Your attacks stun for (1 to 3) seconds']);
+    expect(render(def(26, '%d seconds', { descval: 0, descstr2: 'bare' }), entry(25, 25))).toEqual(['1 seconds to Light Radius']);
+  });
+
   it('27: +V to skill (class only); 28: +V to skill', () => {
     expect(render(def(27, 'ItemModifierClassSkill'), entry(2, 2, 'Critical Strike'))).toEqual(['+2 to Critical Strike (Amazon Only)']);
     expect(render(def(27, 'ItemModifierClassSkill'), entry(1, 3, 'Attack'))).toEqual(['+(1 to 3) to Attack']);

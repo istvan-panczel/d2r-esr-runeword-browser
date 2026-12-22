@@ -9,6 +9,7 @@ id,name,class,formulaName
 26,Death's Web,,Death Web
 29,Devastating Shock Wave,,Devastating Shock Wave
 33,Rift Shot,,Rift Shot
+35,Bolt Cascade,,Bolt Cascade
 36,Lightning Cascade,,Lightning Cascade
 37,Iron Salvo,,Iron Salvo
 38,Rebounding Javelin,,Ricochet Javelin
@@ -52,6 +53,7 @@ id,name,class,formulaName
 224,Heat Death,,Heat Death
 225,Overload,,Overload
 246,Scorch,,Scorch Weapon Damage
+247,Long Shot,,Longshot
 248,Ice Explosion,,Ice Explosion
 249,Word of God,,Word of God
 254,Elemental Surge,,Elemental Surge
@@ -409,7 +411,6 @@ id,name,class,formulaName
 873,Time Lapse,,Time Lapse
 874,Lightning Damage Aura,,Lightning Damage Aura
 875,Fire Damage Aura,,Fire Damage Aura
-876,Cold Damage Aura,,Cold Damage Aura
 877,Cold Pierce,,Cold Pierce Aura
 878,Lightning Strafe,,Lightning Strafe
 879,Summon Curse Immunity,,Summon Curse Immunity
@@ -425,6 +426,7 @@ id,name,class,formulaName
 889,Fire Brand,,Fire Brand
 890,Cold Brand,,Cold Brand
 891,Lightning Brand,,Lightning Brand
+892,Poison Brand,,Poison Brand
 893,Magic Brand,,Magic Brand
 894,Wind Brand,,Wind Brand
 895,Fire Cascade,,Fire Cascade
@@ -673,7 +675,6 @@ id,name,class,formulaName
 1399,Shout,,Shout Aura
 1400,Hypothermia,,Hypothermia
 1401,Energy Shield,,Energy Shield Aura
-1402,Poison Immunity Aura,,Poison Immunity Aura
 1403,Enlightenment Aura,,Enlightenment Aura
 1408,Exile Passive,,Exile Passive
 1409,Weaken,,Weaken Aura
@@ -724,6 +725,11 @@ id,name,class,formulaName
 1578,Resist Cold Shrine,,Resist Cold Shrine
 1579,Resist Lightning Shrine,,Resist Lightning Shrine
 1580,Resist Poison Shrine,,Resist Poison Shrine
+1608,Defiance,,Defiance Mon
+1612,Might,,Might Mon
+1614,Vigor,,Vigor Mon
+1615,Fanaticism,,Fanaticism Mon
+1617,Salvation,,Salvation Mon
 1618,Wall of the Crusader Aura,,Wall of the Crusader Aura
 1619,Imperial War Guard Aura,,Imperial War Guard Aura
 1620,Herald of Zakarum Passive,,Herald of Zakarum Passive
@@ -738,3 +744,15 @@ id,name,class,formulaName
 1635,Pounce,,Pounce
 1636,Stormseeker Lightning,,Stormseeker Lightning
 1637,Stormseeker,,Stormseeker
+1667,Keeper of the Tides Aura,,Keeper of the Tides Aura
+1671,Magic Whirlwind,,Magic Whirlwind
+1674,The Battlebranch Aura,,The Battlebranch Aura
+1675,Burning Sands Passive,,Burning Sands Passive
+1676,Wizendraw Aura,,Wizendraw Aura
+1679,Scope of the Hawk Aura,,Scope of the Hawk Aura
+1681,Borgoff Bolts Aura,,Borgoff Bolts Aura
+1683,Muramasa Aura,,Muramasa Aura
+1688,Burst of Speed,,Burst of Speed Aura
+1689,Fade,,Fade Aura
+1690,Venom,,Venom Aura
+1691,Shade Armor,,Shade Armor Aura

@@ -253,7 +253,7 @@ describe('skill codes', () => {
   });
 
   it('reads an unknown skill name as skills.txt row 0 (Attack) and an unknown stat as stat 0 (strength), like the game', () => {
-    // Hatchet Flurry: (skill('Lumberjack Passive'.lvl)>0)*2 is always 2 (Attack is level 1)
+    // ESR 3.3's Hatchet Flurry read skill('Lumberjack Passive'.lvl), no skills.txt row: (…>0)*2 was always 2 (Attack is level 1)
     expect(run("(skill('Lumberjack Passive'.lvl)>0)*2")).toMatchObject({
       value: 2,
       reads: { unknown: new Set(['skill:Lumberjack Passive']), unsupported: new Set() },

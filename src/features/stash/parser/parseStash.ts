@@ -8,20 +8,22 @@
  * Tab types: 0 normal page ("JM" + u16 item count + items), 1 advanced stash (materials, same item list), 2 Chronicle
  * (0xC0EAEDC0 + u16 version + u16 set / unique / runeword counts + 8 reserved bytes + 10-byte entries).
  *
- * ESR saves with D2RLoader's extended format, whose save version field reads 0x44520005 ("\x05\x00RD"); retail
- * Reign of the Warlock saves have 0x69 (105) and the old ESR stash (SharedStashSoftCoreV2.d2i) 0x63 (99).
+ * ESR saves with D2RLoader's extended format, whose save version field reads 0x44520005 ("\x05\x00RD", ESR up to
+ * 3.3.04) or 0x44520006 (ESR 3.4); retail Reign of the Warlock saves have 0x69 (105) and the old ESR stash
+ * (SharedStashSoftCoreV2.d2i) 0x63 (99). The section layout is the same in both revisions; the items differ
+ * (parseItem.ts). ESR 3.4's three coupon tabs are part of the one advanced stash section, not sections of their own.
  */
 import { BitReader } from './bitReader.ts';
 import { StashParseError, UnsupportedStashError } from './errors.ts';
 import { ESR_EXTENDED_LAYOUT, ItemReadError, readItem, type ItemLayout } from './parseItem.ts';
+import { extendedRevision, extendedVersion, isSupportedRevision, LATEST_SAVE_REVISION, SUPPORTED_REVISIONS_TEXT } from './saveRevision.ts';
 import type { StashData } from './stashData.ts';
 import type { StashFile, StashItem, StashSection, StashTabType } from './types.ts';
 
 export const STASH_MAGIC = 0xaa55aa55;
 export const SECTION_HEADER_BYTES = 64;
-/** D2RLoader extended save format: "RD" in the high half of the version field, the format revision in the low half */
-export const ESR_EXTENDED_VERSION = 0x44520005;
-const LOADER_VERSION_TAG = 0x4452;
+/** The version field the current launcher writes (saveRevision.ts lists every supported revision) */
+export const ESR_EXTENDED_VERSION = extendedVersion(LATEST_SAVE_REVISION);
 const ITEM_LIST_MAGIC = 0x4d4a; // "JM"
 const CHRONICLE_MAGIC = 0xc0eaedc0;
 /** "JM" + u16 item count */
@@ -38,8 +40,9 @@ export function detectStash(bytes: Uint8Array): { kind: StashKind; version: numb
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0, true) !== STASH_MAGIC) return { kind: 'not-a-stash', version: null };
   const version = view.getUint32(8, true);
-  if (version === ESR_EXTENDED_VERSION) return { kind: 'esr-extended', version };
-  if (version >>> 16 === LOADER_VERSION_TAG) return { kind: 'loader-unknown', version };
+  const revision = extendedRevision(version);
+  if (isSupportedRevision(revision)) return { kind: 'esr-extended', version };
+  if (revision !== null) return { kind: 'loader-unknown', version };
   // Before Reign of the Warlock (save version 100) the stash had no tab types; ESR's pre-3.2 stash is one of these
   if (version < 100) return { kind: 'legacy', version };
   return { kind: 'retail', version };
@@ -65,7 +68,10 @@ function assertSupported(bytes: Uint8Array): void {
     case 'retail':
       throw new UnsupportedStashError('retail', `A retail D2R stash${v}, not one saved by ESR through D2RLoader.`);
     case 'loader-unknown':
-      throw new UnsupportedStashError('unknown-version', `An unknown D2RLoader save format revision${v}.`);
+      throw new UnsupportedStashError(
+        'unknown-version',
+        `An unknown D2RLoader save format revision${v}: this page reads revisions ${SUPPORTED_REVISIONS_TEXT}.`
+      );
   }
 }
 
@@ -142,7 +148,7 @@ export function parseStash(bytes: Uint8Array, data: StashData, layout: ItemLayou
       throw new StashParseError(`section header magic missing at byte ${String(offset)}`, sectionDetails(index, offset));
     }
     const version = view.getUint32(offset + 8, true);
-    if (version !== ESR_EXTENDED_VERSION) {
+    if (!isSupportedRevision(extendedRevision(version))) {
       throw new StashParseError(`unexpected save version ${hex(version)}`, sectionDetails(index, offset));
     }
     const byteSize = view.getUint16(offset + 16, true);

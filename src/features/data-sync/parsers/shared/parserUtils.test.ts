@@ -4,13 +4,8 @@ import {
   extractValue,
   detectValueType,
   parseAffixes,
-  parseBonuses,
-  hasColoredInnerFont,
-  getInnerFontColor,
-  getItemName,
+  labelledCell,
   normalizeRuneName,
-  parseRecipeAffixes,
-  parseRecipeBonusPools,
   parseRecipeBonusesCell,
   parseSocketableBonusGroups,
   parseSocketableGroupLabel,
@@ -91,17 +86,17 @@ describe('detectValueType', () => {
   });
 });
 
-describe('parseAffixes', () => {
-  it('should parse affixes from HTML cell', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(
-      '<html><body><table><tr><td>+15% Enhanced Damage<br>+10 to Strength<br></td></tr></table></body></html>',
-      'text/html'
-    );
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
+/** A grid cell (`<div class="dg-c">`) with the given content, as the ESR 3.4 pages print them. */
+function cellFrom(html: string): Element {
+  const doc = new DOMParser().parseFromString(`<div class="dg-r"><div class="dg-c">${html}</div></div>`, 'text/html');
+  const cell = doc.querySelector('.dg-c');
+  if (!cell) throw new Error('no cell');
+  return cell;
+}
 
-    const affixes = parseAffixes(cell!);
+describe('parseAffixes', () => {
+  it('should parse affixes from a cell', () => {
+    const affixes = parseAffixes(cellFrom('<div>+15% Enhanced Damage<br>+10 to Strength<br></div>'));
 
     expect(affixes).toHaveLength(2);
     expect(affixes[0].rawText).toBe('+15% Enhanced Damage');
@@ -111,139 +106,37 @@ describe('parseAffixes', () => {
   });
 
   it('should return empty array for empty cell', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString('<html><body><table><tr><td></td></tr></table></body></html>', 'text/html');
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
-
-    expect(parseAffixes(cell!)).toEqual([]);
+    expect(parseAffixes(cellFrom(''))).toEqual([]);
+    expect(parseAffixes(cellFrom('<div class="s"></div>'))).toEqual([]);
   });
 
   it('should generate pattern by replacing numbers with #', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString('<html><body><table><tr><td>+15% Enhanced Damage</td></tr></table></body></html>', 'text/html');
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
-
-    const affixes = parseAffixes(cell!);
+    const affixes = parseAffixes(cellFrom('<div class="s">+15% Enhanced Damage</div>'));
 
     // The regex /[+-]?\d+/g matches "+15" as a whole, replacing it with "#"
     expect(affixes[0].pattern).toBe('#% Enhanced Damage');
   });
 });
 
-describe('hasColoredInnerFont', () => {
-  it('should return true when colored inner font exists', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(
-      '<html><body><table><tr><td><font color="GRAY"><b><font color="RED">Item Name</font></b></font></td></tr></table></body></html>',
+describe('labelledCell', () => {
+  const row = new DOMParser()
+    .parseFromString(
+      '<div class="dg-r"><div class="dg-c k">Name</div><div class="dg-c" data-label="Stats">S</div>' +
+        '<div class="wrap"><div class="dg-c w" data-label="Socketable Bonuses">SB</div></div><div class="dg-c w" data-label="Bonuses">B</div></div>',
       'text/html'
-    );
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
+    )
+    .querySelector('.dg-r');
 
-    expect(hasColoredInnerFont(cell!)).toBe(true);
+  it('finds a cell by its exact column label, whatever its position or nesting', () => {
+    expect(row).not.toBeNull();
+    if (!row) return;
+    expect(labelledCell(row, 'Stats')?.textContent).toBe('S');
+    expect(labelledCell(row, 'Bonuses')?.textContent).toBe('B');
+    expect(labelledCell(row, 'Socketable Bonuses')?.textContent).toBe('SB');
   });
 
-  it('should return false when no colored inner font', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(
-      '<html><body><table><tr><td><font color="GRAY"><b>Item Name</b></font></td></tr></table></body></html>',
-      'text/html'
-    );
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
-
-    expect(hasColoredInnerFont(cell!)).toBe(false);
-  });
-});
-
-describe('getInnerFontColor', () => {
-  it('should return uppercase color from inner font', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(
-      '<html><body><table><tr><td><font color="GRAY"><b><font color="red">Item</font></b></font></td></tr></table></body></html>',
-      'text/html'
-    );
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
-
-    expect(getInnerFontColor(cell!)).toBe('RED');
-  });
-
-  it('should return null when no inner font', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(
-      '<html><body><table><tr><td><font color="GRAY"><b>Item</b></font></td></tr></table></body></html>',
-      'text/html'
-    );
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
-
-    expect(getInnerFontColor(cell!)).toBe(null);
-  });
-});
-
-describe('getItemName', () => {
-  it('should get name from colored inner font', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(
-      '<html><body><table><tr><td><font color="GRAY"><b><font color="RED">Perfect Ruby</font></b></font></td></tr></table></body></html>',
-      'text/html'
-    );
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
-
-    expect(getItemName(cell!)).toBe('Perfect Ruby');
-  });
-
-  it('should fall back to b tag text', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(
-      '<html><body><table><tr><td><font color="GRAY"><b>El Rune</b></font></td></tr></table></body></html>',
-      'text/html'
-    );
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
-
-    expect(getItemName(cell!)).toBe('El Rune');
-  });
-
-  it('should return empty string for empty cell', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString('<html><body><table><tr><td></td></tr></table></body></html>', 'text/html');
-    const cell = doc.querySelector('td');
-    expect(cell).not.toBeNull();
-
-    expect(getItemName(cell!)).toBe('');
-  });
-});
-
-describe('parseBonuses', () => {
-  it('should parse three bonus categories from header row', () => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(
-      `<table>
-        <tr id="header"><td colspan="3">Header</td></tr>
-        <tr><td>Weapons</td><td>Helms</td><td>Armor</td></tr>
-        <tr>
-          <td>+10% Damage<br></td>
-          <td>+5 Defense<br></td>
-          <td>+3% Block<br></td>
-        </tr>
-      </table>`,
-      'text/html'
-    );
-    const headerRow = doc.querySelector('#header')!;
-
-    const bonuses = parseBonuses(headerRow);
-
-    expect(bonuses.weaponsGloves).toHaveLength(1);
-    expect(bonuses.weaponsGloves[0].rawText).toBe('+10% Damage');
-    expect(bonuses.helmsBoots).toHaveLength(1);
-    expect(bonuses.helmsBoots[0].rawText).toBe('+5 Defense');
-    expect(bonuses.armorShieldsBelts).toHaveLength(1);
-    expect(bonuses.armorShieldsBelts[0].rawText).toBe('+3% Block');
+  it('returns null for a column the row does not have', () => {
+    expect(row && labelledCell(row, 'Notes')).toBeNull();
   });
 });
 
@@ -274,13 +167,6 @@ describe('normalizeRuneName', () => {
     expect(normalizeRuneName('I Rune (1 Points)')).toEqual({ name: 'I Rune', points: 1 });
   });
 });
-
-function cellFrom(html: string): Element {
-  const doc = new DOMParser().parseFromString(`<table><tr><td>${html}</td></tr></table>`, 'text/html');
-  const td = doc.querySelector('td');
-  if (!td) throw new Error('no td');
-  return td;
-}
 
 describe('isWrappedContinuation', () => {
   it('continues when the next line starts with a lowercase letter', () => {
@@ -412,6 +298,38 @@ describe('extractCellLines', () => {
       'Adds 1%-1000% Bleed Damage over time',
     ]);
   });
+
+  it('reads every block as its own line: `div.s` lines never run together', () => {
+    const cell = cellFrom(
+      '<div class="rws-label">Helm / Boots</div><div class="s">+30 Defense</div><div class="s">+5 to Mana after each Kill</div>'
+    );
+    expect(extractCellLines(cell).map((line) => line.text)).toEqual(['Helm / Boots', '+30 Defense', '+5 to Mana after each Kill', '']);
+  });
+
+  it('separates text before, inside and after a block', () => {
+    const cell = cellFrom('<b>Name</b> <span>Base</span><div class="gamble">Gamble Item:<br><b>Hand Axe</b></div>tail');
+    expect(extractCellLines(cell).map((line) => line.text)).toEqual(['Name Base', 'Gamble Item:', 'Hand Axe', 'tail']);
+  });
+
+  it('makes no empty line at a block edge: only <br><br> separates groups', () => {
+    // A <br> just inside a block, blocks next to each other and whitespace between them are not separators
+    const cell = cellFrom('<div class="s">A<br>B<br></div>\n<div class="s">C</div>\n<div class="s"></div>');
+    expect(extractCellLines(cell).map((line) => line.text)).toEqual(['A', 'B', 'C', '']);
+    const groups = splitCellLineGroups(extractCellLines(cellFrom('<div class="s">A<br><br>B</div><div class="s">C</div>')));
+    expect(groups.map((g) => g.map((l) => l.text).filter(Boolean))).toEqual([['A'], ['B', 'C']]);
+  });
+
+  it('keeps the orange state per line across blocks', () => {
+    const cell = cellFrom(
+      '<div class="s"><FONT COLOR="ORANGE">First<br>Second</FONT><br>Regular</div><div class="s"><font color="orange">Third</font></div>'
+    );
+    expect(extractCellLines(cell).filter((line) => line.text)).toEqual([
+      { text: 'First', orange: true },
+      { text: 'Second', orange: true },
+      { text: 'Regular', orange: false },
+      { text: 'Third', orange: true },
+    ]);
+  });
 });
 
 describe('fillUnformattedBleedDuration', () => {
@@ -431,48 +349,6 @@ describe('splitCellLineGroups', () => {
   });
 });
 
-describe('parseRecipeAffixes with hard-wrapped lines', () => {
-  it('joins wrapped recipe lines and still ignores the ingredient bonuses after <br><br>', () => {
-    const cell = cellFrom(
-      '<font color="8080E6"><FONT COLOR="ORANGE">You gain a random amount of total spell damage<br>between 1% and 50% every 3 seconds</FONT><br>+5 to All Skills<br><br>+30 to Strength<br>and more</font>'
-    );
-    expect(parseRecipeAffixes(cell).map((a) => a.rawText)).toEqual([
-      'You gain a random amount of total spell damage between 1% and 50% every 3 seconds',
-      '+5 to All Skills',
-    ]);
-  });
-});
-
-describe('parseRecipeBonusPools', () => {
-  const poolCell =
-    '<font color="8080E6">\n+1 to All Skills<br><FONT COLOR="LIGHTGRAY">Sockets cannot be removed</FONT><br><br>' +
-    '<FONT COLOR="WHITE">1-2 of the following:</FONT><br>+(20 to 30) Defense <br>All Resists +(5 to 7) <br><br>' +
-    '<FONT COLOR="WHITE">2-3 of the following:</FONT><br>+(10 to 15) to Life <br><br>' +
-    '+20 Defense <br>All Resists +5 <br><br>\n</font>';
-
-  it('returns each header-led group between the recipe bonuses and the ingredient bonuses', () => {
-    const pools = parseRecipeBonusPools(cellFrom(poolCell));
-    expect(pools.map((pool) => ({ label: pool.label, lines: pool.affixes.map((a) => a.rawText) }))).toEqual([
-      { label: '1-2 of the following:', lines: ['+(20 to 30) Defense', 'All Resists +(5 to 7)'] },
-      { label: '2-3 of the following:', lines: ['+(10 to 15) to Life'] },
-    ]);
-  });
-
-  it('does not change the recipe bonuses', () => {
-    expect(parseRecipeAffixes(cellFrom(poolCell)).map((a) => a.rawText)).toEqual(['+1 to All Skills', 'Sockets cannot be removed']);
-  });
-
-  it('returns no pools for cells with only recipe and ingredient bonuses (extra blank lines included)', () => {
-    expect(parseRecipeBonusPools(cellFrom('+1 to All Skills<br><br><br>+20 Defense<br><br><br><br>'))).toEqual([]);
-    expect(parseRecipeBonusPools(cellFrom('\n'))).toEqual([]);
-  });
-
-  it('never treats the first or the trailing (ingredient) group as a pool', () => {
-    expect(parseRecipeBonusPools(cellFrom('+1 to All Skills<br><br>1-2 of the following:<br>+20 Defense'))).toEqual([]);
-    expect(parseRecipeBonusPools(cellFrom('1-2 of the following:<br>+20 Defense<br><br>+5 Life'))).toEqual([]);
-  });
-});
-
 describe('parseAffixes with hard-wrapped lines', () => {
   it('joins wrapped lines', () => {
     const cell = cellFrom('+10% Enhanced Damage and<br>+5 to Strength<br>+1 to Light Radius');
@@ -480,18 +356,48 @@ describe('parseAffixes with hard-wrapped lines', () => {
   });
 });
 
-describe('parseRecipeBonusesCell (ESR 3.3 "Bonuses" column)', () => {
-  it('keeps every pool (no trailing ingredient group) and every non-pool group as the recipe bonuses', () => {
+describe('parseRecipeBonusesCell ("Bonuses" column)', () => {
+  it('keeps every pool and every non-pool group as the recipe bonuses', () => {
     const cell = cellFrom(
-      '<font color="8080E6">+1 to All Skills<br><FONT COLOR="LIGHTGRAY">Socketables cannot be removed</FONT><br><br>' +
-        '<FONT COLOR="WHITE">1-2 of the following:</FONT><br>+(20 to 30) Defense <br><br>' +
-        '<FONT COLOR="WHITE">1-2 of the following:</FONT><br>+(10 to 15) to Life <br><br>Requirements -100% </font>'
+      '<div class="s">+1 to All Skills<br><FONT COLOR="LIGHTGRAY">Socketables cannot be removed</FONT><br><br>' +
+        '<FONT COLOR="WHITE">1-2 of the following:</FONT><br>+(20 to 30) Defense <br>All Resists +(5 to 7) <br><br>' +
+        '<FONT COLOR="WHITE">2-3 of the following:</FONT><br>+(10 to 15) to Life <br><br>Requirements -100% </div>'
     );
     const { affixes, pools } = parseRecipeBonusesCell(cell);
     expect(affixes.map((a) => a.rawText)).toEqual(['+1 to All Skills', 'Socketables cannot be removed', 'Requirements -100%']);
     expect(pools.map((pool) => [pool.label, pool.affixes.map((a) => a.rawText)])).toEqual([
-      ['1-2 of the following:', ['+(20 to 30) Defense']],
-      ['1-2 of the following:', ['+(10 to 15) to Life']],
+      ['1-2 of the following:', ['+(20 to 30) Defense', 'All Resists +(5 to 7)']],
+      ['2-3 of the following:', ['+(10 to 15) to Life']],
+    ]);
+  });
+
+  it('reads a pool as the first or the last group too (the cell has no ingredient bonuses to skip)', () => {
+    const first = parseRecipeBonusesCell(cellFrom('<div class="s">1-2 of the following:<br>+20 Defense<br><br>+5 Life</div>'));
+    expect(first.affixes.map((a) => a.rawText)).toEqual(['+5 Life']);
+    expect(first.pools.map((pool) => [pool.label, pool.affixes.map((a) => a.rawText)])).toEqual([
+      ['1-2 of the following:', ['+20 Defense']],
+    ]);
+    const last = parseRecipeBonusesCell(cellFrom('<div class="s">+1 to All Skills<br><br>1-2 of the following:<br>+20 Defense</div>'));
+    expect(last.affixes.map((a) => a.rawText)).toEqual(['+1 to All Skills']);
+    expect(last.pools).toHaveLength(1);
+  });
+
+  it('returns no pools for cells with only recipe bonuses (extra blank lines included)', () => {
+    const { affixes, pools } = parseRecipeBonusesCell(
+      cellFrom('<div class="s">+1 to All Skills<br><br><br>+20 Defense<br><br><br><br></div>')
+    );
+    expect(affixes.map((a) => a.rawText)).toEqual(['+1 to All Skills', '+20 Defense']);
+    expect(pools).toEqual([]);
+    expect(parseRecipeBonusesCell(cellFrom('\n'))).toEqual({ affixes: [], pools: [] });
+  });
+
+  it('joins hard-wrapped lines of an orange bonus', () => {
+    const cell = cellFrom(
+      '<div class="s"><FONT COLOR="ORANGE">You gain a random amount of total spell damage<br>between 1% and 50% every 3 seconds</FONT><br>+5 to All Skills</div>'
+    );
+    expect(parseRecipeBonusesCell(cell).affixes.map((a) => a.rawText)).toEqual([
+      'You gain a random amount of total spell damage between 1% and 50% every 3 seconds',
+      '+5 to All Skills',
     ]);
   });
 });
@@ -512,29 +418,75 @@ describe('parseSocketableGroupLabel', () => {
   });
 });
 
-describe('parseSocketableBonusGroups (ESR 3.3 "Socketable Bonuses" column)', () => {
-  it('reads one labelled group per rws-group', () => {
+describe('parseSocketableBonusGroups ("Socketable Bonuses" column)', () => {
+  const texts = (cell: Element) =>
+    parseSocketableBonusGroups(cell).map((group) => [group.label, group.itemTypes.length, group.affixes.map((a) => a.rawText)]);
+
+  it('reads one labelled group per rws-set, one bonus per `div.s`', () => {
     const cell = cellFrom(
-      '<div class="rws-groups">' +
-        '<div class="rws-group"><div class="rws-label"><span>Weapon</span> (<span>except</span> <span>Orb</span>, <span>Staff</span>, <span>Wand</span>) / <span>Missile</span></div><font color="8080E6">+15% Enhanced Damage<br>+10 to Strength </font></div>' +
-        '<div class="rws-group"><div class="rws-label"><span>Staff</span> / <span>Wand</span> / <span>Orb</span></div><font color="8080E6">+30 Defense </font></div>' +
+      '<div class="rws">' +
+        '<div class="rws-set"><div class="rws-label"><span>Weapon</span> (<span>except</span> <span>Orb</span>, <span>Staff</span>, <span>Wand</span>) / <span>Missile</span></div><div class="s">+15% Enhanced Damage</div><div class="s">+10 to Strength </div></div>' +
+        '<div class="rws-set"><div class="rws-label"><span>Staff</span> / <span>Wand</span> / <span>Orb</span></div><div class="s">+30 Defense </div></div>' +
         '</div>'
     );
-    expect(
-      parseSocketableBonusGroups(cell).map((group) => [group.label, group.itemTypes.length, group.affixes.map((a) => a.rawText)])
-    ).toEqual([
+    expect(texts(cell)).toEqual([
       ['Weapon (except Orb, Staff, Wand) / Missile', 2, ['+15% Enhanced Damage', '+10 to Strength']],
       ['Staff / Wand / Orb', 3, ['+30 Defense']],
     ]);
   });
 
-  it('reads a plain list as one unlabelled group, and an empty cell as none', () => {
-    const groups = parseSocketableBonusGroups(
-      cellFrom('\n<font><font color="8080E6">+1 to All Skills <br>+50 to Strength </font></font>\n')
+  it('reads a single set without a label as one unlabelled group (every allowed base gets it)', () => {
+    const cell = cellFrom(
+      '<div class="rws"><div class="rws-set"><div class="s">+1 to All Skills</div><div class="s">+50 to Strength</div></div></div>'
     );
+    expect(parseSocketableBonusGroups(cell).map((group) => [group.label, group.itemTypes, group.affixes.map((a) => a.rawText)])).toEqual([
+      ['', [], ['+1 to All Skills', '+50 to Strength']],
+    ]);
+  });
+
+  it('writes a "×N" repeat marker back out as N lines, in place', () => {
+    const cell = cellFrom(
+      '<div class="rws"><div class="rws-set"><div class="rws-label"><span>Helm</span></div>' +
+        '<div class="s">+30 Defense</div><div class="s">Fire Resist +40% <span class="rws-x">&times;2</span></div><div class="s">+1 to All Skills <span class="rws-x">×3</span></div><div class="s">+5 to Mana after each Kill</div>' +
+        '</div></div>'
+    );
+    expect(texts(cell)).toEqual([
+      [
+        'Helm',
+        1,
+        [
+          '+30 Defense',
+          'Fire Resist +40%',
+          'Fire Resist +40%',
+          '+1 to All Skills',
+          '+1 to All Skills',
+          '+1 to All Skills',
+          '+5 to Mana after each Kill',
+        ],
+      ],
+    ]);
+  });
+
+  it('never keeps the marker text in a bonus line, also for a marker outside a `div.s` (that line is read once)', () => {
+    const loose = cellFrom(
+      '<div class="rws"><div class="rws-set">All Resists +5 <span class="rws-x">&times;2</span><br>+3 Defense</div></div>'
+    );
+    expect(texts(loose)).toEqual([['', 0, ['All Resists +5', '+3 Defense']]]);
+  });
+
+  it('drops a set without bonus lines and reads an empty cell as no groups', () => {
+    const cell = cellFrom(
+      '<div class="rws"><div class="rws-set"><div class="rws-label"><span>Gloves</span></div></div><div class="rws-set"><div class="rws-label"><span>Belt</span></div><div class="s">+5 Life</div></div></div>'
+    );
+    expect(texts(cell)).toEqual([['Belt', 1, ['+5 Life']]]);
+    expect(parseSocketableBonusGroups(cellFrom('\n'))).toEqual([]);
+    expect(parseSocketableBonusGroups(cellFrom('<div class="rws"></div>'))).toEqual([]);
+  });
+
+  it('reads a cell without sets as one unlabelled list', () => {
+    const groups = parseSocketableBonusGroups(cellFrom('\n<div class="s">+1 to All Skills <br>+50 to Strength </div>\n'));
     expect(groups.map((group) => [group.label, group.itemTypes, group.affixes.map((a) => a.rawText)])).toEqual([
       ['', [], ['+1 to All Skills', '+50 to Strength']],
     ]);
-    expect(parseSocketableBonusGroups(cellFrom('\n'))).toEqual([]);
   });
 });

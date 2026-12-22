@@ -13,7 +13,9 @@
  * - Defense: Σ armour pieces' floor(defense × (100 + own ED% + own ED% per level) / 100) + flat defense + per-level
  *   defense per item + dexterity / 4, × (100 + skill_armor_percent + armor_override_percent) / 100. VERIFIED.
  * - Resists: sum (with Anya's scroll: +10 per difficulty read) + the difficulty's penalty, capped at
- *   min(75 + max resist, 95); magic resist gets no penalty; physical resist is capped at 50. VERIFIED.
+ *   min(75 + max resist, 95); magic resist gets no penalty; physical resist is capped at 50. VERIFIED. Since ESR 3.4 the
+ *   physical cap is 50 + maximum physical resist (stat 1091, the max-physical-resist plugin config's `stat_id`), at most
+ *   95: the config's words, no ground truth yet, so the value is INFERRED while that stat is not 0.
  * - Attack rating: ((dex − 7) × 5 + ToHitFactor + to-hit) × (100 + AR% + the skill's to-hit %) / 100. The main-hand line
  *   leaves out the off-hand weapon's own to-hit stats; the off-hand line uses the character's whole to-hit, per-level
  *   to-hit pooled over every list (VERIFIED: SpinToWin 61,474 / 68,978).
@@ -660,12 +662,17 @@ function resist(
 }
 
 function physicalResist(data: SheetData, c: Computed): ResistValue {
-  const cap = data.bundle.rules.physicalResistCap;
+  const rules = data.bundle.rules;
+  // max-physical-resist plugin (ESR 3.4): cap = 50 + the stat, never above the elemental ceiling; a negative value lowers it
+  const maxStat = rules.maxPhysicalResistStat;
+  const capBonus = maxStat === null ? 0 : total(c, maxStat);
+  const cap = Math.min(rules.physicalResistCap + capBonus, rules.resistCeiling);
   const raw = total(c, data.stat.damageresist);
   const sources = sourcesOf(c, [data.stat.damageresist]);
   const shown = Math.min(raw, cap);
   if (shown !== raw) sources.push({ kind: 'cap', label: `Capped at ${String(cap)}`, value: shown - raw });
-  return { ...value(shown, sources, 'verified'), raw, cap, penalty: 0 };
+  // The raised cap follows the plugin config's text; no ground-truth character carries the stat yet
+  return { ...value(shown, sources, capBonus === 0 ? 'verified' : 'inferred'), raw, cap, penalty: 0 };
 }
 
 function defense(character: CharacterFile, data: SheetData, c: Computed, dexterity: number): SheetValue {

@@ -223,7 +223,7 @@ export function buildRuneBonusMap(esrRunes: Iterable<EsrRune>, lodRunes: Iterabl
 
 /**
  * Screen order of the runewords list: one list for ESR, Kanji and LoD by required level, ties by name
- * A→Z (case-insensitive, so the source's lowercase "hand of Justice" sorts under H), then variant.
+ * A→Z (case-insensitive: until ESR 3.4 the source had a lowercase "hand of Justice", which sorts under H), then variant.
  */
 export function compareRunewordsByLevel(
   a: Pick<Runeword, 'reqLevel' | 'name' | 'variant'>,

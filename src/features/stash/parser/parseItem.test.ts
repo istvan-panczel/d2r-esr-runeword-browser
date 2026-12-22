@@ -3,7 +3,8 @@ import { STASH_ITEM_FLAGS, type StashStatInfo } from '../../game-data/engine/sch
 import { BitReader } from './bitReader.ts';
 import { ItemReadError, readItem } from './parseItem.ts';
 import { createStashData } from './stashData.ts';
-import { BitWriter, writeItem, type TestItem } from './testItems.ts';
+import type { StashItem } from './types.ts';
+import { BitWriter, writeItem, writeItemCode, type TestItem } from './testItems.ts';
 
 // ESR's widths for the stats the tests use; 107 item_singleskill has a param
 const statRows: Record<number, StashStatInfo> = {
@@ -160,5 +161,120 @@ describe('readItem (ESR extended layout)', () => {
     const writer = new BitWriter();
     writeItem(writer, createStashData({ stats: [], items: [['zzz', 0, 1, 1]] }), { code: 'zzz', compact: true });
     expect(() => readItem(new BitReader(writer.bytes()), data, { section: 0, index: 0 })).toThrow(/unknown item code "zzz"/);
+  });
+});
+
+describe('readItem: the item revisions', () => {
+  const IDENTITY = Array.from({ length: 32 }, (_, i) => (i * 7 + 3).toString(16).padStart(2, '0')).join('');
+  const unique: TestItem = {
+    code: 'sbw',
+    x: 3,
+    y: 4,
+    quality: 7,
+    fileIndex: 655,
+    sockets: 3,
+    stats: [{ id: 107, param: 488, value: 3 }],
+    socketed: [
+      { code: 'jew', quality: 4, prefixes: [419], suffixes: [7] },
+      { code: 'r01', compact: true },
+    ],
+  };
+  const read = (bytes: Uint8Array) => readItem(new BitReader(bytes), data, { section: 0, index: 0 });
+  /** The decoded item without what the revision changes: its position in the file and the revision fields */
+  const content = (item: StashItem): unknown => ({ ...item, bitOffset: 0, revision: 0, socketed: item.socketed.map(content) });
+
+  it('reads the revision of every item, socketed ones included, and no page identity on a revision 5 item', () => {
+    const old = read(bytesOf({ ...unique, revision: 5 }));
+    expect([old.revision, ...old.socketed.map((child) => child.revision)]).toEqual([5, 5, 5]);
+    expect([old.pageIdentity, ...old.socketed.map((child) => child.pageIdentity)]).toEqual([null, null, null]);
+    const current = read(bytesOf(unique));
+    expect([current.revision, ...current.socketed.map((child) => child.revision)]).toEqual([6, 6, 6]);
+    expect(current.pageIdentity).toBeNull();
+  });
+
+  it('decodes the same item from both revisions', () => {
+    expect(content(read(bytesOf({ ...unique, revision: 6 })))).toEqual(content(read(bytesOf({ ...unique, revision: 5 }))));
+  });
+
+  /** A compact stack written field by field, not through writeItem; not padded, so its length is the item's bit count */
+  const handWritten = (revision: number, identity: readonly number[] | null = null): BitWriter => {
+    const writer = new BitWriter().write(0x200010, 32).write(revision, 8);
+    if (revision >= 6) writer.write(identity === null ? 0 : 1, 1);
+    for (const byte of identity ?? []) writer.write(byte, 8);
+    writer.write(0b101, 3); // item format
+    writer.write(0, 3).write(0, 4).write(9, 4).write(2, 4).write(7, 3); // mode, body, x, y, store page
+    writeItemCode(writer, 'r01');
+    return writer.write(0, 1).write(1, 1).write(36, 8); // no realm data, a stack of 36
+  };
+  const readHandWritten = (writer: BitWriter) => {
+    const reader = new BitReader(writer.bytes());
+    const item = readItem(reader, data, { section: 0, index: 0 });
+    // readItem leaves the reader on the next byte boundary
+    expect(reader.position).toBe(Math.ceil(writer.length / 8) * 8);
+    return item;
+  };
+  const fields = { compact: true, code: 'r01', x: 9, y: 2, storePage: 7, stackSize: 36 };
+
+  it('reads the revision 5 header: flags, the 8-bit revision, the 3-bit item format, then the mode', () => {
+    expect(readHandWritten(handWritten(5))).toMatchObject({ ...fields, revision: 5, pageIdentity: null });
+    // What the reader skipped as "3-bit item format + 8 extra bits (always 160)" before revision 6 was known
+    const old = new BitWriter().write(0b101, 3).write(160, 8).bytes();
+    expect(new BitWriter().write(5, 8).write(0b101, 3).bytes()).toEqual(old);
+  });
+
+  it('reads the revision 6 header: one more bit after the revision, and 32 bytes after it when it is set', () => {
+    const identity = Array.from({ length: 32 }, (_, i) => 255 - i);
+    expect(handWritten(6).length).toBe(handWritten(5).length + 1);
+    expect(handWritten(6, identity).length).toBe(handWritten(5).length + 1 + 256);
+    expect(readHandWritten(handWritten(6))).toMatchObject({ ...fields, revision: 6, pageIdentity: null });
+    expect(readHandWritten(handWritten(6, identity))).toMatchObject({
+      ...fields,
+      revision: 6,
+      pageIdentity: identity.map((byte) => byte.toString(16).padStart(2, '0')).join(''),
+    });
+  });
+
+  it('keeps the page identity of a parent as read and none on its socketed items, and finds the next item after them', () => {
+    const bytes = bytesOf({ ...unique, store: 7, pageIdentity: IDENTITY }, { code: '01c', x: 1, y: 2, store: 7, pageIdentity: IDENTITY });
+    const reader = new BitReader(bytes);
+    const parent = readItem(reader, data, { section: 0, index: 0 });
+    expect(parent).toMatchObject({ code: 'sbw', storePage: 7, pageIdentity: IDENTITY, uniqueId: 655, sockets: 3 });
+    expect(parent.stats).toEqual([{ id: 107, param: 488, value: 3 }]);
+    expect(parent.socketed.map((child) => [child.code, child.pageIdentity, child.prefixIds])).toEqual([
+      ['jew', null, [419]],
+      ['r01', null, []],
+    ]);
+    expect(readItem(reader, data, { section: 0, index: 1 })).toMatchObject({ code: '01c', x: 1, y: 2, pageIdentity: IDENTITY });
+    expect(reader.position).toBe(bytes.length * 8);
+  });
+
+  it('takes the layout from each item, not from the list: a revision 5 item between revision 6 ones', () => {
+    const bytes = bytesOf(
+      { code: '01c', x: 1, pageIdentity: IDENTITY },
+      { code: '01c', x: 2, revision: 5 },
+      { code: 'sbw', x: 3, sockets: 2, socketed: [{ code: 'jew', revision: 5 }, { code: 'jew' }] }
+    );
+    const reader = new BitReader(bytes);
+    const items = [0, 1, 2].map((index) => readItem(reader, data, { section: 0, index }));
+    expect(items.map((item) => [item.x, item.revision])).toEqual([
+      [1, 6],
+      [2, 5],
+      [3, 6],
+    ]);
+    expect(items[2]?.socketed.map((child) => child.revision)).toEqual([5, 6]);
+    expect(reader.position).toBe(bytes.length * 8);
+  });
+
+  it.each([0, 4, 7, 160])('rejects item revision %i, naming the supported ones', (revision) => {
+    let error: unknown;
+    try {
+      read(bytesOf({ code: '01c', revision }));
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ItemReadError);
+    expect((error as ItemReadError).message).toBe(`unknown item revision ${String(revision)} (revisions 5 and 6 are supported)`);
+    // Nothing after the revision was read
+    expect(error).toMatchObject({ code: null, itemBitOffset: 0, bitOffset: 40 });
   });
 });

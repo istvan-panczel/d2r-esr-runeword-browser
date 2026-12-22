@@ -4,15 +4,6 @@ Places where ESR's game files look inconsistent or leave something open. They ar
 
 ## Skills and item powers
 
-### Soul Tide: the life drain stat
-
-id: data-soul-tide
-status: open
-skills: [Soul Tide](skill:id:Soul Tide)
-question: Soul Tide's second aura stat is `hpgeren`, which itemstatcost.txt does not have; was `hpregen` meant? The files show no stat behind its Blood Magic life drain: does the drain work in game?
-look: Does Soul Tide drain life in game?
-details: skills.txt Soul Tide `aurastat2` = `hpgeren`.
-
 ### Triumvirate Orb: 10,000 mana
 
 id: data-triumvirate-orb
@@ -64,14 +55,6 @@ look: Does that Ember of Creation show an Axe Swarm skill?
 id: data-powers-without-text
 status: open
 question: Four hidden item powers have no text anywhere: Corruption Debuff, Fire Whirlwind Fire Trails and Fire Whirlwind Splash (Hellslayer) and Wolfhowl Aura. What do they do, and should the items say so? (Dark Knight's Dread and Storm Seeker's hidden powers are on the Ascendancies & endgame tab.)
-
-### Fortune: Time Lapse at 0%
-
-id: data-fortune-time-lapse
-status: open
-skills: [Time Lapse](skill:id:Time Lapse)
-question: The Fortune runeword has "Time Lapse when struck" with a 0% chance at level 0. A placeholder or a slip?
-app: Left out of the runeword's grants.
 
 ### Guardian Angel's shrine aura
 

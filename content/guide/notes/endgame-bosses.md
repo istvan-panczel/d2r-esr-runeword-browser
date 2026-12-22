@@ -62,7 +62,7 @@ Every boss rolls an Orb of Anointment ([[corruption-anointment]]), a map of the 
 
 ::map-bosses[5]
 
-Where the official page lists other drop chances, the tables above follow the files: the page promises a key every time from tier 4 bosses and the Guardians of Time, and a whole key set from the other tier 5 bosses (the files drop one random key). Shards are different: the files give terrorized tier 5 bosses shards too. The official page used to say they drop none because of an engine limit, which the files cannot show, and in 3.3.03 it dropped that paragraph, so check in game before counting on them. The Eye of the Storm bosses drop Diablo's Demonic Horn, Mephisto's Demonic Brain and Baal's Demonic Eye, used to anoint unique charms. The Alien Artefact in every table is new in 3.3; since ESR 3.3.02 only Archaeologists with the [Alien Artefacts](page:/specializations?tree=archaeologist&perk=alien-artefacts) perk get it, and they go in the stash's currency tab (3.3.03; depositing them works since 3.3.04).
+Where the official page lists other drop chances, the tables above follow the files: the page promises a key every time from tier 4 bosses and the Guardians of Time, and a whole key set from the other tier 5 bosses (the files drop one random key). Shards are different: the files give terrorized tier 5 bosses shards too. The official page used to say they drop none because of an engine limit, which the files cannot show, and in 3.3.03 it dropped that paragraph, so check in game before counting on them. The Eye of the Storm bosses drop Diablo's Demonic Horn, Mephisto's Demonic Brain and Baal's Demonic Eye, used to anoint unique charms. The Alien Artefact in every table is new in 3.3; since ESR 3.3.02 only Archaeologists with the [Alien Artefacts](page:/specializations?tree=archaeologist&perk=alien-artefacts) perk get it (and, since 3.4, can use it), and they go in the stash's currency tab (3.3.03; depositing them works since 3.3.04).
 
 ### Tiers 1 to 4
 
@@ -79,9 +79,9 @@ Where the official page lists other drop chances, the tables above follow the fi
 
 ### Tier 5: hurting the invincible
 
-Tier 5 bosses cannot be damaged until you pick up an empowerment, often two at once:
+Tier 5 bosses cannot be damaged until you pick up an empowerment, often two at once. Since 3.4 most of them come on a cooldown, about every 10 seconds, instead of by rare chance:
 
-- **Eye of the Storm** ([map](page:/campaign-map?area=193)) holds three bosses, all piercing elemental resistance. **Mephisto**: grab the light orbs that sometimes appear when he is hit. **Diablo**: hitting him calls angels; when he kills them they empower everyone near them. **Baal**: destroy the towers he raises.
+- **Eye of the Storm** ([map](page:/campaign-map?area=193)) holds three bosses, all piercing elemental resistance. **Mephisto**: grab the light orbs that appear when he is hit; one empowers you for 5 seconds. **Diablo**: hitting him calls angels; when he kills them they empower everyone near them. **Baal**: destroy the towers he raises.
 - **Guardians of Time** ([Icecrown Citadel](page:/campaign-map?area=203)): Talic, Madawc and Korlic need both Heaven's Light (light orbs from hitting Korlic) and the Eternal Pendulum's buff (destroy a pendulum Talic summons). Kill all three in one game: a launcher plugin rule drops the Eternal Hourglass of the Timeless Sands from the last one ([[unique-charms]]).
 - **The Lich King** ([Icecrown Citadel](page:/campaign-map?area=202)): needs Light's Hope (kill the valkyries his pounce brings) and Heaven's Light (from his abominations). Watch for Eternal Winter, which cuts cold and physical resistance.
 - **Rathma** ([Sanctum of the Dead](page:/campaign-map?area=206), no teleport): needs the effigies' buff (kill them before they crumble) and a Burning Soul from the dead he raises after his bone maze; leave the maze before it detonates. Kor'nac fights beside him, grows stronger over time and drops nothing.

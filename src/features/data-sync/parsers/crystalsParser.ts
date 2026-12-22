@@ -1,5 +1,5 @@
 import type { Crystal, CrystalType, CrystalQuality } from '@/core/db';
-import { parseReqLevel, parseBonuses, getInnerFontColor, getItemName } from './shared/parserUtils';
+import { parseSocketableBlocks } from './shared/socketableBlocks';
 import { CRYSTAL_TYPES, CRYSTAL_QUALITIES } from '../constants/constants.ts';
 
 /**
@@ -32,34 +32,19 @@ export function extractCrystalTypeAndQuality(name: string): { type: CrystalType;
 }
 
 export function parseCrystalsHtml(html: string): Crystal[] {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
   const crystals: Crystal[] = [];
 
-  const headerCells = doc.querySelectorAll('td[colspan="3"]');
-
-  for (const headerCell of headerCells) {
-    const headerRow = headerCell.parentElement;
-    if (!headerRow) continue;
-
-    const name = getItemName(headerCell);
-    if (!name || !isCrystalName(name)) continue;
+  for (const { name, color, reqLevel, bonuses } of parseSocketableBlocks(html)) {
+    if (!isCrystalName(name)) continue;
 
     const typeQuality = extractCrystalTypeAndQuality(name);
     if (!typeQuality) continue;
-
-    const color = getInnerFontColor(headerCell) ?? '';
-
-    const headerText = headerCell.textContent;
-    const reqLevel = headerText ? parseReqLevel(headerText) : 0;
-
-    const bonuses = parseBonuses(headerRow);
 
     crystals.push({
       name,
       type: typeQuality.type,
       quality: typeQuality.quality,
-      color,
+      color: color ?? '',
       reqLevel,
       bonuses,
     });

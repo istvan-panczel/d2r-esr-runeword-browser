@@ -2,8 +2,9 @@
  * The Combat tab's numbers: chance to hit and chance to be hit per area and boss, from combat.json and the player's
  * attack rating and defense (docs/features/CHARACTER-SAVE.md "Combat tab"). Pure; the components only render these.
  *
- * - Hit chance: ESR's attack-rating.toml curve through modifierMath.ts `hitChance` (one curve for every attacker and
- *   defender, no level term).
+ * - Hit chance: ESR's attack-rating.toml curves through modifierMath.ts `hitChance`, no level term. Your chance to hit
+ *   uses `[curve]`; the chance to be hit uses `[defense_curve]`, the monsters' own curve since ESR 3.4 ("whenever a
+ *   monster attacks a player, a hireling or a summon").
  * - Champions / uniques / minions: the regular monster re-scaled to their level (+2 / +3) and given the monumod.txt
  *   attack rating bonus. Bosses have their own row and no kinds.
  * - "−% Target Defense" lowers the monster's defense, halved against uniques, superuniques (attack-rating.toml) and
@@ -45,7 +46,7 @@ export interface CombatPlayer {
   readonly targetDefenseReductionPercent?: number;
 }
 
-/** combat.json prepared for the calculations (the level ratios as columns, the curve as a facts list) */
+/** combat.json prepared for the calculations (the level ratios as columns, the two curves as a facts list) */
 export interface CombatData {
   readonly bundle: CombatBundle;
   readonly ratios: LevelRatioTables;
@@ -53,7 +54,7 @@ export interface CombatData {
 }
 
 export function prepareCombatData(bundle: CombatBundle): CombatData {
-  return { bundle, ratios: unpackLevelRatios(bundle.levelRatios), facts: [bundle.curve] };
+  return { bundle, ratios: unpackLevelRatios(bundle.levelRatios), facts: [bundle.curve, bundle.monsterCurve] };
 }
 
 /** A target's numbers: its level and the min / median / max defense and attack rating */
@@ -137,11 +138,14 @@ export function chanceToHit(data: CombatData, target: CombatTarget, player: Comb
   return { low: chance(target.defense[2]), median: chance(target.defense[1]), high: chance(target.defense[0]) };
 }
 
+/** A monster attacking the player: the monsters' curve (attack-rating.toml `[defense_curve]`) */
+export const MONSTER_ATTACKS = { attacker: 'monster' } as const;
+
 /** Chance the target's min / median / max attack rating hits the player; null without a defense or a monster attack */
 export function chanceToBeHit(data: CombatData, target: CombatTarget, player: CombatPlayer): ChanceSpread | null {
   const defense = player.defense;
   if (defense === undefined || target.attack === null) return null;
-  const chance = (attackRating: number) => hitChance(attackRating, defense, data.facts);
+  const chance = (attackRating: number) => hitChance(attackRating, defense, data.facts, MONSTER_ATTACKS);
   return { low: chance(target.attack[0]), median: chance(target.attack[1]), high: chance(target.attack[2]) };
 }
 
@@ -296,15 +300,15 @@ export function attackRatingNeeded(chance: number, defense: number, data: Combat
   return attackRatingFor(chance, defense, data.facts);
 }
 
-/** The smallest defense at which `attackRating` hits at most `chance` % of the time (null: out of reach) */
+/** The smallest defense at which a monster's `attackRating` hits at most `chance` % of the time (null: out of reach) */
 export function defenseNeeded(chance: number, attackRating: number, data: CombatData): number | null {
-  if (hitChance(attackRating, 0, data.facts) <= chance) return 0;
-  if (hitChance(attackRating, SEARCH_LIMIT, data.facts) > chance) return null;
+  if (hitChance(attackRating, 0, data.facts, MONSTER_ATTACKS) <= chance) return 0;
+  if (hitChance(attackRating, SEARCH_LIMIT, data.facts, MONSTER_ATTACKS) > chance) return null;
   let low = 1;
   let high = SEARCH_LIMIT;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    if (hitChance(attackRating, mid, data.facts) <= chance) high = mid;
+    if (hitChance(attackRating, mid, data.facts, MONSTER_ATTACKS) <= chance) high = mid;
     else low = mid + 1;
   }
   return low;

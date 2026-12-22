@@ -15,12 +15,17 @@ Unified view of all socketable items (gems, runes, crystals) with filtering.
 | Category    | Table        | Count |
 | ----------- | ------------ | ----- |
 | Gems        | `gems`       | 48    |
-| ESR Runes   | `esrRunes`   | ~46   |
+| ESR Runes   | `esrRunes`   | 47    |
 | LoD Runes   | `lodRunes`   | 33    |
 | Kanji Runes | `kanjiRunes` | 14    |
 | Crystals    | `crystals`   | 36    |
 
-**Total:** ~177 socketable items
+**Total:** 178 socketable items (ESR 3.4)
+
+All five tables are parsed from `gems.htm`: one `<div class="dg esr-gem">` block per socketable since ESR 3.4 (name in
+`.esr-gem-name`, "Req Lvl" in the title, three bonus columns), read by `parsers/shared/socketableBlocks.ts`; the kinds
+are told apart by the name's `<font>` colour (CORE-DATA.md "Page markup (ESR 3.4)"). The table markup of older pages is
+no longer read.
 
 ## Filter Controls
 
@@ -74,7 +79,7 @@ Each socketable displays:
   `GemTooltip`): columns with exactly the same lines in the same order form one block, labelled "All items" when all
   three are equal (Shi Rune: "+5 to Mana after each Kill" once) or with the two column labels joined
   ("Helms / … / Charms / Shields / Body Armor / Belts", `categoryGroupLabel`); the third column stays its own block.
-  A block sits at the place of its first column; empty columns are left out. ESR 3.3.04: 30 socketables show one
+  A block sits at the place of its first column; empty columns are left out. ESR 3.4 (as 3.3.04): 30 socketables show one
   block (17 ESR, 9 LoD, 4 Kanji runes), 87 show two (every crystal, 21 ESR, 20 LoD and 10 Kanji runes; 84 of them
   merge the helm and armor columns, 3 the weapon and armor columns), the 48 gems and 12 runes keep three.
 
@@ -92,7 +97,7 @@ chain ("2× the same rune" → "The next rune"), the downgrades ("A rune" → "T
 swaps ("Y Rune (an LoD rune)") and the Crystal Can rows ("The same Crystal Can (…) + Null Rune"). The card shows one
 `Cube: <ingredients joined by " + ">` line per recipe above the Source line, the ingredients linking to the row on the
 Cube Recipes page (`/cube-recipes?family=rune-conversion&out="Moon Rune"`, the row's family narrowed to the rune by the
-result search). ESR 3.3.04, 17 runes:
+result search). ESR 3.4 (as 3.3.04), 17 runes:
 
 - The 14 Kanji runes, Null Rune plus crystals, e.g. Moon Rune "Cube: Null Rune + Frozen Soul" and God Rune "Cube: Null
   Rune + Frozen Soul + Enigmatic Cinnabar + Pulsing Opal + Shadow Quartz" (family `rune-conversion`)

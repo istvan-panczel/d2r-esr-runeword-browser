@@ -1,5 +1,6 @@
 import type { LodRune } from '@/core/db';
-import { parseReqLevel, parseBonuses, hasColoredInnerFont, getItemName, normalizeRuneName } from './shared/parserUtils';
+import { normalizeRuneName } from './shared/parserUtils';
+import { parseSocketableBlocks } from './shared/socketableBlocks';
 import { LOD_RUNE_NAMES } from '../constants/constants.ts';
 
 /**
@@ -39,41 +40,26 @@ export function getLodRuneTier(order: number): number {
 }
 
 export function parseLodRunesHtml(html: string): LodRune[] {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
   const lodRunes: LodRune[] = [];
 
-  const headerCells = doc.querySelectorAll('td[colspan="3"]');
-
-  for (const headerCell of headerCells) {
-    const headerRow = headerCell.parentElement;
-    if (!headerRow) continue;
-
-    // LoD runes do NOT have colored inner font (plain text in <b> tag)
-    if (hasColoredInnerFont(headerCell)) continue;
-
-    const rawName = getItemName(headerCell);
-    if (!rawName) continue;
+  for (const block of parseSocketableBlocks(html)) {
+    // LoD runes are printed without a colour (the ESR Ko Rune of the same name is yellow)
+    if (block.color !== null) continue;
 
     // Normalize name to strip "(X points)" suffix if present
-    const { name, points } = normalizeRuneName(rawName);
+    const { name, points } = normalizeRuneName(block.name);
     if (!isLodRuneName(name)) continue;
 
     const order = getLodRuneOrder(name);
     if (order === 0) continue;
 
-    const headerText = headerCell.textContent;
-    const reqLevel = headerText ? parseReqLevel(headerText) : 0;
-
-    const bonuses = parseBonuses(headerRow);
-
     lodRunes.push({
       name,
       order,
       tier: getLodRuneTier(order),
-      reqLevel,
+      reqLevel: block.reqLevel,
       points,
-      bonuses,
+      bonuses: block.bonuses,
     });
   }
 

@@ -44,6 +44,18 @@ export const ESR_WIKI_OVERLAY_DLL = 'd2rloader/plugins/d2rl-esr-wiki-overlay.dll
 
 const MODIFIER_PROSE = 'the prose and hard-coded numbers in content/modifiers/modifiers.md and open-questions.md that quote it';
 
+/** What else a modifier config feeds, besides the modifiers.json facts */
+const MODIFIER_CONFIG_ALSO: Readonly<Partial<Record<(typeof ESR_MODIFIER_CONFIGS)[number], string>>> = {
+  'attack-rating':
+    "; combat.json `curve` and `monsterCurve` (the Combat tab: `[curve]` for your attacks, `[defense_curve]` for monsters' attacks since ESR 3.4; build/bundleCombat.ts WORKED_EXAMPLES)",
+  d2rloader:
+    '; only `[d2rcore.game_rules]` is read (`running_block_percent` / `running_defense_percent` → `block.noRunPenalty`); its hit chance and dodge / avoid / evade limits repeat attack-rating.toml `[chance]` and dodge-avoid-evade-cap.toml and are compared by hand',
+  'engine-improvements':
+    '; charsheet.json `rules.resistFloor` (`resistance_floor`, the memory patch esr-resistance-floor-minus-1000.json before ESR 3.4; build/bundleCharSheet.ts stops when the key is missing)',
+  'max-physical-resist':
+    '; charsheet.json `rules.maxPhysicalResistStat` (the physical resist cap of My Character: 50 + the stat, at most 95)',
+};
+
 export const ESR_REFERENCES: readonly EsrReference[] = [
   // Hand-kept
   {
@@ -78,8 +90,14 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
   ...ESR_MODIFIER_CONFIGS.map((name): EsrReference => ({
     path: modifierConfigFile(name),
     kind: 'hand-kept',
-    follows: `modifiers.json facts (generated) and ${MODIFIER_PROSE}`,
+    follows: `modifiers.json facts (generated) and ${MODIFIER_PROSE}${MODIFIER_CONFIG_ALSO[name] ?? ''}`,
   })),
+  {
+    path: 'd2rloader/patches/no-run-penalties.json',
+    kind: 'hand-kept',
+    follows:
+      'modifiers.json `block.noRunPenalty`: since ESR 3.4 the patch only keeps defense on the character screen and the fact is read from d2rloader.toml `[d2rcore.game_rules]` (`running_block_percent`, `running_defense_percent`); a patch that takes the penalties back means build/bundleModifiers.ts reads the wrong file',
+  },
   ...ESR_MODIFIER_PATCHES.map((name): EsrReference => ({
     path: modifierPatchFile(name),
     kind: 'hand-kept',

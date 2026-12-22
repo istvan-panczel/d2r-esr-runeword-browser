@@ -1,20 +1,15 @@
 import type { MythicalUnique } from '@/core/db';
-import { decodeHtmlEntities, extractCellLines, mergeWrappedCellLines } from './shared/parserUtils';
-import { stripHtmlTags } from '@/lib/html';
+import { extractCellLines, mergeWrappedCellLines } from './shared/parserUtils';
+import { elementText, parseUniqueStats, readUniqueNameCell, readUniqueRows } from './shared/uniqueRows';
 
 /**
- * Parses Mythical Unique items from the ESR unique_mythicals.htm page.
- *
- * HTML structure:
- * - Each category: <td colspan="4" bgcolor="#402040"><b>CategoryName</b></td>
- * - Column headers row: Name | Stats | Properties | Notes
- * - Data rows (4 cells): name cell | stats cell | properties cell | notes cell
+ * Parses Mythical Unique items from the ESR unique_mythicals.htm page: the markup of the unique item pages (see
+ * `UniqueRow`), one `section.esr-uniq` grid per category (4 on the one page).
  *
  * Key differences from htmUniqueItemsParser:
- * - 4 columns instead of 3 (Notes column)
  * - Properties contain orange-highlighted special properties (<FONT COLOR="ORANGE">)
- * - Name cell contains images and base item links (no item codes)
- * - Single page with 4 categories (not 3 separate pages)
+ * - Name cell contains an image and the base item without an item code
+ * - Notes are kept as separate lines
  */
 export function parseMythicalUniques(html: string): MythicalUnique[] {
   const parser = new DOMParser();
@@ -22,61 +17,29 @@ export function parseMythicalUniques(html: string): MythicalUnique[] {
 
   const items: MythicalUnique[] = [];
 
-  // Find all category header cells: td with colspan="4" and bgcolor="#402040"
-  const headerCells = doc.querySelectorAll('td[colspan="4"][bgcolor="#402040"]');
+  for (const row of readUniqueRows(doc)) {
+    const { name, baseItem, baseItemLink, imageUrl } = parseNameCell(row.nameCell);
+    if (!name) continue;
 
-  for (const headerCell of headerCells) {
-    const bTag = headerCell.querySelector('b');
-    if (!bTag) continue;
-    const categoryName = bTag.textContent.trim();
-    if (!categoryName) continue;
+    const { itemLevel, reqLevel } = parseUniqueStats(row.statsCell);
 
-    // Skip column header rows (Name, Stats, Properties, Notes)
-    if (['Name', 'Stats', 'Properties', 'Notes'].includes(categoryName)) continue;
+    // Separates orange special properties from regular ones
+    const { properties, specialProperties } = row.propertiesCell
+      ? parsePropertiesCell(row.propertiesCell)
+      : { properties: [], specialProperties: [] };
 
-    // Navigate up to the table containing this category
-    const table = headerCell.closest('table');
-    if (!table) continue;
-
-    // Get all rows in the table, skip first 2 (category header + column headers)
-    const rows = table.querySelectorAll('tr');
-
-    for (let i = 2; i < rows.length; i++) {
-      const row = rows[i];
-      const cells = row.querySelectorAll('td');
-      if (cells.length < 4) continue;
-
-      const nameCell = cells[0];
-      const statsCell = cells[1];
-      const propsCell = cells[2];
-      const notesCell = cells[3];
-
-      // Parse name cell
-      const { name, baseItem, baseItemLink, imageUrl } = parseNameCell(nameCell);
-      if (!name) continue;
-
-      // Parse stats cell
-      const { itemLevel, reqLevel } = parseStatsCell(statsCell);
-
-      // Parse properties cell (separates orange special properties from regular ones)
-      const { properties, specialProperties } = parsePropertiesCell(propsCell);
-
-      // Parse notes cell
-      const notes = parseNotesCell(notesCell);
-
-      items.push({
-        name,
-        baseItem,
-        baseItemLink,
-        category: categoryName,
-        itemLevel,
-        reqLevel,
-        properties,
-        specialProperties,
-        notes,
-        imageUrl,
-      });
-    }
+    items.push({
+      name,
+      baseItem,
+      baseItemLink,
+      category: row.category,
+      itemLevel,
+      reqLevel,
+      properties,
+      specialProperties,
+      notes: row.notesCell ? parseNotesCell(row.notesCell) : [],
+      imageUrl,
+    });
   }
 
   return items;
@@ -89,69 +52,22 @@ interface ParsedNameCell {
   imageUrl: string;
 }
 
+/**
+ * Parses the name cell:
+ *
+ *   <b>Doomfletch's Prism</b><br><a href="weapons.htm#m01">Mythical Marksman Bow</a>
+ *   <img class="myth-img" src="./images/mythical-uniques/doomfletchsprism.png" alt="Doomfletch's Prism">
+ *
+ * The base is a link, or plain text for the dedicated drops (`<span class="esr-base-plain">Amulet</span>`).
+ */
 function parseNameCell(cell: Element): ParsedNameCell {
-  const result: ParsedNameCell = {
-    name: '',
-    baseItem: '',
-    baseItemLink: '',
-    imageUrl: '',
-  };
-
-  // Item name is inside <b> tag — may have a leading <br> before the name
-  const bTag = cell.querySelector('b');
-  if (!bTag) return result;
-
-  const bHtml = bTag.innerHTML;
-  const parts = bHtml.split(/<br\s*\/?>/i);
-
-  // Find the first non-empty part as the item name (skip leading empty segments from <br>)
-  for (const part of parts) {
-    const cleaned = stripHtmlTags(part).replace(/\s+/g, ' ').trim();
-    if (cleaned.length > 0) {
-      result.name = cleaned;
-      break;
-    }
-  }
-
-  // Base item: look for <a> tag first, then styled font
-  const anchor = bTag.querySelector('a');
-  if (anchor) {
-    result.baseItem = anchor.textContent.replace(/\s+/g, ' ').trim();
-    result.baseItemLink = anchor.getAttribute('href') ?? '';
-  } else {
-    // Dedicated Drops items use styled <font> instead of <a>
-    const styledFont = bTag.querySelector('font[style]');
-    if (styledFont) {
-      result.baseItem = styledFont.textContent.replace(/\s+/g, ' ').trim();
-    } else if (parts.length > 1) {
-      // Fallback: extract from second part, strip HTML
-      result.baseItem = stripHtmlTags(parts.slice(1).join(' ')).replace(/\s+/g, ' ').trim();
-    }
-  }
-
-  // Image URL from <img> tag (can be inside or outside <b>)
-  const img = cell.querySelector('img');
-  if (img) {
-    result.imageUrl = img.getAttribute('src') ?? '';
-  }
-
-  return result;
-}
-
-interface ParsedStatsCell {
-  itemLevel: number;
-  reqLevel: number;
-}
-
-function parseStatsCell(cell: Element): ParsedStatsCell {
-  const text = cell.textContent;
-
-  const itemLevelMatch = /Item Level:\s*(\d+)/i.exec(text);
-  const reqLevelMatch = /Required Level:\s*(\d+)/i.exec(text);
+  const { name, baseText, baseLink } = readUniqueNameCell(cell);
 
   return {
-    itemLevel: itemLevelMatch ? parseInt(itemLevelMatch[1], 10) : 0,
-    reqLevel: reqLevelMatch ? parseInt(reqLevelMatch[1], 10) : 0,
+    name,
+    baseItem: baseLink ? elementText(baseLink) : baseText,
+    baseItemLink: baseLink?.getAttribute('href') ?? '',
+    imageUrl: cell.querySelector('img')?.getAttribute('src') ?? '',
   };
 }
 
@@ -183,14 +99,9 @@ function parsePropertiesCell(cell: Element): ParsedProperties {
   return { properties, specialProperties };
 }
 
+/** The lines of the "Notes" cell (`<div class="note">line<br>line</div>`); [] for an empty one. */
 function parseNotesCell(cell: Element): string[] {
-  const html = cell.innerHTML;
-  if (!html.trim()) return [];
-
-  return html
-    .split(/<br\s*\/?>/i)
-    .map((line) => stripHtmlTags(line))
-    .map((line) => decodeHtmlEntities(line))
-    .map((line) => line.replace(/\s+/g, ' ').trim())
-    .filter((line) => line.length > 0);
+  return extractCellLines(cell)
+    .map((line) => line.text)
+    .filter((text) => text.length > 0);
 }

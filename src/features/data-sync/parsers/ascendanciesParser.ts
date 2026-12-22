@@ -10,17 +10,15 @@ function cleanText(html: string): string {
 }
 
 /**
- * Extracts the ascendancy name from the image div.
- * Looks for <font color="orange" size="4">NAME Ascendancy</font>.
+ * Extracts the ascendancy name from the picture block: its text,
+ * `<font color="orange" size="4">NAME Ascendancy</font>`, without the trailing "Ascendancy".
  */
 function extractName(imageDiv: Element): string {
-  const nameFont = imageDiv.querySelector('font[color="orange"][size="4"]');
-  if (!nameFont?.textContent) return '';
-  return nameFont.textContent.trim().replace(/\s*Ascendancy\s*$/, '');
+  return cleanText(imageDiv.textContent).replace(/\s*Ascendancy\s*$/, '');
 }
 
 /**
- * Extracts the image URL from the image div.
+ * Extracts the image URL from the picture block.
  */
 function extractImageUrl(imageDiv: Element): string {
   const img = imageDiv.querySelector('img');
@@ -28,7 +26,7 @@ function extractImageUrl(imageDiv: Element): string {
 }
 
 /**
- * Extracts tiers and bonuses from the text div.
+ * Extracts tiers and bonuses from the text block.
  * Splits on <font color="orange">Tier N</font> labels in the innerHTML.
  */
 function extractTiers(textDiv: Element): AscendancyTier[] {
@@ -75,17 +73,12 @@ function extractTiers(textDiv: Element): AscendancyTier[] {
 }
 
 /**
- * Identifies which child div is the "image div" (contains name + image)
- * vs the "text div" (contains tiers + bonuses).
- *
- * The image div has flex-direction: column in its style.
+ * The two blocks of an ascendancy card (`.esr-asc`), in either order on the page: the picture block (`.esr-asc-pic`:
+ * name + image) and the text block (`.esr-asc-text`: tiers + bonuses).
  */
-function identifyDivs(flexContainer: Element): { imageDiv: Element; textDiv: Element } | null {
-  const children = Array.from(flexContainer.children).filter((el) => el.tagName === 'DIV');
-  if (children.length < 2) return null;
-
-  const imageDiv = children.find((div) => (div.getAttribute('style') ?? '').includes('flex-direction'));
-  const textDiv = children.find((div) => div !== imageDiv);
+function identifyDivs(card: Element): { imageDiv: Element; textDiv: Element } | null {
+  const imageDiv = card.querySelector('.esr-asc-pic');
+  const textDiv = card.querySelector('.esr-asc-text');
 
   if (!imageDiv || !textDiv) return null;
   return { imageDiv, textDiv };
@@ -102,28 +95,24 @@ const CHALLENGE_LIKE_HEADING = /\bchallenge\b/i;
 /** Elements that end a challenge section: the next heading */
 const SECTION_END_TAGS: ReadonlySet<string> = new Set(['H1', 'H2', 'H3']);
 
-/** The first table between a heading and the next heading (also inside a wrapper element without a heading) */
-function sectionTable(heading: Element): Element | null {
+/** A section's description block: `<div class="dg ..."><div class="dg-note"><font>text<br>text</font></div></div>` */
+const DESCRIPTION_SELECTOR = '.dg-note';
+
+/** The first description block between a heading and the next heading (the block itself or inside a wrapper) */
+function sectionDescription(heading: Element): Element | null {
   for (let el = heading.nextElementSibling; el && !SECTION_END_TAGS.has(el.tagName); el = el.nextElementSibling) {
-    if (el.tagName === 'TABLE') return el;
+    if (el.matches(DESCRIPTION_SELECTOR)) return el;
     if (el.querySelector('h1, h2, h3')) return null;
-    const table = el.querySelector('table');
-    if (table) return table;
+    const description = el.querySelector(DESCRIPTION_SELECTOR);
+    if (description) return description;
   }
   return null;
 }
 
-/** Paragraphs of a description table: one per <br>-separated line, hard-wrapped lines re-joined */
-function extractDescription(table: Element): string[] {
-  const cell = table.querySelector('td');
-  if (!cell) return [];
-  return mergeWrappedLines(extractCellLines(cell).map((line) => line.text));
-}
-
-/** The paragraphs of the description table under a heading; empty when there is none */
+/** The paragraphs of the description block under a heading: one per line, hard-wrapped lines re-joined; empty when there is none */
 function headingDescription(heading: Element): string[] {
-  const table = sectionTable(heading);
-  return table ? extractDescription(table) : [];
+  const description = sectionDescription(heading);
+  return description ? mergeWrappedLines(extractCellLines(description).map((line) => line.text)) : [];
 }
 
 interface ParsedSections {
@@ -132,10 +121,9 @@ interface ParsedSections {
 }
 
 /**
- * The `<h3>` sections with a one-cell description table: "Tier N Challenge" ones become challenges, any other one (the
+ * The `<h3>` sections with a description block: "Tier N Challenge" ones become challenges, any other one (the
  * "Lich King Bonus", ESR 3.3.04) an extra section in page order. A heading with nothing readable under it is skipped,
- * as is the cards' "Ascendancies" heading (no table follows it). Since ESR 3.3.04 the page has no recipe tables; an
- * older page's Input/Output tables after the description are ignored.
+ * as is the cards' "Ascendancies" heading (the cards follow it, no description).
  */
 function extractSections(doc: Document): ParsedSections {
   const challenges = new Map<number, AscendancyChallenge>();
@@ -169,49 +157,38 @@ export interface ParsedAscendanciesPage {
   readonly sections: AscendancySection[];
 }
 
+const CARD_SELECTOR = '.esr-asc';
+
+/** A footnote line: `<font size="-2">*text</font>` */
+const FOOTNOTE_SELECTOR = 'font[size="-2"]';
+
 /**
- * Parses the ascendancy cards and footnotes of a parsed page.
+ * The footnotes of a card: the small-font lines between it and the next card. Most cards have them in a
+ * `<div class="esr-asc-note">` block after the card; Stance Dancer's are loose `<font size="-2">` siblings.
+ */
+function extractFootnotes(card: Element): string[] {
+  const footnotes: string[] = [];
+  for (let sibling = card.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+    // The next card (or its wrapper) ends this one's footnotes
+    if (sibling.matches(CARD_SELECTOR) || sibling.querySelector(CARD_SELECTOR)) break;
+
+    const lines = sibling.matches(FOOTNOTE_SELECTOR) ? [sibling] : Array.from(sibling.querySelectorAll(FOOTNOTE_SELECTOR));
+    for (const line of lines) {
+      const text = line.textContent.replace(/\s+/g, ' ').trim();
+      if (text.length > 0) footnotes.push(text);
+    }
+  }
+  return footnotes;
+}
+
+/**
+ * Parses the ascendancy cards and footnotes of a parsed page: one `<div class="esr-asc">` per ascendancy.
  */
 function extractAscendancies(doc: Document): Ascendancy[] {
-  // Find all top-level flex containers (one per ascendancy)
-  const flexDivs = Array.from(doc.querySelectorAll('div[style*="justify-content: space-around"]'));
-
-  if (flexDivs.length === 0) return [];
-
-  // Walk through the document to associate footnotes with ascendancies.
-  // Footnotes are <font size="-2"> elements that appear after each flex div.
-  // Build a map: flexDiv index → footnote strings
-  const footnoteMap = new Map<number, string[]>();
-
-  // For each flex div, find footnote siblings that follow it
-  for (let i = 0; i < flexDivs.length; i++) {
-    const footnotes: string[] = [];
-    let sibling = flexDivs[i].nextSibling;
-
-    // Walk siblings until we hit the next flex div (or another div) or run out
-    while (sibling) {
-      if (sibling instanceof Element) {
-        // Stop if we hit another div (probably the next ascendancy container or a separator)
-        if (sibling.tagName === 'DIV') break;
-
-        // Check if it's a footnote: <font size="-2">
-        if (sibling.tagName === 'FONT' && sibling.getAttribute('size') === '-2') {
-          const text = sibling.textContent.replace(/\s+/g, ' ').trim();
-          if (text.length > 0) {
-            footnotes.push(text);
-          }
-        }
-      }
-      sibling = sibling.nextSibling;
-    }
-
-    footnoteMap.set(i, footnotes);
-  }
-
   const ascendancies: Ascendancy[] = [];
 
-  for (let i = 0; i < flexDivs.length; i++) {
-    const divs = identifyDivs(flexDivs[i]);
+  for (const card of Array.from(doc.querySelectorAll(CARD_SELECTOR))) {
+    const divs = identifyDivs(card);
     if (!divs) continue;
 
     const name = extractName(divs.imageDiv);
@@ -219,7 +196,7 @@ function extractAscendancies(doc: Document): Ascendancy[] {
 
     const imageUrl = extractImageUrl(divs.imageDiv);
     const tiers = extractTiers(divs.textDiv);
-    const footnotes = footnoteMap.get(i) ?? [];
+    const footnotes = extractFootnotes(card);
 
     ascendancies.push({ name, imageUrl, tiers, footnotes });
   }

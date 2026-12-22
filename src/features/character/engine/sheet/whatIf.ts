@@ -341,6 +341,9 @@ export function listWhatIfStats(data: SheetData, classId: number): WhatIfStatOpt
       stat === 'item_addclassskills' ? { stat, param: classId } : { stat }
     );
     if (group === 'skills') stats.push(...classSkillStats(data, classId));
+    // Maximum physical resist (max-physical-resist plugin): the stat's id is in the rules, so its name is looked up
+    const maxPhysicalResist = data.bundle.rules.maxPhysicalResistStat;
+    if (group === 'resists' && maxPhysicalResist !== null) stats.push({ stat: data.statName(maxPhysicalResist) });
     for (const { stat, param } of stats) {
       const entry = param === undefined ? { stat, value: sentinel } : { stat, param, value: sentinel };
       if (expandWhatIfStat(data, entry) === null) continue;

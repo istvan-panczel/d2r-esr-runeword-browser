@@ -750,7 +750,7 @@ describe('checkBuild with planned items', () => {
       ]);
     });
 
-    it('a gemword is a runeword: no corruption, no anointment, no nru forging', () => {
+    it('a gemword is a runeword: no corruption, no anointment, no forging', () => {
       const build = {
         items: { weapon: { type: 'gemword', name: 'Holy', variant: 1, snapshot: {} } },
         itemCrafts: {
@@ -764,6 +764,26 @@ describe('checkBuild with planned items', () => {
       expect(problems).toEqual([
         { kind: 'craft runeword', ref: 'itemCrafts.weapon corruption', reason: 'a runeword cannot take it (cubemain nru)' },
       ]);
+    });
+
+    it('no forging of any kind on a runeword, a magic one included (ESR 3.4: the magic rows have nru too)', () => {
+      const crafts = [
+        { kind: 'forge', forge: 'rune', key: 'r19' },
+        { kind: 'forge', forge: 'all', key: 'all' },
+        { kind: 'forge', forge: 'stat', key: 'gcr' },
+        { kind: 'meld', material: 'gpv', uses: 1 },
+      ];
+      const reason = 'a runeword cannot take it (cubemain nru)';
+      const blocked = [1, 2, 3].map(() => ({ kind: 'craft runeword', ref: 'itemCrafts.weapon forge', reason }));
+      for (const weapon of [
+        { type: 'runeword', name: 'Frost', snapshot: {} },
+        { type: 'runeword', name: 'Frost', snapshot: {}, magicBase: { v: 1, base: 'crs', q: 'magic', ilvl: 30, affixes: [] } },
+        { type: 'gemword', name: 'Holy', variant: 1, snapshot: {} },
+      ]) {
+        const build = { items: { weapon }, itemCrafts: { weapon: crafts } };
+        const problems = checkBuild('Paladin', build, data).problems.filter((problem) => problem.kind === 'craft runeword');
+        expect(problems, JSON.stringify(weapon)).toEqual(blocked);
+      }
     });
   });
 

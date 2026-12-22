@@ -129,9 +129,22 @@ function norm(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/** A row's cell by its column label, among the row's own children (the parser looks at any depth). */
+function rawCell(row: Element, label: string): Element {
+  const cell = [...row.children].find((child) => child.getAttribute('data-label') === label);
+  if (!cell) throw new Error(`row without a "${label}" cell: ${row.outerHTML.slice(0, 200)}`);
+  return cell;
+}
+
+/** The name cell: the first cell of the row, `<span class="gold rw-name">Name</span><br>(N Socket)<br>Req Lvl: N`. */
+function rawNameCell(row: Element): Element {
+  const cell = row.firstElementChild;
+  if (!cell) throw new Error('row without cells');
+  return cell;
+}
+
 function rawExtractName(cell: Element): string {
-  const b = cell.querySelector('font[color="#908858"] b, FONT[color="#908858"] b');
-  return b?.textContent?.trim() ?? '';
+  return norm(cell.querySelector('span.rw-name')?.textContent ?? '');
 }
 
 interface RawSockets {
@@ -163,52 +176,40 @@ function maxJewelsFrom(jewelInfo: string | undefined): number {
 }
 
 interface RawIngredients {
+  /** Every <br> line of the cell as printed, jewel lines included */
+  lines: string[];
   runes: string[];
   gems: string[];
   ingredients: string[];
   jewelInfo?: string;
 }
 
+/**
+ * The ingredients as the "Runes" cell prints them: one <br> line per socketable, ESR / Kanji runes and gems in a
+ * coloured <font>, LoD runes as plain text. Read from the visible cell on purpose: the parser takes the row's
+ * `data-runes` list, so this is an independent source ("data-runes lists the Runes cell" checks the two agree).
+ */
 function rawExtractIngredients(cell: Element): RawIngredients {
-  const fontTags = cell.querySelectorAll('FONT[color], font[color]');
+  const lines = cell.innerHTML
+    .split(/<br\s*\/?>/i)
+    .map((part) => norm(decodeHtmlEntities(stripHtmlTags(part))))
+    .filter((line) => line.length > 0);
   const runes: string[] = [];
   const gemsList: string[] = [];
   const ingredients: string[] = [];
-  for (const tag of fontTags) {
-    if (tag.querySelector('FONT, font')) continue;
-    const innerHTML = tag.innerHTML;
-    if (innerHTML.includes('<br>') || innerHTML.includes('<BR>')) {
-      const parts = innerHTML.split(/<br\s*\/?>/i);
-      for (const part of parts) {
-        const text = stripHtmlTags(part).replace(/\s+/g, ' ').trim();
-        if (text.endsWith(' Rune')) {
-          runes.push(text);
-          ingredients.push(text);
-        } else if (isGemName(text)) {
-          gemsList.push(text);
-          ingredients.push(text);
-        }
-      }
-    } else {
-      const text = tag.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-      if (text.endsWith(' Rune')) {
-        runes.push(text);
-        ingredients.push(text);
-      } else if (isGemName(text)) {
-        gemsList.push(text);
-        ingredients.push(text);
-      }
+  for (const text of lines) {
+    if (text.endsWith(' Rune')) {
+      runes.push(text);
+      ingredients.push(text);
+    } else if (isGemName(text)) {
+      gemsList.push(text);
+      ingredients.push(text);
     }
   }
-  // Optional jewels: "(0-3) Jewels" text; required jewels: bare "Jewel" text nodes in the wrapper font, counted via
-  // the DOM rather than the parser's innerHTML split. ESR 3.3 rows may have both ("(0-2) Jewels" + one "Jewel" line):
-  // the parser reports the row's whole jewel range, "(1-3) Jewels"
-  const cellText = (cell.textContent ?? '').replace(/\s+/g, ' ');
-  const jewelMatch = /\((\d+)(?:-(\d+))?\) Jewels?/.exec(cellText);
-  const wrapper = cell.querySelector('font');
-  const requiredJewels = wrapper
-    ? [...wrapper.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim() === 'Jewel').length
-    : 0;
+  // Optional jewels: a "(0-3) Jewels" line; required jewels: bare "Jewel" lines. A row may have both
+  // ("(0-2) Jewels" + one "Jewel" line): the parser reports the row's whole jewel range, "(1-3) Jewels"
+  const jewelMatch = /\((\d+)(?:-(\d+))?\) Jewels?/.exec(lines.join(' '));
+  const requiredJewels = lines.filter((line) => line === 'Jewel').length;
   const minJewels = requiredJewels + (jewelMatch ? parseInt(jewelMatch[1], 10) : 0);
   const maxJewels = requiredJewels + (jewelMatch ? parseInt(jewelMatch[2] ?? jewelMatch[1], 10) : 0);
   const jewelInfo =
@@ -217,7 +218,7 @@ function rawExtractIngredients(cell: Element): RawIngredients {
       : minJewels === maxJewels
         ? `(${String(maxJewels)}) Jewel${maxJewels > 1 ? 's' : ''}`
         : `(${String(minJewels)}-${String(maxJewels)}) Jewels`;
-  return { runes, gems: gemsList, ingredients, jewelInfo };
+  return { lines, runes, gems: gemsList, ingredients, jewelInfo };
 }
 
 /** Number of required jewels: the "(N) Jewels" count, or the lower end of a "(N-M) Jewels" range; 0 without jewels. */
@@ -237,30 +238,46 @@ function rawExtractAllowedItems(cell: Element): { allowedItems: string[]; exclud
   return { allowedItems: items.slice(0, exIdx), excludedItems: items.slice(exIdx + 1) };
 }
 
-/** The raw <br> lines of a bonus cell: the first <br><br> group only (`firstGroupOnly`, pre-3.3 columns) or all. */
-function rawExtractCellAffixes(cell: Element, firstGroupOnly = true): string[] {
-  const html = cell.innerHTML;
-  if (!html.trim()) return [];
-  const parts = html.split(/<br\s*\/?>\s*<br\s*\/?>/i);
-  const runewordPart = firstGroupOnly ? (parts[0] ?? '') : parts.join('<br>');
-  return (
-    runewordPart
-      .split(/<br\s*\/?>/i)
-      .map((line) => stripHtmlTags(line))
-      .map((line) => decodeHtmlEntities(line))
-      .map((line) => norm(line))
-      // ESR 3.3 pages print the bleed duration's printf format unfilled; the parser reads it as "over time"
-      .map((line) => line.replace(/ over %\.\d*f seconds\b/g, ' over time'))
-      .filter((line) => line.length > 0)
-  );
+/** A printed line as the parser stores it: tags and entities gone, the unfilled bleed duration read as "over time". */
+function rawLine(html: string): string {
+  // The pages print the bleed duration's printf format unfilled; the parser reads it as "over time"
+  return norm(decodeHtmlEntities(stripHtmlTags(html))).replace(/ over %\.\d*f seconds\b/g, ' over time');
 }
 
-/** ESR 3.3+: 5 cells ("Bonuses" + "Socketable Bonuses"); before: 6 (one bonus column per item category). */
-function isSocketableBonusesLayout(cells: NodeListOf<Element>): boolean {
-  return cells.length === 5;
+/** The raw <br> lines of the "Bonuses" cell (`<div class="s">line<br>line</div>`): the runeword's own bonuses. */
+function rawExtractCellAffixes(cell: Element): string[] {
+  return cell.innerHTML
+    .split(/<br\s*\/?>/i)
+    .map((line) => rawLine(line))
+    .filter((line) => line.length > 0);
 }
 
-/** "Req Lvl: N" as the ESR 3.3+ page prints it in the name cell; undefined on the old layout. */
+interface RawSocketableGroup {
+  label: string;
+  /** One entry per socketable: a line marked "×N" is listed N times */
+  lines: string[];
+}
+
+/**
+ * The groups of the "Socketable Bonuses" cell: one `.rws-set` per group of bases, an optional `.rws-label`, then one
+ * `<div class="s">` per bonus. A bonus that several socketables give is printed once with
+ * `<span class="rws-x">×N</span>`; the parser stores it N times, as the page printed it before ESR 3.4.
+ */
+function rawExtractSocketableGroups(cell: Element): RawSocketableGroup[] {
+  return [...cell.querySelectorAll('div.rws-set')].map((set) => {
+    const lines: string[] = [];
+    for (const child of set.children) {
+      if (!child.classList.contains('s')) continue;
+      const marker = child.querySelector('span.rws-x');
+      const times = marker ? parseInt(/\d+/.exec(marker.textContent ?? '')?.[0] ?? '', 10) : 1;
+      const text = rawLine(marker ? child.innerHTML.replace(marker.outerHTML, '') : child.innerHTML);
+      for (let n = 0; n < times; n++) lines.push(text);
+    }
+    return { label: norm([...set.children].find((child) => child.classList.contains('rws-label'))?.textContent ?? ''), lines };
+  });
+}
+
+/** "Req Lvl: N" as the page prints it in the name cell. */
 function rawExtractReqLevel(cell: Element): number | undefined {
   const m = /Req Lvl:\s*(\d+)/i.exec(cell.textContent ?? '');
   return m ? parseInt(m[1], 10) : undefined;
@@ -288,21 +305,17 @@ function regroupRawLines(rawLines: readonly string[], parsedLines: readonly stri
   return index === rawLines.length ? regrouped : [...rawLines];
 }
 
-function rawExtractAffixes(cells: NodeListOf<Element>): string[] {
-  // ESR 3.3+: the whole "Bonuses" cell is the runeword's (runewords have no random pools)
-  if (isSocketableBonusesLayout(cells)) return rawExtractCellAffixes(cells[3], false);
-  for (const cell of [cells[3], cells[4], cells[5]]) {
-    const lines = rawExtractCellAffixes(cell);
-    if (lines.length > 0) return lines;
-  }
-  return [];
-}
-
 // ─── Parse raw HTML DOM ──────────────────────────────────────────────────────
 
 const domParser = new DOMParser();
 const doc = domParser.parseFromString(runewordsHtml, 'text/html');
-const rows = doc.querySelectorAll('tr.recipeRow');
+const rows = doc.querySelectorAll('div.recipeRow');
+
+/**
+ * The fewest rows the page can have (384 in ESR 3.4). The per-row checks below are generated from the rows found
+ * here, so a page whose rows this file no longer finds would create no checks at all and pass.
+ */
+const MIN_RUNEWORD_ROWS = 380;
 
 // ─── Build rune name sets for classification ────────────────────────────────
 
@@ -316,22 +329,57 @@ const allRuneNames = new Set([...esrRuneNames, ...lodRuneNames, ...kanjiRuneName
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('Per-runeword completeness check (every runeword vs HTML source)', () => {
+  it('should find the rows of the page (a changed layout must not pass with no rows to check)', () => {
+    expect(rows.length).toBeGreaterThanOrEqual(MIN_RUNEWORD_ROWS);
+    // The parser has its own row selector: neither side may come up short
+    expect(parsedRunewords.length).toBeGreaterThanOrEqual(MIN_RUNEWORD_ROWS);
+    // Every element the page marks as a recipe is one of the rows checked below
+    expect(doc.querySelectorAll('.recipeRow').length).toBe(rows.length);
+    expect(doc.querySelectorAll('.rw-name').length).toBe(rows.length);
+  });
+
   it('should have the same count of parsed runewords as HTML rows', () => {
     expect(parsedRunewords.length).toBe(rows.length);
   });
 
+  it('should expand every "×N" marker of the page into N stored lines', () => {
+    const markers = [...doc.querySelectorAll('.rws-x')];
+    // 56 markers on 38 rows in ESR 3.4
+    expect(markers.length).toBeGreaterThan(0);
+    for (const marker of markers) {
+      expect(marker.textContent, 'marker text').toMatch(/^×\d+$/);
+      expect(marker.parentElement?.matches('.rws-set > .s'), `marker outside a bonus line: ${marker.parentElement?.outerHTML ?? ''}`).toBe(
+        true
+      );
+    }
+    const printedLines = doc.querySelectorAll('.recipeRow .rws-set > .s').length;
+    const repeats = markers.reduce((sum, marker) => sum + parseInt(/\d+/.exec(marker.textContent ?? '')?.[0] ?? '1', 10) - 1, 0);
+    const storedLines = parsedRunewords.reduce(
+      (sum, rw) => sum + (rw.socketableBonuses ?? []).reduce((n, g) => n + g.affixes.length, 0),
+      0
+    );
+    expect(storedLines).toBe(printedLines + repeats);
+    for (const rw of parsedRunewords) {
+      for (const affix of (rw.socketableBonuses ?? []).flatMap((group) => group.affixes)) {
+        expect(affix.rawText, `${rw.name} v${String(rw.variant)}`).not.toMatch(/×/);
+      }
+    }
+  });
+
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const cells = row.querySelectorAll('td');
-    const rawName = rawExtractName(cells[0]);
-    const rawSockets = rawExtractSockets(cells[0]);
-    const rawIngredients = rawExtractIngredients(cells[1]);
+    const nameCell = rawNameCell(row);
+    const rawName = rawExtractName(nameCell);
+    const rawSockets = rawExtractSockets(nameCell);
+    const rawIngredients = rawExtractIngredients(rawCell(row, 'Runes'));
     const rawRunes = rawIngredients.runes;
-    const rawItems = rawExtractAllowedItems(cells[2]);
-    const rawAffixLines = rawExtractAffixes(cells);
+    const rawItems = rawExtractAllowedItems(rawCell(row, 'Allowed Items'));
+    const rawAffixLines = rawExtractCellAffixes(rawCell(row, 'Bonuses'));
+    const rawGroups = rawExtractSocketableGroups(rawCell(row, 'Socketable Bonuses'));
 
     describe(`[${String(i + 1)}] ${rawName || `(row ${String(i)})`}`, () => {
       it('name', () => {
+        expect(rawName).not.toBe('');
         expect(parsedRunewords[i].name).toBe(rawName);
       });
 
@@ -341,6 +389,10 @@ describe('Per-runeword completeness check (every runeword vs HTML source)', () =
 
       it('socketsMax', () => {
         expect(parsedRunewords[i].socketsMax).toBe(rawSockets.socketsMax);
+      });
+
+      it('data-runes lists the Runes cell', () => {
+        expect((row.getAttribute('data-runes') ?? '').split('|')).toEqual(rawIngredients.lines);
       });
 
       it('runes', () => {
@@ -355,31 +407,18 @@ describe('Per-runeword completeness check (every runeword vs HTML source)', () =
         expect([...parsedRunewords[i].excludedItems]).toEqual(rawItems.excludedItems);
       });
 
-      it('affixes (runeword bonuses, first non-empty column)', () => {
+      it('affixes (runeword bonuses)', () => {
         const parsed = parsedRunewords[i].affixes.map((a) => a.rawText);
         expect(parsed).toEqual(regroupRawLines(rawAffixLines, parsed));
       });
 
-      it('per-column affixes match HTML columns', () => {
-        if (isSocketableBonusesLayout(cells)) {
-          // One "Bonuses" list, copied into the columns the row's bases use (the others stay empty)
-          const { weaponsGloves, helmsBoots, armorShieldsBelts } = parsedRunewords[i].columnAffixes;
-          const columns = [weaponsGloves, helmsBoots, armorShieldsBelts].map((column) => column.map((a) => a.rawText));
-          const filled = columns.filter((column) => column.length > 0);
-          expect(filled.length).toBeGreaterThan(0);
-          for (const column of filled) expect(column).toEqual(regroupRawLines(rawAffixLines, column));
-          return;
-        }
-        const rawWeapon = rawExtractCellAffixes(cells[3]);
-        const rawHelm = rawExtractCellAffixes(cells[4]);
-        const rawArmor = rawExtractCellAffixes(cells[5]);
+      it('per-column affixes match the "Bonuses" cell', () => {
+        // One "Bonuses" list, copied into the columns the row's bases use (the others stay empty)
         const { weaponsGloves, helmsBoots, armorShieldsBelts } = parsedRunewords[i].columnAffixes;
-        const parsedWeapon = weaponsGloves.map((a) => a.rawText);
-        const parsedHelm = helmsBoots.map((a) => a.rawText);
-        const parsedArmor = armorShieldsBelts.map((a) => a.rawText);
-        expect(parsedWeapon).toEqual(regroupRawLines(rawWeapon, parsedWeapon));
-        expect(parsedHelm).toEqual(regroupRawLines(rawHelm, parsedHelm));
-        expect(parsedArmor).toEqual(regroupRawLines(rawArmor, parsedArmor));
+        const columns = [weaponsGloves, helmsBoots, armorShieldsBelts].map((column) => column.map((a) => a.rawText));
+        const filled = columns.filter((column) => column.length > 0);
+        expect(filled.length).toBeGreaterThan(0);
+        for (const column of filled) expect(column).toEqual(regroupRawLines(rawAffixLines, column));
       });
 
       it('gems', () => {
@@ -399,28 +438,19 @@ describe('Per-runeword completeness check (every runeword vs HTML source)', () =
         expect(parsedRunewords[i].ingredients.length + requiredJewels).toBe(parsedRunewords[i].sockets);
       });
 
-      it('reqLevel is the one the page prints (ESR 3.3+)', () => {
-        const rawReqLevel = rawExtractReqLevel(cells[0]);
-        if (rawReqLevel !== undefined) expect(parsedRunewords[i].reqLevel).toBe(rawReqLevel);
+      it('reqLevel is the one the page prints', () => {
+        const rawReqLevel = rawExtractReqLevel(nameCell);
+        expect(rawReqLevel).toBeDefined();
+        expect(parsedRunewords[i].reqLevel).toBe(rawReqLevel);
       });
 
-      it('socketable bonus groups match the "Socketable Bonuses" cell (ESR 3.3+)', () => {
-        if (!isSocketableBonusesLayout(cells)) return;
-        const groupCells = [...cells[4].querySelectorAll('.rws-group')];
+      it('socketable bonus groups match the "Socketable Bonuses" cell', () => {
         const groups = parsedRunewords[i].socketableBonuses ?? [];
-        if (groupCells.length === 0) {
-          expect(groups.map((group) => group.label)).toEqual(['']);
-          const parsed = groups[0]?.affixes.map((a) => a.rawText) ?? [];
-          expect(parsed).toEqual(regroupRawLines(rawExtractCellAffixes(cells[4], false), parsed));
-          return;
-        }
-        expect(groups.map((group) => group.label)).toEqual(
-          groupCells.map((group) => norm(group.querySelector('.rws-label')?.textContent ?? ''))
-        );
+        expect(rawGroups.length).toBeGreaterThan(0);
+        expect(groups.map((group) => group.label)).toEqual(rawGroups.map((group) => group.label));
         groups.forEach((group, index) => {
-          const font = groupCells[index]?.querySelector('font');
-          const parsed = group.affixes.map((a) => a.rawText);
-          expect(parsed).toEqual(regroupRawLines(font ? rawExtractCellAffixes(font, false) : [], parsed));
+          // Every bonus is its own block on the page: one stored line each, never joined
+          expect(group.affixes.map((a) => a.rawText)).toEqual(rawGroups[index].lines);
         });
       });
 
@@ -998,7 +1028,7 @@ describe('Data quality invariants', () => {
   });
 
   // Until ESR 3.12 only Kanji runewords accepted jewels; since 3.12 regular runewords do too,
-  // so the invariant is about the socket range instead. Since 3.2 the site also lists every
+  // so the invariant is about the socket range instead. ESR 3.2–3.3 also listed every
   // socket count of a ranged recipe as its own fixed row with the extra sockets as "Jewel" lines.
   it('runewords with jewelInfo should have a well-formed jewel count and matching sockets', () => {
     const withJewels = parsedRunewords.filter((rw) => rw.jewelInfo !== undefined);
@@ -1024,7 +1054,9 @@ describe('Data quality invariants', () => {
 
   it('every required-jewel row should fall within the socket range of a same-named recipe with the same runes', () => {
     const withRequiredJewels = parsedRunewords.filter((rw) => requiredJewelsFrom(rw.jewelInfo) > 0);
-    expect(withRequiredJewels.length).toBeGreaterThan(0);
+    // 25 such rows in ESR 3.2–3.3; ESR 3.4 folded them into their "(N-M Socket)" rows, so none is left on the page.
+    // The invariant below stays for the day they return (this count then needs its update)
+    expect(withRequiredJewels).toHaveLength(0);
     for (const rw of withRequiredJewels) {
       const rangeRow = parsedRunewords.find(
         (other) =>
@@ -1110,9 +1142,9 @@ describe('Data snapshot counts (detect ESR version changes)', () => {
     expect(charmRunewords, 'charm runewords').toBeGreaterThanOrEqual(30);
     // Recipes accepting optional jewels are shown as "(N-M Socket)" — 12 in 3.12, 11 in 3.2 (Void became a fixed 2-socket recipe)
     expect(withSocketRange, 'runewords with a socket range').toBeGreaterThanOrEqual(11);
-    // Since 3.2 each extra socket count of those recipes is also listed as a row with required jewels — 25 in 3.2;
-    // since 3.3 most of those rows take further optional jewels too ("(4-6 Socket)": 1 required + "(0-2) Jewels")
-    expect(withRequiredJewels, 'runewords with required jewels').toBeGreaterThanOrEqual(25);
+    // ESR 3.2–3.3 also listed each extra socket count of those recipes as a row with required jewels (25 rows);
+    // ESR 3.4 prints only the range row
+    expect(withRequiredJewels, 'runewords with required jewels').toBe(0);
     const withRangeOrRequired = parsedRunewords.filter((rw) => rw.socketsMax !== undefined || requiredJewelsFrom(rw.jewelInfo) > 0).length;
     expect(withJewels, 'runewords with jewelInfo').toBe(withRangeOrRequired);
 

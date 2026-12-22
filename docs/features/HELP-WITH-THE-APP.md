@@ -62,7 +62,7 @@ off the skill cards (`questionOnly`, skilldetails.json order) and the calculator
 (`hiddenLines`: skill, line key, its text with the placeholders, the reason; bundleSkillCalc's `uncertainLines`). Built
 by `game-data:generate` from the same results as skillnotes.json and skillcalc.json, so it follows every ESR release
 (manifest counts `skillQuestions*`; `bundleIntegrity.test.ts` checks it against the notes and the hidden-line count).
-ESR 3.3.04: 88 questions, 81 question-only notes, 25 hidden lines.
+ESR 3.4: 85 questions, 77 question-only notes, 24 hidden lines (3.3.04: 88, 81, 25).
 
 A card note reads "The tooltip says … / The game files give … / Which one is right in game?"; a question-only note says
 "A reading of the game files" instead (it is not proven), as the skill card's rules want. The question text and the cells
@@ -123,17 +123,17 @@ question or a confirmed check leaves the list, a changed value is updated (`.cla
 "Help with the app"). When a player confirms an item on Discord, apply it in the app (show the hidden line or fact, fix
 the text) and delete the item.
 
-## Item counts (2026-11-15, ESR 3.3.04)
+## Item counts (2026-12-22, ESR 3.4)
 
 | Tab                      | Items                                              |
 | ------------------------ | -------------------------------------------------- |
-| Skill tooltips           | 28 hand-written + 25 hidden lines (generated)      |
+| Skill tooltips           | 27 hand-written + 24 hidden lines (generated)      |
 | Skill facts              | 43                                                 |
-| Skill text vs game files | 56 card notes + 81 question-only notes (generated) |
+| Skill text vs game files | 59 card notes + 77 question-only notes (generated) |
 | My Character             | 26                                                 |
 | Items & sources          | 19                                                 |
-| Mechanics                | 18 (from open-questions.md)                        |
+| Mechanics                | 17 (from open-questions.md)                        |
 | Loot filter              | 17                                                 |
-| Ascendancies & endgame   | 14                                                 |
-| Game data questions      | 18                                                 |
+| Ascendancies & endgame   | 12                                                 |
+| Game data questions      | 16                                                 |
 | Stash & other            | 8                                                  |

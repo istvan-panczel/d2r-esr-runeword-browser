@@ -84,7 +84,19 @@ describe('the fixed facts (skilldetails.json `facts`)', () => {
     for (const id of ['Unsummon', 'Omnipotence', 'Alien Artefact 1', 'Teleport', 'Zeal', 'Whirlwind', 'Conduit', 'Fire Mastery'])
       expect(castOnCast(id), id).toBeUndefined();
     expect(details.skills.filter((entry) => entry.facts?.castOnCast === true)).toHaveLength(166);
-    expect(details.skills.filter((entry) => entry.facts?.castOnCast === false)).toHaveLength(42);
+    // 41 since ESR 3.4: no item grants Cold Damage Aura any more (it is a hireling copy now, left out); 42 before
+    expect(details.skills.filter((entry) => entry.facts?.castOnCast === false)).toHaveLength(41);
+    // ESR 3.4's item aura copies of class skills (the Treachery runeword) have no `aura` 1 and a cast animation with a
+    // mana cost, but the item keeps them on and nothing casts them: no cast facts
+    for (const id of ['Burst of Speed Aura', 'Fade Aura', 'Shade Armor Aura', 'Venom Aura']) {
+      expect(
+        skill(id).grantedBy?.map((grant) => grant.how),
+        id
+      ).toEqual(['aura']);
+      expect(castOnCast(id), id).toBeUndefined();
+      expect(skill(id).facts?.speed, id).toBeUndefined();
+      expect(skill(id).facts?.forms, id).toBeUndefined();
+    }
     // A skill only item procs cast never gets it (item procs never trigger it)
     const procOnly = details.skills.filter(isProcOnly);
     expect(procOnly.length).toBeGreaterThan(0);
@@ -144,13 +156,14 @@ describe('the per-level facts (skillcalc.json `facts`)', () => {
     ]);
   });
 
+  // ESR 3.4: sumsk1..5calc lvl/5 → lvl/3 (+ Valkyrie Mastery / 3), so level 20 gives 6 (4 before)
   it("Valkyrie: its skills' levels; the limit is in the tooltip", () => {
     expect(facts('Valkyrie', [20])).toEqual([
-      ['Summon skill: Dodge, level 4'],
-      ['Summon skill: Sway, level 4'],
-      ['Summon skill: Critical Strike, level 4'],
-      ['Summon skill: Spearstorm, level 4'],
-      ['Summon skill: Penetrate, level 4'],
+      ['Summon skill: Dodge, level 6'],
+      ['Summon skill: Sway, level 6'],
+      ['Summon skill: Critical Strike, level 6'],
+      ['Summon skill: Spearstorm, level 6'],
+      ['Summon skill: Penetrate, level 6'],
     ]);
   });
 
@@ -245,7 +258,7 @@ describe('"Weaker without hard points" (skillcalc.json `noHardPoints`)', () => {
       'Enchant',
       'Meteor Shower',
       'Shock Armor',
-      'Energy Shield',
+      // Energy Shield left the list at ESR 3.4: the rework emptied auralencalc (a permanent toggle, no (blvl<1) step)
       'Shiver Armor',
       'Soul Reaper Mastery',
       'Holy Armor',

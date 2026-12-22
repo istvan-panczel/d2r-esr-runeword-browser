@@ -294,9 +294,9 @@ describe('skill grant sources', () => {
 
 describe('item notes', () => {
   const row = (name: string, notes: string) =>
-    `<tr><td><b>${name}<br><a href="x">Base</a></b></td><td>Level</td><td>Props</td><td>${notes}</td></tr>`;
+    `<div class="dg-r"><div class="dg-c k"><div><b>${name}</b><br><a href="x">Base</a></div></div><div class="dg-c" data-label="Stats"><div>Level</div></div><div class="dg-c w" data-label="Properties"><div class="s">Props</div></div><div class="dg-c w" data-label="Notes">${notes === '' ? '' : `<div class="note">${notes}</div>`}</div></div>`;
   it('reads the notes column by item name', () => {
-    const html = `<table>${row('Buriza-Do Kyanon', 'Blizzard Cannon is a special attack.')}${row('Frostmourne', 'Can be obtained on killing The Lich King<br> Eternal Winter is a spell.')}<tr><td><b>Empty</b></td><td></td><td></td><td></td></tr></table>`;
+    const html = `<section class="dg dg-mid esr-uniq"><h2 class="dg-t">Mythical Unique Weapons</h2><div class="dg-h"><div>Name</div><div>Stats</div><div>Properties</div><div>Notes</div></div>${row('Buriza-Do Kyanon', 'Blizzard Cannon is a special attack.')}${row('Frostmourne', 'Can be obtained on killing The Lich King<br> Eternal Winter is a spell.')}${row('Empty', '')}</section>`;
     const notes = readItemNotes(html);
     expect([...notes.keys()]).toEqual(['Buriza-Do Kyanon', 'Frostmourne']);
     expect(notesAbout(notes.get('Frostmourne') ?? [], 'Eternal Winter')).toEqual(['Eternal Winter is a spell.']);

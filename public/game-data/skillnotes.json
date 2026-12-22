@@ -34,7 +34,7 @@
         "kind": "display-formula",
         "source": "curated",
         "says": "Defense: N",
-        "gives": "pst2 on both descline1 and descline4, so the tooltip shows the Defense line twice, and pst3 = curse_resistance in the hidden \"Damage\" line 5",
+        "gives": "pst2 on both descline1 and descline4, so the tooltip shows the Defense line twice",
         "evidence": [
           {
             "file": "skilldesc.txt",
@@ -59,18 +59,6 @@
             "row": "valkyrie",
             "column": "desccalca4",
             "value": "pst2"
-          },
-          {
-            "file": "skilldesc.txt",
-            "row": "valkyrie",
-            "column": "desccalca5",
-            "value": "pst3"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Valkyrie",
-            "column": "passivestat3",
-            "value": "curse_resistance"
           }
         ],
         "question": "Q22"
@@ -122,6 +110,33 @@
     ],
     "Pyre Javelin": [
       {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Splintering Javelin: +5% Fire Damage per Level",
+        "gives": "no formula that reads Splintering Javelin (in Pyre Javelin's skills.txt row, its missiles, helper rows and summon skills)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "pyre javelin",
+            "column": "dsc3texta2",
+            "value": "Firedplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "pyre javelin",
+            "column": "dsc3textb2",
+            "value": "splinteringjavelin1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "pyre javelin",
+            "column": "dsc3calca2",
+            "value": "par8"
+          }
+        ],
+        "question": "Q89"
+      },
+      {
         "kind": "weapon",
         "source": "curated",
         "says": "Requires a javelin",
@@ -147,7 +162,7 @@
       {
         "source": "auto",
         "kind": "dead-synergy",
-        "says": "Maelstrom Cascade: +15% Attack Rating per Level",
+        "says": "Maelstrom Cascade: +10% Attack Rating per Level",
         "gives": "no formula that reads Maelstrom Cascade (in Inferno Fury's skills.txt row, its missiles, helper rows and summon skills)",
         "evidence": [
           {
@@ -174,7 +189,7 @@
       {
         "source": "auto",
         "kind": "dead-synergy",
-        "says": "Inferno Fury Receives Bonuses From: Hailstorm, Maelstrom Cascade",
+        "says": "Inferno Fury Receives Bonuses From: Critical Strike, Maelstrom Cascade, Hailstorm",
         "gives": "a read of the hard points of Lightning Strike in Inferno Fury ToHitCalc: a skills.txt row without a class (an item skill), which no Amazon has points in",
         "evidence": [
           {
@@ -188,6 +203,33 @@
       }
     ],
     "Plague Javelin": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Splintering Javelin: +5% Poison Damage per Level",
+        "gives": "no formula that reads Splintering Javelin (in Plague Javelin's skills.txt row, its missiles, helper rows and summon skills)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "plague javelin",
+            "column": "dsc3texta2",
+            "value": "Poisdplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "plague javelin",
+            "column": "dsc3textb2",
+            "value": "splinteringjavelin1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "plague javelin",
+            "column": "dsc3calca2",
+            "value": "par8"
+          }
+        ],
+        "question": "Q89"
+      },
       {
         "kind": "weapon",
         "source": "curated",
@@ -214,7 +256,7 @@
       {
         "source": "auto",
         "kind": "dead-synergy",
-        "says": "Maelstrom Cascade: +15% Attack Rating per Level",
+        "says": "Maelstrom Cascade: +10% Attack Rating per Level",
         "gives": "no formula that reads Maelstrom Cascade (in Hailstorm's skills.txt row, its missiles, helper rows and summon skills)",
         "evidence": [
           {
@@ -241,7 +283,7 @@
       {
         "source": "auto",
         "kind": "dead-synergy",
-        "says": "Hailstorm Receives Bonuses From: Inferno Fury, Maelstrom Cascade",
+        "says": "Hailstorm Receives Bonuses From: Critical Strike, Maelstrom Cascade, Inferno Fury",
         "gives": "a read of the hard points of Lightning Strike in Hailstorm ToHitCalc: a skills.txt row without a class (an item skill), which no Amazon has points in",
         "evidence": [
           {
@@ -256,13 +298,13 @@
       {
         "source": "auto",
         "kind": "no-op",
-        "says": "Hailstorm calc5 = clc6?(16/10):1",
-        "gives": "1 for 16/10, a division of two constants in the game's integer math, so the combo's area factor (calc5, which aurarangecalc multiplies by) stays 1: the combo never enlarges the area",
+        "says": "Hailstorm calc7 = clc6?(16/10):1",
+        "gives": "1 for 16/10, a division of two constants in the game's integer math, so the combo's area factor (calc7, which aurarangecalc multiplies by) stays 1: the combo never enlarges the area",
         "evidence": [
           {
             "file": "skills.txt",
             "row": "Hailstorm",
-            "column": "calc5",
+            "column": "calc7",
             "value": "clc6?(16/10):1"
           }
         ],
@@ -270,6 +312,33 @@
       }
     ],
     "Frost Javelin": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Splintering Javelin: +5% Cold Damage per Level",
+        "gives": "no formula that reads Splintering Javelin (in Frost Javelin's skills.txt row, its missiles, helper rows and summon skills)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "frost javelin",
+            "column": "dsc3texta2",
+            "value": "Colddplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "frost javelin",
+            "column": "dsc3textb2",
+            "value": "splinteringjavelin1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "frost javelin",
+            "column": "dsc3calca2",
+            "value": "par8"
+          }
+        ],
+        "question": "Q89"
+      },
       {
         "kind": "weapon",
         "source": "curated",
@@ -310,6 +379,33 @@
       }
     ],
     "Lightning Fury": [
+      {
+        "source": "auto",
+        "kind": "dead-synergy",
+        "says": "Splintering Javelin: +5% Lightning Damage per Level",
+        "gives": "no formula that reads Splintering Javelin (in Lightning Fury's skills.txt row, its missiles, helper rows and summon skills)",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "lightning fury",
+            "column": "dsc3texta2",
+            "value": "Ltngdplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "lightning fury",
+            "column": "dsc3textb2",
+            "value": "splinteringjavelin1"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "lightning fury",
+            "column": "dsc3calca2",
+            "value": "par8"
+          }
+        ],
+        "question": "Q89"
+      },
       {
         "kind": "weapon",
         "source": "curated",
@@ -528,29 +624,6 @@
         "question": "Q16"
       }
     ],
-    "Summon Skeleton King": [
-      {
-        "kind": "dead-synergy",
-        "source": "curated",
-        "says": "Skeleton, Magi: +2% Life per Level",
-        "gives": "calc1 (life) reading Raise Skeletal Mage + Summon Skeleton King's own hard points, while damage, attack rating and defense read Raise Skeleton + Raise Skeletal Mage",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Summon Skeleton King",
-            "column": "calc1",
-            "value": "(100+lvl*20)*(100+(skill('Raise Skeletal Mage'.blvl)+skill('Summon Skeleton King'.blvl))*par8)/100*(100+stat('passive_summ_life'.accr))/100*(100+200*(skill('Arm of King Leoric Passive'.lvl)>0))/100-100"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Summon Skeleton King",
-            "column": "DmgSymPerCalc",
-            "value": "(100+(skill('Raise Skeleton'.blvl)+skill('Raise Skeletal Mage'.blvl))*par6)*(100+stat('passive_summ_mastery'.accr))/100*(100+200*(skill('Arm of King Leoric Passive'.lvl)>0))/100-100"
-          }
-        ],
-        "question": "Q05"
-      }
-    ],
     "Blessed Hammer": [
       {
         "kind": "rule",
@@ -693,7 +766,7 @@
             "file": "skills.txt",
             "row": "Hatchet Flurry",
             "column": "calc1",
-            "value": "2+lvl/10+skill('Phantom Hatchets'.blvl)/10+(skill('Lumberjack Passive'.lvl)>0)*2"
+            "value": "2+lvl/10+skill('Phantom Hatchets'.blvl)/10+stat('hatchetflurryaxebonus'.accr)"
           }
         ],
         "question": "Q17"
@@ -703,25 +776,52 @@
       {
         "source": "auto",
         "kind": "synergy-value",
+        "says": "Storm of the Old Gods: +15% Damage per Level",
+        "gives": "+5 per point: 20 hard points in Storm of the Old Gods move \"Damage: +300%\" to \"Damage: +400%\" at level 20",
+        "evidence": [
+          {
+            "file": "skilldesc.txt",
+            "row": "axe mastery",
+            "column": "dsc3texta2",
+            "value": "Damplev"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "axe mastery",
+            "column": "dsc3textb2",
+            "value": "Skillname386"
+          },
+          {
+            "file": "skilldesc.txt",
+            "row": "axe mastery",
+            "column": "dsc3calca2",
+            "value": "par8"
+          }
+        ],
+        "question": "Q90"
+      },
+      {
+        "source": "auto",
+        "kind": "synergy-value",
         "says": "Plasma Rain: +0.5 Seconds Duration per Level",
         "gives": "+0.2 per point: 20 hard points in Plasma Rain move \"Duration: 2 seconds\" to \"Duration: 6 seconds\" at level 20",
         "evidence": [
           {
             "file": "skilldesc.txt",
             "row": "axe mastery",
-            "column": "dsc3texta3",
+            "column": "dsc3texta4",
             "value": "SecDurplev"
           },
           {
             "file": "skilldesc.txt",
             "row": "axe mastery",
-            "column": "dsc3textb3",
+            "column": "dsc3textb4",
             "value": "plasmarain1"
           },
           {
             "file": "skilldesc.txt",
             "row": "axe mastery",
-            "column": "dsc3calca3",
+            "column": "dsc3calca4",
             "value": "par7"
           }
         ],
@@ -1199,41 +1299,6 @@
           }
         ],
         "question": "Q75"
-      }
-    ],
-    "Energy Shield Aura": [
-      {
-        "kind": "rule",
-        "source": "curated",
-        "says": "down to a minimum of 20%",
-        "gives": "a floor of 25% (the aura row's calc5 = max(25, 75 − clc4/10); the class skill: 20 / 70), and 0 bonus mana (Param3 / Param4 blank)",
-        "evidence": [
-          {
-            "file": "skills.txt",
-            "row": "Energy Shield Aura",
-            "column": "calc5",
-            "value": "max(25,(75-clc4/10))"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Energy Shield",
-            "column": "calc5",
-            "value": "max(20,(70-clc4/10))"
-          },
-          {
-            "file": "skills.txt",
-            "row": "Energy Shield Aura",
-            "column": "Param3",
-            "value": ""
-          },
-          {
-            "file": "skills.txt",
-            "row": "Energy Shield Aura",
-            "column": "Param4",
-            "value": ""
-          }
-        ],
-        "question": "Q73"
       }
     ],
     "Fire Enhanced Fury": [

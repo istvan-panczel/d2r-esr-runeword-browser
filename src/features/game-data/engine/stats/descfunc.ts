@@ -7,13 +7,14 @@
  *  11 repair durability    12 +V S1 (V omitted when 1)    13 +V to [class] Skill Levels
  *  14 +V to [tab] Skills ([class] Only)    15 chance, level, skill    16 Level L [skill] Aura When Equipped
  *  19 sprintf(S1, V)    20 -V% S1    21 -V S1    22 V% S1 [montype]    23 sprintf(S1, V, [monster])
- *  24 Level L [skill] (C/C Charges)    27 +V to [skill] ([class] Only)    28 +V to [skill]
+ *  24 Level L [skill] (C/C Charges)    26 seconds: S1 with V / 25 at its placeholder (V counts frames), then S2
+ *  27 +V to [skill] ([class] Only)    28 +V to [skill]
  *
  * Per-level stats (`op` 2/4/5) show V = value / 2^`op param` (e.g. 5/8 = 0.625) followed by S2
  * "(Based on Character Level)", as on the ESR docs pages. Strings with `\n` are drawn bottom-up by the game, so
  * their lines are reversed. A result of [] means the stat is not displayed (descfunc 0).
  */
-import { formatSigned, formatValue, hasFormat, sprintf, type Range, type SprintfArg } from './sprintf.ts';
+import { formatSigned, formatValue, hasFormat, sprintf, sprintfSeconds, type Range, type SprintfArg } from './sprintf.ts';
 import type { SkillLookup, StatDef, StatEntry } from './types.ts';
 
 export interface DescContext {
@@ -84,7 +85,7 @@ function withS2(line: string, s2: string): string {
  * only these. Keep in sync with the switch.
  */
 export const HANDLED_DESCFUNCS: ReadonlySet<number> = new Set([
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 27, 28,
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 26, 27, 28,
 ]);
 
 /** The vanilla string descfunc 11 switches to for slow repair: "Repairs %d durability in %d seconds" */
@@ -166,6 +167,9 @@ export function renderStat(entry: StatEntry, def: StatDef, ctx: DescContext): st
     }
     case 24:
       return lines(sprintf(s1, [entry.max, skillName(ctx, entry.param), entry.min, entry.min]));
+    case 26:
+      // celestialrayone.descfunc-seconds.toml (`descfunc = 26`): "descval is not used", descstr2 "is added after the line with a space"
+      return lines(withS2(sprintfSeconds(s1, value), s2));
     case 27:
       return lines(sprintf(s1, [value, skillName(ctx, entry.param), classOnly(ctx, entry.param)]));
     case 28:

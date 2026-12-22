@@ -1,20 +1,17 @@
 import type { Gemword } from '@/core/db';
 import { extractName, extractSockets, extractAllowedItems, type GemReqLevelLookup } from './runewordsParser';
 import { isGemName } from './gemsParser';
-import { parseReqLevel } from './shared/parserUtils';
-import { extractRecipeRowBonuses, recipeRowLayout } from './shared/recipeRowBonuses';
-import { stripHtmlTags } from '@/lib/html';
+import { labelledCell, parseReqLevel } from './shared/parserUtils';
+import { extractRecipeRowBonuses, RECIPE_ROW_SELECTOR, recipeIngredientLines, recipeNameCell } from './shared/recipeRowBonuses';
 
 export interface ExtractedGemwordIngredients {
   readonly gems: string[];
   readonly jewelInfo?: string;
 }
 
-function extractGemwordIngredients(cell: Element): ExtractedGemwordIngredients {
-  const lines = cell.innerHTML
-    .split(/<br\s*\/?>/i)
-    .map((line) => stripHtmlTags(line).replace(/\s+/g, ' ').trim())
-    .filter((line) => line.length > 0);
+/** The gems of a gemword row (its `data-runes` list, else the lines of its "Gems" cell) and its required jewel. */
+function extractGemwordIngredients(row: Element): ExtractedGemwordIngredients {
+  const lines = recipeIngredientLines(row, 'Gems');
 
   // Some gemword recipes also require a jewel, listed as a plain "Jewel" line
   const jewelInfo = lines.find((line) => /^Jewels?$/i.test(line));
@@ -39,9 +36,9 @@ export function calculateGemwordReqLevel(gems: readonly string[], gemReqLevelLoo
 }
 
 /**
- * Parses gemwords.htm in either table layout (see `RecipeTableLayout`; the ESR 3.3+ one adds the "Socketable Bonuses"
- * groups). Old layout: each bonus column holds [gemword bonuses]<br><br>[random pools]<br><br>[gem bonuses], of which
- * only the gemword's own bonuses and pools are kept; 3.3+: the "Bonuses" column holds just the bonuses and pools.
+ * Parses gemwords.htm: one entry per `.recipeRow` (the markup of runewords.htm, see `RECIPE_ROW_SELECTOR`). The
+ * "Bonuses" cell holds the gemword's own bonuses and its random pools ("N-M of the following:" groups), the
+ * "Socketable Bonuses" cell the gem bonuses.
  */
 export function parseGemwordsHtml(html: string, gemReqLevelLookup?: GemReqLevelLookup): Gemword[] {
   const parser = new DOMParser();
@@ -49,28 +46,27 @@ export function parseGemwordsHtml(html: string, gemReqLevelLookup?: GemReqLevelL
   const gemwords: Gemword[] = [];
   const variantCounters = new Map<string, number>();
   const seenRows = new Set<string>();
-  const rows = doc.querySelectorAll('tr.recipeRow');
+  const rows = doc.querySelectorAll(RECIPE_ROW_SELECTOR);
 
   for (const row of rows) {
-    // ESR 3.2 lists a few recipes (America, Canada, China) twice with identical markup
+    // ESR 3.2–3.3 listed a few recipes (America, Canada, China) twice with identical markup
     if (seenRows.has(row.innerHTML)) continue;
     seenRows.add(row.innerHTML);
 
-    const cells = row.querySelectorAll('td');
-    if (recipeRowLayout(cells) === null) continue;
-
-    const name = extractName(cells[0]);
-    if (!name) continue;
+    const nameCell = recipeNameCell(row);
+    const name = extractName(row);
+    if (!nameCell || !name) continue;
 
     const variant = (variantCounters.get(name) ?? 0) + 1;
     variantCounters.set(name, variant);
 
-    const sockets = extractSockets(cells[0]);
-    const { gems, jewelInfo } = extractGemwordIngredients(cells[1]);
-    const { allowedItems } = extractAllowedItems(cells[2]);
-    const { affixes, columnAffixes, columnBonusPools, socketableBonuses } = extractRecipeRowBonuses(cells, allowedItems);
-    // The level the ESR 3.3+ page prints ("Req Lvl: N"; it matches the gems' highest on every row), else the gems' highest
-    const pageReqLevel = parseReqLevel(cells[0].textContent);
+    const sockets = extractSockets(nameCell);
+    const { gems, jewelInfo } = extractGemwordIngredients(row);
+    const allowedItemsCell = labelledCell(row, 'Allowed Items');
+    const allowedItems = allowedItemsCell ? extractAllowedItems(allowedItemsCell).allowedItems : [];
+    const { affixes, columnAffixes, columnBonusPools, socketableBonuses } = extractRecipeRowBonuses(row, allowedItems);
+    // The level the page prints ("Req Lvl: N"; it matches the gems' highest on every row), else the gems' highest
+    const pageReqLevel = parseReqLevel(nameCell.textContent);
     const reqLevel = pageReqLevel > 0 ? pageReqLevel : calculateGemwordReqLevel(gems, gemReqLevelLookup);
 
     gemwords.push({
@@ -86,7 +82,7 @@ export function parseGemwordsHtml(html: string, gemReqLevelLookup?: GemReqLevelL
       columnAffixes,
       columnBonusPools,
       ...(jewelInfo !== undefined && { jewelInfo }),
-      ...(socketableBonuses !== undefined && { socketableBonuses }),
+      socketableBonuses,
     });
   }
 

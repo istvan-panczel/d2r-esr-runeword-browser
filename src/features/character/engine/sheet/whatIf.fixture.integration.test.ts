@@ -53,6 +53,8 @@ describe.skipIf(!existsSync(SAVE))('what if on SpinToWin (2026-11-11)', () => {
       'Poison resistance 79% → 80% (+1%)',
       'Max poison resistance 79% → 80% (+1%)',
       'Max magic resistance 79% → 80% (+1%)',
+      // ESR 3.4: Wooden Skin's maxdamageresist = strength / 500 (1,217 / 500 = 2) raises the physical cap to 52
+      'Physical resistance 51% → 52% (+1%)',
     ]);
     expect(unflaggedChanges(plain, sheet)).toEqual([]);
   });

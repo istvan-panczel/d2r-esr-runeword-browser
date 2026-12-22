@@ -1,5 +1,5 @@
 /**
- * Is a save older than the bundles? The .d2s carries no ESR version (0x44520005 is the save-format revision), so the
+ * Is a save older than the bundles? The .d2s carries no ESR version (0x44520005 / 0x44520006 is the save-format revision), so the
  * answer is the sidecar's version when the user gave a matching one, else a day-level guess from the last-saved time
  * against the bundle's ESR release date (manifest.esrDate). A guess misses someone who stayed on an old install past a
  * release. Either way this only feeds a warning: an old save is never rejected.

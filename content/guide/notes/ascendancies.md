@@ -44,7 +44,7 @@ Each orb drops from one superunique on Hell; the places below were checked in ga
 
 ### The later tiers
 
-A launcher plugin grants each tier when you finish its challenge, in any order and with no cube recipe (3.3.04), and credits every player in the boss's area. Tier 2: Nihlathak on Hell. Tier 3: all three Uber Tristram bosses within a minute, without dying. Tier 4: ten [Primordial Soulstones](<dropfinder:Primordial Soulstone>) from map bosses, absorbed and counted in the panel; their drop rule still reads the old stone's counter, so check in game whether they still stop at ten. <!-- verify: treasureclassex.txt "Primordial Soulstone" condition stat('ascendancy_tier_4_count_new'.accr)<10 = stat 919, the legacy_soulstone_stat of celestialrayone.ascendancies.toml; the panel counts soulstone_stat 1066 --> Tier 5: any tier 5 map boss ([[maps-keys-ascendancy]]).
+A launcher plugin grants each tier when you finish its challenge, in any order and with no cube recipe (3.3.04), and credits every player in the boss's area. Tier 2: Nihlathak on Hell. Tier 3: all three Uber Tristram bosses within a minute, without dying. Tier 4: ten [Primordial Soulstones](<dropfinder:Primordial Soulstone>) from map bosses, absorbed and counted in the panel; since 3.4 they stop dropping once you have ten. <!-- verify: treasureclassex.txt "Primordial Soulstone" condition stat('ascendancy_soulstones'.accr)<10 = stat 1066, the soulstone_stat of celestialrayone.ascendancies.toml --> Tier 5: any tier 5 map boss ([[maps-keys-ascendancy]]).
 
 The Lich King on players 8 now adds +10% to the tier 3 and 4 scaling bonuses, not +1 to all skills ([[endgame-bosses]]).
 

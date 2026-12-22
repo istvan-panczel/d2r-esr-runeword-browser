@@ -457,7 +457,7 @@ export interface EnhancementCheckData {
  * gear slot. A jewel's target offers only Sanctification (builds `jewelEnhancementTarget`; the model's JEWEL_CRAFT_KINDS),
  * so the crafter shows the Enhancements section for a jewel with that one block.
  * The item's options (plannerTransform `plannedTargetOptions`) shape the target: a runeword (`rw`, a magic runeword:
- * builds' forgings cubemain marks `nru`, no corruption or anointment), a transformed item (`rolledAs`: the three
+ * no corruption, anointment or forging, cubemain marks them `nru`), a transformed item (`rolledAs`: the three
  * glove, belt and boot types), `mapled`. This is the planner's one call of `baseEnhancementTarget`.
  */
 export function plannerEnhancementTarget(

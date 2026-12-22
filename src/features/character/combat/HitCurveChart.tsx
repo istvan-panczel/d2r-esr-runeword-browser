@@ -31,12 +31,14 @@ interface HitCurveChartProps {
 const MARKER_RADIUS = 5;
 
 /**
- * ESR's hit chance curve (one curve for every attacker and defender) with the two positions of the selected target:
- * where your attacks land on it and where its attacks on you land. A crosshair reads the curve under the pointer.
+ * ESR's two hit chance curves with the two positions of the selected target: where your attacks land on your curve
+ * (solid) and where its attacks on you land on the monsters' curve (dashed; attack-rating.toml `[defense_curve]`,
+ * ESR 3.4). A crosshair reads both curves under the pointer.
  */
 export function HitCurveChart({ facts, hit, beHit, targetName }: HitCurveChartProps) {
   const [hoverX, setHoverX] = useState<number | null>(null);
   const path = curvePath(facts);
+  const monsterPath = curvePath(facts, 'monster');
   const plotRight = CHART.width - CHART.right;
   const plotBottom = CHART.height - CHART.bottom;
 
@@ -49,6 +51,7 @@ export function HitCurveChart({ facts, hit, beHit, targetName }: HitCurveChartPr
 
   const hoverRatio = hoverX === null ? null : ratioOfX(hoverX);
   const hoverChance = hoverRatio === null ? null : chanceAtRatio(hoverRatio, facts);
+  const hoverMonsterChance = hoverRatio === null ? null : chanceAtRatio(hoverRatio, facts, 'monster');
   const summary = [
     hit === null ? null : `you hit ${String(hit.chance)}% at ${formatRatio(hit.ratio)}`,
     beHit === null ? null : `${targetName} hits you ${String(beHit.chance)}% at ${formatRatio(beHit.ratio)}`,
@@ -62,7 +65,7 @@ export function HitCurveChart({ facts, hit, beHit, targetName }: HitCurveChartPr
         viewBox={`0 0 ${String(CHART.width)} ${String(CHART.height)}`}
         className="h-auto w-full touch-none overflow-visible text-foreground select-none"
         role="img"
-        aria-label={`Hit chance curve: chance over attack rating ÷ defense, 50% at 5×.${summary === '' ? '' : ` Typical monster: ${summary}.`}`}
+        aria-label={`Hit chance curves: chance over attack rating ÷ defense. Your attacks: ${String(chanceAtRatio(1, facts))}% at 1×, ${String(chanceAtRatio(5, facts))}% at 5×. Monsters' attacks: ${String(chanceAtRatio(1, facts, 'monster'))}% at 1×, ${String(chanceAtRatio(5, facts, 'monster'))}% at 5×.${summary === '' ? '' : ` Typical monster: ${summary}.`}`}
         onPointerMove={onPointerMove}
         onPointerLeave={() => {
           setHoverX(null);
@@ -95,11 +98,22 @@ export function HitCurveChart({ facts, hit, beHit, targetName }: HitCurveChartPr
           attack rating ÷ defense
         </text>
 
-        <path d={path} fill="none" className="stroke-muted-foreground" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {/* The monsters' curve first, so your curve stays on top where the two cross */}
+        <path
+          d={monsterPath}
+          fill="none"
+          style={{ stroke: 'var(--combat-behit)' }}
+          strokeWidth={2}
+          strokeDasharray="5 4"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        <path d={path} fill="none" style={{ stroke: 'var(--combat-hit)' }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
 
-        {hoverX !== null && hoverRatio !== null && hoverChance !== null && (
+        {hoverX !== null && hoverRatio !== null && hoverChance !== null && hoverMonsterChance !== null && (
           <g pointerEvents="none">
             <line x1={hoverX} x2={hoverX} y1={CHART.top} y2={plotBottom} className="stroke-foreground/40" strokeWidth={1} />
+            <circle cx={hoverX} cy={yOfChance(hoverMonsterChance)} r={3} className="fill-foreground" />
             <circle cx={hoverX} cy={yOfChance(hoverChance)} r={3} className="fill-foreground" />
             <text
               x={hoverX > CHART.width / 2 ? hoverX - 6 : hoverX + 6}
@@ -107,7 +121,8 @@ export function HitCurveChart({ facts, hit, beHit, targetName }: HitCurveChartPr
               textAnchor={hoverX > CHART.width / 2 ? 'end' : 'start'}
               className="fill-foreground text-[11px] font-semibold tabular-nums"
             >
-              {hoverChance}%<tspan className="fill-muted-foreground font-normal"> at {formatRatio(hoverRatio)}</tspan>
+              You {hoverChance}% · monsters {hoverMonsterChance}%
+              <tspan className="fill-muted-foreground font-normal"> at {formatRatio(hoverRatio)}</tspan>
             </text>
           </g>
         )}
@@ -118,8 +133,8 @@ export function HitCurveChart({ facts, hit, beHit, targetName }: HitCurveChartPr
         {hit !== null && <Marker marker={hit} colorVar="--combat-hit" label={`You hit ${String(hit.chance)}%`} side="upper-left" />}
       </svg>
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <LegendKey colorVar="--combat-hit" text="You hit it: your attack rating ÷ its defense" />
-        <LegendKey colorVar="--combat-behit" text="It hits you: its attack rating ÷ your defense" />
+        <LegendKey colorVar="--combat-hit" text="You hit it: your attack rating ÷ its defense, on your curve (solid)" />
+        <LegendKey colorVar="--combat-behit" text="It hits you: its attack rating ÷ your defense, on the monsters' curve (dashed)" />
       </figcaption>
     </figure>
   );
@@ -129,8 +144,8 @@ export function HitCurveChart({ facts, hit, beHit, targetName }: HitCurveChartPr
 const labelWidth = (text: string) => text.length * 6;
 
 /**
- * A position on the curve with its direct label. The curve only rises, so the space above-left of a point and below-right
- * of it is free: the "you hit" label goes above-left, the "hits you" label below-right, flipped at the plot's edges.
+ * A position on its curve with its direct label. Both curves only rise, so the "you hit" label goes above-left of its
+ * point and the "hits you" label below-right, flipped at the plot's edges (a label can still cross the other curve).
  */
 function Marker({
   marker,

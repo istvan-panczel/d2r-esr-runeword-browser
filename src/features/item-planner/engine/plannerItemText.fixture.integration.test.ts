@@ -15,7 +15,7 @@
  * 3. The magic runewords (Archaeologist: Power Overwhelming; "Grand Leon" on SpinToWin.d2s): rebuilt with `rw` (the
  *    runeword's rolls read off its saved runeword stats, its runes as the socket fillers) and compared with the stash
  *    engine's text of the real item: the runeword's lines, the item's own stat lines, the base lines. An item whose own
- *    stats show enhancements ("hand of Justice": Dragon Stone ×6) is rebuilt with them (`ENHANCED`) and compared the
+ *    stats show enhancements ("Hand of Justice": Dragon Stone ×6) is rebuilt with them (`ENHANCED`) and compared the
  *    same way plus its added-up lines, without the stats no known enhancement explains.
  *
  * 4. Every real magic and rare jewel (loose ones and those in the sockets of any item): rebuilt by the save import under
@@ -105,14 +105,15 @@ const KNOWN_LINE_CLASSES: readonly string[] = ['quantity'];
 /**
  * Real magic runewords whose own stats show enhancements, by `<code> <runeword name>`: the enhancements that give
  * exactly those saved stats, and the stat ids no known enhancement gives (left out of the comparison).
- * - "hand of Justice" (Hellfire Sword, SpinToWin.d2s): `item_levelreq` 12, `item_fasterattackrate` 30 and its cap stat
- *   `item_fasterattackrate_cap` (584) 30 are Dragon Stone ×6 on a weapon (crafting.json rows: +5 attack speed, +2
- *   required level and +5 cap per use). `item_maxdamage_percent_perlevel` (219) 20 (+2.5% per level) is in no corruption,
- *   anointment, forging, D-stoning or meld of the data (the Vessel of Souls tier 3 recipe gives +1.25% per use, max 2,
- *   but on the Vessel only): unexplained.
+ * - "Hand of Justice" (Hellfire Sword, SpinToWin.d2s; runes.txt Runeword854, whose name string in item-runes.json
+ *   was "hand of Justice" until ESR 3.4: the key below is the current name): `item_levelreq` 12,
+ *   `item_fasterattackrate` 30 and its cap stat `item_fasterattackrate_cap` (584) 30 are Dragon Stone ×6 on a weapon
+ *   (crafting.json rows: +5 attack speed, +2 required level and +5 cap per use). `item_maxdamage_percent_perlevel`
+ *   (219) 20 (+2.5% per level) is in no corruption, anointment, forging, D-stoning or meld of the data (the Vessel of
+ *   Souls tier 3 recipe gives +1.25% per use, max 2, but on the Vessel only): unexplained.
  */
 const ENHANCED: Readonly<Record<string, { crafts: CraftAnnotation[]; unexplained: number[] }>> = {
-  '0fb hand of Justice': { crafts: [{ kind: 'dstone', material: 'ppp', uses: 6 }], unexplained: [219] },
+  '0fb Hand of Justice': { crafts: [{ kind: 'dstone', material: 'ppp', uses: 6 }], unexplained: [219] },
 };
 
 describe.skipIf(saves.length === 0)('planned items against the real saves', () => {

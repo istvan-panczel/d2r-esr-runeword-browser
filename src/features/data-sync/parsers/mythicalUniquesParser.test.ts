@@ -20,6 +20,13 @@ describe('Parse counts', () => {
     expect(items.length).toBeGreaterThanOrEqual(30);
     console.log('[Test] Parsed mythical uniques:', items.length);
   });
+
+  it('should parse every item row the page prints (42 in ESR 3.4)', () => {
+    // Counted in the page text, not through the parser's DOM reader: a row it does not find would be missing here
+    const printedRows = mythicalsHtml.match(/<div class="dg-r[^"]*">/g)?.length ?? 0;
+    expect(printedRows).toBeGreaterThanOrEqual(42);
+    expect(items).toHaveLength(printedRows);
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -64,6 +71,15 @@ describe('Categories', () => {
     expect(categories.has('Mythical Unique Jewelry')).toBe(true);
     expect(categories.has('Dedicated Drops Mythical Uniques')).toBe(true);
     console.log('[Test] Categories:', Array.from(categories).sort().join(', '));
+  });
+
+  it('reads the category title without its back-to-top link ("▲")', () => {
+    expect([...new Set(items.map((i) => i.category))]).toEqual([
+      'Mythical Unique Weapons',
+      'Mythical Unique Armor',
+      'Mythical Unique Jewelry',
+      'Dedicated Drops Mythical Uniques',
+    ]);
   });
 
   it('should have weapons as the largest category', () => {
@@ -237,6 +253,22 @@ describe('Known items', () => {
     expect(item!.imageUrl).toBe('./images/mythical-uniques/mephistos_will.png');
   });
 
+  it('should parse Aegis (the ring added in ESR 3.4) and keep a variant as part of the name', () => {
+    const aegis = items.find((i) => i.name === 'Aegis');
+    expect(aegis?.category).toBe('Mythical Unique Jewelry');
+    expect(aegis?.baseItem.length).toBeGreaterThan(0);
+    expect(items.filter((i) => i.name.startsWith("Tathamet's Awakening")).map((i) => i.name)).toContain(
+      "Tathamet's Awakening (Fire Variant)"
+    );
+  });
+
+  it('should read a base printed without a link (dedicated drops)', () => {
+    const item = items.find((i) => i.name === "Mythical Highlord's Wrath");
+    expect(item?.baseItem).toBe('Amulet');
+    expect(item?.baseItemLink).toBe('');
+    expect(item?.imageUrl).toBe('./images/mythical-uniques/mythical_highlords_wrath.png');
+  });
+
   it('should parse Headhunter (armor with notes)', () => {
     const item = items.find((i) => i.name === 'Headhunter');
     expect(item).toBeDefined();
@@ -282,81 +314,128 @@ describe('Data snapshot counts', () => {
 // SECTION 12: Edge cases (synthetic HTML)
 // ═══════════════════════════════════════════════════════════════════════════════
 
+interface RowParts {
+  readonly name?: string;
+  readonly stats?: string;
+  readonly properties?: string;
+  readonly notes?: string | null;
+}
+
+const BASE_LINK = '<a href="t.htm">Base</a>';
+
+/** A category grid of unique_mythicals.htm (ESR 3.4) with one item row. */
+function page({
+  name = `<b>Test Item</b><br>${BASE_LINK}`,
+  stats = 'Item Level: 100<br>Required Level: 90',
+  properties = '+1 to All Skills',
+  notes = '',
+}: RowParts): string {
+  return (
+    '<section class="dg dg-mid esr-uniq">' +
+    '<h2 class="dg-t"><a class="esr-top-link" href="#esr-content" title="Back to top">▲</a>TestCategory</h2>' +
+    '<div class="dg-h"><div>Name</div><div>Stats</div><div>Properties</div><div>Notes</div></div>' +
+    `<div class="dg-r"><div class="dg-c k"><div>${name}</div></div>` +
+    `<div class="dg-c" data-label="Stats"><div>${stats}</div></div>` +
+    `<div class="dg-c w" data-label="Properties"><div class="s">${properties}</div></div>` +
+    (notes === null ? '' : `<div class="dg-c w" data-label="Notes">${notes}</div>`) +
+    '</div></section>'
+  );
+}
+
 describe('Edge cases', () => {
   it('should return empty array for empty HTML', () => {
     expect(parseMythicalUniques('')).toEqual([]);
   });
 
-  it('should return empty array for HTML with no tables', () => {
+  it('should return empty array for HTML with no category grids', () => {
     expect(parseMythicalUniques('<html><body><p>No tables here</p></body></html>')).toEqual([]);
   });
 
-  it('should skip rows with fewer than 4 cells', () => {
+  it('should find nothing on the table markup the page had before ESR 3.4', () => {
     const html = `
       <table>
         <tr><td colspan="4" bgcolor="#402040"><b>TestCategory</b></td></tr>
         <tr><td>Name</td><td>Stats</td><td>Properties</td><td>Notes</td></tr>
-        <tr><td>Only one cell</td></tr>
-        <tr>
-          <td><b>Valid Item<br><a href="test.htm#t1">Mythical Test</a></b></td>
-          <td>Item Level: 100<br>Required Level: 90</td>
-          <td><font color=4850B8>+1 to All Skills</font></td>
-          <td>A note</td>
-        </tr>
+        <tr><td><b>Valid Item<br><a href="test.htm#t1">Mythical Test</a></b></td><td>Item Level: 100</td><td>+1 to All Skills</td><td>A note</td></tr>
       </table>`;
-    const result = parseMythicalUniques(html);
-    expect(result).toHaveLength(1);
-    expect(result[0].name).toBe('Valid Item');
-    expect(result[0].baseItem).toBe('Mythical Test');
-    expect(result[0].baseItemLink).toBe('test.htm#t1');
-    expect(result[0].notes).toEqual(['A note']);
+    expect(parseMythicalUniques(html)).toEqual([]);
+  });
+
+  it('should parse a row into the stored shape', () => {
+    const html = page({
+      name: '<b>Valid Item</b><br><a href="test.htm#t1">Mythical Test</a><img class="myth-img" src="./images/mythical-uniques/valid.png" alt="Valid Item" style="width:100px">',
+      properties: '<FONT COLOR="ORANGE">Special Effect</FONT><br>+1 to All Skills<br>',
+      notes: '<div class="note">A note</div>',
+    });
+    expect(parseMythicalUniques(html)).toEqual([
+      {
+        name: 'Valid Item',
+        baseItem: 'Mythical Test',
+        baseItemLink: 'test.htm#t1',
+        category: 'TestCategory',
+        itemLevel: 100,
+        reqLevel: 90,
+        properties: ['+1 to All Skills'],
+        specialProperties: ['Special Effect'],
+        notes: ['A note'],
+        imageUrl: './images/mythical-uniques/valid.png',
+      },
+    ]);
+  });
+
+  it('should keep a variant in the name and read a plain-text base', () => {
+    const [item] = parseMythicalUniques(
+      page({
+        name: '<b>Tathamet\'s Awakening (<span>Fire Variant</span>)</b><br><span class="esr-base-plain">Amulet</span><img class="myth-img" src="./a.png" alt="">',
+      })
+    );
+    expect([item.name, item.baseItem, item.baseItemLink, item.imageUrl]).toEqual([
+      "Tathamet's Awakening (Fire Variant)",
+      'Amulet',
+      '',
+      './a.png',
+    ]);
+  });
+
+  it('should read the notes line by line, links and coloured words as text', () => {
+    const [item] = parseMythicalUniques(
+      page({
+        notes:
+          '<div class="note">Star rupture <font color="RED">cannot deal damage directly.</font> Aim it slightly away.<br><br> Inspired by the <a href="https://example.org/orion">Orion</a> gun &amp; more.</div>',
+      })
+    );
+    expect(item.notes).toEqual(['Star rupture cannot deal damage directly. Aim it slightly away.', 'Inspired by the Orion gun & more.']);
+  });
+
+  it('should read an empty or missing Notes cell as no notes', () => {
+    expect(parseMythicalUniques(page({ notes: '\n  ' }))[0].notes).toEqual([]);
+    expect(parseMythicalUniques(page({ notes: null }))[0].notes).toEqual([]);
   });
 
   it('should skip rows where name cell has no <b> tag', () => {
-    const html = `
-      <table>
-        <tr><td colspan="4" bgcolor="#402040"><b>TestCategory</b></td></tr>
-        <tr><td>Name</td><td>Stats</td><td>Properties</td><td>Notes</td></tr>
-        <tr><td>No bold tag here</td><td>Item Level: 1</td><td>+1 to Life</td><td></td></tr>
-      </table>`;
-    const result = parseMythicalUniques(html);
-    expect(result).toHaveLength(0);
+    expect(parseMythicalUniques(page({ name: 'No bold tag here', stats: 'Item Level: 1', properties: '+1 to Life' }))).toHaveLength(0);
   });
 
   it('should default levels to 0 for non-numeric values', () => {
-    const html = `
-      <table>
-        <tr><td colspan="4" bgcolor="#402040"><b>TestCategory</b></td></tr>
-        <tr><td>Name</td><td>Stats</td><td>Properties</td><td>Notes</td></tr>
-        <tr>
-          <td><b>Test Item<br><a href="t.htm">Base</a></b></td>
-          <td>Item Level: N/A<br>Required Level: ???</td>
-          <td>+1 to All Skills</td>
-          <td></td>
-        </tr>
-      </table>`;
-    const result = parseMythicalUniques(html);
+    const result = parseMythicalUniques(page({ stats: 'Item Level: N/A<br>Required Level: ???' }));
     expect(result).toHaveLength(1);
     expect(result[0].itemLevel).toBe(0);
     expect(result[0].reqLevel).toBe(0);
   });
 
   it('should correctly classify orange properties as special', () => {
-    const html = `
-      <table>
-        <tr><td colspan="4" bgcolor="#402040"><b>TestCategory</b></td></tr>
-        <tr><td>Name</td><td>Stats</td><td>Properties</td><td>Notes</td></tr>
-        <tr>
-          <td><b>Test Item<br><a href="t.htm">Base</a></b></td>
-          <td>Item Level: 100<br>Required Level: 90</td>
-          <td><font color=4850B8><FONT COLOR="ORANGE">Special Effect</FONT><br>Regular Effect</font></td>
-          <td></td>
-        </tr>
-      </table>`;
-    const result = parseMythicalUniques(html);
+    const result = parseMythicalUniques(page({ properties: '<FONT COLOR="ORANGE">Special Effect</FONT><br>Regular Effect' }));
     expect(result).toHaveLength(1);
     expect(result[0].specialProperties).toContain('Special Effect');
     expect(result[0].properties).toContain('Regular Effect');
+  });
+
+  it("should keep lines in another colour (the Vessel's red line, a white pool header) as regular properties", () => {
+    const [item] = parseMythicalUniques(
+      page({ properties: '<FONT COLOR="RED">Cannot be traded</FONT><br><FONT COLOR="WHITE">1 of the following:</FONT><br>+1 to Life' })
+    );
+    expect(item.specialProperties).toEqual([]);
+    expect(item.properties).toEqual(['Cannot be traded', '1 of the following:', '+1 to Life']);
   });
 });
 
@@ -411,22 +490,10 @@ describe('Multi-line special properties (fixture)', () => {
 });
 
 describe('Multi-line special properties (synthetic)', () => {
-  const wrap = (props: string) => `
-      <table>
-        <tr><td colspan="4" bgcolor="#402040"><b>TestCategory</b></td></tr>
-        <tr><td>Name</td><td>Stats</td><td>Properties</td><td>Notes</td></tr>
-        <tr>
-          <td><b>Test Item<br><a href="t.htm">Base</a></b></td>
-          <td>Item Level: 100<br>Required Level: 90</td>
-          <td>${props}</td>
-          <td></td>
-        </tr>
-      </table>`;
+  const wrap = (properties: string): string => page({ properties });
 
   it('classifies every line inside an orange font as special, not only the first', () => {
-    const [item] = parseMythicalUniques(
-      wrap('<font color=4850B8><FONT COLOR="ORANGE">First effect<br>Second effect<br>Third effect</FONT><br>Regular</font>')
-    );
+    const [item] = parseMythicalUniques(wrap('<FONT COLOR="ORANGE">First effect<br>Second effect<br>Third effect</FONT><br>Regular'));
     expect(item.specialProperties).toEqual(['First effect', 'Second effect', 'Third effect']);
     expect(item.properties).toEqual(['Regular']);
   });

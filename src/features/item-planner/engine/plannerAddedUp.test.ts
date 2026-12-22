@@ -18,8 +18,9 @@ import type { PlannedAffix, PlannedItem } from '../model/plannedItem';
 import { plannedToStashItem, renderPlannedItem, storedStats, type PlannerTextData } from './plannerItemText';
 import { affixSignature } from './plannerStats';
 
-// The committed bundles (ESR 3.3.04): the owner's example sword, added up.
-// PINNED to ESR 3.3.04's numbers: the affix rows p61 (Bloodlust, +500% Enhanced Damage, Deadly Strike, Crushing Blow)
+// The committed bundles (ESR 3.4): the owner's example sword, added up.
+// PINNED to ESR 3.4's numbers: the affix rows p62 (Bloodlust, +301 to 400% Enhanced Damage; the +500% Bloodlust p61 of
+// 3.3.04, with Deadly Strike and Crushing Blow, is no longer spawnable: 3.4 patch note "Removed the Bloodlust stat …")
 // and s27 (of Impaling), the Dimensional Blade's 15 to 37 damage, the corruption / anointment / forging / D-stoning
 // values. When a test here fails after an ESR update: check `pick` still finds those affixes (a moved id throws with
 // its id; look the names up in affixes.json and change the ids), then open /item-planner with the same item and
@@ -49,8 +50,8 @@ const pick = (kind: 'p' | 's', id: number): PlannedAffix => {
 };
 const furyRoll = enhance.anointmentOutcomes.find((outcome) => outcome.pool === 'swor' && outcome.label === 'of Fury')?.roll ?? 0;
 
-/** "Bloodlust Dimensional Blade of Impaling": +500% Enhanced Damage, +25% Deadly Strike, +25% Crushing Blow, −100% Target Defense */
-const SWORD: PlannedItem = { v: 1, base: '9cr', q: 'magic', ilvl: 99, affixes: [pick('p', 61), pick('s', 27)] };
+/** "Bloodlust Dimensional Blade of Impaling": +400% Enhanced Damage (the row's best roll), −100% Target Defense */
+const SWORD: PlannedItem = { v: 1, base: '9cr', q: 'magic', ilvl: 99, affixes: [pick('p', 62), pick('s', 27)] };
 const ENHANCED: PlannedItem = {
   ...SWORD,
   crafts: [
@@ -118,13 +119,14 @@ describe('storedStats', () => {
 });
 
 describe("the owner's sword, added up (renderPlannedItem)", () => {
-  it('shows the affixes alone without enhancements: 90 to 222 at +500%', () => {
+  it('shows the affixes alone without enhancements: 75 to 185 at +400%', () => {
     const view = renderPlannedItem(SWORD, DATA);
-    expect(view.name, 'p61 / s27 are no longer Bloodlust / of Impaling: re-pick the affix ids').toBe(
+    expect(view.name, 'p62 / s27 are no longer Bloodlust / of Impaling: re-pick the affix ids').toBe(
       'Bloodlust Dimensional Blade of Impaling'
     );
+    // 15 to 37 × (100 + 400) / 100
     expect(view.base[0], "the base's damage or Bloodlust's Enhanced Damage changed: re-pin from the planner").toBe(
-      'One-Hand Damage: 90 to 222'
+      'One-Hand Damage: 75 to 185'
     );
     expect(view.storage).toEqual([]);
     expect(view.enhancements).toEqual([]);
@@ -132,18 +134,19 @@ describe("the owner's sword, added up (renderPlannedItem)", () => {
     expect(view.addedUp.sources).toEqual([]);
   });
 
-  it('stores Enhanced Damage at 500% (the affix + corruption + Forging Hammer sum to 747%) and says so', () => {
+  it('stores Enhanced Damage at 500% (the affix + corruption + Forging Hammer sum to 647%) and says so', () => {
     const view = renderPlannedItem(ENHANCED, DATA);
     expect(plannedToStashItem(ENHANCED, DATA).stats.filter((stat) => stat.id === 17 || stat.id === 18)).toEqual([
       { id: 17, param: 0, value: 500 },
       { id: 18, param: 0, value: 500 },
     ]);
+    // 400 (Bloodlust) + 175 (the corruption's roll) + 72 (Forging Hammer ×6, 12 each) = 647
     expect(view.storage, 'the corruption (roll 1) or Forging Hammer ED changed, or the ED save bits: re-pin the sum').toEqual([
-      'Own stats: +500% Enhanced Damage, the most an item can store (the sum is +747% Enhanced Damage).',
+      'Own stats: +500% Enhanced Damage, the most an item can store (the sum is +647% Enhanced Damage).',
     ]);
-    // the damage stays 90 to 222 (+500%) and gains the Perfect Skull's +2 minimum damage
+    // the damage is 90 to 222 (15 to 37 at the stored +500%) and gains the Perfect Skull's +2 minimum damage
     expect(view.base[0]).toBe('One-Hand Damage: 92 to 222');
-    // the highest of the base's 25 and the affixes' 50 (Bloodlust) and 78 (of Impaling), + 12 + 18 + 2 = 110: at most 99
+    // the highest of the base's 25 and the affixes' 60 (Bloodlust) and 78 (of Impaling), + 12 + 18 + 2 = 110: at most 99
     expect(view.requiredLevel, 'the affixes or D-stoning level requirements changed: re-pin from the planner').toBe(99);
     expect(view.base).toContain('Required Level: 99');
     expect(renderPlannedItem(withCrafts([{ kind: 'dstone', material: 'hh2', uses: 3 }]), DATA).requiredLevel).toBe(84);
@@ -152,7 +155,7 @@ describe("the owner's sword, added up (renderPlannedItem)", () => {
   });
 
   it('gives the final numbers below the limit: the corruption roll moves the damage', () => {
-    // the other Bloodlust (+301 to 400% Enhanced Damage) at 301
+    // Bloodlust (+301 to 400% Enhanced Damage) at its lowest roll, 301
     const lowAffix: PlannedItem = { ...SWORD, affixes: [{ ...pick('p', 62), rolls: [301] }, pick('s', 27)] };
     const at = (roll: number) =>
       renderPlannedItem({ ...lowAffix, crafts: [{ kind: 'corruption', slot: 'weapon', roll: 1, rolls: [roll] }] }, DATA);
@@ -166,7 +169,7 @@ describe("the owner's sword, added up (renderPlannedItem)", () => {
 
   it('lists each enhancement on its own (By source) and everything in one list (Added up)', () => {
     const view = renderPlannedItem(ENHANCED, DATA);
-    expect(view.stats).toEqual(['+500% Enhanced Damage', '-100% Target Defense', '+25% Chance of Crushing Blow', '+25% Deadly Strike']);
+    expect(view.stats).toEqual(['+400% Enhanced Damage', '-100% Target Defense']);
     expect(view.enhancements.map((entry) => [entry.kind, entry.name, entry.lines])).toEqual([
       ['corruption', 'Corruption', ['+175% Enhanced Damage']],
       ['anointment', 'Anointment of Fury', ['25% Chance to Cast Level 60 Fury on Melee Attack']],
@@ -211,14 +214,15 @@ describe("the owner's sword, added up (renderPlannedItem)", () => {
     const view = renderPlannedItem(
       {
         ...SWORD,
-        affixes: [pick('p', 61)],
+        affixes: [pick('p', 62)],
         sockets: 2,
         socketed: ['r01', 'r01'],
         crafts: [{ kind: 'corruption', slot: 'weapon', roll: 1 }],
       },
       DATA
     );
-    expect(view.storage).toEqual(['Own stats: +500% Enhanced Damage, the most an item can store (the sum is +700% Enhanced Damage).']);
+    // 400 (Bloodlust) + 200 (the corruption's best roll: absent rolls are the data's max)
+    expect(view.storage).toEqual(['Own stats: +500% Enhanced Damage, the most an item can store (the sum is +600% Enhanced Damage).']);
     // I Rune: +15% Enhanced Damage each in a weapon
     expect(view.addedUp.lines[0]).toBe('+530% Enhanced Damage');
   });
@@ -249,7 +253,8 @@ describe("the owner's sword, added up (renderPlannedItem)", () => {
     const { craftLookups: _lookups, ...withoutLookups } = DATA;
     const view = renderPlannedItem(ENHANCED, withoutLookups);
     expect(view.notes).toEqual(['The enhancement data is not loaded here: the enhancements are not included in these numbers.']);
-    expect(view.base[0]).toBe('One-Hand Damage: 90 to 222');
+    // the affixes alone: 15 to 37 at +400%
+    expect(view.base[0]).toBe('One-Hand Damage: 75 to 185');
     expect(view.enhancements).toEqual([]);
   });
 });

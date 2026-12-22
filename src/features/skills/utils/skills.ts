@@ -285,6 +285,7 @@ function levelText(level: SkillGrant['level']): string {
 const EVENT_TEXT: Readonly<Partial<Record<SkillGrant['how'], string>>> = {
   'hit-skill': 'on striking',
   'att-skill': 'on attack',
+  'rangedatt-skill': 'on ranged attack',
   'gethit-skill': 'when struck',
   'kill-skill': 'when you kill an enemy',
   'death-skill': 'when you die',
@@ -355,7 +356,17 @@ export const GRANT_GROUPS = [
   {
     key: 'chance',
     label: 'Chance to cast',
-    hows: ['hit-skill', 'att-skill', 'gethit-skill', 'kill-skill', 'death-skill', 'levelup-skill', 'cast-skill', 'takedmg-skill'],
+    hows: [
+      'hit-skill',
+      'att-skill',
+      'rangedatt-skill',
+      'gethit-skill',
+      'kill-skill',
+      'death-skill',
+      'levelup-skill',
+      'cast-skill',
+      'takedmg-skill',
+    ],
   },
   { key: 'scroll', label: 'Skill scrolls', hows: ['scroll'] },
   { key: 'mercenary', label: 'Mercenaries', hows: ['mercenary'] },

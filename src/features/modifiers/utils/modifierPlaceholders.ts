@@ -70,6 +70,7 @@ export const PLACEHOLDER_FACTS: Readonly<Partial<Record<string, FactRef>>> = {
   'config.soft-hit-removal.soft_hit_removal.thorns_percent': { fact: 'thorns.percentKillCredit' },
   'config.poison-immunity.poison_immunity.state_id': { fact: 'poisonImmunity.state' },
   'config.enhanced-damage-fix.enhanced_damage_fix.enabled': { fact: 'enhancedDamageFix.enabled' },
+  // The name is the memory patch that held the floor before ESR 3.4; the value is engine-improvements.toml `resistance_floor`
   'patch.esr-resistance-floor-minus-1000.floor': { fact: 'resist.floor' },
   'monstats.drainN.blankCount': { fact: 'monstats.drainZero', index: 0 },
   'monstats.drainNM.blankCount': { fact: 'monstats.drainZero', index: 1 },

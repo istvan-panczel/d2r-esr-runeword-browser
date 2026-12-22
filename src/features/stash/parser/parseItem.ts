@@ -7,15 +7,19 @@
  * (src/model/item.rs, MIT; save version 105). The extended format widens some fields; the widths in
  * ESR_EXTENDED_LAYOUT were measured on a real ESR 3.2.24 stash (every item of 1001 sections ends exactly on its
  * section's byte boundary), not taken from a spec, since D2RLoader's format is undocumented.
+ *
+ * Every item carries the extended format's revision in the 8 bits after its flags, and that byte decides the item's
+ * header (docs/features/STASH.md "File format"): revision 5 (ESR 3.2.10 to 3.3.04) goes straight on to the 3-bit item
+ * format; revision 6 (ESR 3.4, D2RLoader 1.4.x) has one more bit, and when it is set a 32-byte block, before it. Both
+ * were measured on the same character and stash saved under each revision: the items common to both decode alike.
  */
 import { BitReader } from './bitReader.ts';
 import { readItemCode } from './huffman.ts';
+import { isSupportedRevision, SUPPORTED_REVISIONS_TEXT } from './saveRevision.ts';
 import type { StashData, StashItemDef } from './stashData.ts';
 import { ITEM_MODE, QUALITY_BY_ID, type ItemQuality, type StashItem, type StashStat } from './types.ts';
 
 export interface ItemLayout {
-  /** Extra bits between the 3-bit item format and the mode (retail: none) */
-  headerExtraBits: number;
   /** Stat id width (retail 9); the list ends with an id of all ones */
   statIdBits: number;
   /** Width of the param of every stat with Save Param Bits > 0 (retail: that column) */
@@ -33,12 +37,11 @@ export interface ItemLayout {
 }
 
 /**
- * Measured on ESR 3.2.24 (save version field 0x44520005). Verified by the fixture: header extra bits (always 160),
- * stat ids, params, magic / rare / auto affixes, rare names, set / unique ids. Not seen in the sample, so assumed:
- * normal charm affixes (affixBits), tempered names (rareNameBits), the runeword field width.
+ * Measured on ESR 3.2.24 (item revision 5) and unchanged in revision 6 (ESR 3.4). Verified by the fixtures: stat ids,
+ * params, magic / rare / auto affixes, rare names, set / unique ids. Not seen in the sample, so assumed: normal charm
+ * affixes (affixBits), tempered names (rareNameBits), the runeword field width.
  */
 export const ESR_EXTENDED_LAYOUT: ItemLayout = {
-  headerExtraBits: 8,
   statIdBits: 16,
   statParamBits: 32,
   affixBits: 16,
@@ -47,6 +50,19 @@ export const ESR_EXTENDED_LAYOUT: ItemLayout = {
   setUniqueBits: 16,
   runewordBits: 16,
 };
+
+/** The item's own revision, right after the 32 flag bits (the same numbers as the file's: saveRevision.ts) */
+const ITEM_REVISION_BITS = 8;
+/** Retail's item format field (1 + 2 bits; reads 5 on every item seen), after the revision and revision 6's block */
+const ITEM_FORMAT_BITS = 3;
+/**
+ * From this revision on one bit follows the revision, and a 32-byte block when it is set. On the one revision 6
+ * character seen the bit is set on every item lying in the Charm Inventory (store page 7) and on nothing else, never
+ * on a socketed item or a stash item, and all of them carry the same 32 bytes. What the bytes mean is not known
+ * (INFERRED from the launcher's code: the identity of the plugin that owns the page), so they are kept as read.
+ */
+export const PAGE_IDENTITY_REVISION = 6;
+export const PAGE_IDENTITY_BYTES = 32;
 
 export const ITEM_FLAG = {
   identified: 0x10,
@@ -143,6 +159,12 @@ function readName(reader: BitReader): string {
   return name;
 }
 
+function readHex(reader: BitReader, bytes: number): string {
+  let hex = '';
+  for (let i = 0; i < bytes; i++) hex += reader.read(8).toString(16).padStart(2, '0');
+  return hex;
+}
+
 function readStatValue(reader: BitReader, data: StashData, id: number): number {
   const def = data.stat(id);
   if (def === undefined) throw new Error(`stat ${String(id)} missing from the game data`);
@@ -219,8 +241,13 @@ function readFields(reading: Reading, item: StashItem): ItemFields {
   item.identified = (flags & ITEM_FLAG.identified) !== 0;
   item.ethereal = (flags & ITEM_FLAG.ethereal) !== 0;
 
-  // Item format (1 + 2 bits), the extended format's extra bits, mode, position
-  reader.skip(3 + layout.headerExtraBits);
+  // The extended format's item revision, revision 6's page identity, the 3-bit item format, then mode and position
+  item.revision = reader.read(ITEM_REVISION_BITS);
+  if (!isSupportedRevision(item.revision)) {
+    throw new Error(`unknown item revision ${String(item.revision)} (revisions ${SUPPORTED_REVISIONS_TEXT} are supported)`);
+  }
+  if (item.revision >= PAGE_IDENTITY_REVISION && reader.readBool()) item.pageIdentity = readHex(reader, PAGE_IDENTITY_BYTES);
+  reader.skip(ITEM_FORMAT_BITS);
   item.mode = reader.read(3);
   if (item.mode === ITEM_MODE.ground || item.mode === ITEM_MODE.dropping) {
     item.x = reader.read(16);
@@ -319,6 +346,8 @@ export function emptyItem(context: ItemContext, bitOffset: number): StashItem {
     index: context.index,
     bitOffset,
     flags: 0,
+    revision: 0,
+    pageIdentity: null,
     mode: 0,
     bodyLocation: 0,
     storePage: 0,

@@ -150,7 +150,7 @@ export interface CharacterIncomplete {
 }
 
 export interface CharacterFile {
-  /** Save format revision (0x44520005 for every ESR version seen) */
+  /** Raw save version field: 0x44520005 (ESR 3.2.10 to 3.3.04) or 0x44520006 (ESR 3.4) */
   version: number;
   fileSize: number;
   checksum: number;

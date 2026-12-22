@@ -37,18 +37,20 @@ describe('skill hints of property lists', () => {
     ]);
   });
 
-  it('maps the numeric skill params by row', () => {
+  it('maps every skill param as written, rows first (cubemain names skills by name since ESR 3.4)', () => {
     expect(
       skillRowIds(
         [
           { code: 'hit-skill', param: '520' },
           { code: 'hit-skill', param: '7' },
           { code: 'oskill', param: 'Teleport' },
+          { code: 'aura', param: 'Axe Swarm' },
+          { code: 'aura', param: '999' },
           { code: 'res-fire', param: '5' },
         ],
         skillIdOf
       )
-    ).toEqual({ '7': 'Conduit Proc', '520': 'Lower Resist' });
+    ).toEqual({ '7': 'Conduit Proc', '520': 'Lower Resist', 'Axe Swarm': 'Axe Swarm', Teleport: 'Teleport' });
   });
 });
 

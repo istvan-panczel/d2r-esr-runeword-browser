@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ascendancyMods, buildCharSheetBundle, itemSkillUses, type CharSheetInput } from './bundleCharSheet.ts';
+import { ascendancyMods, buildCharSheetBundle, itemSkillUses, type CharSheetConfigs, type CharSheetInput } from './bundleCharSheet.ts';
 import { parseTsv } from './tsv.ts';
 
 const tsv = (rows: string[][], keepExpansionRows = true) =>
@@ -272,7 +272,8 @@ function input(overrides: Partial<CharSheetInput> = {}): CharSheetInput {
       charmDedup: 'enabled = true\ngroups = [\n  ["c11", "c12"],\n]\n',
       charmInventory: '[charm-inv]\nallow_inventory_charms = false\n',
       dodgeCap: '[dodge_avoid_evade_cap]\nenabled = true\ncap_percent = 75\ndodge_cap_percent = 60\navoid_cap_percent = -1\n',
-      resistFloor: '{}',
+      engineImprovements: 'enabled = true\n\n# -1000 to -100.\nresistance_floor = -1000\n',
+      maxPhysicalResist: 'config_version = 1\nenabled = true\n\n[stat]\nstat_id = 9\n',
       resistFloorDisplay: DISPLAY_PATCH,
       ascendancies: null,
     },
@@ -364,6 +365,7 @@ describe('buildCharSheetBundle', () => {
       resistCeiling: 95,
       resistFloor: -1000,
       physicalResistCap: 50,
+      maxPhysicalResistStat: 9,
       anyaResist: 10,
       dodgeCap: { dodge: 60, avoid: 75, evade: 75 },
       runicInsight: { stat: 3, percent: 5, runes: ['r01', 'r02'], stats: [0, 16], perItemStats: [16] },
@@ -377,7 +379,34 @@ describe('buildCharSheetBundle', () => {
       buildCharSheetBundle(input({ configs: { ...input().configs, archaeology: ARCHAEOLOGY.replace('perk_stat = 3', 'perk_stat = 0') } }))
     ).toThrow(/archaeology_3/);
     expect(() => buildCharSheetBundle(input({ configs: { ...input().configs, charmInventory: '' } }))).toThrow(/allow_inventory_charms/);
-    expect(buildCharSheetBundle(input({ configs: { ...input().configs, resistFloorDisplay: null } })).bundle.rules.resistFloor).toBe(-100);
+  });
+
+  it('reads the resistance floor from engine-improvements.toml and never falls back silently', () => {
+    const withConfigs = (configs: Partial<CharSheetConfigs>) =>
+      buildCharSheetBundle(input({ configs: { ...input().configs, ...configs } }));
+    expect(withConfigs({ engineImprovements: 'enabled = true\nresistance_floor = -400\n' }).bundle.rules.resistFloor).toBe(-400);
+    // The plugin's master switch turns the fix off: the game's own limit
+    expect(withConfigs({ engineImprovements: 'enabled = false\nresistance_floor = -1000\n' }).bundle.rules.resistFloor).toBe(-100);
+    expect(() => withConfigs({ engineImprovements: null })).toThrow(/engine-improvements\.toml is missing/);
+    expect(() => withConfigs({ engineImprovements: 'enabled = true\n' })).toThrow(/resistance_floor/);
+    const noDisplay = withConfigs({ resistFloorDisplay: null });
+    expect(noDisplay.bundle.rules.resistFloor).toBe(-100);
+    expect(noDisplay.warnings).toContain(
+      'charsheet: the resistance floor display patch is missing, the sheet keeps the -100 floor of the game'
+    );
+  });
+
+  it('reads the maximum physical resist stat from the plugin config', () => {
+    const withConfig = (text: string | null) => buildCharSheetBundle(input({ configs: { ...input().configs, maxPhysicalResist: text } }));
+    // "-1 = not set: the plugin stays idle and the physical cap stays 50"
+    expect(withConfig('enabled = true\n[stat]\nstat_id = -1\n').bundle.rules.maxPhysicalResistStat).toBeNull();
+    expect(withConfig('enabled = false\n[stat]\nstat_id = 9\n').bundle.rules.maxPhysicalResistStat).toBeNull();
+    expect(withConfig(null).bundle.rules.maxPhysicalResistStat).toBeNull();
+    expect(withConfig(null).warnings).toContain(
+      'charsheet: celestialrayone.max-physical-resist.toml missing, the physical resist cap stays fixed'
+    );
+    expect(() => withConfig('enabled = true\n[stat]\nstat_id = 999\n')).toThrow(/stat_id 999 is no itemstatcost\.txt row/);
+    expect(() => withConfig('enabled = true\n')).toThrow(/stat_id/);
   });
 });
 

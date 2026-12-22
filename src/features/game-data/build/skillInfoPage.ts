@@ -3,6 +3,7 @@
  * https://easternsunresurrected.com/skill_information.htm) → skilldetails.json `infoPage`, `infoPageOrder` and
  * `mercenaries`.
  *
+ * The page is two grids of the docs layout since ESR 3.4 (`docsGrid.ts`), found by their title rows:
  * - Oskills table: one row per heading ("Fire/Cold/Lightning/Poison/Magic/Wind Surge") with a hand-written
  *   description. A heading names several skills: comma-separated parts, and slash groups whose last part carries the
  *   shared suffix (`expandSkillHeading`). Each name is resolved against the skilldetails.json skills (`createNameResolver`)
@@ -17,6 +18,7 @@
  */
 import type { SkillDetail, SkillGrantItem, SkillMercenary } from '../engine/schema.ts';
 import { decodeHtmlEntities, stripHtmlTags } from '../../../lib/html.ts';
+import { docsGrids } from './docsGrid.ts';
 
 /** Path of the page inside the ESR clone */
 export const SKILL_INFO_PAGE_FILE = 'docs/skill_information.htm';
@@ -71,25 +73,22 @@ export function cellParagraphs(html: string): string[] {
 
 const cellText = (html: string) => cellParagraphs(html).join(' ');
 
-/**
- * The `<td>` cells of every `<tr>` of a table's HTML. Header rows (`<th>` only) and the title row (one `colspan`
- * cell) are left out.
- */
-export function tableRows(html: string): string[][] {
-  return [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
-    .map((row) => [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => cell[1]))
-    .filter((cells) => cells.length > 1);
+/** A grid title's name: the text of its first `<b>` ("Mercenaries", "Tier 1"); '' when the title has none */
+export function gridTitleName(title: string): string {
+  const bold = /<b>([\s\S]*?)<\/b>/i.exec(title)?.[1];
+  return bold === undefined ? '' : cellText(bold);
 }
 
-/** The page's tables keyed by their title row (the first `<b>` text: "Mercenaries", "Oskills") */
+/** The page's grids keyed by their title row (the first `<b>` text: "Mercenaries", "Oskills"): rows with several cells */
 function titledTables(html: string): Map<string, string[][]> {
   const tables = new Map<string, string[][]>();
-  for (const match of html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)) {
-    const body = match[1];
-    const title = /<b>([\s\S]*?)<\/b>/i.exec(body)?.[1];
-    if (title === undefined) continue;
-    const key = cellText(title);
-    if (!tables.has(key)) tables.set(key, tableRows(body));
+  for (const grid of docsGrids(html)) {
+    const key = gridTitleName(grid.title);
+    if (key !== '' && !tables.has(key))
+      tables.set(
+        key,
+        grid.rows.filter((cells) => cells.length > 1)
+      );
   }
   return tables;
 }
@@ -144,6 +143,7 @@ export function parseSkillInfoPage(html: string): SkillInfoPage {
     }
     oskills.push({ heading, names: expandSkillHeading(heading), text });
   }
+  if (oskillRows?.length === 0) warnings.push('skilldetails: skill_information.htm "Oskills" table has no rows');
 
   const mercenaries: MercenaryRow[] = [];
   const mercRows = tables.get('Mercenaries');
@@ -160,6 +160,7 @@ export function parseSkillInfoPage(html: string): SkillInfoPage {
       .filter((name) => name !== '');
     mercenaries.push({ hireling, subtype, skills: names });
   }
+  if (mercRows?.length === 0) warnings.push('skilldetails: skill_information.htm "Mercenaries" table has no rows');
   return { oskills, mercenaries, warnings };
 }
 

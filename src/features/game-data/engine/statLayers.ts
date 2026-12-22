@@ -38,12 +38,14 @@ export const STAT_LAYER_KINDS: Readonly<Record<string, StatLayerKind>> = {
   item_skillongethit: 'event',
   item_skilloncast: 'event',
   item_skillontakedmg: 'event',
+  item_skillonrangedattack: 'event',
   item_skillonattack_hidden: 'event',
   item_skillonkill_hidden: 'event',
   item_skillonhit_hidden: 'event',
   item_skillongethit_hidden: 'event',
   item_skilloncast_hidden: 'event',
   item_skillontakedmg_hidden: 'event',
+  item_skillonrangedattack_hidden: 'event',
   item_charged_skill: 'charged',
 };
 

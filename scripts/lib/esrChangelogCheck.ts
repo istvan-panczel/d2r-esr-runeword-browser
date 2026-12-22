@@ -5,6 +5,7 @@
  * (every patch-note line must have a verdict) and renders the page the PDF is printed from.
  */
 import type { ReleaseDiff } from './releaseDiff.ts';
+import { escapeHtml } from './reportPdf.ts';
 
 export const NOTE_STATUSES = ['confirmed', 'partial', 'differs', 'not-found', 'not-checkable'] as const;
 export type NoteStatus = (typeof NOTE_STATUSES)[number];
@@ -118,10 +119,6 @@ export function changelogCheckErrors(check: ChangelogCheck, diff: ReleaseDiff): 
   for (const entry of check.unlisted) if (entry.evidence.trim() === '') errors.push(`"${entry.what}": no evidence`);
   if (check.intro.trim() === '') errors.push('intro is empty');
   return errors;
-}
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function fileName(path: string): string {

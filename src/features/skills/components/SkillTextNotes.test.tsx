@@ -66,8 +66,8 @@ describe('SkillTextNotes with the committed skillnotes.json', () => {
 
   it('frames a no-op note as a formula of the game files, not a tooltip quote', async () => {
     const text = (await render('Hailstorm')).textContent;
-    expect(text).toContain('In the game files, Hailstorm calc5 = clc6?(16/10):1 gives 1 for 16/10');
-    expect(text).not.toContain('The tooltip says Hailstorm calc5');
+    expect(text).toContain('In the game files, Hailstorm calc7 = clc6?(16/10):1 gives 1 for 16/10');
+    expect(text).not.toContain('The tooltip says Hailstorm calc7');
   });
 
   it('renders nothing for a skill without notes', async () => {

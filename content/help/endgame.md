@@ -4,14 +4,6 @@ Questions about the ascendancies, endgame maps, the Standard of Heroes and the K
 
 ## Ascendancies
 
-### Primordial Soulstone drops after ten
-
-id: end-soulstone-drops
-status: open
-question: The soulstone drop is still limited by the old stone's counter (fewer than 10), while the ascendancy panel now counts soulstones on a new stat. By the files the soulstones keep dropping after ten. Is that intended?
-app: The [Ascendancies](/ascendancies) page shows the drop as the files give it.
-details: treasureclassex.txt `Primordial Soulstone`: `stat('ascendancy_tier_4_count_new'.accr)<10` (stat 919); the panel counts `ascendancy_soulstones` (1066).
-
 ### Stance Dancer tier 4
 
 id: end-stance-dancer-tier-four
@@ -25,14 +17,6 @@ id: end-warden-poison-resist
 status: open
 question: Soul Warden tier 4 lost "+1% maximum magic and poison resist" (not on the page), and Mana Warden tier 5 now grants +75% poison resist (on the page, not in the old recipe). Are both intended?
 details: `celestialrayone.ascendancies.toml`: no `max-magic-pois-res` on Soul Warden tier4; `res-pois = 75` on Mana Warden tier5.
-
-### Blacksmithing perk multipliers
-
-id: end-blacksmith-multipliers
-status: open
-question: The Famine, Dreamflange, Agent of the Light and Barbaric Devastator auras multiply by 11 or 10 (with the Blacksmithing perks) without dividing back by 10, where Voidforge and Gargoyle's Bite do divide. Read literally that is 10× (100× for some lines) the old values. What does the game do?
-look: The aura's numbers on one of these items, with and without the Blacksmithing perk.
-details: skills.txt auras of these items: `((blacksmithing_1)?11:10)` / `((blacksmithing_9)?11:10)` with no `/10`.
 
 ### The ascendancy bonus state
 

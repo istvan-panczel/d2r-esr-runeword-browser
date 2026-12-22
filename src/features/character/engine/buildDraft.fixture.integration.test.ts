@@ -437,7 +437,8 @@ describe.skipIf(!READY || !existsSync(GROUND_TRUTH_SAVE))('build draft stats fro
     lr: 79,
     pr: 79,
     mr: 38,
-    phr: 50,
+    // 51 since ESR 3.4 (Wooden Skin's maxdamageresist = strength / 500 on the max-physical-resist cap; 50 on the 3.3.03 screen)
+    phr: 51,
     frm: 79,
     crm: 79,
     lrm: 79,

@@ -54,8 +54,8 @@ function Intro() {
           <li>The automatic modifier is an optional pick: whether an item always gets one is not modelled.</li>
           <li>Sockets go up to the base&apos;s limit at the item level; which counts each way of socketing can reach is not checked.</li>
           <li>
-            Enhancements are added into the item&apos;s numbers; whether a rare item can take each one, or a magic runeword each forging, is
-            not checked, and the cap and counter stats a real item keeps for them are not shown.
+            Enhancements are added into the item&apos;s numbers; whether a rare item can take each one is not checked, and the cap and
+            counter stats a real item keeps for them are not shown.
           </li>
           <li>
             A stat summed past what an item can store is shown held at that limit; whether the game holds it there or wraps it around is not

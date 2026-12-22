@@ -5,8 +5,15 @@ import {
   formatLauncherVersions,
   parseLauncherMetadata,
   parseSaveFormatMode,
+  readCoreVersion,
   readPluginVersion,
+  readSaveRevision,
+  readSaveRevisions,
+  sameLoaderVersion,
 } from './launcherInfo.ts';
+
+/** `0x445200NN` little-endian after the given opcode bytes, as an x86 instruction holds it. */
+const saveConstant = (revision: number, ...opcode: number[]) => Buffer.from([...opcode, revision, 0x00, 0x52, 0x44]);
 
 describe('launcherInfo', () => {
   it('reads the versions of metadata.json', () => {
@@ -39,6 +46,55 @@ describe('launcherInfo', () => {
     expect(readPluginVersion(null)).toBeNull();
   });
 
+  it('reads the D2RCore version of its log string', () => {
+    const dll = Buffer.concat([Buffer.from('MZ\0D2RCore vNext\0'), Buffer.from('D2RCore v1.4.2-beta (Release) loaded.\0')]);
+    expect(readCoreVersion(dll)).toBe('1.4.2-beta');
+    expect(readCoreVersion(Buffer.from('D2RCore v1.3.1\0'))).toBe('1.3.1');
+    expect(readCoreVersion(Buffer.from('D2RCore version unknown\0'))).toBeNull();
+    expect(readCoreVersion(null)).toBeNull();
+  });
+
+  it('reads the save revisions D2RCore compares with and writes, the newest as the one it writes', () => {
+    // the 1.3.1-beta shape: cmp ecx / cmp eax / mov ecx with revision 5
+    const old = Buffer.concat([
+      Buffer.from('MZ\0\0'),
+      saveConstant(5, 0x81, 0xf9),
+      Buffer.from([0x90, 0x90]),
+      saveConstant(5, 0x3d),
+      saveConstant(5, 0xb9),
+    ]);
+    expect(readSaveRevisions(old)).toEqual([5]);
+    expect(readSaveRevision(old)).toBe('5');
+    // the 1.4.2-beta shape: still compares with 5, writes 6
+    const next = Buffer.concat([
+      Buffer.from('MZ\0\0'),
+      saveConstant(5, 0x3d),
+      Buffer.from([0x01]),
+      saveConstant(6, 0xb8),
+      saveConstant(6, 0xb9),
+    ]);
+    expect(readSaveRevisions(next)).toEqual([5, 6]);
+    expect(readSaveRevision(next)).toBe('6');
+  });
+
+  it('ignores the same bytes inside data and a zero revision', () => {
+    // both real builds hold `D2 D8 81 00 52 44`: no immediate of a mov or cmp
+    const data = Buffer.concat([saveConstant(0x81, 0xd2, 0xd8), saveConstant(0, 0xb8), Buffer.from([0x00, 0x52, 0x44])]);
+    expect(readSaveRevisions(data)).toEqual([]);
+    expect(readSaveRevision(data)).toBeNull();
+    expect(readSaveRevision(null)).toBeNull();
+    // `81` needs a cmp r32 ModRM byte (F8–FF) after it
+    expect(readSaveRevisions(saveConstant(7, 0x81, 0x40))).toEqual([]);
+    expect(readSaveRevisions(saveConstant(7, 0x81, 0xfa))).toEqual([7]);
+  });
+
+  it('compares the metadata.json loader version with the DLL by their numbers', () => {
+    expect(sameLoaderVersion('1.3.1', '1.3.1-beta')).toBe(true);
+    expect(sameLoaderVersion('1.3.1', '1.4.2-beta')).toBe(false);
+    expect(sameLoaderVersion(null, '1.4.2-beta')).toBe(true);
+    expect(sameLoaderVersion('1.3.1', null)).toBe(true);
+  });
+
   it('finds the loot filter DLL under d2rloader/', () => {
     expect(findLootFilterDll(['d2rloader/plugins/a.dll', 'd2rloader/plugins/d2rl-celestialrayone-loot-filter.dll'])).toBe(
       'd2rloader/plugins/d2rl-celestialrayone-loot-filter.dll'
@@ -49,7 +105,10 @@ describe('launcherInfo', () => {
   it('formats changed fields as before → after', () => {
     const before = { ...EMPTY_LAUNCHER_VERSIONS, modVersion: '3.2.20', loaderVersion: '1.3.1' };
     expect(formatLauncherVersions(before, { ...before, modVersion: '3.2.24' })).toBe(
-      'metadata.modVersion 3.2.20 → 3.2.24, d2rloader.version 1.3.1, bins.gameVersion —, bins.gameBuild —, save_format mode —, loot filter plugin —'
+      'metadata.modVersion 3.2.20 → 3.2.24, d2rloader.version 1.3.1, bins.gameVersion —, bins.gameBuild —, save_format mode —, loot filter plugin —, D2RCore.dll —, save revision —'
+    );
+    expect(formatLauncherVersions(before, { ...before, coreVersion: '1.4.2-beta', saveRevision: '6' })).toContain(
+      'D2RCore.dll — → 1.4.2-beta, save revision — → 6'
     );
   });
 });

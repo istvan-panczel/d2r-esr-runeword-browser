@@ -216,14 +216,17 @@ const AREAS: readonly Area[] = [
   area(206, 'The Crepuscular Basilica', 5),
 ];
 
-const PAGE = `<table>
-<tr><td>Kill Ledger<br>(At least 500 kills)<br>Any Flawless Gem<br></td><td>Kill Ledger<br>+10% to All Resistances<br></td></tr>
-<tr><td>Kill Ledger<br>(At least 5000 kills)<br>Any Blemished Gem<br></td><td>Kill Ledger<br>+10% to All Speeds<br></td></tr>
-<tr><td colspan="2">You have 60 seconds to transmute</td></tr>
-<tr><td>Kill Ledger<br>2x Flawed Cinnabar<br>Lucion Whisper just killed<br></td><td>Kill Ledger<br>Replenish Life +500<br></td></tr>
-<tr><td>Kill Ledger<br>Maple Leaf<br>Flawed Tourmaline<br>Any Eternal Ancient just killed<br></td><td>Kill Ledger<br>Physical Resist: +5%<br></td></tr>
-<tr><td>Kill Ledger<br>Maple Leaf<br>Rathma just killed<br></td><td>Kill Ledger<br>Curse Duration Reduced by 15%<br></td></tr>
-</table>`;
+const pageRow = (left: string, right: string) =>
+  `<div class="dg-r"><div class="dg-c"><div>${left}</div></div><div class="dg-c"><div>${right}</div></div></div>`;
+const PAGE = `<div class="dg dg-legacy dg-2"><div class="dg-t"><b>Kill Bonuses</b></div>
+${pageRow('Kill Ledger<br>(At least 500 kills)<br>Any Flawless Gem<br>', 'Kill Ledger<br>+10% to All Resistances<br>')}
+${pageRow('Kill Ledger<br>(At least 5000 kills)<br>Any Blemished Gem<br>', 'Kill Ledger<br>+10% to All Speeds<br>')}
+</div>
+<div class="dg dg-legacy dg-2"><div class="dg-t"><b>Boss Bonuses</b><br>You have 60 seconds to transmute</div>
+${pageRow('Kill Ledger<br>2x Flawed Cinnabar<br>Lucion Whisper just killed<br>', 'Kill Ledger<br>Replenish Life +500<br>')}
+${pageRow('Kill Ledger<br>Maple Leaf<br>Flawed Tourmaline<br>Any Eternal Ancient just killed<br>', 'Kill Ledger<br>Physical Resist: +5%<br>')}
+${pageRow('Kill Ledger<br>Maple Leaf<br>Rathma just killed<br>', 'Kill Ledger<br>Curse Duration Reduced by 15%<br>')}
+<!-- end of the boss rows --></div>`;
 
 function input(overrides: Partial<KillLedgerInput> = {}): KillLedgerInput {
   return {
@@ -341,7 +344,7 @@ describe('buildKillLedgerBundle', () => {
   });
 
   it('warns about a page row that matches no boss and a missing page', () => {
-    const extraRow = PAGE.replace('</table>', '<tr><td>Kill Ledger<br>Maple Leaf<br>Ghost just killed<br></td><td>x</td></tr></table>');
+    const extraRow = PAGE.replace('<!-- end of the boss rows -->', pageRow('Kill Ledger<br>Maple Leaf<br>Ghost just killed<br>', 'x'));
     expect(buildKillLedgerBundle(input({ page: extraRow })).warnings).toEqual([
       'killledger: docs/kill_ledger.htm: boss row "Ghost" matches no boss in the files',
     ]);

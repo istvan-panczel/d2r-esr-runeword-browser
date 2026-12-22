@@ -296,7 +296,7 @@ export interface EnhancementTarget {
   /**
    * The item is a runeword: `normal` (normal, superior or low quality), `magic` (a magic runeword, the Archaeologist perk
    * Power Overwhelming); undefined when it is not one. What cubemain marks `nru` (not a runeword) cannot be applied
-   * (craftUnfitReason): any corruption or anointment, and some forgings.
+   * (craftUnfitReason): any corruption, anointment or forging.
    */
   readonly runeword?: 'normal' | 'magic';
   /**
@@ -727,18 +727,8 @@ const FAMILY_NAMES: Readonly<Record<CraftingSlot, string>> = {
   ring: 'a ring',
 };
 
-/** Said of an enhancement cubemain does not apply to a runeword (`nru`): a corruption, an anointment, some forgings */
+/** Said of an enhancement cubemain does not apply to a runeword (`nru`): a corruption, an anointment, a forging */
 export const RUNEWORD_FORGING = 'Cannot be applied to a runeword.';
-
-/**
- * Whether cubemain keeps a forging kind off a runeword item (`nru` on every row that could take it): every Rune and
- * (class) Skill Forging row for weapons and armour; the All Skills and Stat Forging rows for normal, superior and low
- * quality items. The magic rows of those two have no `nru` (whether they work on a magic runeword is not verified);
- * Aura Forging is for amulets, which no runeword takes.
- */
-function forgingBlocksRuneword(kind: ForgingKind, runeword: 'normal' | 'magic'): boolean {
-  return kind === 'rune' || kind === 'skill' || ((kind === 'all' || kind === 'stat') && runeword === 'normal');
-}
 
 /**
  * Why an annotation does not fit the target, in a plain sentence; undefined when it does (or when the problem is
@@ -748,8 +738,7 @@ function forgingBlocksRuneword(kind: ForgingKind, runeword: 'normal' | 'magic'):
  * ("Cannot be applied to a quiver."); a forging or meld made as another type (`as`) on an item that is not transformed.
  * With `lookups` also a known forging, D-stoning or meld option that has no row for the family it is made as (the
  * item's own, or its `as` on a transformed item: Holy Symbol + Stamina Potion on a weapon: "Cannot be applied to a
- * weapon."). On a runeword (`target.runeword`) any corruption or anointment and a forging it cannot take
- * (forgingBlocksRuneword): RUNEWORD_FORGING.
+ * weapon."). On a runeword (`target.runeword`) any corruption, anointment or forging: RUNEWORD_FORGING.
  */
 export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarget, lookups?: CraftLookups): string | undefined {
   const cannot = `Cannot be applied to ${target.sanctification === 'jewel' ? 'a jewel' : (OWN_KIND_NAMES[target.corruptionSlot]?.one ?? 'this item')}.`;
@@ -778,7 +767,12 @@ export function craftUnfitReason(craft: CraftAnnotation, target: EnhancementTarg
       if (family === undefined) return cannot;
       const noRow = `Cannot be applied to ${FAMILY_NAMES[family]}.`;
       if (craft.kind === 'forge') {
-        if (target.runeword !== undefined && forgingBlocksRuneword(craft.forge, target.runeword)) return RUNEWORD_FORGING;
+        // cubemain keeps every forging off a runeword, magic ones included (ESR 3.4: "You can no longer forge or unforge
+        // runewords, regardless if they're magic or not"): every weapon and armour row of a quality a runeword can have
+        // (normal, superior, low quality, magic) has `nru`: Rune, Skill, All Skills and Stat Forging, their remove and
+        // Crucible rows. The rows without it take rare, crafted, set and unique items, rings, amulets (Aura Forging)
+        // and charms, which no runeword is.
+        if (target.runeword !== undefined) return RUNEWORD_FORGING;
         const option = lookups === undefined ? undefined : forgingOf(craft, lookups);
         return option !== undefined && forgingBonus(option, target, craft.as) === undefined ? noRow : undefined;
       }
@@ -1510,8 +1504,8 @@ export function secondAnointmentGroups(
  * A transformed item (`target.transformed`) gets those groups once per type, the item's own first, headed "Corruption:
  * as Gloves", "Anointment: as Belt", "Rune Forging: as Boots", "Gem melding: as Belt" (D-stoning once: the same rows
  * for the three); a forging or meld of another type than the item's own carries that type as its `as`. Still one
- * corruption and one forging in all, and up to two anointments (the second with Sanctimonious). A runeword gets no corruption, no anointment and only the
- * forgings it can take (craftUnfitReason).
+ * corruption and one forging in all, and up to two anointments (the second with Sanctimonious). A runeword gets no corruption, no anointment and no
+ * forging (craftUnfitReason).
  */
 export function craftPickerGroups(
   target: EnhancementTarget,
@@ -1531,7 +1525,7 @@ export function craftPickerGroups(
   const kindSearch = (kindLabel: string, family: CraftingSlot | undefined) =>
     isTransformFamily(family) && types.length > 0 ? `${kindLabel} as ${TRANSFORM_FAMILY_LABELS[family]}` : kindLabel;
 
-  // a runeword takes no corruption or anointment (craftUnfitReason: every such cubemain row has `nru`)
+  // a runeword takes no corruption, anointment or forging (craftUnfitReason: every such cubemain row has `nru`)
   const runeword = target.runeword !== undefined;
   const corruptionOptions = (slot: string, idSuffix: string) =>
     has('corruption') || runeword
@@ -1557,7 +1551,7 @@ export function craftPickerGroups(
   const second = fitting.length === 1 ? secondAnointmentGroups(target, lookups, fitting) : [];
   // One group per forging kind, in FORGING_KIND_LABELS order; the option's lines are the bonus on this item (made as `as`)
   const forging = (kind: ForgingKind, family: TransformFamily | undefined) =>
-    has('forge') || own === undefined || (target.runeword !== undefined && forgingBlocksRuneword(kind, target.runeword))
+    has('forge') || own === undefined || runeword
       ? []
       : lookups.forgingList.flatMap((forge) => {
           const as = family === undefined || family === own ? undefined : family;

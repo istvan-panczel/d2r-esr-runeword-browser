@@ -10,7 +10,7 @@ mentions: [Anvil Stone, Maple Leaf, Thawing Potion, Chipped Obsidian, White Aura
 officialDocs:
   - label: Cube Recipes – Forging
     href: 'docs:Eastern Sun Resurrected Cube Recipes.html#for'
-sources: [official-cube, esr-txt, esru-wiki]
+sources: [official-cube, esr-txt, patchnotes, esru-wiki]
 ---
 
 :term[Forging] adds one extra bonus to an item without any penalty. An item can hold only one Forging at a time, but you can remove it and forge again.
@@ -23,7 +23,7 @@ sources: [official-cube, esr-txt, esru-wiki]
 - **Rune Forging:** two identical ES or Kanji runes and any chipped gem add that rune's bonus; LoD runes cannot be forged. It is cheap and useful from Normal on.
 - **Aura Forging:** amulets only; the Aura Stone picks the aura.
 
-Targets are equipment of any rarity, white and socketed items included, but not runewords. Unique jewels and charms take Skill and Stat Forging; magic and rare jewels have a smaller Stat Forging and a Rune Forging for low runes, where a Scroll of Town Portal or Identify picks the weapon or helm bonus.
+Targets are equipment of any rarity, white and socketed items included, but not runewords (since 3.4 not magic ones either). Unique jewels and charms take Skill and Stat Forging; magic and rare jewels have a smaller Stat Forging and a Rune Forging for low runes, where a Scroll of Town Portal or Identify picks the weapon or helm bonus.
 
 ::recipes[skill-forging]
 
@@ -39,7 +39,7 @@ Wands, staves and orbs have their own Rune Forging bonus for most runes; the Myt
 
 ### Removing it
 
-Cube the item with three :term[Thawing Potion]s. The Anvil Stones, runes or Maple Leaf come back (the chipped gem does not); an Aura Stone is destroyed, unless you cube the amulet with two Perfect gem 6 Packs and a Maple Leaf instead, which hands the Aura Stone back (3.2.20 game files). A Wo Forging cannot be removed at all, because its "Indestructible" bonus cannot be taken away.
+Cube the item with three :term[Thawing Potion]s. The Anvil Stones, runes or Maple Leaf come back (the chipped gem does not); an Aura Stone is destroyed, unless you cube the amulet with two Perfect gem 6 Packs and a Maple Leaf instead, which hands the Aura Stone back (3.2.20 game files). A runeword cannot be unforged either (3.4). Two Wo runes no longer make an "Indestructible" Forging since 3.4, and no recipe removes an old one.
 
 ::recipes[remove-forging]
 

@@ -1,6 +1,6 @@
 /**
  * The modifier calculators' formulas (docs/features/MODIFIERS.md "Calculators"): effective leech per difficulty, the
- * Magic Find curve, ESR's hit chance curve and Crushing Blow per target. Every parameter comes from modifiers.json
+ * Magic Find curve, ESR's two hit chance curves (yours and the monsters') and Crushing Blow per target. Every parameter comes from modifiers.json
  * `facts` (difficultylevels.txt, ESR's plugin configs, vanilla engine constants), so an ESR update flows through
  * without code changes. Pure functions; a missing fact throws (the bundle integrity test pins them).
  */
@@ -139,18 +139,49 @@ export function curveChance(ratio: number, curve: HitCurve): number {
   return Math.floor(chance);
 }
 
+/** attack-rating.toml `[defense_curve]` (attackRating.defenseCurve, ESR 3.4): the curve of a monster's attack */
+export interface MonsterHitCurve {
+  pivotRatio: number;
+  steepness: number;
+}
+
+export function monsterHitCurve(facts: Facts, vanilla = false): MonsterHitCurve {
+  const found = fact(facts, 'attackRating.defenseCurve');
+  const value = vanilla ? found.vanilla : found.value;
+  if (typeof value !== 'object' || Array.isArray(value)) throw new Error('fact attackRating.defenseCurve is not a record');
+  return value as unknown as MonsterHitCurve;
+}
+
+/**
+ * The monsters' curve before the limits, as a whole percent: 100 × r^s / (r^s + pivot^s) for every ratio, "with no
+ * tail" (attack-rating.toml `[defense_curve]`). Rounded down, which reproduces the config's table (73 62 50 40 33 23
+ * 15 9 5 at a defense of 5 … 1000 % of the monster's attack rating). `snap_to_100_at` is a `[curve]` key and is not
+ * applied here: the config gives this curve the formula alone. Computed as 100 / (1 + (pivot / r)^s), the same formula,
+ * which is exactly 50 at the pivot as the table has it (the written form gives 49.99… there in floating point).
+ */
+export function monsterCurveChance(ratio: number, curve: MonsterHitCurve): number {
+  if (ratio <= 0) return 0;
+  return Math.floor(100 / (1 + (curve.pivotRatio / ratio) ** curve.steepness));
+}
+
 /**
  * Chance to hit in percent: attack rating vs defense through attack-rating.toml (ESR) or the vanilla curve
  * (`vanilla`), then the level scaling when the curve has it (`levels`: attacker and defender level), then min / max.
+ * `attacker: 'monster'`: a monster attacking a player, hireling or summon, which uses `[defense_curve]` instead of
+ * `[curve]` since ESR 3.4 (the facts then need `attackRating.defenseCurve`); the limits and the level scaling are the same.
  */
 export function hitChance(
   attackRating: number,
   defense: number,
   facts: Facts,
-  options: { vanilla?: boolean; levels?: [number, number] } = {}
+  options: { vanilla?: boolean; levels?: [number, number]; attacker?: 'player' | 'monster' } = {}
 ): number {
   const curve = hitCurve(facts, options.vanilla === true);
-  let chance = defense <= 0 ? 100 : attackRating <= 0 ? 0 : curveChance(attackRating / defense, curve);
+  const onCurve = (ratio: number) =>
+    options.attacker === 'monster'
+      ? monsterCurveChance(ratio, monsterHitCurve(facts, options.vanilla === true))
+      : curveChance(ratio, curve);
+  let chance = defense <= 0 ? 100 : attackRating <= 0 ? 0 : onCurve(attackRating / defense);
   if (curve.levelScaling !== 0 && options.levels !== undefined) {
     const [attacker, defender] = options.levels;
     if (attacker + defender > 0) chance = Math.floor((2 * chance * attacker) / (attacker + defender));

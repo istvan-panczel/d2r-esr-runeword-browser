@@ -123,6 +123,9 @@ const TYPE_SLOTS: Readonly<Partial<Record<string, readonly SlotGroup[]>>> = {
   'barbarian javs': ONE_HAND,
   shuriken: ONE_HAND,
   'hand to hand': ONE_HAND,
+  // The unique category of the assassin claws: "Claws" since ESR 3.4, "Hand to Hand 1" / "Hand to Hand 2" before
+  // (builds saved with older data keep those in their snapshots)
+  claws: ONE_HAND,
   'hand to hand 1': ONE_HAND,
   'hand to hand 2': ONE_HAND,
   knuckle: ONE_HAND,

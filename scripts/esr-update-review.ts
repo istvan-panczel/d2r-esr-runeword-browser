@@ -419,8 +419,19 @@ async function main(): Promise<void> {
   // 1. Versions
   const launcherNew = readLauncherVersionsAt(esrDir, newCommit);
   const launcherOld = oldCommit === null ? EMPTY_LAUNCHER_VERSIONS : readLauncherVersionsAt(esrDir, oldCommit);
+  const saveRevisions = await importSrc<{ SUPPORTED_SAVE_REVISIONS?: readonly number[] }>('features/stash/parser/saveRevision.ts').catch(
+    () => null
+  );
   checks.push(
-    ...versionChecks({ head: headManifest, working: workingManifest, cloneCommit: newCommit, cloneTag, launcherOld, launcherNew })
+    ...versionChecks({
+      head: headManifest,
+      working: workingManifest,
+      cloneCommit: newCommit,
+      cloneTag,
+      launcherOld,
+      launcherNew,
+      supportedSaveRevisions: saveRevisions?.SUPPORTED_SAVE_REVISIONS ?? null,
+    })
   );
   if (oldCommit === null) checks.push(skipped('versions.launcher-old', 'Old launcher versions', noOld));
 

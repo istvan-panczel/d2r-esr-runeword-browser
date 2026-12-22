@@ -78,7 +78,7 @@ export const WORKED_EXAMPLES: readonly {
     difficulty: 2,
     level: 88,
     defense: 3226,
-    attack: 52189,
+    attack: 65923,
   },
   {
     label: 'Harbinger of Pestilence, Tier 1 map',
@@ -106,6 +106,8 @@ export interface CombatInput {
   mapBosses: readonly MapBoss[];
   /** modifiers.json `attackRating.curve` */
   curve: ModifierFact | undefined;
+  /** modifiers.json `attackRating.defenseCurve` (the monsters' curve, ESR 3.4) */
+  monsterCurve: ModifierFact | undefined;
   strings: ReadonlyMap<string, string>;
 }
 
@@ -273,6 +275,8 @@ export function buildCombatBundle(input: CombatInput): CombatResult {
   const warnings: string[] = [];
   const warn = (message: string) => warnings.push(`combat: ${message}`);
   if (input.curve === undefined) throw new Error('combat: modifiers.json has no attackRating.curve fact (attack-rating.toml missing?)');
+  if (input.monsterCurve === undefined)
+    throw new Error('combat: modifiers.json has no attackRating.defenseCurve fact (attack-rating.toml without [defense_curve]?)');
 
   const monsters = new Map<string, TsvRow>();
   for (const row of input.monstats.rows) if (row.str('Id') !== '' && !monsters.has(row.str('Id'))) monsters.set(row.str('Id'), row);
@@ -404,7 +408,15 @@ export function buildCombatBundle(input: CombatInput): CombatResult {
 
   const pools = areas.flatMap((area) => area.pools.filter((pool) => pool !== null));
   return {
-    bundle: { curve: input.curve, levelRatios: packLevelRatios(ratios), modifiers, randomBonus: randomBonusDefault, areas, bosses },
+    bundle: {
+      curve: input.curve,
+      monsterCurve: input.monsterCurve,
+      levelRatios: packLevelRatios(ratios),
+      modifiers,
+      randomBonus: randomBonusDefault,
+      areas,
+      bosses,
+    },
     warnings,
     counts: {
       combatAreas: areas.filter((area) => area.levels === undefined).length,

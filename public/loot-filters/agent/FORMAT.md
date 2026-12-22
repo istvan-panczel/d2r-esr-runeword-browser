@@ -1,6 +1,6 @@
 # ESR loot filter format
 
-The JSON file format of ESR's loot filter plugin (1.8.2), as the D2R ESR Runeword Browser reads and checks it. Game data: ESR 3.3.04. A filter is one JSON object: a few settings, optional styles, then the rules.
+The JSON file format of ESR's loot filter plugin (1.8.2), as the D2R ESR Runeword Browser reads and checks it. Game data: ESR 3.4. A filter is one JSON object: a few settings, optional styles, then the rules.
 
 ## A complete file
 
@@ -127,7 +127,7 @@ Stats whose param names a skill, skill tab or class:
 - `item_addskill_tab`: param = the skill tab, class × 8 + tab (skill-tabs.csv; Amazon Bow and Crossbow Skills = 0, Sorceress Fire Skills = 8, Assassin Martial Arts = 50). Not the properties.txt numbering (class × 3 + tab).
 - `item_addclassskills`: param = the class id 0 to 7 (classes.csv).
 - `item_singleskill`, `item_nonclassskill`, `item_nonclassskill_display`, `item_aura`, `item_aura_display`: param = the skill id (skills.csv).
-- `item_skillonattack`, `item_skillonkill`, `item_skillondeath`, `item_skillonhit`, `item_skillonlevelup`, `item_skillongethit`, `item_skilloncast`, `item_skillontakedmg`, `item_skillonattack_hidden`, `item_skillonkill_hidden`, `item_skillonhit_hidden`, `item_skillongethit_hidden`, `item_skilloncast_hidden`, `item_skillontakedmg_hidden`: param = skill id × 64 + skill level (skill 54 level 10 = 3466).
+- `item_skillonattack`, `item_skillonkill`, `item_skillondeath`, `item_skillonhit`, `item_skillonlevelup`, `item_skillongethit`, `item_skilloncast`, `item_skillontakedmg`, `item_skillonrangedattack`, `item_skillonattack_hidden`, `item_skillonkill_hidden`, `item_skillonhit_hidden`, `item_skillongethit_hidden`, `item_skilloncast_hidden`, `item_skillontakedmg_hidden`, `item_skillonrangedattack_hidden`: param = skill id × 64 + skill level (skill 54 level 10 = 3466).
 - `item_charged_skill`: param = skill id × 64 + skill level; its value is the skill level of the charges: check `>= 1` for "has charges".
 
 ## Formulas

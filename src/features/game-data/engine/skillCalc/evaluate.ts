@@ -19,8 +19,8 @@
  *   unknown skill reads skills.txt row 0 (Attack), an unknown stat (`SkillCalcSource.unknownStat`) reads stat 0
  *   (strength); both are recorded in `reads.unknown`. For `skill()` / `sklvl()` the game first tries the name's first
  *   4 characters as a skillcalc code (D2MOO `sub_6FD49990` cases 3 / 6 fall through to the code linker) and reads row
- *   0 only when that fails too; ESR's one unknown name ('Lumberjack Passive' → "Lumb") is no code, so this is not
- *   modelled
+ *   0 only when that fails too; ESR 3.3's one unknown name ('Lumberjack Passive' → "Lumb", gone in ESR 3.4) was no
+ *   code, so this is not modelled
  * - `rand(a, b)` with a < b is not a number a tooltip can show: it gives a and marks the result random
  * - anything else (an unknown code, function or missile, a parse error, a recursion) gives 0 and is recorded in
  *   `reads.unsupported`; callers must not show such a value
@@ -76,7 +76,7 @@ export interface CalcReads {
   random: boolean;
   /** Tokens that could not be evaluated: `code:clc0`, `function:foo`, `missile:name`, `parse:…`, … */
   unsupported: Set<string>;
-  /** Unknown link names read like the game does (row / stat 0): `skill:Lumberjack Passive`, `stat:name ` */
+  /** Unknown link names read like the game does (row / stat 0): `skill:<name>`, `stat:<name>` */
   unknown: Set<string>;
 }
 

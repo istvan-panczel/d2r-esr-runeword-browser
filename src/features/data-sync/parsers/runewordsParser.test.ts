@@ -5,10 +5,9 @@ import {
   extractName,
   extractSockets,
   extractSocketRange,
-  extractRunes,
   extractIngredients,
+  classifyIngredients,
   extractAllowedItems,
-  extractAffixes,
   parseRunewordsHtml,
   calculateReqLevel,
   isLodRuneword,
@@ -23,216 +22,166 @@ import { parseEsrRunesHtml } from './esrRunesParser';
 import { parseLodRunesHtml } from './lodRunesParser';
 import { parseKanjiRunesHtml } from './kanjiRunesParser';
 import { DEFAULT_ESR_RUNE_POINTS, DEFAULT_LOD_RUNE_POINTS } from '../constants/defaultRunePoints';
-import type { Runeword } from '@/core/db';
 
 // Helper to create a DOM element from HTML string
 function createElementFromHtml(html: string): Element {
   const parser = new DOMParser();
   const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
-  return doc.body.firstElementChild!;
+  const element = doc.body.firstElementChild?.firstElementChild;
+  if (!element) throw new Error('no element');
+  return element;
 }
 
-// Helper to create a table row from HTML string (for extractAffixes tests)
-function createTableRowFromHtml(html: string): Element {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(`<table><tbody>${html}</tbody></table>`, 'text/html');
-  return doc.querySelector('tr')!;
+/** A name cell of the ESR 3.4 recipe grid. */
+const nameCell = (content: string): Element => createElementFromHtml(`<div class="dg-c k"><div>${content}</div></div>`);
+
+/** A recipe row with the given `data-runes` list (null: no attribute) and "Runes" cell content. */
+function recipeRow(dataRunes: string | null, runesCell: string): Element {
+  const attribute = dataRunes === null ? '' : ` data-runes="${dataRunes}"`;
+  return createElementFromHtml(
+    `<div class="dg-r recipeRow"${attribute} data-itypes="weap" data-etypes="">` +
+      '<div class="dg-c k"><div><span class="gold rw-name">Test</span><br>(2 Socket)<br>Req Lvl: 4</div></div>' +
+      `<div class="dg-c ingredients" data-label="Runes"><div class="gold">${runesCell}</div></div>` +
+      '</div>'
+  );
 }
 
 describe('extractName', () => {
   it('should extract runeword name from cell', () => {
-    const cell = createElementFromHtml(`
-      <td>
-        <font size="-1" face="arial,helvetica">
-          <font color="#908858"><b>Stone</b></font><br><br>(2 Socket)<br><br>
-        </font>
-      </td>
-    `);
+    const cell = nameCell('<span class="gold rw-name">Stone</span><br>(2 Socket)<br>Req Lvl: 4');
     expect(extractName(cell)).toBe('Stone');
   });
 
   it('should return empty string for cell without name', () => {
-    const cell = createElementFromHtml('<td><font size="-1"></font></td>');
-    expect(extractName(cell)).toBe('');
+    expect(extractName(nameCell(''))).toBe('');
+    expect(extractName(nameCell('<span class="gold">Stone</span><br>(2 Socket)'))).toBe('');
   });
 
-  it('should handle uppercase FONT tags', () => {
-    const cell = createElementFromHtml(`
-      <td>
-        <FONT color="#908858"><b>Boar</b></FONT>
-      </td>
-    `);
-    expect(extractName(cell)).toBe('Boar');
+  it('should find the name from the row and collapse whitespace in it', () => {
+    const row = recipeRow('I Rune', '<FONT COLOR="WHITE">I Rune</FONT>');
+    expect(extractName(row)).toBe('Test');
+    expect(extractName(nameCell('<span class="rw-name">Storm, Earth\n   and Fire</span>'))).toBe('Storm, Earth and Fire');
   });
 });
 
 describe('extractSockets', () => {
   it('should extract socket count from cell', () => {
-    const cell = createElementFromHtml(`
-      <td>
-        <font color="#908858"><b>Stone</b></font><br><br>(2 Socket)<br><br>
-      </td>
-    `);
+    const cell = nameCell('<span class="gold rw-name">Stone</span><br>(2 Socket)<br>Req Lvl: 4');
     expect(extractSockets(cell)).toBe(2);
   });
 
   it('should handle single socket', () => {
-    const cell = createElementFromHtml('<td>(1 Socket)</td>');
-    expect(extractSockets(cell)).toBe(1);
+    expect(extractSockets(nameCell('(1 Socket)'))).toBe(1);
   });
 
   it('should handle multi-digit socket counts', () => {
-    const cell = createElementFromHtml('<td>(6 Socket)</td>');
-    expect(extractSockets(cell)).toBe(6);
+    expect(extractSockets(nameCell('(6 Socket)'))).toBe(6);
   });
 
   it('should return 0 if no socket count found', () => {
-    const cell = createElementFromHtml('<td>No sockets here</td>');
-    expect(extractSockets(cell)).toBe(0);
+    expect(extractSockets(nameCell('No sockets here'))).toBe(0);
   });
 
   it('should return the minimum of a socket range', () => {
-    const cell = createElementFromHtml(`
-      <td>
-        <font color="#908858"><b>Void</b></font><br><br>(2-3 Socket)<br><br>
-      </td>
-    `);
+    const cell = nameCell('<span class="gold rw-name">Void</span><br>(2-3 Socket)<br>Req Lvl: 60');
     expect(extractSockets(cell)).toBe(2);
   });
 });
 
 describe('extractSocketRange', () => {
   it('should return only sockets for a fixed socket count', () => {
-    const cell = createElementFromHtml(`
-      <td>
-        <font color="#908858"><b>Stone</b></font><br><br>(2 Socket)<br><br>
-      </td>
-    `);
+    const cell = nameCell('<span class="gold rw-name">Stone</span><br>(2 Socket)<br>Req Lvl: 4');
     expect(extractSocketRange(cell)).toEqual({ sockets: 2 });
   });
 
   it('should return sockets and socketsMax for a range', () => {
-    const cell = createElementFromHtml(`
-      <td>
-        <font color="#908858"><b>Void</b></font><br><br>(2-3 Socket)<br><br>
-      </td>
-    `);
-    expect(extractSocketRange(cell)).toEqual({ sockets: 2, socketsMax: 3 });
-  });
-
-  it('should handle wide ranges', () => {
-    const cell = createElementFromHtml('<td>(2-6 Socket)</td>');
-    expect(extractSocketRange(cell)).toEqual({ sockets: 2, socketsMax: 6 });
-  });
-
-  it('should tolerate whitespace around the range separator', () => {
-    const cell = createElementFromHtml('<td>(3 - 6 Socket)</td>');
+    const cell = nameCell('<span class="gold rw-name">Moonlight</span><br>(3-6 Socket)<br>Req Lvl: 60');
     expect(extractSocketRange(cell)).toEqual({ sockets: 3, socketsMax: 6 });
   });
 
+  it('should handle wide ranges', () => {
+    expect(extractSocketRange(nameCell('(2-6 Socket)'))).toEqual({ sockets: 2, socketsMax: 6 });
+  });
+
+  it('should tolerate whitespace around the range separator', () => {
+    expect(extractSocketRange(nameCell('(3 - 6 Socket)'))).toEqual({ sockets: 3, socketsMax: 6 });
+  });
+
   it('should omit socketsMax when the range bounds are equal', () => {
-    const cell = createElementFromHtml('<td>(4-4 Socket)</td>');
-    expect(extractSocketRange(cell)).toEqual({ sockets: 4 });
+    expect(extractSocketRange(nameCell('(4-4 Socket)'))).toEqual({ sockets: 4 });
   });
 
   it('should return 0 sockets when no socket count is found', () => {
-    const cell = createElementFromHtml('<td>No sockets here</td>');
-    expect(extractSocketRange(cell)).toEqual({ sockets: 0 });
+    expect(extractSocketRange(nameCell('No sockets here'))).toEqual({ sockets: 0 });
   });
 });
 
-describe('extractRunes', () => {
+describe('extractIngredients: runes', () => {
   it('should extract single rune', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients">
-        <font color="#908858">
-          <FONT COLOR="WHITE">I Rune</FONT><br>
-        </font>
-      </td>
-    `);
-    expect(extractRunes(cell)).toEqual(['I Rune']);
+    const row = recipeRow('I Rune', '<FONT COLOR="WHITE">I Rune</FONT>');
+    expect(extractIngredients(row).runes).toEqual(['I Rune']);
   });
 
   it('should extract multiple runes', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients">
-        <font color="#908858">
-          <FONT COLOR="WHITE">I Rune</FONT><br>
-          <FONT COLOR="WHITE">Shi Rune</FONT><br>
-        </font>
-      </td>
-    `);
-    expect(extractRunes(cell)).toEqual(['I Rune', 'Shi Rune']);
+    const row = recipeRow('I Rune|Shi Rune', '<FONT COLOR="WHITE">I Rune</FONT><br><FONT COLOR="WHITE">Shi Rune</FONT>');
+    expect(extractIngredients(row).runes).toEqual(['I Rune', 'Shi Rune']);
   });
 
   it('should handle mixed color runes', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients">
-        <font color="#908858">
-          <FONT COLOR="GREEN">Hi Rune</FONT><br>
-          <FONT COLOR="YELLOW">Ko Rune</FONT><br>
-          <FONT COLOR="WHITE">U Rune</FONT><br>
-        </font>
-      </td>
-    `);
-    expect(extractRunes(cell)).toEqual(['Hi Rune', 'Ko Rune', 'U Rune']);
+    const row = recipeRow(
+      'Hi Rune|Ko Rune|U Rune',
+      '<FONT COLOR="GREEN">Hi Rune</FONT><br><FONT COLOR="YELLOW">Ko Rune</FONT><br><FONT COLOR="WHITE">U Rune</FONT>'
+    );
+    expect(extractIngredients(row).runes).toEqual(['Hi Rune', 'Ko Rune', 'U Rune']);
   });
 
-  it('should not include wrapper font element', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients">
-        <font size="-1" face="arial,helvetica" color="#908858">
-          <FONT COLOR="WHITE">I Rune</FONT><br>
-          <FONT COLOR="WHITE">Shi Rune</FONT><br>
-        </font>
-      </td>
-    `);
-    const runes = extractRunes(cell);
-    expect(runes).toEqual(['I Rune', 'Shi Rune']);
-    expect(runes).not.toContain('I Rune\n                          Shi Rune');
+  it('should read LoD runes, which the cell prints as plain text without a font', () => {
+    const row = recipeRow('Jah Rune|Ith Rune|Ber Rune', 'Jah Rune<br>Ith Rune<br>Ber Rune');
+    expect(extractIngredients(row).runes).toEqual(['Jah Rune', 'Ith Rune', 'Ber Rune']);
   });
 
-  it('should return empty array for cell without runes', () => {
-    const cell = createElementFromHtml('<td>No runes</td>');
-    expect(extractRunes(cell)).toEqual([]);
+  it('should take the data-runes list over the cell and trim its entries', () => {
+    const row = recipeRow(' I Rune | Shi  Rune ||', '<FONT COLOR="WHITE">Ka Rune</FONT>');
+    expect(extractIngredients(row).runes).toEqual(['I Rune', 'Shi Rune']);
+  });
+
+  it('should fall back to the lines of the "Runes" cell for a row without data-runes', () => {
+    const coloured = recipeRow(null, '<FONT COLOR="WHITE">I Rune</FONT><br>\n<FONT COLOR="WHITE">Shi Rune</FONT><br>');
+    expect(extractIngredients(coloured).runes).toEqual(['I Rune', 'Shi Rune']);
+    const plain = recipeRow('', 'Jah Rune<br>Ith\n   Rune<br>Ber Rune');
+    expect(extractIngredients(plain).runes).toEqual(['Jah Rune', 'Ith Rune', 'Ber Rune']);
+  });
+
+  it('should return empty array for a row without runes', () => {
+    expect(extractIngredients(recipeRow(null, 'No runes')).runes).toEqual([]);
+    expect(extractIngredients(createElementFromHtml('<div class="dg-r recipeRow"></div>')).runes).toEqual([]);
   });
 });
 
 describe('extractIngredients', () => {
   it('should extract runes only when no gems present', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients">
-        <font color="#908858">
-          <FONT COLOR="WHITE">I Rune</FONT><br>
-          <FONT COLOR="WHITE">Shi Rune</FONT><br>
-        </font>
-      </td>
-    `);
-    const result = extractIngredients(cell);
+    const result = extractIngredients(
+      recipeRow('I Rune|Shi Rune', '<FONT COLOR="WHITE">I Rune</FONT><br><FONT COLOR="WHITE">Shi Rune</FONT>')
+    );
     expect(result.runes).toEqual(['I Rune', 'Shi Rune']);
     expect(result.gems).toEqual([]);
     expect(result.ingredients).toEqual(['I Rune', 'Shi Rune']);
   });
 
   it('should extract gems and runes in original order (Richesdotcom pattern)', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients">
-        <font color="#908858">
-          <FONT COLOR="YELLOW">Perfect Topaz</FONT><br>
-          <FONT COLOR="ORANGE">Ru Rune</FONT><br>
-          <FONT COLOR="YELLOW">Perfect Topaz</FONT><br>
-        </font>
-      </td>
-    `);
-    const result = extractIngredients(cell);
+    const result = extractIngredients(
+      recipeRow(
+        'Perfect Topaz|Ru Rune|Perfect Topaz',
+        '<FONT COLOR="YELLOW">Perfect Topaz</FONT><br><FONT COLOR="ORANGE">Ru Rune</FONT><br><FONT COLOR="YELLOW">Perfect Topaz</FONT>'
+      )
+    );
     expect(result.runes).toEqual(['Ru Rune']);
     expect(result.gems).toEqual(['Perfect Topaz', 'Perfect Topaz']);
     expect(result.ingredients).toEqual(['Perfect Topaz', 'Ru Rune', 'Perfect Topaz']);
   });
 
-  it('should return empty arrays for cell without ingredients', () => {
-    const cell = createElementFromHtml('<td>No ingredients</td>');
-    const result = extractIngredients(cell);
+  it('should return empty arrays for a row without ingredients', () => {
+    const result = extractIngredients(recipeRow(null, 'No ingredients'));
     expect(result.runes).toEqual([]);
     expect(result.gems).toEqual([]);
     expect(result.ingredients).toEqual([]);
@@ -240,198 +189,129 @@ describe('extractIngredients', () => {
   });
 
   it('should extract jewel info from Kanji runeword ingredients', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients">
-        <font color="#908858">
-          <FONT COLOR="WHITE">(0-3)</FONT>
-          <FONT COLOR="BLUE"> Jewels</FONT><br>
-          <FONT COLOR="BLUE">Moon Rune</FONT><br>
-          <FONT COLOR="YELLOW">Ko Rune</FONT><br>
-          <FONT COLOR="WHITE">U Rune</FONT><br>
-        </font>
-      </td>
-    `);
-    const result = extractIngredients(cell);
+    const result = extractIngredients(
+      recipeRow(
+        '(0-3) Jewels|Moon Rune|Ko Rune|U Rune',
+        '(0-3) Jewels<br><FONT COLOR="#EED68D">Moon Rune</FONT><br><FONT COLOR="YELLOW">Ko Rune</FONT><br><FONT COLOR="WHITE">U Rune</FONT>'
+      )
+    );
     expect(result.runes).toEqual(['Moon Rune', 'Ko Rune', 'U Rune']);
     expect(result.gems).toEqual([]);
     expect(result.ingredients).toEqual(['Moon Rune', 'Ko Rune', 'U Rune']);
     expect(result.jewelInfo).toBe('(0-3) Jewels');
   });
 
-  it('should count required "Jewel" lines (ESR 3.2 per-socket-count rows)', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients"><font size="-1" face="arial,helvetica" color="#908858">Jewel<br>Jewel<br><FONT COLOR="#EED68D">Moon Rune</FONT><br><FONT COLOR="YELLOW">Ko Rune</FONT><br><FONT COLOR="WHITE">U Rune</FONT><br></font></td>
-    `);
-    const result = extractIngredients(cell);
+  it('should read the jewel info from the cell lines of a row without data-runes', () => {
+    const result = extractIngredients(
+      recipeRow(null, '<FONT COLOR="WHITE">(0-3)</FONT><FONT COLOR="BLUE"> Jewels</FONT><br><FONT COLOR="#EED68D">Moon Rune</FONT><br>')
+    );
+    expect(result.ingredients).toEqual(['Moon Rune']);
+    expect(result.jewelInfo).toBe('(0-3) Jewels');
+  });
+
+  it('should count required "Jewel" lines (per-socket-count rows)', () => {
+    const result = extractIngredients(
+      recipeRow(
+        'Jewel|Jewel|Moon Rune|Ko Rune|U Rune',
+        'Jewel<br>Jewel<br><FONT COLOR="#EED68D">Moon Rune</FONT><br><FONT COLOR="YELLOW">Ko Rune</FONT><br><FONT COLOR="WHITE">U Rune</FONT>'
+      )
+    );
     expect(result.ingredients).toEqual(['Moon Rune', 'Ko Rune', 'U Rune']);
     expect(result.jewelInfo).toBe('(2) Jewels');
   });
 
   it('should use the singular for a single required jewel', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients"><font color="#908858">Jewel<br><FONT COLOR="#EED68D">Sun Rune</FONT><br><FONT COLOR="YELLOW">Ko Rune</FONT><br></font></td>
-    `);
-    expect(extractIngredients(cell).jewelInfo).toBe('(1) Jewel');
+    const row = recipeRow(
+      'Jewel|Sun Rune|Ko Rune',
+      'Jewel<br><FONT COLOR="#EED68D">Sun Rune</FONT><br><FONT COLOR="YELLOW">Ko Rune</FONT>'
+    );
+    expect(extractIngredients(row).jewelInfo).toBe('(1) Jewel');
   });
 
   it('should not extract jewel info from non-jewel runewords', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients">
-        <font color="#908858">
-          <FONT COLOR="WHITE">I Rune</FONT><br>
-          <FONT COLOR="WHITE">Shi Rune</FONT><br>
-        </font>
-      </td>
-    `);
-    const result = extractIngredients(cell);
+    const result = extractIngredients(
+      recipeRow('I Rune|Shi Rune', '<FONT COLOR="WHITE">I Rune</FONT><br><FONT COLOR="WHITE">Shi Rune</FONT>')
+    );
     expect(result.jewelInfo).toBeUndefined();
   });
+});
 
-  it('extractRunes wrapper should return only runes', () => {
-    const cell = createElementFromHtml(`
-      <td class="ingredients">
-        <font color="#908858">
-          <FONT COLOR="YELLOW">Perfect Topaz</FONT><br>
-          <FONT COLOR="ORANGE">Ru Rune</FONT><br>
-          <FONT COLOR="YELLOW">Perfect Topaz</FONT><br>
-        </font>
-      </td>
-    `);
-    expect(extractRunes(cell)).toEqual(['Ru Rune']);
+describe('classifyIngredients', () => {
+  it('adds the required jewels to both ends of the optional range', () => {
+    // An ESR 3.3 "(4-6 Socket)" Moonlight row: "(0-2) Jewels" + one "Jewel" line
+    expect(classifyIngredients(['(0-2) Jewels', 'Jewel', 'Moon Rune', 'Ko Rune', 'U Rune']).jewelInfo).toBe('(1-3) Jewels');
+    expect(classifyIngredients(['(0-1) Jewels', 'Jewel', 'Jewel', 'Moon Rune']).jewelInfo).toBe('(2-3) Jewels');
+    expect(classifyIngredients(['Jewel', 'Jewel', 'Jewel', 'Moon Rune']).jewelInfo).toBe('(3) Jewels');
+  });
+
+  it('reads a single optional count and ignores lines that are neither a rune, a gem nor a jewel line', () => {
+    const result = classifyIngredients(['(2) Jewels', 'Moon Rune', 'Something Else', 'Jewelry', 'Perfect Ruby']);
+    expect(result).toEqual({
+      runes: ['Moon Rune'],
+      gems: ['Perfect Ruby'],
+      ingredients: ['Moon Rune', 'Perfect Ruby'],
+      jewelInfo: '(2) Jewels',
+    });
   });
 });
 
 describe('extractAllowedItems', () => {
+  const allowedCell = (content: string): Element =>
+    createElementFromHtml(`<div class="dg-c" data-label="Allowed Items"><div>${content}</div></div>`);
+
   it('should extract single item type', () => {
-    const cell = createElementFromHtml('<td>Weapon<br></td>');
-    expect(extractAllowedItems(cell)).toEqual({ allowedItems: ['Weapon'], excludedItems: [] });
+    expect(extractAllowedItems(allowedCell('Weapon'))).toEqual({ allowedItems: ['Weapon'], excludedItems: [] });
   });
 
   it('should extract multiple item types', () => {
-    const cell = createElementFromHtml('<td>Body Armor<br>Any Shield<br></td>');
-    expect(extractAllowedItems(cell)).toEqual({ allowedItems: ['Body Armor', 'Any Shield'], excludedItems: [] });
+    expect(extractAllowedItems(allowedCell('Body Armor<br>Any Shield'))).toEqual({
+      allowedItems: ['Body Armor', 'Any Shield'],
+      excludedItems: [],
+    });
   });
 
   it('should filter empty strings', () => {
-    const cell = createElementFromHtml('<td>Weapon<br><br>Missile<br></td>');
-    expect(extractAllowedItems(cell)).toEqual({ allowedItems: ['Weapon', 'Missile'], excludedItems: [] });
+    expect(extractAllowedItems(allowedCell('Weapon<br><br>Missile<br>'))).toEqual({
+      allowedItems: ['Weapon', 'Missile'],
+      excludedItems: [],
+    });
   });
 
-  it('should strip font tags', () => {
-    const cell = createElementFromHtml('<td><font size="-1">Helm<br>Gloves<br></font></td>');
-    expect(extractAllowedItems(cell)).toEqual({ allowedItems: ['Helm', 'Gloves'], excludedItems: [] });
+  it('should strip tags around the item types', () => {
+    expect(extractAllowedItems(allowedCell('<font size="-1">Helm<br><span>Gloves</span><br></font>'))).toEqual({
+      allowedItems: ['Helm', 'Gloves'],
+      excludedItems: [],
+    });
   });
 
   it('should extract excluded items', () => {
-    const cell = createElementFromHtml('<td><font size="-1">Staff<br><br>Excluded:<br>Orb<br>Sorceress Mana Blade<br></font></td>');
-    expect(extractAllowedItems(cell)).toEqual({
+    expect(extractAllowedItems(allowedCell('Staff<br><br>Excluded:<br>Orb<br>Sorceress Mana Blade'))).toEqual({
       allowedItems: ['Staff'],
       excludedItems: ['Orb', 'Sorceress Mana Blade'],
     });
   });
 
   it('should handle excluded with multiple allowed items', () => {
-    const cell = createElementFromHtml('<td>2H Swing Weapon<br><br>Excluded:<br>Hammer<br>Polearm<br>Spear<br></td>');
-    expect(extractAllowedItems(cell)).toEqual({
+    expect(extractAllowedItems(allowedCell('2H Swing Weapon<br><br>Excluded:<br>Hammer<br>Polearm<br>Spear<br>'))).toEqual({
       allowedItems: ['2H Swing Weapon'],
       excludedItems: ['Hammer', 'Polearm', 'Spear'],
     });
   });
 
   it('should collapse internal whitespace in item names split across lines', () => {
-    const cell = createElementFromHtml(
-      '<td><font size="-1">Staff<br><br>Excluded:<br>Orb<br>Sorceress Mana\n                            Blade<br></font></td>'
-    );
-    expect(extractAllowedItems(cell)).toEqual({
+    expect(
+      extractAllowedItems(allowedCell('Staff<br><br>Excluded:<br>Orb<br>Sorceress Mana\n                            Blade<br>'))
+    ).toEqual({
       allowedItems: ['Staff'],
       excludedItems: ['Orb', 'Sorceress Mana Blade'],
     });
   });
-});
 
-describe('extractAffixes', () => {
-  it('should extract affixes from first non-empty bonus cell', () => {
-    const row = createTableRowFromHtml(`
-      <tr>
-        <td>Name</td>
-        <td>Runes</td>
-        <td>Items</td>
-        <td><font color="8080E6">+100 Defense <br>+30 to Strength <br><br>+15% Enhanced Damage<br></font></td>
-        <td></td>
-        <td></td>
-      </tr>
-    `);
-    const cells = row.querySelectorAll('td');
-    const { affixes } = extractAffixes(cells);
-
-    expect(affixes).toHaveLength(2);
-    expect(affixes[0].rawText).toBe('+100 Defense');
-    expect(affixes[1].rawText).toBe('+30 to Strength');
-  });
-
-  it('should skip to next column if first bonus cell is empty', () => {
-    const row = createTableRowFromHtml(`
-      <tr>
-        <td>Name</td>
-        <td>Runes</td>
-        <td>Items</td>
-        <td><font color="8080E6"></font></td>
-        <td><font color="8080E6"></font></td>
-        <td><font color="8080E6">+50 Defense <br><br>Rune bonus<br></font></td>
-      </tr>
-    `);
-    const cells = row.querySelectorAll('td');
-    const { affixes } = extractAffixes(cells);
-
-    expect(affixes).toHaveLength(1);
-    expect(affixes[0].rawText).toBe('+50 Defense');
-  });
-
-  it('should normalize whitespace in affixes', () => {
-    const row = createTableRowFromHtml(`
-      <tr>
-        <td>Name</td>
-        <td>Runes</td>
-        <td>Items</td>
-        <td><font color="8080E6">+2% Enhanced Maximum Damage (Based on
-                                Character Level) <br><br></font></td>
-        <td></td>
-        <td></td>
-      </tr>
-    `);
-    const cells = row.querySelectorAll('td');
-    const { affixes } = extractAffixes(cells);
-
-    expect(affixes).toHaveLength(1);
-    expect(affixes[0].rawText).toBe('+2% Enhanced Maximum Damage (Based on Character Level)');
-    // Note: +2 becomes # (the + is part of the number pattern)
-    expect(affixes[0].pattern).toBe('#% Enhanced Maximum Damage (Based on Character Level)');
-  });
-
-  it('should extract per-column affixes', () => {
-    const row = createTableRowFromHtml(`
-      <tr>
-        <td>Name</td>
-        <td>Runes</td>
-        <td>Items</td>
-        <td><font color="8080E6">+100 Defense <br><br>Rune bonus<br></font></td>
-        <td><font color="8080E6">+50 to Mana <br><br>Rune bonus<br></font></td>
-        <td></td>
-      </tr>
-    `);
-    const cells = row.querySelectorAll('td');
-    const { affixes, columnAffixes } = extractAffixes(cells);
-
-    // Legacy affixes = first non-empty column (weapon)
-    expect(affixes).toHaveLength(1);
-    expect(affixes[0].rawText).toBe('+100 Defense');
-
-    // Per-column affixes
-    expect(columnAffixes.weaponsGloves).toHaveLength(1);
-    expect(columnAffixes.weaponsGloves[0].rawText).toBe('+100 Defense');
-    expect(columnAffixes.helmsBoots).toHaveLength(1);
-    expect(columnAffixes.helmsBoots[0].rawText).toBe('+50 to Mana');
-    expect(columnAffixes.armorShieldsBelts).toHaveLength(0);
+  it('should read one item type per block as well', () => {
+    expect(extractAllowedItems(allowedCell('<div>Staff</div><div>Excluded:</div><div>Orb</div>'))).toEqual({
+      allowedItems: ['Staff'],
+      excludedItems: ['Orb'],
+    });
   });
 });
 
@@ -653,11 +533,11 @@ describe('calculateTierPointTotals', () => {
 describe('parseRunewordsHtml integration', () => {
   const html = readFileSync(resolve(__dirname, '../../../../test-fixtures/runewords.htm'), 'utf-8');
 
-  it('should parse all runeword rows (approximately 400-420)', () => {
+  it('should parse all runeword rows (approximately 380-400)', () => {
     const runewords = parseRunewordsHtml(html);
-    // 409 as of ESR 3.2 (383 in 3.12): +25 per-socket-count jewel rows, +1 new Plague recipe
-    expect(runewords.length).toBeGreaterThanOrEqual(400);
-    expect(runewords.length).toBeLessThanOrEqual(420);
+    // 384 as of ESR 3.4 (409 in 3.2–3.3): the page folded the 25 per-socket-count jewel rows into their range rows
+    expect(runewords.length).toBeGreaterThanOrEqual(380);
+    expect(runewords.length).toBeLessThanOrEqual(400);
   });
 
   it('should parse Boar runeword correctly', () => {
@@ -820,20 +700,18 @@ describe('parseRunewordsHtml integration', () => {
     expect(moonlight!.jewelInfo).toBe('(0-3) Jewels');
   });
 
-  it('should parse the per-required-jewel Moonlight rows with their required and optional jewels', () => {
+  it('should list a jewel runeword once, with its whole socket range (ESR 3.4 dropped the per-jewel-count rows)', () => {
     const runewords = parseRunewordsHtml(html);
-    const rows = runewords.filter((r) => r.name === 'Moonlight' && r.variant > 1);
 
-    // ESR 3.3 lists "(4-6 Socket)" with "(0-2) Jewels" + 1 "Jewel" line, "(5-6 Socket)" with "(0-1) Jewels" + 2,
-    // and "(6 Socket)" with 3 "Jewel" lines below the range row
-    expect(rows.map((r) => [r.sockets, r.socketsMax, r.jewelInfo])).toEqual([
-      [4, 6, '(1-3) Jewels'],
-      [5, 6, '(2-3) Jewels'],
-      [6, undefined, '(3) Jewels'],
+    // ESR 3.2–3.3 listed "(4-6 Socket)", "(5-6 Socket)" and "(6 Socket)" Moonlight rows below the range row
+    expect(runewords.filter((r) => r.name === 'Moonlight').map((r) => [r.variant, r.sockets, r.socketsMax, r.jewelInfo])).toEqual([
+      [1, 3, 6, '(0-3) Jewels'],
     ]);
-    for (const row of rows) {
-      expect(row.ingredients).toEqual(['Moon Rune', 'Ko Rune', 'U Rune']);
-    }
+    // Shinigami keeps one row per base (two-handed and other melee weapons), each with the whole range
+    expect(runewords.filter((r) => r.name === 'Shinigami').map((r) => [r.variant, r.sockets, r.socketsMax, r.jewelInfo])).toEqual([
+      [1, 2, 6, '(0-4) Jewels'],
+      [2, 2, 6, '(0-4) Jewels'],
+    ]);
   });
 
   it('should parse Void as a fixed 2-socket runeword (no optional jewel since ESR 3.2)', () => {
@@ -1043,8 +921,9 @@ describe('hard-wrapped runeword affixes (fixture)', () => {
 
   it('Obsession: the 3-line orange affix is a single affix', () => {
     const affixes = find('Obsession').affixes.map((a) => a.rawText);
+    // ESR 3.4 wording ("12% of the aimed"; 3.3 had "12% the aimed")
     expect(affixes[0]).toBe(
-      "Each cast lowers 12% the aimed target's and surrounding enemies elemental, magic, and physical resists, but you lose 4% total resists for 1 second. Maximum stacks: 25"
+      "Each cast lowers 12% of the aimed target's and surrounding enemies elemental, magic, and physical resists, but you lose 4% total resists for 1 second. Maximum stacks: 25"
     );
     expect(affixes[1]).toBe('25% Chance to Cast Level 60 Elemental Surge when you Kill an Enemy');
   });
@@ -1067,7 +946,7 @@ describe('hard-wrapped runeword affixes (fixture)', () => {
   });
 });
 
-describe('parseRunewordsHtml: ESR 3.3 Bonuses / Socketable Bonuses columns', () => {
+describe('parseRunewordsHtml: Bonuses / Socketable Bonuses columns', () => {
   const runewords = parseRunewordsHtml(readFileSync(resolve(__dirname, '../../../../test-fixtures/runewords.htm'), 'utf-8'));
   const find = (name: string, variant = 1) => runewords.find((r) => r.name === name && r.variant === variant);
   const groupTexts = (name: string, variant = 1) =>
@@ -1146,36 +1025,70 @@ describe('parseRunewordsHtml: ESR 3.3 Bonuses / Socketable Bonuses columns', () 
   });
 });
 
-describe('parseRunewordsHtml: pre-ESR 3.3 layout (per-category bonus columns)', () => {
-  const previous = parseRunewordsHtml(readFileSync(resolve(__dirname, '../../../../test-fixtures/layout-3.2.24/runewords.htm'), 'utf-8'));
-  const current = parseRunewordsHtml(readFileSync(resolve(__dirname, '../../../../test-fixtures/runewords.htm'), 'utf-8'));
+describe('parseRunewordsHtml: page markup', () => {
+  const row = (name: string, extra: string): string =>
+    '<div class="dg-r recipeRow" data-runes="I Rune|Shi Rune" data-itypes="helm" data-etypes="">' +
+    `<div class="dg-c k"><div><span class="gold rw-name">${name}</span><br>(2 Socket)<br>Req Lvl: 4</div></div>` +
+    '<div class="dg-c ingredients" data-label="Runes"><div class="gold"><FONT COLOR="WHITE">I Rune</FONT><br><FONT COLOR="WHITE">Shi Rune</FONT></div></div>' +
+    `<div class="dg-c" data-label="Allowed Items"><div>Helm<br><br>Excluded:<br>Circlet</div></div>${extra}</div>`;
+  const bonuses = '<div class="dg-c w" data-label="Bonuses"><div class="s">+100 Defense <br>+30 to Strength </div></div>';
+  const socketable =
+    '<div class="dg-c w" data-label="Socketable Bonuses"><div class="rws"><div class="rws-set"><div class="s">+30 Defense</div>' +
+    '<div class="s">Fire Resist +40% <span class="rws-x">&times;2</span></div></div></div></div>';
+  const page = (rows: string): string => `<main><div class="dg"><div class="dg-h"><div>Runeword</div></div>${rows}</div></main>`;
 
-  it('parses the same rows in the same order, so saved runeword:Name:N ids stay valid', () => {
-    expect(previous).toHaveLength(409);
-    expect(previous.map((r) => `${r.name}:${String(r.variant)}`)).toEqual(current.map((r) => `${r.name}:${String(r.variant)}`));
-  });
-
-  it('keeps only the runeword bonuses of each column and stores no socketable bonus groups', () => {
-    const boar = previous.find((r) => r.name === 'Boar' && r.variant === 1);
-    expect(boar?.columnAffixes.weaponsGloves.map((affix) => affix.rawText)).not.toContain('+15% Enhanced Damage');
-    expect(boar?.columnAffixes.armorShieldsBelts).toEqual([]);
-    expect(boar?.socketableBonuses).toBeUndefined();
-    expect(boar?.reqLevel).toBe(0);
-  });
-
-  it('reads the ESR 3.2 per-count Moonlight rows as required jewels only', () => {
-    const rows = previous.filter((r) => r.name === 'Moonlight');
-    expect(rows.map((r) => [r.sockets, r.socketsMax, r.jewelInfo])).toEqual([
-      [3, 6, '(0-3) Jewels'],
-      [4, undefined, '(1) Jewel'],
-      [5, undefined, '(2) Jewels'],
-      [6, undefined, '(3) Jewels'],
+  it('parses a row into the stored shape', () => {
+    expect(parseRunewordsHtml(page(row('Stone', bonuses + socketable)))).toEqual([
+      {
+        name: 'Stone',
+        variant: 1,
+        sockets: 2,
+        reqLevel: 4,
+        sortKey: 4,
+        isLod: false,
+        runes: ['I Rune', 'Shi Rune'],
+        gems: [],
+        ingredients: ['I Rune', 'Shi Rune'],
+        allowedItems: ['Helm'],
+        excludedItems: ['Circlet'],
+        affixes: [expect.objectContaining({ rawText: '+100 Defense' }), expect.objectContaining({ rawText: '+30 to Strength' })],
+        columnAffixes: {
+          weaponsGloves: [],
+          helmsBoots: [expect.objectContaining({ rawText: '+100 Defense' }), expect.objectContaining({ rawText: '+30 to Strength' })],
+          armorShieldsBelts: [],
+        },
+        tierPointTotals: [],
+        socketableBonuses: [
+          {
+            label: '',
+            itemTypes: [],
+            affixes: ['+30 Defense', 'Fire Resist +40%', 'Fire Resist +40%'].map(
+              (rawText) => expect.objectContaining({ rawText }) as unknown
+            ),
+          },
+        ],
+      },
     ]);
   });
 
-  it('fills the same bonus columns as the ESR 3.3 layout (builds compare saved column snapshots)', () => {
-    const filled = (r: Runeword) =>
-      (['weaponsGloves', 'helmsBoots', 'armorShieldsBelts'] as const).map((c) => r.columnAffixes[c].length > 0);
-    expect(current.map(filled)).toEqual(previous.map(filled));
+  it('numbers the rows of one name in page order and skips a row without a name', () => {
+    const html = page(row('Stone', bonuses) + row('', bonuses) + row('Boar', bonuses) + row('Stone', bonuses));
+    expect(parseRunewordsHtml(html).map((r) => `${r.name}:${String(r.variant)}`)).toEqual(['Stone:1', 'Boar:1', 'Stone:2']);
+  });
+
+  it('reads a row without bonus cells as a runeword without bonuses', () => {
+    const [stone] = parseRunewordsHtml(page(row('Stone', '')));
+    expect(stone.affixes).toEqual([]);
+    expect(stone.socketableBonuses).toEqual([]);
+    expect(stone.runes).toEqual(['I Rune', 'Shi Rune']);
+  });
+
+  it('finds nothing on the table markup the page had before ESR 3.4, or on a page without rows', () => {
+    const table =
+      '<table><tr class="recipeRow"><td><font color="#908858"><b>Stone</b></font><br><br>(2 Socket)</td>' +
+      '<td class="ingredients"><FONT COLOR="WHITE">I Rune</FONT></td><td>Helm</td><td>+100 Defense</td><td>+30 Defense</td></tr></table>';
+    expect(parseRunewordsHtml(table)).toEqual([]);
+    expect(parseRunewordsHtml('<main><h1>Runewords</h1></main>')).toEqual([]);
+    expect(parseRunewordsHtml('')).toEqual([]);
   });
 });

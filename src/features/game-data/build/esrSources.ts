@@ -31,7 +31,11 @@ export const ESR_ALCHEMY_FILE = 'd2rloader/config/celestialrayone.alchemy.toml';
 export const ESR_ASCENDANCIES_FILE = 'd2rloader/config/celestialrayone.ascendancies.toml';
 /** The offline terror zone rotation (terrorzones.json) */
 export const ESR_DESECRATED_ZONES_FILE = 'Eastern_Sun_Resurrected.mpq/data/hd/global/excel/desecratedzones.json';
-/** D2RLoader plugin configs the modifiers bundle reads its ESR facts from (crushing blow per target, caps, curves …) */
+/**
+ * D2RLoader configs the modifiers bundle reads its ESR facts from (crushing blow per target, caps, curves …): the
+ * `celestialrayone.<name>.toml` plugin configs, and `d2rloader` for the loader's own d2rloader.toml (its
+ * `[d2rcore.game_rules]`: the running penalties since ESR 3.4)
+ */
 export const ESR_MODIFIER_CONFIGS = [
   'attack-rating',
   'bleed',
@@ -39,22 +43,29 @@ export const ESR_MODIFIER_CONFIGS = [
   'critical-strike-damage',
   'crossbow-charges',
   'crushing-blow',
+  'd2rloader',
   'dodge-avoid-evade-cap',
+  // resistance_floor (a memory patch before ESR 3.4)
+  'engine-improvements',
   'enhanced-damage-fix',
   'extra-curses',
   'item-quantity',
   'jeweler',
   'magic-find-soft-tail',
+  'max-physical-resist',
   'poison-immunity',
   'soft-hit-removal',
   'summon-resist-cap',
   'weapon-block-rules',
 ] as const;
 export type EsrModifierConfig = (typeof ESR_MODIFIER_CONFIGS)[number];
-/** D2RLoader memory patches the modifiers bundle reads (resistance floor, no run penalties, pet damage vs prime evils) */
-export const ESR_MODIFIER_PATCHES = ['esr-resistance-floor-minus-1000', 'no-run-penalties', 'pet-damage-vs-prime-evil'] as const;
+/** D2RLoader memory patches the modifiers bundle reads (pet damage vs prime evils) */
+export const ESR_MODIFIER_PATCHES = ['pet-damage-vs-prime-evil'] as const;
 export type EsrModifierPatch = (typeof ESR_MODIFIER_PATCHES)[number];
-/** Loader configs / patches charsheet.json reads (besides the modifier ones: dodge-avoid-evade-cap, the resistance floor) */
+/**
+ * Loader configs / patches charsheet.json reads (besides the modifier ones: dodge-avoid-evade-cap, engine-improvements
+ * for the resistance floor, max-physical-resist)
+ */
 export const CHAR_SHEET_FILES = {
   archaeology: 'd2rloader/config/celestialrayone.archaeology.toml',
   charmDedup: 'd2rloader/config/celestialrayone.charm-dedup.toml',
@@ -71,7 +82,8 @@ export const SKILL_FACT_PLUGIN_FILES = {
   castOnCast: 'd2rloader/config/celestialrayone.cast-on-cast.toml',
 } as const;
 export type SkillFactPlugin = keyof typeof SKILL_FACT_PLUGIN_FILES;
-export const modifierConfigFile = (name: EsrModifierConfig) => `d2rloader/config/celestialrayone.${name}.toml`;
+export const modifierConfigFile = (name: EsrModifierConfig) =>
+  name === 'd2rloader' ? 'd2rloader/config/d2rloader.toml' : `d2rloader/config/celestialrayone.${name}.toml`;
 export const modifierPatchFile = (name: EsrModifierPatch) => `d2rloader/patches/${name}.json`;
 
 export const TABLES = [

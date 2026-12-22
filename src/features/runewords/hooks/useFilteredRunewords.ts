@@ -35,8 +35,8 @@ import { foldJewelVariants } from '../utils/foldJewelVariants';
 
 /**
  * All runewords in screen order (see compareRunewordsByLevel). Sorted here rather than by a Dexie index:
- * IndexedDB compares names by code unit, which would put e.g. "hand of Justice" after "Pride". Uses
- * `reqLevel`, not `sortKey`, so old cached rows with the legacy LoD sort key (10000+) sort the same way.
+ * IndexedDB compares names by code unit, which would put a lowercase name (ESR's "hand of Justice" until 3.4) after
+ * "Pride". Uses `reqLevel`, not `sortKey`, so old cached rows with the legacy LoD sort key (10000+) sort the same way.
  */
 export async function queryRunewordsInDisplayOrder(): Promise<Runeword[]> {
   const runewords = await db.runewords.toArray();

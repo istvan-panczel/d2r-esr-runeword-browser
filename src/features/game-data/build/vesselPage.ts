@@ -2,15 +2,15 @@
  * ESR's official Vessel of Souls page (docs/vessel_of_souls.htm in the clone, the same file as
  * https://easternsunresurrected.com/vessel_of_souls.htm) → the page's side of enhance.json `pageDiffs`.
  *
- * The page has an intro table, then one table per tier and one for the completion. A tier table starts with a
- * one-cell row "Tier N / Each tier N recipe consumes 350 souls per use … maximum of two times"; each recipe row is
+ * The page has an intro grid, then one grid per tier and one for the completion (`docsGrid.ts`). A tier grid starts with
+ * a title row "Tier N / Each tier N recipe consumes 350 souls per use … maximum of two times"; each recipe row is
  * "Vessel of Souls / 2x Heart / Brain / …" | "Same Item / bonus lines / -700 Souls / (Only works once)". The completion
- * table starts with "Completion / … 1 out of 8 mythical weapon bases …"; its rows are "Vessel of Souls / three
+ * grid starts with "Completion / … 1 out of 30 mythical weapon bases …"; its rows are "Vessel of Souls / three
  * Blemished gems" | "Mythical <weapon> / All Applied Bonuses / +(50 to 75) Tinkering Points". The generator only
  * compares these with the game files; nothing from the page is shown.
  */
+import { docsGrids } from './docsGrid.ts';
 import { cellParagraphs } from './skillInfoPage.ts';
-import { pageTables } from './specialCraftPage.ts';
 
 /** Path of the page inside the ESR clone */
 export const VESSEL_PAGE_FILE = 'docs/vessel_of_souls.htm';
@@ -99,12 +99,11 @@ export function parseVesselPage(html: string): VesselPage {
   const tiers: VesselPageTier[] = [];
   const transforms: VesselPageTransform[] = [];
   let completionBases: number | undefined;
-  for (const rows of pageTables(html)) {
-    const header = rows.at(0);
-    const heading = header?.length === 1 ? (header[0] ?? []) : [];
+  for (const grid of docsGrids(html)) {
+    const heading = cellParagraphs(grid.title);
     const headingText = heading.join(' ');
     const tierMatch = /^Tier (\d+)$/i.exec(heading.at(0) ?? '');
-    const body = rows.slice(1).filter((cells) => cells.length === 2);
+    const body = grid.rows.filter((cells) => cells.length === 2).map((cells) => cells.map(cellParagraphs));
     if (tierMatch !== null) {
       const cost = /consumes (\d+) souls per use/i.exec(headingText);
       const cap = /maximum of (\w+) times/i.exec(headingText);

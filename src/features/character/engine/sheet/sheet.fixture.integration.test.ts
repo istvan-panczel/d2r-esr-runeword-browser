@@ -155,8 +155,12 @@ describe.skipIf(!present)('computed sheet vs in-game ground truth (2026-11-11)',
       cold: 79,
       poison: 79,
       magic: 38,
-      physical: 50,
+      // 50 on the 2026-11-11 screen (ESR 3.3.03). ESR 3.4: Wooden Skin gained aurastat6 maxdamageresist =
+      // strength / 500 (986 / 500 = 1) and max-physical-resist.toml makes the cap 50 + that stat. Not yet read off a
+      // 3.4 character screen (owner check)
+      physical: 51,
     });
+    expect(sheet.resists.physical).toMatchObject({ cap: 51, status: 'inferred' });
     expect(advanced(sheet)).toEqual({
       manaRegen: 91,
       dr: 84,
@@ -304,7 +308,7 @@ describe.skipIf(!existsSync(SAVE_3304))('computed sheet: an ESR 3.3.04 save (the
         ['+3 to Class Skill Levels', '15% Chance to Cast Level 20 Thrown Axe on Striking'],
       ],
       lichKingText:
-        'Lich King bonus: slay the Lich King on Hell difficulty at /players 8 to increase your Tier 3 and Tier 4 aura effects by 10%',
+        'Lich King bonus: slay the Lich King on Hell difficulty at /players 8 to increase your Tier 3 and Tier 4 stat scaling effects by 10%',
     });
     expect(sheet.facts.ascendancyTier).toBe(4);
     expect(sheet.warnings).toEqual([]);

@@ -2,8 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { d2rlMatchesSave, parseD2rl } from './d2rl.ts';
 import { D2rlParseError } from './errors.ts';
 
-function buildSidecar(options: { magic?: string; format?: number; d2sHash?: Uint8Array; version?: string } = {}): Uint8Array {
-  const strings = ['3.3.94995'];
+interface SidecarOptions {
+  magic?: string;
+  format?: number;
+  d2sHash?: Uint8Array;
+  version?: string;
+  /** The second string: empty before ESR 3.4 (four zero bytes, as those sidecars have), the game build since */
+  gameBuild?: string;
+}
+
+function buildSidecar(options: SidecarOptions = {}): Uint8Array {
+  const strings = ['3.3.94995', options.gameBuild ?? ''];
   const mod = ['Eastern_Sun_Resurrected', 'Eastern_Sun_Resurrected', '', 'description', options.version ?? '3.3.02'];
   const encoder = new TextEncoder();
   const lengthPrefixed = (text: string): number[] => {
@@ -12,7 +21,7 @@ function buildSidecar(options: { magic?: string; format?: number; d2sHash?: Uint
   };
   const tail = [
     ...strings.flatMap(lengthPrefixed),
-    ...new Array<number>(12).fill(0),
+    ...[1, 0, 0, 0, 0x97, 0x6e, 1, 0], // u32 ×2
     ...mod.flatMap(lengthPrefixed),
     0,
     0,
@@ -40,8 +49,23 @@ describe('parseD2rl', () => {
     expect(sidecar).toMatchObject({
       formatVersion: 2,
       gameVersion: '3.3.94995',
+      gameBuild: '',
       esrVersion: '3.2.24',
       d2sChecksum: 0xdeadbeef,
+      d2sSize: 8453,
+      lastSavedAt: 1_794_169_893,
+    });
+  });
+
+  it('reads a sidecar of ESR 3.4, whose second string holds the game build (still format 2)', () => {
+    const old = buildSidecar({ version: '3.4' });
+    const current = buildSidecar({ version: '3.4', gameBuild: '95041' });
+    expect(current.length).toBe(old.length + 5);
+    expect(parseD2rl(current)).toMatchObject({
+      formatVersion: 2,
+      gameVersion: '3.3.94995',
+      gameBuild: '95041',
+      esrVersion: '3.4',
       d2sSize: 8453,
       lastSavedAt: 1_794_169_893,
     });

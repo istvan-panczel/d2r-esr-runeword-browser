@@ -261,13 +261,15 @@ describe('releaseDiff', () => {
       gameBuild: '93847',
       saveFormatMode: 'extended',
       lootFilterPlugin: '1.5.1',
+      coreVersion: '1.3.1-beta',
+      saveRevision: '5',
     };
     const lines = formatReleaseDiff({
       ...empty,
       launcherVersions: { before: versions, after: { ...versions, modVersion: '3.2.24', lootFilterPlugin: '1.5.3' } },
     });
     expect(lines[2]).toBe(
-      'Launcher versions: metadata.modVersion 3.2.20 → 3.2.24, d2rloader.version 1.3.1, bins.gameVersion 3.3.0, bins.gameBuild 93847, save_format mode extended, loot filter plugin 1.5.1 → 1.5.3'
+      'Launcher versions: metadata.modVersion 3.2.20 → 3.2.24, d2rloader.version 1.3.1, bins.gameVersion 3.3.0, bins.gameBuild 93847, save_format mode extended, loot filter plugin 1.5.1 → 1.5.3, D2RCore.dll 1.3.1-beta, save revision 5'
     );
   });
 });

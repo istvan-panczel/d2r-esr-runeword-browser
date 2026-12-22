@@ -1,4 +1,5 @@
-import { getItemName, getInnerFontColor, hasColoredInnerFont, normalizeRuneName } from './parserUtils';
+import { normalizeRuneName } from './parserUtils';
+import { parseSocketableBlocks } from './socketableBlocks';
 
 export interface ExtractedSocketable {
   readonly name: string;
@@ -10,37 +11,17 @@ export interface ExtractedSocketable {
  * Extracts all socketable names from the gems HTML.
  * This is used for completeness verification - ensuring no socketables are missed by parsers.
  *
- * The HTML structure has header cells with colspan="3" containing item names.
- * - No colored inner font → LoD rune
- * - Colored inner font → ESR or Kanji rune (see categorizeSocketables)
+ * Every socketable is one `.esr-gem` block (see `SocketableBlock`) whose name may sit in a coloured <font>:
+ * - No colour → LoD rune
+ * - Coloured → ESR or Kanji rune (see categorizeSocketables)
  * - Non-runes → gems or crystals
  */
 export function extractAllSocketableNames(html: string): ExtractedSocketable[] {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
-  const socketables: ExtractedSocketable[] = [];
-
-  const headerCells = doc.querySelectorAll('td[colspan="3"]');
-
-  for (const headerCell of headerCells) {
-    const rawName = getItemName(headerCell);
-    if (!rawName) continue;
-
+  return parseSocketableBlocks(html).map((block): ExtractedSocketable => {
     // Normalize name to strip "(X points)" suffix if present
-    const { name } = normalizeRuneName(rawName);
-
-    // Determine color
-    let color: string | null = null;
-    if (hasColoredInnerFont(headerCell)) {
-      color = getInnerFontColor(headerCell);
-    }
-
-    const isRune = name.endsWith(' Rune');
-
-    socketables.push({ name, color, isRune });
-  }
-
-  return socketables;
+    const { name } = normalizeRuneName(block.name);
+    return { name, color: block.color, isRune: name.endsWith(' Rune') };
+  });
 }
 
 /**

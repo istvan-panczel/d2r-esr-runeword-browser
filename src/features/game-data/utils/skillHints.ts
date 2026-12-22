@@ -14,6 +14,7 @@ const SKILL_PROPERTIES: Readonly<Record<SkillPropertyHow, true>> = {
   charged: true,
   'hit-skill': true,
   'att-skill': true,
+  'rangedatt-skill': true,
   'gethit-skill': true,
   'kill-skill': true,
   'death-skill': true,

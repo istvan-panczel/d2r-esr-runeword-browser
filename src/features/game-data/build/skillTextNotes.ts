@@ -40,8 +40,7 @@ export const SKILL_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
   Q02: "Fist of the Heavens EDmgSymPerCalc reads skill('Summon Grizzly'.blvl) (a Druid skill) where the tooltip lists Summon Holy Defender (calc3, the holy bolts, reads it). Was 'Summon Holy Defender' meant?",
   Q03: "Mirrored Blades calc3 = ln34 + skill('Blade Warp'.blvl)*par9 with Param9 blank, so \"Blade Warp: +15% Attack Speed per Level\" adds 0. Should Param9 be 15 (Cleave's identical term has Param9 = 1)?",
   Q04: 'Corpse Explosion lists "Bone Armor: +1% Maximum Damage per Level", but calc2 sums the other bone skills and not Bone Armor. Add Bone Armor to calc2, or drop the line?',
-  Q05: 'Summon Skeleton King calc1 (life) reads Raise Skeletal Mage + the King\'s own hard points; the tooltip says "Skeleton, Magi: +2% Life" and damage / AR / defense read Raise Skeleton + Raise Skeletal Mage. Should calc1 read Raise Skeleton instead of the King?',
-  Q06: 'Hailstorm combo calc5 = clc6?(16/10):1: 16/10 is 1 in integer math, so the "+50% area" never applies (and 1.6 would be +60%). Was 150/100 meant (aurarangecalc multiplies by clc5)?',
+  Q06: 'Hailstorm combo calc7 = clc6?(16/10):1: 16/10 is 1 in integer math, so the "+50% area" never applies (and 1.6 would be +60%). Was 150/100 meant (aurarangecalc multiplies by clc7)?',
   Q07: "Dragon Fury combo: the tooltip says 25%, calc4 tests randomgenerator > 850 (15%; Execute's 25% uses > 750). Which one is intended?",
   Q08: 'Blade Nova: calc4 = ((Dragon Tail==20)+(Iaigiri==20)+(Dragon Talon==20)*(Blade Nova==20))>0 fires with Dragon Tail or Iaigiri alone. Was (…+…+…)*(Blade Nova==20) meant? And the "bonuses are doubled" text sits on the finishing-move combo while the (1+clc5) doubling reads calc5, the Dragon Blade combo: which combo should double the bonuses?',
   Q09: "Abyss calc4 = (1+skill('Abyss Passive'.lvl)>0)*2 is always 2 (+ binds before >), so the ×5 collapse damage and ×2 radius apply without the ascendancy. Was (1+(skill('Abyss Passive'.lvl)>0)) meant? And \"Abyss: +6% Magic Damage per Level\" names Abyss itself while the formula reads Enhanced Entropy: should the line name Enhanced Entropy?",
@@ -57,7 +56,7 @@ export const SKILL_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
   Q19: 'Magic Arrow: "Extra cosmic shards per 15 levels, up to level 60", but (24/max(2,6-lvl/15))*2 stays at 8 shards until level 30 (24/5 truncates). Intended?',
   Q20: 'Pyre / Plague / Frost Javelin and Lightning Fury say "Requires a javelin" but use itypea1 = thro (throwing knives, axes and shuriken qualify too), while Splintering Javelin, Inferno Fury, Hailstorm and Maelstrom Cascade use jave. Which is intended?',
   Q21: 'Lightning Fury\'s "Attack Rating: %+d%%" line prints calc1 (the Final Hunt / javelin mastery multiplier) and the skill has no ToHitCalc. Is the line meant to stay, or should it show something else?',
-  Q22: 'Valkyrie: 3.3 made descline1 a second "Defense" line (pst2, like descline4), and the hidden "Damage" line reads pst3 = curse_resistance. Intended?',
+  Q22: 'Valkyrie shows its Defense line twice: desctexta1 and desctexta4 are both "Defense: %d" with pst2 (since 3.3). Is the second one meant to be another stat?',
   Q23: 'Wisdom of Athulua: since 3.3.03 passivecalc1..5 add a flat +10 to every speed; the current-value lines include it, the per-attribute rate lines ("+X% per N Energy") do not mention it. Add it to the description?',
   Q24: 'Combo effects: Inferno Fury "up to 50% more fire bolts" vs calc4 4 → 3 (+33%; +50% only with Alaziel Passive); Dance of Death "4 times more damage instead" vs clc3 + clc5 (×3 unless the double-damage roll also hits). Intended?',
   Q25: 'Radius lines in range units shown as yards (most ESR radius lines show rng×2/3): Plague Javelin rng/3 (Frost Javelin uses rng·2/3 for the same 6+lvl/8), Cloak of Shadows (and its aura) rng, Sigil Lethargy / Rancor / Death and Apocalypse type 74 rng (calcb ignored), Bone Wave calc4, Enhanced Entropy lvl/4; and the synergy texts "+1 yards every 4 levels" (Terror, Confuse, Shock Web) that add 1 range unit (0.67 yd). Which conversion is right?',
@@ -70,9 +69,8 @@ export const SKILL_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
   Q32: 'Lightning Hydra "Max Hydras: 5" (a constant) vs petmax 15: does one cast make 3 pets?',
   Q33: 'Meteor Shower "Fire Bolts Weapon Damage: 15%": the skill\'s SrcDam is 13 (10%) and the secondary bolt has no SrcDamage. Where does the 15% come from?',
   Q34: 'Soul Reaper Mastery "Poison Weapon Bonus Duration: +5% per level": only the item skill Poison Dagger Proc has an ELenSymPerCalc reading it; the class skill Poison Weapon has none. Does the class skill get the bonus?',
-  Q35: 'Poison Weapon and Judgement combos: the resist reductions (aurastatcalc1..3) have no combo gate in skills.txt, and the combo calc5 changes calc4, the spawn frequency of the livecheck missiles (poisondaggernecrolivecheck / judgementlivecheck, pSrvDoFunc 28) that spawn the debuff bolts. Is that how the combo gates the debuff?',
+  Q35: 'Poison Weapon and Judgement combos: the resist reductions (aurastatcalc1..3) have no combo gate in skills.txt, and the combo flag (Poison Weapon calc6, Judgement calc7) changes calc4, the spawn frequency of the livecheck missiles (poisondaggernecrolivecheck / judgementlivecheck, pSrvDoFunc 28) that spawn the debuff bolts. Is that how the combo gates the debuff?',
   Q36: "Hell's Gate's radius line is written as 21+lvl/3 in skilldesc; nothing in its rows grows with level. Does the radius grow in game?",
-  Q37: 'Raise Skeleton "Has a 50% chance to deal area of effect damage": no 50 on the skill, Skeleton Bite or monprop. Engine / AI?',
   Q38: '"Can spawn with auras at equipment level 70 / 85 and above" (Valkyrie, Shadow Warrior, Shadow Master): no column holds it. Engine-side, and still current?',
   Q39: 'Redemption: "Prayer / Meditation: +10% Life / Mana Recovered per Level", calc2 / calc3 add a flat 10 per level. Drop the "%"?',
   Q40: 'Prayer "+5 Life Healed Every 2 Seconds" = par8 × 51 (≈1 life) per aura tick: is the tick 10 frames (perdelay 10)?',
@@ -82,7 +80,7 @@ export const SKILL_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
   Q44: 'Synergy headers name the wrong skill: Leap\'s dsc3textb1 = skillname143 ("Leap Attack Receives Bonuses From:"), Shuriken Trap\'s = Skillname393 ("Ricochet …"). Should they be skillname132 / shurikentrap1?',
   Q45: 'Whirlwind combo with Vigor of the Ancients (+50% splash area): no formula reads both skills and the d2rloader whirlwind config has no splash setting. Hard-coded, or missing?',
   Q46: 'Warpath "chance to spawn 4 twisters": only the chance is data. Is the count engine code?',
-  Q47: '"Enemies Get Hit 1 More Time / +1 Additional War Cry Nova per 20 Levels" (Leap Attack, Blade Warp, War Cry): calc4 drops 7 → 4 → 3 → 2 / 5 → 3 → 2 at exactly 20 hard points, no formula reads it, and each skill has a pSrvDoFunc 28 livecheck missile whose Param4 equals calc4\'s default. Does the engine read calc4 as the hit / nova interval, and what count does that give?',
+  Q47: '"Enemies Get Hit 1 More Time per 20 Levels" (Leap Attack, Blade Warp): calc4 drops 7 → 4 → 3 → 2 / 5 → 3 → 2 at exactly 20 hard points, no formula reads it, and each skill has a pSrvDoFunc 28 livecheck missile whose Param4 equals calc4\'s default. Does the engine read calc4 as the hit interval, and what count does that give?',
   Q48: "Frenzy's Mana Cost line is usmc×2 (2 + 0.5 per level), the 3.3 note says 1 + 0.25. Is the doubled cost (both weapons) intended?",
   Q49: 'Passives with a weapon type: Combat Mastery (aura = 1, passive = 1, itypea1 = mele; bows, crossbows, orbs and throwing potions are not melee in itemtypes.txt) and Warpath (itypea1 = 1hsw). passiveitype is blank on both: does itypea1 limit them?',
   Q50: 'Cyclone Armor always shows "Cooldown: 10 seconds" (calc6), but localdelay only applies with Rain Passive (clc1). Hide the line without Rain?',
@@ -108,8 +106,6 @@ export const SKILL_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
   Q70: 'Blink Strike "Extra hit every 10 levels, up to level 40": hits = 9/clc4+1 gives 2 / 3 / 4 / 5 at 1 / 10 / 20 / 30 and 10 at 40. Intended jump?',
   Q71: 'Permafrost Storm "One additional branch every 25 levels": 8/clc4 gives 1 / 2 / 4 / 8 branches at 1 / 7 / 14 / 28. And "100%% Physical Damage …" prints the %% literally. Fix text or formula?',
   Q72: 'Maelstrom Cascade Proc shares the class description ("up to 12 javelins per second"), its calc1 = 1 makes the javelins line show 25. Hide the line for the proc?',
-  Q73: 'Energy Shield Aura shares "down to a minimum of 20%", its calc5 floor is 25 (75 − …), and Param3 / Param4 are blank (bonus mana 0). Intended?',
-  Q74: 'Eagle Eye Aura (Hawk, Humble): Param1–4 are blank, so damage and crushing blow are 0 and only the attack speed penalty applies. Is that intended?',
   Q75: 'Elemental Surge and Word of God print "Cold Damage" (StrSkill6) while EType is fire / magic. Use the right string?',
   Q76: "Mythical Decrepify's item text says it slows like Decrepify and lowers physical resist like Amplify Damage; Param5 is 40 (Decrepify 75) and the resist is min(35+lvl/2, 60) (Amplify 30+lvl/2). Which is intended?",
   Q77: 'Blood Empowerment\'s item text says "Lasts 3 seconds", auralencalc is 100 frames (4 s). Which one?',
@@ -120,10 +116,11 @@ export const SKILL_NOTE_QUESTIONS: Readonly<Record<string, string>> = {
   Q82: 'Plague Javelin descmissile1 = plaguejavsplash, which missiles.txt does not have (the tooltip shows 0-0). Should it be plaguejavnormalsplash?',
   Q83: 'Missing strings: shurikennumber (Flurry of Shurikens desc4) and physicaldamagewhilewwdesc (Fire Whirlwind desc3) exist nowhere; StrSkillManaCostPerSecond (Bind Monster) is only in strings-legacy. Add them?',
   Q84: 'Lines that always print 0: Feral Rage desc6 and Maul desc5 / desc6 are line function 74 with the formula in desccalcb (74 prints calca); Spearstorm dsc2line3 has no calc. Move the formulas to calca?',
-  Q85: "Hatchet Flurry calc1 / calc3 read skill('Lumberjack Passive'.lvl), which is no skills.txt row. If the engine falls back to row 0 (Attack, level 1), the axes get a permanent +2. Which row was meant, and how many axes does the game show?",
   Q86: "Meteor Sentry's average fire line divides by 25 (m1eo*25*3*(mael+100)/25/256) where vanilla's Meteor-style lines divide by 100: 4× higher. Intended?",
   Q87: 'Miasma Chains "Average Magic Damage … per second" shows m1nm (per frame with HitShift 4: 0-1 at level 1). Should the line convert to per second?',
   Q88: "Overseer Volley's Lightning line uses me3o, which the original engine maps to descmissile2 (coldbolt). Writing miss('overseervolleylightbolt'.edns) would avoid relying on that code. Change it?",
+  Q89: 'Pyre Javelin, Plague Javelin, Frost Javelin and Lightning Fury list "Splintering Javelin: +5% … Damage per Level", but since 3.4 their synergy sum (calc7, read by EDmgSymPerCalc) no longer includes Splintering Javelin (the 3.3 sum in calc5 did). Is the tooltip line outdated, or should calc7 read Splintering Javelin?',
+  Q90: "Thunder Strike: the tooltip says \"Storm of the Old Gods: +15% Damage per Level\" (dsc3calca2 = par8 = 15), while the Damage line's calc5 = ln12 + skill('Storm of the Old Gods'.blvl)*par7 uses Param7 = 5, the Plasma Rain duration value. Is +15% or +5% per level meant?",
 };
 
 /** Automatic notes (`<skill>|<ref>` of build/skillTextChecks.ts) → question */
@@ -137,13 +134,18 @@ export const AUTO_NOTE_QUESTIONS: Readonly<Partial<Record<string, string>>> = {
   'Fist of the Heavens|reads:Summon Grizzly': 'Q02',
   'Mirrored Blades|synergy:Blade Warp': 'Q03',
   'Corpse Explosion|synergy:Bone Armor': 'Q04',
-  'Hailstorm|division:Hailstorm:calc5': 'Q06',
+  'Hailstorm|division:Hailstorm:calc7': 'Q06',
   'Dragon Fury|combo:If both Dragon Fury and Dragon Talon have 20 levels': 'Q07',
   'Abyss|gate:Abyss:calc4': 'Q09',
   'Abyss|self:Abyss': 'Q09',
   'Maelstrom Cascade|gate:Maelstrom Cascade:calc4': 'Q10',
   'Maelstrom Cascade Proc|gate:Maelstrom Cascade Proc:calc4': 'Q10',
-  'Thunder Strike|synergy:Plasma Rain:dsc3-3': 'Q13',
+  'Thunder Strike|synergy:Plasma Rain:dsc3-4': 'Q13',
+  'Pyre Javelin|synergy:Splintering Javelin': 'Q89',
+  'Plague Javelin|synergy:Splintering Javelin': 'Q89',
+  'Frost Javelin|synergy:Splintering Javelin': 'Q89',
+  'Lightning Fury|synergy:Splintering Javelin': 'Q89',
+  'Thunder Strike|synergy:Storm of the Old Gods:dsc3-2': 'Q90',
   'Hex Bane|fraction:dsc3-2': 'Q14',
   'Hex Purge|fraction:dsc3-2': 'Q14',
   'Hex Siphon|fraction:dsc3-2': 'Q14',
@@ -184,8 +186,8 @@ export const AUTO_NOTE_QUESTION_ONLY: readonly string[] = [
 
 /** What an automatic no-op note means for the player (reviewed per note; appended to its gives) */
 export const NO_OP_MEANINGS: Readonly<Partial<Record<string, string>>> = {
-  'Hailstorm|division:Hailstorm:calc5':
-    "so the combo's area factor (calc5, which aurarangecalc multiplies by) stays 1: the combo never enlarges the area",
+  'Hailstorm|division:Hailstorm:calc7':
+    "so the combo's area factor (calc7, which aurarangecalc multiplies by) stays 1: the combo never enlarges the area",
   'Maelstrom Cascade|gate:Maelstrom Cascade:calc4': 'so calc4 is 1 whether the combo triggers or not (calc6 is 1 or 2, never 0)',
   'Maelstrom Cascade Proc|gate:Maelstrom Cascade Proc:calc4': 'so calc4 is 1 whether the combo triggers or not (calc6 is 1 or 2, never 0)',
   'Shuriken Trap|gate:Shuriken Trap:calc4':
@@ -362,8 +364,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     kind: 'display-formula',
     quote: 'Defense: %d',
     says: 'Defense: N',
-    gives:
-      'pst2 on both descline1 and descline4, so the tooltip shows the Defense line twice, and pst3 = curse_resistance in the hidden "Damage" line 5',
+    gives: 'pst2 on both descline1 and descline4, so the tooltip shows the Defense line twice',
     cells: [
       {
         file: 'skilldesc.txt',
@@ -388,18 +389,6 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         row: 'valkyrie',
         column: 'desccalca4',
         value: 'pst2',
-      },
-      {
-        file: 'skilldesc.txt',
-        row: 'valkyrie',
-        column: 'desccalca5',
-        value: 'pst3',
-      },
-      {
-        file: 'skills.txt',
-        row: 'Valkyrie',
-        column: 'passivestat3',
-        value: 'curse_resistance',
       },
     ],
     question: 'Q22',
@@ -788,31 +777,6 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     card: false,
   },
   {
-    skill: 'Summon Skeleton King',
-    kind: 'dead-synergy',
-    quote: 'Skeleton, Magi',
-    says: 'Skeleton, Magi: +2% Life per Level',
-    gives:
-      "calc1 (life) reading Raise Skeletal Mage + Summon Skeleton King's own hard points, while damage, attack rating and defense read Raise Skeleton + Raise Skeletal Mage",
-    cells: [
-      {
-        file: 'skills.txt',
-        row: 'Summon Skeleton King',
-        column: 'calc1',
-        value:
-          "(100+lvl*20)*(100+(skill('Raise Skeletal Mage'.blvl)+skill('Summon Skeleton King'.blvl))*par8)/100*(100+stat('passive_summ_life'.accr))/100*(100+200*(skill('Arm of King Leoric Passive'.lvl)>0))/100-100",
-      },
-      {
-        file: 'skills.txt',
-        row: 'Summon Skeleton King',
-        column: 'DmgSymPerCalc',
-        value:
-          "(100+(skill('Raise Skeleton'.blvl)+skill('Raise Skeletal Mage'.blvl))*par6)*(100+stat('passive_summ_mastery'.accr))/100*(100+200*(skill('Arm of King Leoric Passive'.lvl)>0))/100-100",
-      },
-    ],
-    question: 'Q05',
-  },
-  {
     skill: 'Terror',
     kind: 'unit',
     quote: 'yards every 4 levels',
@@ -1005,7 +969,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     kind: 'combo-logic',
     quote: 'Affected enemies also have their physical and magic resist reduced',
     says: 'If both Poison Weapon and Bone Armor have 20 levels: … physical and magic resist reduced',
-    gives: 'the resist stats (aurastatcalc1 / 2) have no combo gate; only the tooltip lines multiply them by the combo flag calc5',
+    gives: 'the resist stats (aurastatcalc1 / 2) have no combo gate; only the tooltip lines multiply them by the combo flag calc6',
     cells: [
       {
         file: 'skills.txt',
@@ -1023,19 +987,19 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         file: 'skilldesc.txt',
         row: 'poison dagger',
         column: 'desccalca4',
-        value: 'clc5*ast1',
+        value: 'clc6*ast1',
       },
       {
         file: 'skills.txt',
         row: 'Poison Weapon',
-        column: 'calc5',
+        column: 'calc6',
         value: "(skill('Poison Weapon'.blvl)+skill('Bone Armor'.blvl))>39",
       },
       {
         file: 'skills.txt',
         row: 'Poison Weapon',
         column: 'calc4',
-        value: 'clc5?1:4',
+        value: 'clc6?1:4',
       },
       {
         file: 'missiles.txt',
@@ -1051,29 +1015,6 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q35',
-    card: false,
-  },
-  {
-    skill: 'Raise Skeleton',
-    kind: 'engine-claim',
-    quote: 'Has a 50% chance to deal area of effect damage',
-    says: 'Has a 50% chance to deal area of effect damage',
-    gives: 'no 50 on the skill, its monster skill (Skeleton Bite) or monprop: perhaps monster AI in the engine',
-    cells: [
-      {
-        file: 'monstats.txt',
-        row: 'necroskeleton',
-        column: 'Skill1',
-        value: 'Skeleton Bite',
-      },
-      {
-        file: 'skills.txt',
-        row: 'Skeleton Bite',
-        column: 'calc1',
-        value: '1+lvl/30',
-      },
-    ],
-    question: 'Q37',
     card: false,
   },
   {
@@ -1240,7 +1181,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         row: 'Vengeance',
         column: 'calc4',
         value:
-          "6-3*(200*(stat('hitpoints'.accr)/256)<(150+51*clc5)*(stat('maxhp'.accr)/256))+(200*(stat('hitpoints'.accr)/256)<(100+51*clc5)*(stat('maxhp'.accr)/256))+(200*(stat('hitpoints'.accr)/256)<(50+51*clc5)*(stat('maxhp'.accr)/256))",
+          "6-3*(200*(stat('hitpoints'.accr)/256)<(150+51*clc7)*(stat('maxhp'.accr)/256))+(200*(stat('hitpoints'.accr)/256)<(100+51*clc7)*(stat('maxhp'.accr)/256))+(200*(stat('hitpoints'.accr)/256)<(50+51*clc7)*(stat('maxhp'.accr)/256))",
       },
     ],
     question: 'Q42',
@@ -1251,7 +1192,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     kind: 'combo-logic',
     quote: 'Judgement lowers the elemental resists of affected enemies for 6 seconds',
     says: 'Judgement lowers the elemental resists of affected enemies for 6 seconds',
-    gives: 'the resist stats (aurastatcalc1..3) have no combo gate; only the tooltip line multiplies them by the combo flag calc5',
+    gives: 'the resist stats (aurastatcalc1..3) have no combo gate; only the tooltip line multiplies them by the combo flag calc7',
     cells: [
       {
         file: 'skills.txt',
@@ -1262,20 +1203,20 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       {
         file: 'skilldesc.txt',
         row: 'judgement',
-        column: 'desccalca3',
-        value: 'ast1*clc5',
+        column: 'desccalca4',
+        value: 'ast1*clc7',
       },
       {
         file: 'skills.txt',
         row: 'Judgement',
-        column: 'calc5',
+        column: 'calc7',
         value: "((skill('Judgement'.blvl)+skill('Conviction'.blvl))>39)",
       },
       {
         file: 'skills.txt',
         row: 'Judgement',
         column: 'calc4',
-        value: 'max(1,(5-clc5*3-clc3*2))',
+        value: 'max(1,(5-clc7*3-clc3*2))',
       },
       {
         file: 'missiles.txt',
@@ -1356,34 +1297,10 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         file: 'skills.txt',
         row: 'Hatchet Flurry',
         column: 'calc1',
-        value: "2+lvl/10+skill('Phantom Hatchets'.blvl)/10+(skill('Lumberjack Passive'.lvl)>0)*2",
+        value: "2+lvl/10+skill('Phantom Hatchets'.blvl)/10+stat('hatchetflurryaxebonus'.accr)",
       },
     ],
     question: 'Q17',
-  },
-  {
-    skill: 'Hatchet Flurry',
-    kind: 'no-op',
-    quote: '%d Axes',
-    says: "N Axes (2 more than the formula's base)",
-    gives:
-      "calc1 / calc3 read skill('Lumberjack Passive'.lvl), which names no skills.txt row: the game reads row 0 (Attack, level 1), so (…>0)*2 always adds 2 axes",
-    cells: [
-      {
-        file: 'skills.txt',
-        row: 'Hatchet Flurry',
-        column: 'calc1',
-        value: "2+lvl/10+skill('Phantom Hatchets'.blvl)/10+(skill('Lumberjack Passive'.lvl)>0)*2",
-      },
-      {
-        file: 'skills.txt',
-        row: 'Hatchet Flurry',
-        column: 'calc3',
-        value: "2+lvl/10+skill('Phantom Hatchets'.blvl)/10+(skill('Lumberjack Passive'.lvl)>0)*2",
-      },
-    ],
-    question: 'Q85',
-    card: false,
   },
   {
     skill: 'Leap',
@@ -1433,30 +1350,6 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
       },
     ],
     question: 'Q46',
-    card: false,
-  },
-  {
-    skill: 'War Cry',
-    kind: 'synergy-value',
-    quote: 'Additional War Cry Nova per 20 Levels',
-    says: 'Wrath / Shout of the Ancients: +1 Additional War Cry Nova per 20 Levels',
-    gives:
-      'exactly-20-hard-point switches that lower calc4 5 → 3 → 2; by analogy with Overwhelm (30/calc4) calc4 is an interval, giving 6 → 10 → 15 novas, not +1 / +2',
-    cells: [
-      {
-        file: 'skills.txt',
-        row: 'War Cry',
-        column: 'calc4',
-        value: "((skill('Shout of the Ancients'.blvl)==20)+(skill('Wrath of the Ancients'.blvl)==20)==2)?2:clc5",
-      },
-      {
-        file: 'skills.txt',
-        row: 'War Cry',
-        column: 'calc5',
-        value: "((skill('Shout of the Ancients'.blvl)==20)+(skill('Wrath of the Ancients'.blvl)==20)==1)?3:5",
-      },
-    ],
-    question: 'Q47',
     card: false,
   },
   {
@@ -2346,71 +2239,6 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
     question: 'Q72',
   },
   {
-    skill: 'Energy Shield Aura',
-    kind: 'rule',
-    quote: 'down to a minimum of 20%',
-    says: 'down to a minimum of 20%',
-    gives:
-      "a floor of 25% (the aura row's calc5 = max(25, 75 − clc4/10); the class skill: 20 / 70), and 0 bonus mana (Param3 / Param4 blank)",
-    cells: [
-      {
-        file: 'skills.txt',
-        row: 'Energy Shield Aura',
-        column: 'calc5',
-        value: 'max(25,(75-clc4/10))',
-      },
-      {
-        file: 'skills.txt',
-        row: 'Energy Shield',
-        column: 'calc5',
-        value: 'max(20,(70-clc4/10))',
-      },
-      {
-        file: 'skills.txt',
-        row: 'Energy Shield Aura',
-        column: 'Param3',
-        value: '',
-      },
-      {
-        file: 'skills.txt',
-        row: 'Energy Shield Aura',
-        column: 'Param4',
-        value: '',
-      },
-    ],
-    question: 'Q73',
-  },
-  {
-    skill: 'Eagle Eye Aura',
-    kind: 'dead-synergy',
-    quote: 'greatly increase damage',
-    says: 'greatly increase damage',
-    gives:
-      '0 damage and crushing blow: Param1–4 are blank on the aura row (the class skill: 180 / 10 / 5 / 1), so only the attack speed penalty applies',
-    cells: [
-      {
-        file: 'skills.txt',
-        row: 'Eagle Eye Aura',
-        column: 'Param1',
-        value: '',
-      },
-      {
-        file: 'skills.txt',
-        row: 'Eagle Eye Aura',
-        column: 'Param2',
-        value: '',
-      },
-      {
-        file: 'skills.txt',
-        row: 'Eagle Eye',
-        column: 'Param1',
-        value: '180',
-      },
-    ],
-    question: 'Q74',
-    card: false,
-  },
-  {
     skill: 'Elemental Surge',
     kind: 'display-formula',
     quote: 'Cold Damage: %d-%d',
@@ -2605,7 +2433,7 @@ export const CURATED_SKILL_NOTES: readonly CuratedSkillNote[] = [
         file: 'missiles.txt',
         row: 'longshot',
         column: 'DmgCalc1',
-        value: "100+fnum*5*skill('Missile Speed Aura'.clc1)/100",
+        value: "100+fnum*5*skill('Missile Speed Aura'.clc2)/100",
       },
       {
         file: 'missiles.txt',
@@ -2784,14 +2612,19 @@ export const PLUGIN_MENTIONS_REVIEWED: Readonly<Record<string, readonly string[]
   'Corpse Explosion': ['celestialrayone.trap-owner-credit.toml', 'celestialrayone.whirlwind.toml'],
   'Blood Golem': ['celestialrayone.summon-enhancements.toml'],
   'Iron Golem': ['celestialrayone.summon-enhancements.toml'],
-  'Summon Skeleton King': ['celestialrayone.summon-enhancements.toml'],
   Sanctuary: [
     'celestialrayone.immunity-dot-clear.toml',
     'celestialrayone.monster-affixes.toml',
     'celestialrayone.summon-enhancements.toml',
   ],
   Leap: ['celestialrayone.armageddon-aura.toml', 'celestialrayone.skill-line-merge.toml'],
-  'Cyclone Armor': ['celestialrayone.absorb-all-damage.toml'],
+  // energy-shield-after-resistances (ESR 3.4) only names Cyclone Armor in the order of a hit
+  'Cyclone Armor': ['celestialrayone.absorb-all-damage.toml', 'celestialrayone.energy-shield-after-resistances.toml'],
+  // engine-improvements (ESR 3.4): calc5 is a damage bonus on srvdofunc 43 / 48 (why Hailstorm's combo factor moved to
+  // calc7), one "on melee attack" per Mirrored Blades swing; neither touches the noted cells
+  Hailstorm: ['celestialrayone.engine-improvements.toml'],
+  'Maelstrom Cascade': ['celestialrayone.engine-improvements.toml'],
+  'Maelstrom Cascade Proc': ['celestialrayone.engine-improvements.toml'],
   Hurricane: ['celestialrayone.armageddon-aura.toml'],
   'Death Sentry': ['celestialrayone.trap-owner-credit.toml'],
   'Bind Demon': [
@@ -2803,9 +2636,9 @@ export const PLUGIN_MENTIONS_REVIEWED: Readonly<Record<string, readonly string[]
   ],
   'Mirrored Blades': [
     'celestialrayone.crossbow-charges.toml',
+    'celestialrayone.engine-improvements.toml',
     'celestialrayone.sequence-skill-stat.toml',
     'celestialrayone.soaring-strike-convert.toml',
   ],
   Abyss: ['celestialrayone.summon-enhancements.toml'],
-  'Energy Shield Aura': ['celestialrayone.shrine-rework.toml'],
 };

@@ -279,6 +279,22 @@ describe('Known items', () => {
     expect(item!.footnotes[0]).toMatch(/^\*You need to set a hotkey for stance dancing/);
   });
 
+  it("should read Stance Dancer's two footnotes, which the page prints loose after the card (no note block)", () => {
+    const item = items.find((i) => i.name === 'Stance Dancer');
+    expect(item?.footnotes).toEqual([
+      '*You need to set a hotkey for stance dancing in the controls submenu.',
+      '**You can change the stance at will, but stances will only cycle in the following order: Red -> Green -> Blue.',
+    ]);
+    // The next card's own footnote is not Stance Dancer's, and the other way round
+    expect(items.find((i) => i.name === 'Nomad')?.footnotes).toHaveLength(1);
+  });
+
+  it('should give every footnote to exactly one ascendancy (15 small-font lines on the page)', () => {
+    const all = items.flatMap((i) => i.footnotes);
+    expect(all).toHaveLength(15);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
   it('should parse Blademaster without footnotes', () => {
     const item = items.find((i) => i.name === 'Blademaster');
     expect(item).toBeDefined();
@@ -317,7 +333,7 @@ describe('Edge cases', () => {
     expect(parseAscendancies('')).toEqual([]);
   });
 
-  it('should return empty array for HTML with no flex divs', () => {
+  it('should return empty array for HTML with no ascendancy cards', () => {
     expect(parseAscendancies('<html><body><p>No ascendancies here</p></body></html>')).toEqual([]);
   });
 });
@@ -383,24 +399,76 @@ describe('Challenges', () => {
 });
 
 describe('Challenges: degraded pages (synthetic HTML)', () => {
-  const card = (name: string) => `
-    <div style="display: flex; justify-content: space-around; width: 1025px">
-      <div style="display: flex; width: 50%;"><font face="arial,helvetica" size="-1"><font color="orange">Tier 1</font><br>+1 to Class Skill Levels<br></font></div>
-      <div style="display: flex; flex-direction: column; width: 50%;"><font color="orange" size="4">${name} Ascendancy</font><br><img src="./images/x.png" /></div>
-    </div>`;
-  const description = (text: string) => `<table><tbody><tr><td colspan="2"><font size="-1">${text}</font></td></tr></tbody></table>`;
+  const textBlock =
+    '<div class="esr-asc-text"><font face="arial,helvetica" size="-1"><font color="orange">Tier 1</font><br>+1 to Class Skill Levels<br></font></div>';
+  const picBlock = (name: string) =>
+    `<div class="esr-asc-pic"><font color="orange" size="4">${name} Ascendancy</font> <img src="./images/x.png" alt=""></div>`;
+  const card = (name: string) => `<div class="esr-asc">${textBlock}${picBlock(name)}</div>`;
+  const description = (text: string) =>
+    `<div class="dg dg-legacy dg-2"><div class="dg-note"><font face="arial,helvetica" size="-1">${text}</font></div></div>`;
 
   it('should keep the cards when the challenge section is missing', () => {
     const page = parseAscendanciesPage(`<html><body>${card('Battlemage')}</body></html>`);
     expect(page.challenges).toEqual([]);
     expect(page.sections).toEqual([]);
-    expect(page.ascendancies.map((a) => a.name)).toEqual(['Battlemage']);
+    expect(page.ascendancies).toEqual([
+      { name: 'Battlemage', imageUrl: './images/x.png', tiers: [{ tier: 1, bonuses: ['+1 to Class Skill Levels'] }], footnotes: [] },
+    ]);
+  });
+
+  it('should read a card with the picture before or after the text, and skip one without a name or a text block', () => {
+    const page = parseAscendanciesPage(`<html><body>
+      <div class="esr-asc">${picBlock('Blademaster')}${textBlock}</div>
+      ${card('Arcanist')}
+      <div class="esr-asc">${textBlock}<div class="esr-asc-pic"><img src="./images/x.png" alt=""></div></div>
+      <div class="esr-asc">${picBlock('Nomad')}</div>
+    </body></html>`);
+    expect(page.ascendancies.map((a) => [a.name, a.tiers.length])).toEqual([
+      ['Blademaster', 1],
+      ['Arcanist', 1],
+    ]);
+  });
+
+  it('should read the footnotes of a note block and loose ones, up to the next card', () => {
+    const page = parseAscendanciesPage(`<html><body>
+      ${card('Awakened')}
+      <div class="esr-asc-note">
+        <font size="-2">*Breakpoints are reached for total
+          number of attributes.</font><br>
+        <font size="-2" color="red">**Annihilation can proc only below 30% life.</font><br>
+      </div>
+      ${card('Stance Dancer')}
+      <br>
+      <font size="-2" color="RED">*You need to set a hotkey.</font><br>
+      <font size="-2">**You can change the stance at will.</font><br>
+      <font size="-1">Not a footnote</font>
+      <br><br>
+      ${card('Nomad')}
+      ${card('Berserker')}
+      <div class="esr-asc-note"><font size="-2">*Ravage is an area of effect skill.</font><br><font size="-2">   </font></div>
+    </body></html>`);
+    expect(page.ascendancies.map((a) => [a.name, a.footnotes])).toEqual([
+      ['Awakened', ['*Breakpoints are reached for total number of attributes.', '**Annihilation can proc only below 30% life.']],
+      ['Stance Dancer', ['*You need to set a hotkey.', '**You can change the stance at will.']],
+      ['Nomad', []],
+      ['Berserker', ['*Ravage is an area of effect skill.']],
+    ]);
+  });
+
+  it('should find no cards on the inline-styled markup the page had before ESR 3.4', () => {
+    const old = `
+      <div style="display: flex; justify-content: space-around; width: 1025px">
+        <div style="display: flex; width: 50%;"><font face="arial,helvetica" size="-1"><font color="orange">Tier 1</font><br>+1 to Class Skill Levels<br></font></div>
+        <div style="display: flex; flex-direction: column; width: 50%;"><font color="orange" size="4">Battlemage Ascendancy</font><br><img src="./images/x.png" /></div>
+      </div>
+      <h3>Tier 2 Challenge</h3><table><tbody><tr><td colspan="2"><font size="-1">Kill him.</font></td></tr></tbody></table>`;
+    expect(parseAscendanciesPage(`<html><body>${old}</body></html>`)).toEqual({ ascendancies: [], challenges: [], sections: [] });
   });
 
   it('should split a description into its paragraphs and ignore the cards heading', () => {
     const page = parseAscendanciesPage(`<html><body>
       <h3>Tier 2 Challenge</h3>${description('Kill him<br>on hell.<br>Second paragraph.')}
-      <h3>Ascendancies</h3>${card('Nomad')}
+      <h3><font color="orange" size="5">Ascendancies</font></h3>${card('Nomad')}
     </body></html>`);
     expect(page.challenges).toEqual([{ tier: 2, description: ['Kill him on hell.', 'Second paragraph.'] }]);
     expect(page.sections).toEqual([]);
@@ -412,8 +480,12 @@ describe('Challenges: degraded pages (synthetic HTML)', () => {
       <h3>Tier 1 Challenge</h3><p>Coming soon</p>
       <h3>Tier X Challenge</h3>${description('Not a tier')}
       <h3>Tier 4 Challenge</h3><div>${description('Wrapped in a div.')}</div>
+      <h3>Tier 5 Challenge</h3><div class="dg-note"><font size="-1">A bare note block.</font></div>
     </body></html>`);
-    expect(page.challenges).toEqual([{ tier: 4, description: ['Wrapped in a div.'] }]);
+    expect(page.challenges).toEqual([
+      { tier: 4, description: ['Wrapped in a div.'] },
+      { tier: 5, description: ['A bare note block.'] },
+    ]);
     expect(page.sections).toEqual([]);
   });
 
@@ -423,7 +495,7 @@ describe('Challenges: degraded pages (synthetic HTML)', () => {
       <h3>Lich King Bonus</h3>${description('Kill him on players 8.')}
       <h3>Renounce</h3>${description('Start over.')}
       <h3>Lich King Bonus</h3>${description('Duplicate.')}
-      <h3>Empty</h3><p>No table</p>
+      <h3>Empty</h3><p>No description</p>
     </body></html>`);
     expect(page.sections).toEqual([
       { title: 'Lich King Bonus', order: 0, description: ['Kill him on players 8.'] },

@@ -699,8 +699,9 @@ export interface EnhanceBundle {
    */
   pageDiffs: EnhancePageDiff[];
   /**
-   * skills.txt row → `skill` id of every skill property param the outcomes and recipes use (cubemain names skills by
-   * row): the skill peek links a same-name line ("Lower Resist") to the exact skill. Omitted by builds without it
+   * Skill param as written → `skill` id of every skill property param the outcomes and recipes use (cubemain names
+   * skills by name since ESR 3.4, by skills.txt row before): the skill peek links a same-name line ("Lower Resist") to
+   * the exact skill. Omitted by builds without it
    */
   skills?: Record<string, string>;
 }
@@ -1046,6 +1047,7 @@ export type SkillGrantHow =
   | 'charged'
   | 'hit-skill'
   | 'att-skill'
+  | 'rangedatt-skill'
   | 'gethit-skill'
   | 'kill-skill'
   | 'death-skill'
@@ -1067,6 +1069,7 @@ export type SkillPropertyHow =
   | 'charged'
   | 'hit-skill'
   | 'att-skill'
+  | 'rangedatt-skill'
   | 'gethit-skill'
   | 'kill-skill'
   | 'death-skill'
@@ -2904,6 +2907,11 @@ export interface CombatBundle {
   /** The modifiers.json `attackRating.curve` fact, copied so the tab loads one small file */
   curve: ModifierFact;
   /**
+   * The modifiers.json `attackRating.defenseCurve` fact (attack-rating.toml `[defense_curve]`, ESR 3.4): the curve of a
+   * monster attacking a player, hireling or summon; `curve` stays the one of players, hirelings and summons attacking
+   */
+  monsterCurve: ModifierFact;
+  /**
    * monlvl.txt ratios by monster level (index = level, 0..110): `[L-AC, L-AC(N), L-AC(H), L-TH, L-TH(N), L-TH(H)]`,
    * defense then attack rating, Normal / Nightmare / Hell
    */
@@ -3148,10 +3156,15 @@ export interface CharSheetRules {
   /** Resist cap before max resist, and the hard ceiling (engine; asserted against ESR's resistance floor patch text) */
   resistCap: number;
   resistCeiling: number;
-  /** Lowest resist (ESR's resistance floor patch; -100 without it) */
+  /** Lowest resist (engine-improvements.toml `resistance_floor`; -100 with the plugin or the display patch off) */
   resistFloor: number;
-  /** Physical resist cap of a player (engine constant) */
+  /** Physical resist cap of a player before maximum physical resist (engine constant) */
   physicalResistCap: number;
+  /**
+   * max-physical-resist plugin (ESR 3.4): the stat that raises the physical cap (cap = `physicalResistCap` + the stat,
+   * at most `resistCeiling`); null when the plugin is off or names no stat
+   */
+  maxPhysicalResistStat: number | null;
   /** Anya's Scroll of Resistance: all resists per difficulty read (engine constant) */
   anyaResist: number;
   /** dodge-avoid-evade-cap plugin: cap per kind, null when the plugin is off */

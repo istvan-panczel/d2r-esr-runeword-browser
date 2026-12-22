@@ -67,6 +67,7 @@ export const GRANT_PROPERTIES: readonly SkillPropertyHow[] = [
   'charged',
   'hit-skill',
   'att-skill',
+  'rangedatt-skill',
   'gethit-skill',
   'kill-skill',
   'death-skill',
@@ -86,6 +87,7 @@ const RANDOM_PROPERTIES: Readonly<Partial<Record<string, SkillRandomGrant['how']
 const EVENT_PROPERTIES = new Set<SkillGrantHow>([
   'hit-skill',
   'att-skill',
+  'rangedatt-skill',
   'gethit-skill',
   'kill-skill',
   'death-skill',

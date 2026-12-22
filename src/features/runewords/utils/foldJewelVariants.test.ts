@@ -97,10 +97,11 @@ describe('foldJewelVariants', () => {
     const folded = foldJewelVariants(runewords);
     const entries = (name: string) => folded.filter((entry) => entry.name === name);
 
-    it('folds 409 rows into 386 entries; runewords without jewels stay as they are', () => {
-      expect(runewords).toHaveLength(409);
-      // ESR 3.3's docs page had 387 (Gold Scarab +50% with jewels); the 3.3.03 page prints +25% on every row, as runes.txt always did
-      expect(folded).toHaveLength(386);
+    it('has nothing left to fold on the ESR 3.4 page: 384 rows stay 384 entries', () => {
+      // ESR 3.2–3.3 listed every jewel count of a jewel runeword as its own row (409 rows, folded into 386 entries);
+      // the 3.4 page prints one row per runeword with the whole socket range, so every row is already one entry
+      expect(runewords).toHaveLength(384);
+      expect(folded).toHaveLength(384);
       const jewelNames = new Set(runewords.filter((entry) => entry.jewelInfo !== undefined).map((entry) => entry.name));
       expect(folded.filter((entry) => !jewelNames.has(entry.name))).toEqual(runewords.filter((entry) => !jewelNames.has(entry.name)));
     });
@@ -112,24 +113,21 @@ describe('foldJewelVariants', () => {
       }
     });
 
-    it('splits Tourbillion into the 4-socket recipe and the 5-6 one with 1 required jewel', () => {
+    // Until ESR 3.3 the page had a "(5-6 Socket)" Tourbillion row without the bleed line (Inner Sight instead) and a
+    // "(6 Socket)" Wooden Colossus row with +150 Strength, so each was two cards. The 3.4 page prints only the
+    // no-jewel bonuses, for the whole socket range; the with-jewel bonuses are no longer on the page
+    it('shows Tourbillion as one 4-6 card with the bonuses the page prints (the bleed line)', () => {
       const tourbillion = entries('Tourbillion');
-      expect(tourbillion.map(summary)).toEqual([
-        { sockets: '4', jewelInfo: undefined },
-        { sockets: '5-6', jewelInfo: '(1-2) Jewels' },
-      ]);
+      expect(tourbillion.map(summary)).toEqual([{ sockets: '4-6', jewelInfo: '(0-2) Jewels' }]);
+      expect(tourbillion[0]?.variant).toBe(1);
       expect(tourbillion[0]?.affixes.some((entry) => entry.rawText.includes('Bleed'))).toBe(true);
-      expect(tourbillion[1]?.affixes.some((entry) => entry.rawText.includes('Bleed'))).toBe(false);
     });
 
-    it('splits Wooden Colossus into 5 sockets (+300 Strength) and 6 sockets with 1 jewel (+150)', () => {
+    it('shows Wooden Colossus as one 5-6 card with the bonuses the page prints (+300 Strength)', () => {
       const colossus = entries('Wooden Colossus');
-      expect(colossus.map(summary)).toEqual([
-        { sockets: '5', jewelInfo: undefined },
-        { sockets: '6', jewelInfo: '(1) Jewel' },
-      ]);
+      expect(colossus.map(summary)).toEqual([{ sockets: '5-6', jewelInfo: '(0-1) Jewels' }]);
+      expect(colossus[0]?.variant).toBe(1);
       expect(colossus[0]?.affixes.map((entry) => entry.rawText)).toContain('+300 to Strength');
-      expect(colossus[1]?.affixes.map((entry) => entry.rawText)).toContain('+150 to Strength');
     });
 
     it('keeps one Shinigami card per item-type group, each with the full jewel range', () => {
@@ -167,10 +165,12 @@ describe('foldJewelVariants', () => {
           .filter((entry) => matchesSockets(entry, { min, max }))
           .map((entry) => summary(entry).sockets);
       expect(matching(5, 5, 'Dragon Master')).toEqual(['3-6']);
-      expect(matching(5, 5, 'Tourbillion')).toEqual(['5-6']);
-      expect(matching(4, 4, 'Tourbillion')).toEqual(['4']);
-      expect(matching(4, 5, 'Tourbillion')).toEqual(['4', '5-6']);
-      expect(matching(6, 6, 'Wooden Colossus')).toEqual(['6']);
+      // One "(4-6 Socket)" Tourbillion row and one "(5-6 Socket)" Wooden Colossus row on the ESR 3.4 page
+      expect(matching(5, 5, 'Tourbillion')).toEqual(['4-6']);
+      expect(matching(4, 4, 'Tourbillion')).toEqual(['4-6']);
+      expect(matching(4, 5, 'Tourbillion')).toEqual(['4-6']);
+      expect(matching(3, 3, 'Tourbillion')).toEqual([]);
+      expect(matching(6, 6, 'Wooden Colossus')).toEqual(['5-6']);
     });
   });
 });

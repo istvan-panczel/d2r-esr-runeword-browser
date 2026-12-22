@@ -1,5 +1,5 @@
 import type { Gem, GemType, GemQuality } from '@/core/db';
-import { parseReqLevel, parseBonuses, getInnerFontColor, getItemName } from './shared/parserUtils';
+import { parseSocketableBlocks } from './shared/socketableBlocks';
 import { GEM_TYPES, GEM_QUALITIES } from '../constants/constants.ts';
 
 export function extractGemTypeAndQuality(name: string): { type: GemType; quality: GemQuality } | null {
@@ -26,38 +26,21 @@ export function isGemName(name: string): boolean {
 }
 
 export function parseGemsHtml(html: string): Gem[] {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
   const gems: Gem[] = [];
 
-  // Find all header rows (rows with colspan="3" containing item names)
-  const headerCells = doc.querySelectorAll('td[colspan="3"]');
-
-  for (const headerCell of headerCells) {
-    const headerRow = headerCell.parentElement;
-    if (!headerRow) continue;
-
-    const name = getItemName(headerCell);
-    if (!name || !isGemName(name)) continue;
-
-    const color = getInnerFontColor(headerCell) ?? '';
+  for (const { name, color, reqLevel, bonuses } of parseSocketableBlocks(html)) {
+    if (!isGemName(name)) continue;
 
     // Extract type and quality
     const typeQuality = extractGemTypeAndQuality(name);
     if (!typeQuality) continue;
 
-    // Extract required level
-    const headerText = headerCell.textContent;
-    const reqLevel = headerText ? parseReqLevel(headerText) : 0;
-
-    // Extract bonuses
-    const bonuses = parseBonuses(headerRow);
-
     gems.push({
       name,
       type: typeQuality.type,
       quality: typeQuality.quality,
-      color,
+      // Diamonds are printed without a colour
+      color: color ?? '',
       reqLevel,
       bonuses,
     });

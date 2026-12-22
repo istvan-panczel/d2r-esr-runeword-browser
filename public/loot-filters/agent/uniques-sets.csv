@@ -396,7 +396,7 @@ unique,393,Woodfist's Arm,shc,Oak Branch,10,,
 unique,394,Rakanishu's Staff,9sh,Shaman Wand,25,,
 unique,395,Spirit of the Forest,0sh,Shillelagh,55,,
 unique,396,Jugalator,nrd,Ritualistic Dagger,26,,
-unique,397,Master of Puppets,nsy,Wretched Scythe,19,,
+unique,397,The Crimson Toll,nsy,Wretched Scythe,19,,
 unique,398,The Touch of Death,syn,Soul Hunter,29,,
 unique,399,Jr Eyes,9rd,Sacrificial Dagger,50,,
 unique,400,Blade of the Reaper,9ns,Dire Scythe,42,,
@@ -1389,6 +1389,7 @@ unique,1386,Entropy Locket,au9,Amulet,54,,"Ancient Coupon row (cubed, never drop
 unique,1387,Gheed's Wager,utc,Troll Belt,71,,"Ancient Coupon row (cubed, never drops)"
 unique,1388,Hellwarden's Will,4sk,Death Mask,50,,"Ancient Coupon row (cubed, never drops)"
 unique,1389,Voidforge,m61,Mythical Abyssal Blade,90,,
+unique,1390,Aegis,mrn,Ring,90,,
 set,0,Autolycus' Robes,qui,Quilted Armor,3,Autolycus' Magic Tools,
 set,1,Autolycus' Thieving Tools,vbl,Light Belt,3,Autolycus' Magic Tools,
 set,2,Boots of Sneaking,lbt,Boots,3,Autolycus' Magic Tools,
