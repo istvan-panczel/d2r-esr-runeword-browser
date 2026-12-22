@@ -6,7 +6,9 @@ Reads the ESR character save (`.d2s`) and its optional `.d2rl` sidecar in the br
 
 Code: `src/features/character/parser/`. Data: `stash.json` `characterStats` / `characterClasses`
 ([GAME-DATA.md → Stash](./GAME-DATA.md#stash)), and `manifest.json` `esrDate` for the old-save hint. Fixtures:
-`test-fixtures/character/` (gitignored personal saves, never committed; the integration test is skipped without them).
+`test-fixtures/character/` (gitignored personal saves, never committed; the integration test is skipped without them): the saves
+directly in it are revision 5, `ground-truth/spintowin-3.3.04/` and `ground-truth/spintowin-3.4/` are one character under revision 5
+and revision 6.
 
 ## Exports
 
@@ -28,15 +30,40 @@ byte ranges of every section walked.
 
 Items are `CharacterItem`: a `StashItem` (the stash `readItem` reads them, so they work with the stash engine's
 `describeStashItem` and `renderItemText`) with a `location` and `socketed: CharacterItem[]`. `StashItem` itself gained
-`bodyLocation` and `storePage`; the stash parser behaves as before.
+`bodyLocation` and `storePage`, and with ESR 3.4 `revision` (the item's own format revision, 5 or 6) and `pageIdentity`
+(revision 6's 32-byte block, hex, or null); the stash parser behaves as before.
 
 Take the base and the slot from the item, never from the unique's row: SpinToWin's belt is a `bmb` carrying unique row 554,
 Death's Grip, whose row lists gloves (INFERRED: an ESR cube base conversion).
 
 ## Format
 
-Save version `0x44520005` is D2RLoader's extended format; the same revision on every save from ESR 3.2.10 to 3.3.02, so the
-file itself does not say which ESR version wrote it. Verified on 11 characters + the swap save (`characterFixture.integration.test.ts`).
+The save version is D2RLoader's extended format, "RD" in the high half and the format revision in the low half
+(`stash/parser/saveRevision.ts`): **`0x44520005`, revision 5**, on every save from ESR 3.2.10 to 3.3.04 (D2RLoader up to 1.3.1-beta),
+and **`0x44520006`, revision 6**, since ESR 3.4 (D2RLoader 1.4.x; 3.4 ships 1.4.2-beta). The parser reads both; any other
+`0x4452xxxx` fails with `unsupported-version`, "unknown save format revision N (0x…) of ESR's extended format: revisions 5 and 6
+are supported". Within a revision the file does not say which ESR version wrote it.
+
+**What revision 6 changes** (VERIFIED on SpinToWin saved under ESR 3.4, against the same character saved under 3.3.04 with nothing
+moved in between; `characterFixture.integration.test.ts`):
+
+- The header and every section before the items are byte-for-byte the same size and layout (403 / 298 / 80 / 52 / 123 / 37 bytes in
+  both saves), and the sections after the items too. Only the items changed.
+- Every item, socketed ones included, carries its own 8-bit revision after its 32 flag bits, and revision 6 adds one bit after it
+  and, when the bit is set, 32 bytes ([STASH.md → File format](./STASH.md#file-format) has the table). The 3.4 save holds 157 items,
+  all revision 6; the launcher rewrote a revision 5 character wholly.
+- **The 32-byte block is on all 29 Charm Inventory items (store page 7) and on nothing else**: not on the equipped, inventory,
+  stash or belt items, and not on any of the 75 socketed items, including the ones socketed in a Charm Inventory item (one of the
+  29 has filled sockets: the parent has the block, its children do not). All 29 carry the same 32 bytes. Their meaning is not in
+  the file; they are kept as read in `pageIdentity` (INFERRED from the launcher's code, not from a file: the identity of the
+  plugin that owns the page, the Charm Inventory being a page a plugin adds). The item list grew by 941 bytes: 29 × 32 for the
+  blocks and 13 for the extra bit where it pushed an item over a byte boundary.
+- Everything else decodes to the same values: all 82 items with their stats, affix ids, rare names, unique / set / runeword ids,
+  sockets and positions, the 35 skill bytes, the hotkeys and hand skills, the mercenary header, the 26 `gf` stats (the saved
+  ascendancy stats 1064–1067 among them) and the quest words.
+
+Revision 5 is verified on 11 characters + the swap save + the ground-truth saves, revision 6 on that one character, whose save
+has no merc items and no summons (see "What is verified, what is not").
 
 ### Header (VERIFIED)
 
@@ -61,7 +88,7 @@ file itself does not say which ESR version wrote it. Verified on 11 characters +
 | `Woo!` quests, `WS` waypoints, NPC (`01 77`)             | Declared sizes; quests: 48 u16 words per difficulty after a 10-byte header (`progress.ts`), the rest not interpreted             |
 | `gf` attributes                                          | Bit-packed: 16-bit stat id, the stat's CSvBits value, repeated, then `0xFFFF` and byte padding. Zero-value stats are not written |
 | `if` skills                                              | One byte per skill of the class (`header skill count`, 35 for every class), in `skills.txt` row order                            |
-| `JM` + count player items                                | Each item via the stash `readItem`                                                                                               |
+| `JM` + count player items                                | Each item via the stash `readItem`, which takes the layout from the item's own revision                                          |
 | `JM` + count corpses                                     | Each: 12 bytes + `JM` item list (never seen)                                                                                     |
 | `jf`, then `JM` list when hired                          | Merc items                                                                                                                       |
 | `kf` + flag byte                                         | Golem item when the flag is set (never seen)                                                                                     |
@@ -71,7 +98,11 @@ file itself does not say which ESR version wrote it. Verified on 11 characters +
 ### Item locations
 
 - Mode 0 stored: store page 1 inventory (10×8), 4 Horadric Cube, 5 personal stash, **7 the ESR Charm Inventory (8×8, confirmed by
-  an in-game screenshot)**.
+  an in-game screenshot)**. The size is the mod's, not the plugin's default: ESR ships the charm-inv plugin with a `charminv.txt`
+  of `gridX 8`, `gridY 8`, unchanged in 3.4. D2RLoader 1.4's new `charm-inv.toml` key `size` (5×4, 10×4 by default, 10×8, 10×12)
+  says "a mod that sets its own size uses that size instead", so it should not apply to ESR (INFERRED: check the grid in game
+  under 3.4). The 3.4 save agrees with 8×8: its 29 items lie in columns 0–7 and rows 0–7, use the last column and the last row,
+  and do not overlap; store page and positions are the same numbers as in the revision 5 save.
 - Mode 1 equipped: body 1 head, 2 neck, 3 torso, 4/5 weapon hands, 6/7 rings, 8 belt, 9 feet, 10 gloves, 11/12 swap hands.
 - Mode 2 belt: `x` is the slot. Mode 6 socketed: children live under their parent. Ground / cursor / dropping are kept but
   never seen. A combination no save has shown becomes `{ kind: 'unknown' }` rather than failing.
@@ -95,19 +126,33 @@ Quest items with quality unique carry unique id 65535 ("no row", INFERRED; seen 
 ### Sidecar (`.d2rl`)
 
 Header `D2RL`, u16 format 2, u16 header size 44, u32 payload length, payload SHA-256, then at 0x34 the save's checksum and size, at
-0x3C its SHA-256, at 0x74 its last-saved time. From 0x154: length-prefixed strings game version, three u32s, mod folder / name /
-empty / description / **ESR version**, then the plugin list (not read). The ESR version is exactly the length-prefixed string;
-the byte after it is the low byte of the plugin count, which reads as a letter when dumped as text
+0x3C its SHA-256, at 0x74 its last-saved time. From 0x154: length-prefixed strings game version and **game build**, two u32s, then
+the strings mod folder / name / empty / description / **ESR version**, then the plugin list (not read). The ESR version is exactly
+the length-prefixed string; the byte after it is the low byte of the plugin count, which reads as a letter when dumped as text
 (110 plugins = `n`, hence `3.3.02n` in a raw `strings` dump).
+
+**ESR 3.4 (D2RLoader 1.4.2-beta)**: the sidecar is still **format 2** with the same header, and its checksum, size, SHA-256 and
+last-saved time match the revision 6 save (VERIFIED on one file). One thing changed: the game build string, empty in every older
+sidecar (four zero bytes, which the reader took for the first of "three u32s" until 3.4), now holds the build (`95041`), so
+everything after it sits 5 bytes later. Read as a string it parses both; `D2rlFile.gameBuild` exposes it (`''` before 3.4). The two
+u32s after it are 1 and 93847 in both (INFERRED: 93847 is the game build the mod's tables were compiled for, `metadata.json`
+`gameBuild`). The plugin list has 118 entries (112 under 3.3.04) and the file is 26 KB (18 KB before); it is not read.
+
+Other files next to a save, none read by the app: `<name>.ctl`, 900 bytes, is not the launcher's (INFERRED from its content: a u32
+of 1, then 32 records of 28 bytes that start with a `skills.txt` row of the character's bound skills, i.e. the game's own
+controller skill bindings); D2RLoader 1.4 can also write `<name>.d2rlp` plugin data files (not seen).
 
 ## What is verified, what is not
 
-| Status        | Topic                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| VERIFIED      | Header layout, section walk, item lists, `gf` widths, `if` row order, weapon swap, Charm Inventory store 7, `.d2rl` fields used here |
-| INFERRED      | Hotkey bit 15 (left hand), merc name index meaning, SUMN layout (one sample), quest item sentinel meaning, base-converted uniques    |
-| UNKNOWN       | Corpse header bytes, golem/demon/ear bytes under the extended format, whether hand skills swap with the active weapon                |
-| Not exercised | Corpses, golem item, bound demon, ears: never seen in any real save (see "Error policy")                                             |
+| Status        | Topic                                                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VERIFIED      | Header layout, section walk, item lists, `gf` widths, `if` row order, weapon swap, Charm Inventory store 7, `.d2rl` fields used here                                         |
+| VERIFIED      | Revision 6 (ESR 3.4), on one character: the item header bit, the 32-byte block on Charm Inventory items, the unchanged rest, the format 2 sidecar with its game build string |
+| INFERRED      | What revision 6's 32-byte block means; that ESR's 8×8 Charm Inventory overrides the plugin's new `size` setting; what `.ctl` is                                              |
+| UNKNOWN       | Under revision 6: merc items and a living merc, `SUMN`, items in the cube (the 3.4 sample has none; all items go through the same reader)                                    |
+| INFERRED      | Hotkey bit 15 (left hand), merc name index meaning, SUMN layout (one sample), quest item sentinel meaning, base-converted uniques                                            |
+| UNKNOWN       | Corpse header bytes, golem/demon/ear bytes under the extended format, whether hand skills swap with the active weapon                                                        |
+| Not exercised | Corpses, golem item, bound demon, ears: never seen in any real save (see "Error policy")                                                                                     |
 
 ## Error policy
 
@@ -135,12 +180,14 @@ it with `unverified` null (real format drift, e.g. a missing `jf`, or trailing b
 ## Old-save policy
 
 Old saves are never rejected by the parser, as long as they are structurally the extended format. Every ESR version from 3.2.10
-to 3.3.02 has the same format revision and section layout. `assessSaveAge` feeds a warning, not a block: with a verified
+to 3.3.04 has format revision 5 and ESR 3.4 revision 6, with the same section layout; both are read, and a revision 5 save stays
+readable after the 3.4 update (a player who has not started the game since still has one). `assessSaveAge` feeds a warning, not a block: with a verified
 sidecar it compares its ESR version with the bundle's; without one it compares `lastSavedAt` with the release date in
 `manifest.esrDate` (the ESR commit's committer date, day-granular), and says only "saved before this release" (someone still on
 an old install after a release is missed). Item stats are stored on the item, so an old item legitimately shows values the
 current tables would no longer roll; names and computed text use the current tables. Boundary checks cannot catch a
-same-width renumbered row; none happened from 3.2.10 to 3.3.02 (and the loader warns against changing CSvBits).
+same-width renumbered row; none happened from 3.2.10 to 3.4 on the character stats the fixtures carry (and the loader warns
+against changing CSvBits).
 
 ## My Character page
 
@@ -361,11 +408,19 @@ again. With `difficulty` the page owns the difficulty (My Character); without it
 inverse helpers), `monsterStats.ts` (shared with the generator), `curveChart.ts` (chart geometry); tests in the same folder,
 `build/bundleCombat.test.ts` and `bundleIntegrity.test.ts`.
 
-**The formula** (VERIFIED, `d2rloader/config/celestialrayone.attack-rating.toml`): one curve for every attacker and defender,
-r = attack rating / defense; up to r = 5 it is 100·r⁵ / (r⁵ + 5⁵), above it 50 + 50·d / (d + 3) with d = r − 5, a late tail
-(d + 1) blended in by smoothstep between r = 30 and 100; whole percents, 100 from 99.5, limits 0 and 100, no level term. The app
-already had it (`modifiers/utils/modifierMath.ts` `hitChance`); combat.json carries the same `attackRating.curve` fact. The
-character level is shown only to say it does not matter.
+**The formula** (VERIFIED, `d2rloader/config/celestialrayone.attack-rating.toml`), r = attack rating / defense, two curves
+since ESR 3.4. **Your attacks** (`[curve]`): up to r = 5 it is 100·r⁵ / (r⁵ + 5⁵), above it 50 + 50·d / (d + 3) with d = r − 5,
+a late tail (d + 1) blended in by smoothstep between r = 30 and 100; whole percents, 100 from 99.5, limits 0 and 100, no level
+term (`modifiers/utils/modifierMath.ts` `hitChance`; combat.json `curve`). **Monsters' attacks on you** (`[defense_curve]`,
+new in 3.4; ESR 3.3 used the one curve both ways): 100 / (1 + (5 / r)^0.75) rounded down, 50 % at r = 5, no tail and no snap
+to 100 (`monsterCurveChance`, `hitChance(…, { attacker: 'monster' })`; combat.json `monsterCurve`). The function reproduces
+the config's own table (defense 5 / 10 / 20 / 33 / 50 / 100 / 200 / 400 / 1000 % of the attack rating → 73 / 62 / 50 / 40 / 33 /
+23 / 15 / 9 / 5 %, `modifierMath.test.ts`). The config gives no rounding rule and no `snap_to_100_at` for this curve: rounding
+down is what makes the table come out, and both are unverified in game. `combatRows.ts` uses the monster curve for the chance
+to be hit and the defense goals; the chart draws both (solid yours, dashed the monsters') and the notes under it are written
+from the two facts. The character level is shown only to say it does not matter. Not modelled: monsters' −% target defense
+(`celestialrayone.monster-target-defense.toml`: stat 116 on a monster now lowers the player's defense, halved; the game's
+character screen does not show it either).
 
 **Players** (the original game's rule, kept by ESR; not compared with the game screen): a Players choice of 1 to 8 (the game's player count; `/players 8` sets it in
 single player), kept by the view. In Nightmare and Hell a monster's attack rating grows by 8 × (players − 1) / 128 of itself
@@ -407,11 +462,13 @@ skills that always hit do not roll (casters-only pools show "spells only"); terr
 (bounds in `desecratedzones.json`) and are not modelled; auras and curses on monsters are not modelled.
 
 **Worked examples** (test-fixtures ground truth `_hit-chance/`, recomputed by the generator, pinned by the tests): Death Knight
-(`blackknight5`) at Worldstone Keep Level 2 Hell, level 88: defense 3,226, attack rating 52,189; Harbinger of Pestilence, Tier 1
+(`blackknight5`) at Worldstone Keep Level 2 Hell, level 88: defense 3,226, attack rating 65,923 (52,189 before ESR 3.4, which
+raised its monstats.txt `A1TH(H)` from 190 to 240; the 3.3 screenshot in `_hit-chance/` still shows the old number); Harbinger of Pestilence, Tier 1
 map, level 100: 4,685 / 620,520; The Lich King, 110: 10,500 / 2,743,440; Tier 1 map bosses 4,200 / 1,567,680; Baal (Hell) 6,293 /
-153,660. Sanity: attack rating 61,474 and defense 73,276 hit a Tier 1 regular 86 % and are hit by it 76 % (champions / uniques
-88–90 %), are hit 0 % by the median Hell Act 5 regular (Nosliwyaj's Reign's strongest type 12 %), 95 % by the Lich King; defense
-2,430 is hit at least 92 % by the median monster of every Hell Act 5 area and map.
+153,660. Sanity (ESR 3.4, the monster curve): attack rating 61,474 and defense 73,276 hit a Tier 1 regular 86 % and are hit by
+it 59 % (champions 69 %, uniques 71 %; 66 % at Players 8), are hit 23–36 % by the median Hell Act 5 regular (the strongest type
+51 %, in Frigid Highlands, Arreat Plateau and Frozen Tundra), 81 % by the Lich King; defense 2,430 is hit 79–95 % by the median
+monster of every Hell Act 5 area and map. With ESR 3.3's one curve the same numbers read 76 %, 0 % and 95 %.
 
 **View**: inputs and the difficulty (default Hell) and Regular / Champion / Unique switches in one row; a table per section
 (campaign by act, endgame maps by tier in Hell, bosses: act, Pandemonium, map bosses by tier) with monster level, chance to hit and
@@ -505,9 +562,10 @@ be wrong). A **magic runeword** (the Archaeologist perk) stays a runeword ref an
 with its sockets but no fillers (the runes are the runeword's; a magic base made in the editor is stored the same way).
 The planner bundles (`affixes`, `bases`, `materials`, with `types`, `itemtext`, `runewords` and `stash`) load with the rest of the import's data; if they fail, magic and rare items stay custom items as
 before. The ground truth is `src/features/item-planner/engine/plannerItemText.fixture.integration.test.ts`: the simple real
-items rebuilt by `plannedFromSave` render exactly like the stash text of the real item, and the 423 real magic / rare items
-on planner bases convert with no note but "other bonuses" (46, mostly class bases' random skills) and the enhanced-rolls
-note (Hand of Justice, D-stoned), 14 estimated.
+items rebuilt by `plannedFromSave` render exactly like the stash text of the real item, and the 1196 real magic / rare items
+on planner bases (the fixture set of 2026-12-22, with the ESR 3.3.04 and the 3.4 shared stash side by side; 423 before the
+3.4 stash) convert with no note but "other bonuses" (114, mostly class bases' random skills) and the enhanced-rolls
+note (Hand of Justice, D-stoned), 38 estimated.
 
 **A unique row and its base can disagree** (SpinToWin's belt is `bmb` on row 554, Death's Grip, `ymg`): the row is identity only. The
 item stays in the slot it is in, gets the note "On Merchant Belt" and an amber review row, because unique refs have no base field.
@@ -599,7 +657,7 @@ VERIFIED = reproduces the three pairs; INFERRED = follows from the data or D2's 
 | Skill levels of another class's skill or an item skill (an oskill): oskills + all skills + element + single, no class / tab bonus, no cap (D2MOO `SKILLS_GetBonusSkillLevel`). SpinToWin 2026-11-08: Weapon Mastery (an Assassin passive, oskill +10) at 19 with his +9 all skills gives Frenzy the in-game attack rating 67,831 (65,606 at level 10)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | VERIFIED                                                  |
 | Skill levels, the rest of D2MOO `SKILLS_GetBonusSkillLevel` / `SKILLS_GetSkillLevel`: + element skills (`item_elemskill`, param = the skill's EType id, charsheet.json `elem`); + oskills, at most +3 on the own class (`OWN_CLASS_OSKILL_CAP`); an own-class skill without hard points that an oskill or an own-class single-skill bonus puts in the list (D2Game ITEMS/ItemMode.cpp adds it, `SKILLS_AddSkill`) gets every other bonus too; the total clamped to 0..110 (`GAME_LEVEL_CAP`, experience.txt MaxLvl). A row whose level rests on one of these is `inferred` (`levelIsInferred`). The element is the skills.txt EType, as the in-game skill tree shows it: ESR's `celestialrayone.dynamic-etype.toml` changes some Warlock skills' element per cast with the Void Blade mastery (Hellfire Lance, Flame Wave, Seeking Flames, Apocalypse fire → lightning; Miasma Bolt, Miasma Chains, Abyss magic → cold; Bind Demon's calc9 also reads 1, fire, while `arsaldiaboloscontrol` is above 0), which the sheet does not follow. The skill shrine's +2 (ESR: +2 / +4 / +6) is not counted | INFERRED                                                  |
 | Defense: Σ armour pieces' floor(defense × (100 + own ED% + own per-level ED%) / 100) + flat defense + per-item per-level defense + dexterity / 4, × (100 + `skill_armor_percent` + `armor_override_percent`) / 100                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | VERIFIED                                                  |
-| Resists: sum + Anya (+10 per difficulty read) + difficulty penalty (difficultylevels.txt: 0 / −80 / −150), shown capped at min(75 + max resist, 95), floor −1000; no penalty on magic; physical capped at 50                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | VERIFIED                                                  |
+| Resists: sum + Anya (+10 per difficulty read) + difficulty penalty (difficultylevels.txt: 0 / −80 / −150), shown capped at min(75 + max resist, 95), floor −1000 (ESR 3.4: `engine-improvements.toml` `resistance_floor`); no penalty on magic; physical capped at 50 + the maximum physical resist stat (ESR 3.4: stat 1091 `maxdamageresist`, `max-physical-resist.toml`), at most 95; a cap above 50 is `inferred` until checked in game                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | VERIFIED                                                  |
 | Attack rating: ((dex − 7) × 5 + ToHitFactor + to-hit) × (100 + AR% + the skill's ToHitCalc or ToHit + (level − 1) × LevToHit) / 100. The off-hand line uses the whole to-hit with per-level to-hit pooled over every list (SpinToWin 68,978), only for a skill with skills.txt `weapsel` 3 (alternating: Frenzy, claw skills) or 1; Whirlwind (2) shows one line, a skill without weapsel (Attack) none (INFERRED)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | VERIFIED                                                  |
 | Speeds: totals; base attack speed 100 − main-hand weapon `speed` + attackrate; base run/walk 100 − worn armour `speed` + velocitypercent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | VERIFIED                                                  |
 | Dodge / avoid / evade capped by the dodge-avoid-evade-cap plugin (75)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | cap INFERRED (no character reached it)                    |

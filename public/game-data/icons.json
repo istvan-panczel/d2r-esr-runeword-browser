@@ -1,6 +1,6 @@
 {
-  "esrVersion": "3.3.04",
-  "esrTag": "3.3.04",
+  "esrVersion": "3.4",
+  "esrTag": "3.4",
   "vanilla": {
     "rootHash": "06a0ca43e82f06e04f7e20551513a737",
     "extractedAt": "2026-10-25",
@@ -6700,7 +6700,7 @@
         "color": "cblu"
       }
     },
-    "Master of Puppets": {
+    "The Crimson Toll": {
       "file": "polearm_necroscythe2__invgreybrown-dgry.webp",
       "w": 61,
       "h": 128,
@@ -11730,6 +11730,11 @@
       "file": "sword_voidforge.webp",
       "w": 57,
       "h": 128
+    },
+    "Aegis": {
+      "file": "ring_aegis.webp",
+      "w": 98,
+      "h": 98
     },
     "The Perfect Cello": {
       "file": "charm_charm_small__invgreybrown-cgrn.webp",
@@ -20906,7 +20911,7 @@
       "h": 79
     },
     "44e": {
-      "file": "quest_coupon_eli_shield.webp",
+      "file": "quest_coupon_exc_shield.webp",
       "w": 89,
       "h": 79
     },

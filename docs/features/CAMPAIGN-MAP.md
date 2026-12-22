@@ -155,7 +155,7 @@ no longer a map boss, or when an entry has no ability names.
 
 `components/AllMapBosses.tsx`, data from `utils/mapBossFacts.ts` `allMapBosses` (tested). The Endgame Maps tab's
 overview: in the side column under the section's notes while no area is selected (Close on an area's panel brings it
-back), above the list below `lg`. Every boss of areas.json `mapBosses` once (19 in ESR 3.3.04), grouped by tier, each
+back), above the list below `lg`. Every boss of areas.json `mapBosses` once (19 in ESR 3.4), grouped by tier, each
 tier in the board's order of the boss's own arena (`arenas[0]`, so the tier 1 bosses are not repeated for Chaos Rift),
 with:
 

@@ -111,7 +111,7 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      linked, `PerkNote`; a jewel's only block). Each block has
      its own picker limited to that kind (every option, no cut: the longest list is an anointment pool of about 120
      outcomes; the Forging picker has one group per forging kind: Skill Forging, All Skills Forging, Stat Forging, Rune
-     Forging with all 60 runes, Aura Forging on amulets; each option's line is its bonus on this base, `forgingBonus`;
+     Forging with all 59 runes (60 until ESR 3.4 removed the Wo forging), Aura Forging on amulets; each option's line is its bonus on this base, `forgingBonus`;
      the search matches every typed word over the kind (Corruption, Anointment, the forging kind, D-stoning, Gem melding), label and lines, `filterPickerGroups`: "ko rune", "rune fire"; a one-letter word only as a whole word, so "i rune" finds I Rune)
      and shows its current choices with their bonus lines (the title without the
      kind, `entryTitle`); Corruption and Forging hold one choice (Pick, then Replace and remove); Anointment one or two
@@ -149,15 +149,19 @@ Jewel `mjw`, see "Jewels"); no crafted items or charms.
      ticked, with "No Maple Leaf recipe takes this item (they take weapons, armour, rings and amulets), so nothing is
      removed.", so it can be unticked.
      The build editor keeps its own compact `CraftsEditor` / `CraftsDisplay`. With a runeword, one muted line: "A
-     runeword cannot be corrupted or anointed. Whether a magic runeword can take All Skills or Stat Forging is not
-     verified." Corruption, anointment, Rune Forging and Skill Forging are not offered for an item with a runeword and a
-     stored one says "Cannot be applied to a runeword." (`EnhancementTarget.runeword`, `craftUnfitReason`: every such
-     cubemain row for gear has `nru`, "not a runeword": the corruption and anointment dummy-stat rows and every outcome
-     row, the Rune and Skill Forging rows for weapons and armour; `itemProblems` lists it); in a build slot a
-     normal-quality runeword, and a gemword, loses All Skills and Stat Forging too (their normal, superior and low
-     quality rows have `nru`). D-stoning and gem melds have no `nru` row and stay. A gemword is a runeword for this
+     runeword cannot be corrupted, anointed or forged." Corruption, anointment and every kind of forging are not offered
+     for an item with a runeword and a stored one says "Cannot be applied to a runeword."
+     (`EnhancementTarget.runeword`, `craftUnfitReason`: every such cubemain row for gear has `nru`, "not a runeword":
+     the corruption and anointment dummy-stat rows and every outcome row, and every forging row a runeword item can
+     match: Rune, Skill, All Skills and Stat Forging for weapons and armour of normal, superior, low and, since ESR
+     3.4, magic quality, with their remove and Crucible rows; `itemProblems` lists it). The same holds in a build slot
+     for a normal-quality runeword, a magic one (`magicBase`) and a gemword. Until ESR 3.4 the magic All Skills and Stat
+     Forging rows had no `nru` and the planner offered them on a magic runeword as "not verified"; 3.4 added `nru` to
+     them (patch note: "You can no longer forge or unforge runewords, regardless if they're magic or not"), so a stored
+     one now shows the same "Cannot be applied to a runeword." and adds nothing (no migration). D-stoning and gem melds
+     have no `nru` row and stay. A gemword is a runeword for this
      rule: in runes.txt the gemwords are ordinary completed rows (`complete` 1) whose recipe is gems (737 of the 1243
-     completed rows in ESR 3.3.04, 123 more mix runes and gems), and a completed runes.txt recipe is what makes an item
+     completed rows in ESR 3.3.04, 123 more mix runes and gems; 3.4 changed no recipe column), and a completed runes.txt recipe is what makes an item
      a runeword item in the game, so `nru` keeps a gemword item out too (`itemEnhancementTarget`: a gemword ref is
      `runeword: 'normal'`; the user-data scan's `craft runeword` the same).
 - **Affix picker** (`AffixSlotPicker`, a dialog): search over name and stat text; the affixes that can roll first, then
@@ -373,13 +377,13 @@ the signature `sig` (`engine/affixResolve.ts` `affixSignature(affix, affixes)`):
 `lvl:mods|itypes|g<group>[|r][|<class>]`, the affix level, its mods' property codes with their params, its item types
 (`itypes`), its group, `|r` when rare items roll it and its class (`cls`) when class-specific, e.g.
 `"48:ac%|armo|g101|r"` (`Awesome` p7), `"36:pierce-cold|arrm,boqm|g14|r"` (`of Sentence` s285),
-`"90:ama|amul,circ,scrn|g125|r|ama#2"` (`Valkyrie's` +3 p391) (at most 110 characters in ESR 3.3.04; the validator
+`"90:ama|amul,circ,scrn|g125|r|ama#2"` (`Valkyrie's` +3 p391) (at most 110 characters in ESR 3.4; the validator
 allows 200). Rows of one kind and name that are alike in all of that too get `#2`, `#3` … in file order after the first
 (computed from the affix list, cached per list). Not in it: the roll ranges and the frequency, which a balance patch
-changes (a rebalanced range keeps the affix: its stored roll is clamped and reported). 397 kind + name pairs repeat in
+changes (a rebalanced range keeps the affix: its stored roll is clamped and reported). 396 kind + name pairs repeat in
 the data, some as different stats, tiers or item types under one name (`of Sentence` s277–s300: fire / cold / lightning
 / poison pierce; `Puncturing` p63–p69; `Vile` p847–p851; `Stout`, `Bronze`: one level and stat for other item types).
-Measured on ESR 3.3.04's affixes.json: with the level and mods alone 643 rows in 264 groups shared kind + name +
+Measured on ESR 3.4's affixes.json (the same numbers as 3.3.04): with the level and mods alone 643 rows in 264 groups shared kind + name +
 signature (inserting one prefix row made 11 stored affixes silently resolve to a sibling with other ranges or item
 types); with the item types, group, rare flag and class 18 rows in 9 pairs remain, alike in all but their ranges and
 frequency (the class skill prefixes `Valkyrie's`, `Arch-Angel's` … +2 / +3, `Fascinating`): the `#2` tells them apart,
@@ -483,7 +487,7 @@ lookups, plannedTargetOptions(item, base))`; undefined for a base without a gear
   into the item (the fixture item below has its Dragon Stone stats in its own list):
   - **Corruption / anointment**: the outcome's mods (enhance.json `stats`) at the annotation's `rolls`: a ranged mod at
     its roll (absent: the data's max), a chance mod only when its entry is not 0. A corruption outcome with quality
-    `variants` uses the variant of the item's quality (magic `mag`, rare `rar`); in ESR 3.3.04 the only variants are for
+    `variants` uses the variant of the item's quality (magic `mag`, rare `rar`); in ESR 3.4 the only variants are for
     Superior / Normal / Low Quality items (body armour roll 15, belt roll 18), so magic and rare items get the main
     outcome, the one `renderCraft` shows. A text-only mod (an anointment's "Socketed (3)") is shown, not added. A
     corruption for another slot or an anointment the base cannot roll (`anointmentFits`) adds nothing.
@@ -513,7 +517,7 @@ lookups, plannedTargetOptions(item, base))`; undefined for a base without a gear
     is stored. No affix of affixes.json carries stat 92 (`levelreq`), so for a magic or rare item the added level
     requirement is the enhancements'.
   - **Sanctification** (a jewel's; a ring's or amulet's): the outcome's mods (enhance.json `sanctificationOutcomes`
-    `stats`) at the annotation's `rolls`, like a corruption (no chance mods in ESR 3.3.04); a second one adds nothing
+    `stats`) at the annotation's `rolls`, like a corruption (no chance mods in ESR 3.4); a second one adds nothing
     ("An item can be sanctified once, so nothing is added.", builds `sanctificationOrderReason`); on any other base it
     is unfit ("Only jewels, rings and amulets can be sanctified, so nothing is added."); `itemProblems` lists both
     ("Sanctification: …"; a socketed jewel's with its socket). See "Sanctification" below.
@@ -531,7 +535,8 @@ lookups, plannedTargetOptions(item, base))`; undefined for a base without a gear
   `stats`: Save Bits and Save Add, the numbers the stash parser reads with), so one stat list holds values from −add to
   2^bits − 1 − add, one entry per stat and param. The item's own list (affixes + enhancements) and the runeword's list
   are summed and held within that; each held stat gets a note on the card ("Own stats: +500% Enhanced Damage, the most an
-  item can store (the sum is +747% Enhanced Damage)."). Common limits (ESR 3.3.04 itemstatcost.txt): Enhanced Damage
+  item can store (the sum is +647% Enhanced Damage)."; `plannerAddedUp.test.ts`: a Bloodlust Dimensional Blade, +400%,
+  with a corruption rolled at 175% and Forging Hammer ×6, +72%). Common limits (ESR 3.4 itemstatcost.txt): Enhanced Damage
   (`item_maxdamage_percent` / `item_mindamage_percent`, 9 bits, add 11) and Enhanced Defense (`item_armor_percent`, 9
   bits, add 11): −11 to 500; attack speed, Crushing Blow, Deadly Strike, all skills, damage to demons / undead (16 bits,
   add 1000): −1000 to 64 535; strength / dexterity (14 bits, add 1000); `item_levelreq` (10 bits, add 100). The mod author
@@ -541,7 +546,7 @@ lookups, plannedTargetOptions(item, base))`; undefined for a base without a gear
 
 ### Transformed gloves, belts and boots (`engine/plannerTransform.ts`)
 
-**From the files.** cubemain `[SECRET31]`–`[SECRET36]` (ESR 3.3.04 lines 14917–15438, 522 rows), the Ancient Scrolls
+**From the files.** cubemain `[SECRET31]`–`[SECRET36]` (ESR 3.4 lines 14892–15413, 522 rows), the Ancient Scrolls
 31–36, turn gloves, belts and boots into each other, all six directions: #31 Belt → Gloves, #32 Boots → Gloves, #33
 Gloves → Belt, #34 Boots → Belt, #35 Gloves → Boots, #36 Belt → Boots. `input 1` is `"<base code>,set|crf|rar|uni"` (rare,
 set, crafted and unique items; no magic or white rows), with 2 Elixirs, a chipped gem and the scroll (`output b` gives
@@ -590,7 +595,7 @@ item can go back and forth, so one item can carry a gloves corruption, a belt an
   three); a forging or meld of another type stores `as` (never the target's own family: a meld's `as` equal to it keys
   like no `as`, `craftIdentity(craft, target)`, so the same meld stored both ways is one entry). One corruption and one
   forging in all, and up to two anointments (the second with Sanctimonious, see "Second anointment");
-  melds of the three types are separate entries on the one meld counter (cubemain 14246 gloves, 14262 boots, 14270 belt:
+  melds of the three types are separate entries on the one meld counter (cubemain 14221 gloves, 14237 boots, 14245 belt:
   each `meldflag` ≤ 9 and +1, so 10 melds in all, +4 level requirement each), applied in craft order. An entry of another
   type says so in its title ("Perfect Ruby ×2 · as Belt", "Corruption as Gloves" in the blocks; an unfit glove, belt or
   boot corruption keeps its type too) and in Added up's "Includes:" and notes ("Perfect Ruby ×2 as Belt", "Rune
@@ -618,7 +623,7 @@ item can go back and forth, so one item can carry a gloves corruption, a belt an
 
 ### Maple Leaves
 
-cubemain `[SECRET50]` (ESR 3.3.04 lines 15502–15508), inputs `<type>` + `gem5` (a Perfect Gem) + `map` (Maple Leaf) +
+cubemain `[SECRET50]` (ESR 3.4 lines 15479–15485), inputs `<type>` + `gem5` (a Perfect Gem) + `map` (Maple Leaf) +
 `50a` (Ancient Scroll 50, given back as `output b`), output `useitem` with `levelreq` −1 or −2 and nothing else, any
 quality: "Lvl Req -1" weapon (`weap`, op 15 `item_levelreq` ≥ 1), "Lvl Req -1" armour / ring / amulet (op 18 = 1), "Lvl
 Req -2" armour / ring / amulet (op 15 ≥ 1, after the = 1 row). So one recipe removes 1 from a weapon and 2 from armour (1 when 1 is left, if the cube takes the first matching row: game fact 30)
@@ -630,10 +635,10 @@ has it, and no other row lowers it. `PlannedItem.mapled` marks it as removed, al
 ### Second anointment
 
 The Blacksmith perk Sanctimonious ("You can anoint your weapon and armor an additional time.", docs/specializations.htm;
-perk stat `blacksmithing_15`, 960). cubemain (ESR 3.3.04): 1875 "Check if Already Anointed - Sanctimonious" (`any` +
-the orb, `item_anointed` ≥ 2 → void), 1876 "Check if Anointment Pending - Sanctimonious", 1877–1921 "Add Anointment
-Dummy Stat - <type> Socketed - Sanctimonious" (`"<type>,nru,sock"`) and 1922–1966 the same without `sock`, each with the
-condition op 3 `blacksmithing_15` ≥ 1 and the same `anointed_dummy` range as the plain rows (1968–2057), then 1967 "Check
+perk stat `blacksmithing_15`, 960). cubemain (ESR 3.4): 1902 "Check if Already Anointed - Sanctimonious" (`any` +
+the orb, `item_anointed` ≥ 2 → void), 1903 "Check if Anointment Pending - Sanctimonious", 1904–1948 "Add Anointment
+Dummy Stat - <type> Socketed - Sanctimonious" (`"<type>,nru,sock"`) and 1949–1993 the same without `sock`, each with the
+condition op 3 `blacksmithing_15` ≥ 1 and the same `anointed_dummy` range as the plain rows (1995–2084), then 1994 "Check
 if Already Anointed" (`item_anointed` = 1 → void) for everyone else. The Sanctimonious rows cover the 33 weapon types,
 body armour, the 4 helmet and 4 shield types, gloves, belts and boots, not rings and amulets (enhance.json `secondPerk`
 on those 45 pools). So: the second anointment rolls the same pool and range as the first; it needs no socket (both
@@ -644,14 +649,14 @@ numbers and FEATURE-BUILD-SHARING.md ("Second anointment").
 
 ### Sanctification
 
-**From the files** (ESR 3.3.04 cubemain.txt; Lucion's Relic of Sanctification `u18`):
+**From the files** (ESR 3.4 cubemain.txt; Lucion's Relic of Sanctification `u18`):
 
-- Jewels: 1631 "Check if already Sanctified - Jewel" (`jewl` + `u18`, op 18 `item_sanctification` (234) = 1 → `void`:
-  once per jewel), 1632 "Add Sanctification Dummy Stat - Jewel" (`jewl` + `u18`, op 16 `item_sanctification_dummy` (236)
-  = 0 → `useitem` with `sanctified-dummy` 1–217), 1633–1849 "Jewel Sanctification 1–217" (`jewl` alone, op 18 dummy =
+- Jewels: 1658 "Check if already Sanctified - Jewel" (`jewl` + `u18`, op 18 `item_sanctification` (234) = 1 → `void`:
+  once per jewel), 1659 "Add Sanctification Dummy Stat - Jewel" (`jewl` + `u18`, op 16 `item_sanctification_dummy` (236)
+  = 0 → `useitem` with `sanctified-dummy` 1–217), 1660–1876 "Jewel Sanctification 1–217" (`jewl` alone, op 18 dummy =
   N → `useitem`: `sanctified` 1, the dummy −N and three bonus mods). The inputs carry no quality qualifier (any jewel,
   `jew` and `mjw` alike, unique ones included) and no `sock` / `nru`.
-- Amulets 1191–1410 and rings 1411–1630: the same rows on `amul` / `ring` behind "Trap Amulet / Ring Sanctification -
+- Amulets 1218–1437 and rings 1438–1657: the same rows on `amul` / `ring` behind "Trap Amulet / Ring Sanctification -
   Requires Jewelcrafting 11" (op 6 on perk stat `jeweler_11` (971) = 0 → `void`), with the marker
   `item_sanctification_jewelry` (1057) instead; their 217 outcomes equal the jewels' (checked in the generator,
   `perkItems`). specializations.htm: Hallowed Accessories "You can sanctify rings and amulets." ESR 3.3.02 patch note:
@@ -718,7 +723,7 @@ truth yet.
   first ("Discard your changes?"). The picked jewel's stored affix ids are made current (`load`) before `onPick`.
 - **Runeword jewel sockets** (owner decision "Any matching jewel": a magic or rare planned jewel of the recipe's kind,
   Jewel for a `jew` socket, Mythical Jewel for an `mjw` one; its stats and required level count as in any socket, NOT
-  VERIFIED in game). 14 runewords have jewel rows in ESR 3.3.04 (128 rows, 100 with an `mjw`): one jewel (Jewel or
+  VERIFIED in game). 14 runewords have jewel rows in ESR 3.4 (128 rows, 100 with an `mjw`): one jewel (Jewel or
   Mythical Jewel) up to four in every order of kinds (Shinigami, 31 rows per item type). Rows that differ only by jewel
   kind have the same mods and every order of kinds has a row (`plannerJewels.test.ts` "the data"), so the jewels choose
   the row's jewel codes, not the stats.
@@ -774,11 +779,12 @@ truth yet.
   host match the stash engine's. Its 19 own stats are enhancements (+36 required level, cap stats …), so the required
   level and the added-up lines are not compared. The stash engine reads the save, not the game's rules: this shows the
   planner adds a jewel in a runeword's jewel socket as the stash page does, not that the game counts it.
-- Ground truth (`plannerItemText.fixture.integration.test.ts`, part 4): the 122 magic and rare jewels of the fixture
-  saves (105 rare: prefix + suffix counts 2+2, 3+1, 1+3, 1+2, 2+1, 3+0, 0+3; 5 in the sockets of uniques and runewords)
+- Ground truth (`plannerItemText.fixture.integration.test.ts`, part 4): the 261 magic and rare jewels of the fixture
+  saves (2026-12-22, with the ESR 3.3.04 and the 3.4 shared stash side by side, so most stash jewels count twice; 122
+  before the 3.4 stash; 228 rare: prefix + suffix counts 2+2, 3+1, 1+3, 1+2, 2+1, 3+0, 0+3; 5 in the sockets of uniques and runewords)
   are rebuilt by the save import under the real rules, have no problem and render like the stash engine (stat lines,
   magic name, required level); the socketed ones give their host the same lines and required level as the real ones.
-  34 of them carry the throw damage stats 159 / 160 beside min / max damage: the save import leaves them out as other
+  70 of them carry the throw damage stats 159 / 160 beside min / max damage: the save import leaves them out as other
   bonuses, and the stash engine shows no line for them.
 
 ### Runewords in magic items (`engine/plannerRuneword.ts`, `engine/plannerRunewordList.ts`)
@@ -792,7 +798,7 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
 
 - Magic only: `asPlannedItem` rejects `rw` on a rare; Rare removes it.
 - Gem recipes are left out: a row with an ingredient that is neither a rune (`r01`…`r99`) nor a jewel (`isGemRow`):
-  the gemwords and the mixed rune + gem helm recipes (16 rows of runewords.json in ESR 3.3.04).
+  the gemwords and the mixed rune + gem helm recipes (16 rows of runewords.json in ESR 3.4).
 - A row can be made when it fits the base's item types (`fitsItemTypes`: itypes / etypes against the base's
   ancestors), its socket count is at most the planner's limit at the item level (`plannerSocketCap`: the base's
   `socketCaps` at the item level, 1 for a quiver at any level; the perk's "as if of
@@ -823,7 +829,7 @@ stays one for everyone (saved, traded, shown)." `exclude_ingredient_types = ["ge
   (`PlannedRunewordView`: status `ok` / `outdated` / `unfit` / `unknown` when the runeword data is not loaded; lines,
   mods, rolls, jewels, codes, rune names); only `ok` adds stats.
 - Ground truth (`plannerItemText.fixture.integration.test.ts`, part 3): the two magic runewords of the fixture saves
-  (SpinToWin.d2s, both on code `0fb`: Grand Leon and "hand of Justice") rebuilt with `rw`, the rolls read off the
+  (SpinToWin.d2s, both on code `0fb`: Grand Leon and Hand of Justice, "hand of Justice" until ESR 3.4) rebuilt with `rw`, the rolls read off the
   saved runeword stats: the runeword lines match for both and `itemProblems` is empty; Grand Leon's own stat lines and
   base lines match exactly. Hand of Justice (Hellfire Sword) carries own stats no affix gives: `item_levelreq` 12,
   `item_fasterattackrate` 30 and its cap stat 584 at 30 are Dragon Stone ×6 on a weapon (+5 attack speed, +2 required
@@ -849,6 +855,31 @@ No stored shape changed and every item and build loads as before; these read dif
 - A unique or set item on a unique-only base (Phase Blade, Shako …: not in bases.json) in a build now gets its own
   type's enhancement lists (`CraftLookups.typesByBaseName`): Azurewrath is offered the Sword anointment pool, and an
   anointment stored from another weapon pool now reads "Anointment outdated, pick again".
+
+## What ESR 3.4 changes for stored items
+
+No stored shape changed, nothing is migrated or rewritten (owner rule), and every item and build loads as before. These
+read differently with the 3.4 data (checked with items stored under 3.3.04):
+
+- Prefix `Bloodlust` p61 (+500% Enhanced Damage, 25% Deadly Strike, 25% Crushing Blow; stored signature
+  `75:dmg%,deadly,crush|mele|g105`): magicprefix.txt row 61 is no longer spawnable (patch note "Removed the
+  "Bloodlust" stat …"), so it is not in affixes.json. A stored one is listed as a problem, "Prefix "Bloodlust":
+  Outdated affix: no longer in the game data", its stats are left out and the item's name loses the prefix. The other
+  `Bloodlust`, p62 (+301 to 400%), is unchanged.
+- Suffixes `of Acceleration` s373 and `of Transportation` s374 (boots): rare items roll them now (magicsuffix.txt
+  `rare` 1), which is part of the signature (`…|g19` became `…|g19|r`), so a stored one shows as an outdated affix the
+  same way. It has to be picked again.
+- Runeword `Hand of Justice` (runes.txt `Runeword854`): its name string was "hand of Justice" until 3.4. A planned
+  magic item stores the runeword's key and name, so one stored with the old name shows "Outdated runeword: hand of
+  Justice" and its runeword stats are left out; picking the runeword again fixes it.
+- Rune Forging with a Wo Rune (`rune:r46`, Indestructible): its cubemain rows are gone (patch note "Indestructibility
+  can no longer be forged (2x Wo)"). A stored one stays listed as "Forging (rune r46)" with "Not in the current game
+  data", adds nothing ("Not in the current game data for this item, so nothing is added." among what is not added) and
+  can be removed; `itemProblems` does not list it (it lists outdated outcomes of corruption, anointment and
+  sanctification only).
+- All Skills or Stat Forging on a magic runeword (a planned item with `rw`, a build's runeword with a `magicBase`): now
+  "Cannot be applied to a runeword.", adds nothing, and is a problem of the item ("Forging: cannot be applied to a
+  runeword."), like Rune and Skill Forging before. See "Settled by the game files".
 
 ## Not modelled (shown under "What the planner does not model" or as the item's notes)
 
@@ -888,12 +919,8 @@ Never stated as fact in the UI; to check in game:
 8. Whether the extra-affix perk's affix can be a second automatic modifier (assumed no).
 9. How the game titles a magic runeword (magic name, runeword name, colour): the planner keeps the magic name and
    shows the runeword as its own block.
-10. Whether a magic runeword can be given All Skills or Stat Forging (the magic rows of those forgings have no `nru`;
-    they still count in the numbers; the crafter says it is not verified). Settled by the files: corruption and
-    anointment (every gear row that starts or rolls one has `nru`) and Rune and Skill Forging (every weapon and armour
-    row has `nru`) are rejected on any runeword, a gemword included (a completed runes.txt row like any runeword; that
-    the game treats an item made from a completed runes.txt recipe as a runeword item is how `nru` works);
-    D-stoning and gem melds (no `nru` row) are allowed.
+10. (Settled by the ESR 3.4 files: forging on a magic runeword, see "Settled by the game files" below. The number is
+    kept so the other facts keep theirs.)
 11. That the runeword's row is the first matching row in runes.txt order (rows of one key with the same runes and
     socket count but other item types and mods: Grief, Unlawful, Plague).
 12. Whether a magic or rare jewel's own stats count in a runeword's jewel socket, also in a magic runeword made with
@@ -954,6 +981,27 @@ Never stated as fact in the UI; to check in game:
     own Rune Forging row before the weapon row (`forgingBonus`, "Forging" under Rules and numbers), and the Maple Leaves
     armour row "= 1 → −1" before "≥ 1 → −2" (so a requirement of 1 goes to 0, never below).
 
+**Settled by the game files** (moved out of the list above; stated in the UI):
+
+- Enhancements on a runeword (was fact 10). Corruption and anointment (every gear row that starts or rolls one has
+  `nru`) and forging of every kind are rejected on any runeword, a magic one (Power Overwhelming) and a gemword
+  included (a gemword is a completed runes.txt row like any runeword; that the game treats an item made from a
+  completed runes.txt recipe as a runeword item is how `nru` works). D-stoning and gem melds (no `nru` row) are
+  allowed. Forging, source: ESR 3.4 cubemain.txt, where every forging row for weapons and armour of a quality a
+  runeword can have carries `nru`: "Rune Forging" and "<Weapon / Armor> Skill Forging" (as before), "All Skill
+  Forging" and "<quality> Stat Forging" for Normal, High Quality and Low Quality (as before) and, new in 3.4, the
+  magic rows "Mag Stat Forging …" (11 rows, 11589–11599: `weap,mag,nru`, `armo,mag,nru`, `any,mag,nru`) and "All
+  Skill Forging Magic" (12590–12591: `weap,mag,nru`, `armo,mag,nru`), with their "Remove …" and "Crucible - …"
+  versions: 59 rows gained `nru` in 3.4 (51 Mag Stat Forging: 11 add, 11 remove, 18 Crucible add, 11 Crucible remove;
+  8 All Skill Forging Magic: weapon and armour, each of the four). The forging rows left without `nru` take rare, crafted, set
+  and unique items, rings, amulets (Aura Forging, "All Skill Forging Magic" `ring,mag` / `amul,mag`) and unique
+  charms, none of which a runeword can be (no runes.txt row takes a ring or amulet). ESR 3.4 patch note: "Fixed
+  various forging/unforging bugs related to runewords. You can no longer forge or unforge runewords, regardless if
+  they're magic or not." Until 3.4 the magic All Skills and Stat Forging rows had no `nru`, and the planner offered
+  them on a magic runeword with "not verified". Not settled by the files: a magic item forged before the runes go in
+  (the rows only check that the item is no runeword when it is forged); the planner has no order of steps and treats
+  the item as the runeword it ends up as.
+
 **Questions for the mod author** (what the files do not settle):
 
 - Mythical uniques: no transform row takes a mythical base (Headhunter's Mythical Hemp Band `m10`): are mythical gloves,
@@ -984,7 +1032,7 @@ No store, route or Supabase dependency; the affix picker is its own dialog. `use
 separately) and returns `PlannerData` (assembled by the pure `plannerDataOf`): a `PlannerRules` and `PlannerTextData` in
 one, the storage limits, the types by code, the socket filler options. Socket fillers are named by `socketFillerName`
 (`engine/plannerOptions.ts`): materials.json's name, else the item's string in itemtext.json (Ko Rune `r19` has no
-materials.json row in ESR 3.3.04), else the code; the filler picker, the preview and the "Includes" line use it, and a
+materials.json row in ESR 3.4), else the code; the filler picker, the preview and the "Includes" line use it, and a
 data test checks every socket filler has a real name. A
 socket filler or base code the data does not know (also a crafted one such as `constructor`) renders without stats and
 is noted ("No stats are known for the socket filler …", "This item's base … is not in the current game data"): the

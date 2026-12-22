@@ -14,20 +14,33 @@ unique_armors.htm  ─┼─→ htmUniqueItemsParser → HtmUniqueItem[] → Ind
 unique_others.htm  ─┘
 ```
 
-Each HTML page contains tables of unique items organized by category headers. The parser extracts item name, base item, category, level, properties, notes, and coupon status.
+Each HTML page contains one grid of unique items per category. The parser extracts item name, base item, category, level, properties, notes, and coupon status.
 
 ### Source HTML structure
 
-All three pages share the same table layout:
+All three pages (and unique_mythicals.htm) share the same grid layout since ESR 3.4, read by
+`parsers/shared/uniqueRows.ts` (`readUniqueRows`, `readUniqueNameCell`, `parseUniqueStats`) for both
+`htmUniqueItemsParser.ts` and `mythicalUniquesParser.ts`:
 
-- Each category starts with `<a name="CategoryName">` followed by a `<table>`.
-- Category header row: `<td colspan="4" bgcolor="#402040"><b>CategoryName</b></td>`.
-- Column header row: `Name | Stats | Properties | Notes`.
-- Data rows have 4 cells: name cell | stats cell | properties cell | notes cell.
+- Each category is `<a name="CategoryName"></a><section class="dg dg-mid esr-uniq">`. Its title is
+  `<h2 class="dg-t"><a class="esr-top-link">▲</a>CategoryName</h2>`; the category is the title without the back-to-top
+  link (and without a leading "▲", should the link element go). A grid without a title is skipped.
+- Column header row `<div class="dg-h">`: `Name | Stats | Properties | Notes`.
+- One `<div class="dg-r">` per item (exceptional and elite rows also carry `t2` / `t3`, which is not read: the tier
+  comes from tiers.json). Its cells are found by class and `data-label`, not by position: the name cell `.dg-c.k` (the
+  one cell without a label), `data-label="Stats"` ("Item Level: N", "Required Level: N"), `data-label="Properties"`
+  (`<div class="s">line<br>line</div>`) and `data-label="Notes"` (`<div class="note">`, usually empty; the column
+  exists since ESR 3.12).
+- Name cell: `<b>Name</b><br><a href="weapons.htm#hax">Hand Axe (hax)</a><div class="gamble">Gamble Item:<br><b>Hand
+Axe (hax)</b></div>`. The name is the first `<b>` outside the `.gamble` / `.coupon` blocks; what is left of the cell
+  without the name, those blocks and any picture is the base ("Hand Axe (hax)" → `baseItem` + `baseItemCode`). A base
+  without a page entry is plain text (`<span class="esr-muted">Large Charm (cm2)</span>`). An Ancient Coupon unique
+  has `<div class="coupon">Ancient Coupon Unique<br>(Cannot be Gambled)</div>` instead of the gamble block.
 
-The **Notes** column was introduced in ESR 3.12; before that the tables had 3 columns and the
-category header used `colspan="3"`. The parser accepts both layouts (it matches category headers with
-`colspan` 3 **or** 4), and items parsed from the legacy 3-column layout get an empty `notes` value.
+ESR 3.4: 1065 uniques (559 weapons, 393 armors, 113 others) in 73 categories, and 42 mythicals. The table markup of
+ESR 3.3.04 and older (`<table>`, the category in a `<td colspan="4">` header, the base inside the name's `<b>`) is no
+longer read; a page the parser cannot read yields no items, which the startup sanity check and the fixture tests'
+minimum counts (at least 300 weapons, 200 armors, 80 others, 30 mythicals) catch.
 
 ## Data Model
 
@@ -77,6 +90,9 @@ Categories are organized into groups defined in `src/features/htm-unique-items/c
 
 Any new category not in the known list is placed in a "New" group so that newly added categories are never silently hidden.
 
+ESR 3.4 renamed the assassin claw categories "Hand to Hand 1" and "Hand to Hand 2" to one category, **"Claws"** (25
+items); the Weapons group lists all three names, because data cached from an older page still has the old two.
+
 ```typescript
 interface HtmFilterGroup {
   readonly id: string; // 'weapons', 'rings', etc.
@@ -111,7 +127,7 @@ Single-select chip group `Acquisition: All | Coupon only | Gambleable | Drop onl
 replaced the exclude-only "Include Coupon Items" checkbox. The logic is in `utils/acquisition.ts`
 (`matchesAcquisition`) and reads two parsed fields:
 
-| Chip        | Shows                                                                         | ESR 3.3 count |
+| Chip        | Shows                                                                         | ESR 3.4 count |
 | ----------- | ----------------------------------------------------------------------------- | ------------- |
 | All         | everything                                                                    | 1065          |
 | Coupon only | `isAncientCoupon` ("Ancient Coupon Unique": cubed from a coupon, never drops) | 383           |
@@ -142,7 +158,7 @@ filter), and a tier badge on every card, on its own right-aligned row under the 
 - The screen loads `tiers.json` once and passes the index to the cards and to `useFilteredHtmUniqueItems`. Cards show
   no badge until it has loaded; with a tier filter active the list shows the spinner meanwhile, and if the bundle fails
   to load the tier filter is ignored. Other users of the card (guide, builds) pass no index and show no badge.
-- ESR 3.3 counts (of 1065): Normal 310, Exceptional 325, Elite 303, Mythical 0 (the mythical uniques are on their
+- ESR 3.4 counts (of 1065, the same as 3.3): Normal 310, Exceptional 325, Elite 303, Mythical 0 (the mythical uniques are on their
   own page, so the row has no Mythical checkbox), 127 without a tier.
 - URL: `tier=normal,elite` (the Bases page format, Normal → Mythical order, unknown values dropped; omitted when none
   is checked).
@@ -185,12 +201,12 @@ The Mythical Uniques screen (`src/features/mythical-uniques`) has a search box, 
 Items (`MaxReqLevelInput`, same `maxlvl` URL key, same 1-999 range and debounce) and category checkboxes (`cats`).
 
 - `matchesMaxReqLevel` (`utils/filtering.ts`) keeps items at or below the cap.
-- Every mythical currently has a "Required Level" (40 at 90, one jewel at 60). An item without one is parsed as
+- Every mythical currently has a "Required Level" (ESR 3.4: 41 at 90, one jewel at 60). An item without one is parsed as
   `reqLevel: 0` and is always visible, so a missing value never hides it.
 - URL encode/decode is in `utils/urlParams.ts` (`buildMythicalShareParams` / `parseMythicalUrlParams`).
 - **Sort**: the same `ItemSortSelect` as Unique Items. The default is `Name (A–Z)`, the page's order before the
   control (`localeCompare`, unchanged); `Level (low to high)` / `Level (high to low)` sort by the required level, ties
-  in name order (with 40 of the 41 at level 90 it mostly moves the level 60 jewel). URL `sort=level` / `sort=-level`
+  in name order (with 41 of the 42 at level 90 it mostly moves the level 60 jewel). URL `sort=level` / `sort=-level`
   (`MYTHICAL_DEFAULT_SORT` = `name` is omitted).
 
 ## Ancient Coupon Detection
@@ -203,7 +219,7 @@ Some unique items cannot be obtained as drops - they are created using Ancient C
 
 The unique and mythical cards show `Item level N` in the header, under the base line and above the `Gamble:` line
 (muted `text-xs`, like the coupon and gamble lines). It is the site's "Item Level" from the stats cell, parsed into
-`itemLevel` next to "Required Level" (the `Lvl` badge). Every unique (1065) and every mythical (41: 40 at 100, one at 130) has one in the ESR 3.3.04 pages; an item without one is parsed as `itemLevel: 0` and gets no line. The cards show
+`itemLevel` next to "Required Level" (the `Lvl` badge). Every unique (1065) and every mythical (42: 41 at 100, one at 130) has one in the ESR 3.4 pages; an item without one is parsed as `itemLevel: 0` and gets no line. The cards show
 it wherever they are used (guide, builds, stash coupons).
 
 ## Source Line

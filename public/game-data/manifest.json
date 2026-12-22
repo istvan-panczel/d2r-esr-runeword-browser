@@ -1,113 +1,113 @@
 {
   "schema": 2,
-  "esrVersion": "3.3.04",
-  "esrTag": "3.3.04",
-  "esrCommit": "89271182598b40fcbc674f0688d70c436a31f746",
-  "esrDate": "2026-11-11T17:17:43+02:00",
-  "generatedAt": "2026-12-06T23:02:40.059Z",
+  "esrVersion": "3.4",
+  "esrTag": "3.4",
+  "esrCommit": "9e640c952b0f700675fd4a398fbfcf8876c67a9e",
+  "esrDate": "2026-12-22T19:54:49+02:00",
+  "generatedAt": "2026-12-22T19:37:22.426Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
       "bytes": 45724
     },
     "bases": {
-      "hash": "54f74fa9b6d24bfcbe0ab8194c4b6019dd192e46ae42935f58d6b8c21c5817da",
-      "bytes": 369905
+      "hash": "9ab3004b60971dfa4e9bd3db4544c3e246d18939398070ea10d266d1770be755",
+      "bytes": 369877
     },
     "runewords": {
-      "hash": "4a37a5444e177c0b591db64b4fd51ac767d344bd9a5470675230c1ede44e4a0a",
-      "bytes": 537317
+      "hash": "7593f4ff67102ea57bb4fefee0dd4badcb2174b8cfc714c4221e02012402218f",
+      "bytes": 539896
     },
     "affixes": {
-      "hash": "fcad0365421f44aaa06a76991758c8a885645ea0f23737274db041840a9bd7da",
-      "bytes": 1005280
+      "hash": "ff2398d8c4650c789181ffc086880d072e1df8de9e84f33d2be333c119daa8d5",
+      "bytes": 1005277
     },
     "sources": {
-      "hash": "4f94986c2bdc2141552579e6e783769ba9d63fb9f0a6ac713f39e749e9cca65f",
-      "bytes": 310365
+      "hash": "0be147038f334d607f3fee0ea430849f61ef6f96e44f2af69c72d6298d604ee8",
+      "bytes": 310473
     },
     "lootfilter": {
-      "hash": "32d3c6a522887ed19aa80591a8f74c5dd0af4c9ed1375b08e9050f1be7be3793",
-      "bytes": 913402
+      "hash": "9397e00b3dafb5d96ff4c8eea0b534f2d8d9ef4cfae69d4ebf450311d968efb4",
+      "bytes": 918432
     },
     "enhance": {
-      "hash": "52248cd4cd6840fcb31867327992000fccd51d91b1a5488eb77ff17ab484d3fc",
-      "bytes": 1416269
+      "hash": "c1d39d1be9f941e328f698822f0c59ec7eac82dd7df9f42b739a864c6e753982",
+      "bytes": 1450933
     },
     "cube": {
-      "hash": "0bcf7b5db9336d1ccbf917d70cf6966ffaca34f3012f4657c451c6bffbdfb1e7",
-      "bytes": 795170
+      "hash": "a1a4faea6acb5467510b0c6b2055dedff78fb9d46a5cc6e2497fe7aae1c917d4",
+      "bytes": 812980
     },
     "materials": {
-      "hash": "4c101fbbeae7e138a7c40f63822641291632dc59354c0364b510b61b86121424",
-      "bytes": 185949
+      "hash": "e6a70828157907671af5dd0ffa8b882f3340bd5b90da976a6ee54af499a2926d",
+      "bytes": 186087
     },
     "sets": {
-      "hash": "87727e38fe0f37fbd934a05a4e05911d46470320c0478478ad82ec2855ac4e84",
-      "bytes": 157747
+      "hash": "ae02c706d76ea680994f9873f35a0a95a1cd528c82f42ac5e17f4e4404a2e029",
+      "bytes": 157726
     },
     "skills": {
-      "hash": "2d9a02c3a427adc7e0c8a3a74efee9b19b7702923435ffe1aa47ef65d1427930",
-      "bytes": 32008
+      "hash": "52d72c78f44e3467c7a147f156875edb034ce44c4d2002276f55c80c0151e6ca",
+      "bytes": 32018
     },
     "skilldetails": {
-      "hash": "da2110f3fe835b67d578d4ebf4cba0034e410f7be0a740de2e576b53a2f3785b",
-      "bytes": 635054
+      "hash": "b78e76ef8c002c72fa121444e3b57b0101b1cc493ab747056784ef1f4becec6a",
+      "bytes": 642207
     },
     "skillcalc": {
-      "hash": "84dec0da13340771b6aa57441bf274154ac68aaf4f4c0cb6397c945acaf9c6b5",
-      "bytes": 432503
+      "hash": "904a2102dc63daf81ad7f3d5e36954e875d6ea2ff9946afca2314c61a00782ca",
+      "bytes": 435650
     },
     "skillnotes": {
-      "hash": "2655f2d841b5c874649802fba0cdabd2199f85035982acef645dd306582c0875",
-      "bytes": 45637
+      "hash": "4fd9e08300b73b332d65ff9a9dd43f6188d3c07716b5a094eb265ead07a7a513",
+      "bytes": 47374
     },
     "skillquestions": {
-      "hash": "bdb741edb2a1c7a204f542cf99a1b261342473d2e37ca35fd6fd9a3d1f578388",
-      "bytes": 67538
+      "hash": "49671ffa782b03348277499f1e81a0ca26cdb2c062e6ab316b1fa1c66f39544f",
+      "bytes": 64723
     },
     "crafting": {
-      "hash": "692d6b395e64c47a2ece45de5c27a600081b2e8481da7d302d133486c30056e9",
-      "bytes": 141012
+      "hash": "f82013da9316e2d85e6ab42ab97216bf1704b550c46d97cb771432737d5424b4",
+      "bytes": 140585
     },
     "tiers": {
       "hash": "bbff23c87b9b225f261e06d02970b951299e06ae85e5a8761f4848ec7f979b31",
       "bytes": 23850
     },
     "areas": {
-      "hash": "25f43ae8a8a7c8350ab24c4e998018499a947e16ed1e5a5c13e73a6c5f5245f0",
-      "bytes": 53753
+      "hash": "b59bd18f180e6a08bad40e0544799b1525927455c4a34cb862f6d99217c358c4",
+      "bytes": 53715
     },
     "stash": {
-      "hash": "7d604efe2bd3d7fcd029eb50d8568d1731e4166a2e82f62c0afd57e9aac34b0e",
-      "bytes": 149993
+      "hash": "37d02522126d5b395db962248f19eea18821331daa6fb86111650d3579053ce3",
+      "bytes": 150613
     },
     "stashnames": {
-      "hash": "943b26d2a6e688e096ba732665413a230be7b4417b7ca12c958a9c1979e1ecc1",
-      "bytes": 303761
+      "hash": "59f81509789e9484d4962a55acfe3fde7eb1e361a79a351477eb2f8f10578c36",
+      "bytes": 303805
     },
     "itemtext": {
-      "hash": "b5de7f9d1350925e5d295077a84348fab9267cad8233ac0aad202093835fb66e",
-      "bytes": 504434
+      "hash": "4c6ed98c875ff9b9f52f7334b4d6e872abc776770fbe28bc5eba06eec9f8afbf",
+      "bytes": 519567
     },
     "terrorzones": {
-      "hash": "53e55a87cc7d7bde4721987a1e28ee119589f88c8ca6f467a9a641e2f2d04d7b",
-      "bytes": 11932
+      "hash": "c70a019b7401a8407039264f3bec516dc5d92ee74ff056e4df37f50b76f86928",
+      "bytes": 11929
     },
     "modifiers": {
-      "hash": "908bb797af5cfa3179b25498f2b69423787e320bc2cb1e653fcddb266488e1c9",
-      "bytes": 337560
+      "hash": "9e5450d97aea3fff51c6980b07cd1cc58e72ff32a5a9b9e85ab7fd788f097937",
+      "bytes": 357523
     },
     "masteries": {
       "hash": "4a2e944fda0c5c35309de14dc1cfcbe9b5fd1f0ec6b2c6962394c66d224fe0ad",
       "bytes": 20528
     },
     "specializations": {
-      "hash": "dfd041cd4cbdee803e272f90eb48e9f25de1ed2b10e891c6886fd7490fdfae3e",
-      "bytes": 29939
+      "hash": "36462ea228466159fb9303ea47d08a926e5dfd2ebf02850a6d36edeaa369a5eb",
+      "bytes": 30506
     },
     "mercenaries": {
-      "hash": "ad2468bf0deb5a37b1050977ec1ce6d85fe114b0d75c2b44b925321dc7b0f862",
+      "hash": "930beaa18b9751a151d51e298d1fbfd07c7d311ff642fe0a2c756e1900e038a9",
       "bytes": 17031
     },
     "killledger": {
@@ -115,20 +115,20 @@
       "bytes": 8447
     },
     "elixirs": {
-      "hash": "f000ed402ed1570adf1832cce47ec33738359b7c6f6b4eff081cd342d14ac8e6",
-      "bytes": 34826
+      "hash": "cfdf3806afab9de5a316cc641d3d449883cbfd148995ade74a3365660a497d55",
+      "bytes": 34918
     },
     "combat": {
-      "hash": "6b05eec67f90a997bef54ed04ee5115d8a15ce7330cec4b74578c7f6dfcc24d5",
-      "bytes": 38461
+      "hash": "7df209748c85d58a27dea1a47d04775ea52880e85c2c8bfb9263c6b020cb98d1",
+      "bytes": 39071
     },
     "charsheet": {
-      "hash": "dfd56b002adf2f92df0367ee74cd69653073c8556d64f27893654d24bf74d976",
-      "bytes": 345223
+      "hash": "e9a60bc8f920e2a91c9b46b1276058ae6c93d9ad2b39917c6f9055264073965a",
+      "bytes": 367489
     },
     "icons": {
-      "hash": "309d5fe359b29d945038a540650b9288ad58516675225f458f7d74792d5ddd90",
-      "bytes": 464271
+      "hash": "ee6ab00db51aa5d4fc1075371b1b229cbb90e179fc2f73acddd35cf3e18b5538",
+      "bytes": 464348
     }
   },
   "counts": {
@@ -138,7 +138,7 @@
     "weapons": 369,
     "armors": 255,
     "misc": 31,
-    "strings": 15129,
+    "strings": 15226,
     "stringConflicts": 85,
     "duplicateBases": 1,
     "baseAutomods": 86,
@@ -150,27 +150,27 @@
     "runewords": 391,
     "runewordRows": 521,
     "affixes": 2563,
-    "affixesPrefix": 895,
-    "affixesSuffix": 1526,
+    "affixesPrefix": 894,
+    "affixesSuffix": 1527,
     "affixesAutomagic": 142,
     "affixesDropped": 95,
     "affixesPlaceholdersDropped": 1,
     "affixesNoTextDropped": 2,
-    "sourcesUnique": 1107,
+    "sourcesUnique": 1108,
     "sourcesSet": 270,
     "sourcesMisc": 833,
     "sourcesMerged": 521,
     "sourcesUnknown": 27,
     "lootFilterItems": 2334,
-    "lootFilterStats": 1069,
+    "lootFilterStats": 1116,
     "lootFilterAreas": 215,
     "lootFilterSounds": 12103,
-    "lootFilterUniques": 1390,
+    "lootFilterUniques": 1391,
     "lootFilterSets": 270,
     "lootFilterCouponUniques": 382,
-    "lootFilterSkills": 739,
-    "lootFilterKnownLayers": 2816,
-    "lootFilterSkillNames": 1638,
+    "lootFilterSkills": 757,
+    "lootFilterKnownLayers": 2877,
+    "lootFilterSkillNames": 1694,
     "enhanceCorruptionSlots": 11,
     "enhanceCorruptionOutcomes": 272,
     "enhanceAnointmentOutcomes": 4793,
@@ -179,18 +179,18 @@
     "enhanceSanctificationOutcomes": 217,
     "enhanceStandardOfHeroesOutcomes": 12,
     "enhanceVesselRecipes": 382,
-    "enhanceVesselTransforms": 29,
-    "enhancePageDiffs": 6,
-    "cubeRecipes": 9817,
-    "cubeFamilies": 66,
+    "enhanceVesselTransforms": 30,
+    "enhancePageDiffs": 4,
+    "cubeRecipes": 9918,
+    "cubeFamilies": 67,
     "cubeFallbackFamilies": 0,
     "cubeFallbackRows": 0,
-    "cubeMergedRows": 1635,
-    "cubeRawRecipes": 472,
-    "cubeHiddenEnhance": 6327,
-    "cubeHiddenTraps": 512,
+    "cubeMergedRows": 1704,
+    "cubeRawRecipes": 475,
+    "cubeHiddenEnhance": 6328,
+    "cubeHiddenTraps": 517,
     "cubeHiddenOld": 80,
-    "cubeHiddenStockers": 3554,
+    "cubeHiddenStockers": 3578,
     "cubeHiddenDummy": 0,
     "materialsItems": 415,
     "materialsGroups": 16,
@@ -210,29 +210,29 @@
     "skillClasses": 8,
     "skills": 280,
     "skillsSkipped": 0,
-    "skillDetails": 497,
-    "skillDetailsItemSkills": 212,
-    "skillDetailsMercenary": 2,
+    "skillDetails": 508,
+    "skillDetailsItemSkills": 222,
+    "skillDetailsMercenary": 3,
     "skillDetailsBasic": 3,
     "skillDetailsWithItemText": 28,
-    "skillDetailsWithFacts": 357,
+    "skillDetailsWithFacts": 363,
     "skillFactsCastOnCast": 166,
-    "skillFactsCastOnCastAura": 42,
+    "skillFactsCastOnCastAura": 41,
     "skillDetailsModifiedBy": 138,
-    "skillDetailsWithGrants": 485,
-    "skillDetailsWithSynergies": 235,
+    "skillDetailsWithGrants": 498,
+    "skillDetailsWithSynergies": 239,
     "skillComboBonuses": 65,
-    "skillDetailsWithoutDescription": 112,
-    "skillInfoEntries": 38,
-    "skillInfoNames": 68,
-    "skillInfoSkills": 68,
-    "skillInfoOnlyDescription": 63,
+    "skillDetailsWithoutDescription": 118,
+    "skillInfoEntries": 39,
+    "skillInfoNames": 69,
+    "skillInfoSkills": 70,
+    "skillInfoOnlyDescription": 65,
     "skillInfoMercenaryRows": 16,
     "skillInfoMercenarySkills": 44,
     "skillInfoMercenaryLinks": 70,
     "skillInfoUnmatched": 0,
-    "skillGrantItems": 1624,
-    "skillGrants": 4469,
+    "skillGrantItems": 1627,
+    "skillGrants": 4492,
     "skillGrantsSetBonus": 91,
     "skillGrantsAffix": 426,
     "skillGrantsCube": 567,
@@ -244,63 +244,63 @@
     "skillDetailsWithAnointments": 163,
     "skillGrantsRandom": 21,
     "skillItemPowersRead": 56,
-    "skillDetailsInternalNames": 6,
+    "skillDetailsInternalNames": 9,
     "skillGrantsHidden": 5,
-    "skillItemPowers": 402,
-    "skillItemPowersUnexplained": 6,
-    "skillCalcSkills": 497,
-    "skillCalcSkillsWithLevelLines": 383,
-    "skillCalcLines": 2784,
-    "skillCalcLevelLines": 1292,
-    "skillCalcFixedLines": 501,
-    "skillCalcSynergyLines": 991,
+    "skillItemPowers": 417,
+    "skillItemPowersUnexplained": 5,
+    "skillCalcSkills": 508,
+    "skillCalcSkillsWithLevelLines": 387,
+    "skillCalcLines": 2857,
+    "skillCalcLevelLines": 1320,
+    "skillCalcFixedLines": 509,
+    "skillCalcSynergyLines": 1028,
     "skillCalcHiddenStat": 10,
     "skillCalcHiddenEngine": 0,
     "skillCalcHiddenUnsupported": 2,
     "skillCalcHiddenParse": 0,
     "skillCalcHiddenRandom": 0,
-    "skillCalcHiddenGated": 83,
+    "skillCalcHiddenGated": 93,
     "skillCalcHiddenType": 0,
     "skillCalcHiddenString": 2,
     "skillCalcHiddenFormat": 0,
-    "skillCalcHiddenUncertain": 25,
+    "skillCalcHiddenUncertain": 24,
     "skillCalcChecks": 0,
     "skillCalcSummonLifeLines": 0,
     "skillCalcLegacyStrings": 0,
     "skillCalcCharLevelSkills": 3,
     "skillCalcHardPointSkills": 28,
-    "skillCalcWeakerWithoutHardPoints": 15,
-    "skillCalcSynergyInputs": 634,
-    "skillCalcItemEffect": 352,
-    "skillCalcFactSkills": 95,
-    "skillCalcFacts": 206,
-    "skillCalcFactStats": 45,
-    "skillCalcFactsHiddenShown": 276,
-    "skillCalcFactsHiddenGated": 49,
+    "skillCalcWeakerWithoutHardPoints": 14,
+    "skillCalcSynergyInputs": 667,
+    "skillCalcItemEffect": 363,
+    "skillCalcFactSkills": 87,
+    "skillCalcFacts": 173,
+    "skillCalcFactStats": 27,
+    "skillCalcFactsHiddenShown": 279,
+    "skillCalcFactsHiddenGated": 48,
     "skillCalcFactsHiddenStat": 12,
-    "skillCalcFactsHiddenInputs": 22,
-    "skillCalcFactsHiddenInternal": 9,
-    "skillCalcRows": 558,
+    "skillCalcFactsHiddenInputs": 24,
+    "skillCalcFactsHiddenInternal": 44,
+    "skillCalcRows": 568,
     "skillCalcMissiles": 33,
-    "skillNotes": 56,
-    "skillNotesAuto": 25,
-    "skillNotesAutoDeadSynergy": 11,
+    "skillNotes": 59,
+    "skillNotesAuto": 30,
+    "skillNotesAutoDeadSynergy": 15,
     "skillNotesAutoUnit": 0,
-    "skillNotesAutoSynergyValue": 4,
+    "skillNotesAutoSynergyValue": 5,
     "skillNotesAutoDisplayFormula": 4,
     "skillNotesAutoComboChance": 1,
     "skillNotesAutoNoOp": 5,
-    "skillNotesCurated": 31,
-    "skillNotesQuestionOnly": 81,
-    "skillNotesSkills": 46,
-    "skillNoteQuestions": 88,
-    "skillQuestions": 88,
-    "skillQuestionsQuestionOnly": 81,
-    "skillQuestionsHiddenLines": 25,
-    "skillIcons": 331,
-    "craftingForgings": 84,
+    "skillNotesCurated": 29,
+    "skillNotesQuestionOnly": 77,
+    "skillNotesSkills": 44,
+    "skillNoteQuestions": 85,
+    "skillQuestions": 85,
+    "skillQuestionsQuestionOnly": 77,
+    "skillQuestionsHiddenLines": 24,
+    "skillIcons": 336,
+    "craftingForgings": 83,
     "craftingStacking": 32,
-    "craftingRowsUsed": 936,
+    "craftingRowsUsed": 934,
     "craftingRowsSkipped": 279,
     "tierCodes": 1067,
     "tierCodesNormal": 321,
@@ -322,19 +322,19 @@
     "areasMapBosses": 19,
     "areasMapBossArenas": 18,
     "stashItemCodes": 2334,
-    "stashSavedStats": 725,
+    "stashSavedStats": 753,
     "stashCharacterStats": 85,
     "stashCoupons": 385,
     "stashCouponRecipes": 382,
     "stashCouponWildCardRecipes": 382,
-    "stashUniques": 1390,
+    "stashUniques": 1391,
     "stashSetItems": 270,
     "stashRunewords": 391,
     "stashGemwords": 9,
-    "itemTextStats": 725,
-    "itemTextStrings": 426,
-    "itemTextSkills": 891,
-    "itemTextMonsters": 367,
+    "itemTextStats": 753,
+    "itemTextStrings": 451,
+    "itemTextSkills": 1028,
+    "itemTextMonsters": 385,
     "itemTextMagicPrefixes": 920,
     "itemTextMagicSuffixes": 1598,
     "itemTextAutoAffixes": 126,
@@ -343,15 +343,15 @@
     "terrorZoneAreas": 181,
     "terrorZoneUnlistedLevels": 21,
     "terrorZoneBoosts": 6,
-    "modifierStats": 532,
-    "modifierStatsUsed": 518,
-    "modifierStatsEsrOnly": 355,
+    "modifierStats": 559,
+    "modifierStatsUsed": 545,
+    "modifierStatsEsrOnly": 381,
     "modifierStatsChanged": 11,
-    "modifierKinds": 435,
+    "modifierKinds": 459,
     "modifierKeyKinds": 60,
-    "modifierFacts": 80,
-    "modifierConfigFacts": 40,
-    "modifierSources": 20749,
+    "modifierFacts": 83,
+    "modifierConfigFacts": 43,
+    "modifierSources": 20922,
     "masteries": 20,
     "masteryBases": 93,
     "masteryEffects": 30,
@@ -388,16 +388,16 @@
     "combatMapZones": 20,
     "combatMapZonesDropped": 1,
     "combatPools": 398,
-    "combatPoolsWithCasters": 110,
+    "combatPoolsWithCasters": 107,
     "combatBosses": 30,
     "combatExcludedGoblins": 5,
     "combatExcludedSpecial": 5,
     "combatExcludedBosses": 13,
-    "charSheetSkills": 679,
+    "charSheetSkills": 703,
     "charSheetSets": 77,
     "charSheetHirelings": 30,
     "itemIcons": 655,
-    "uniqueIcons": 1114,
+    "uniqueIcons": 1115,
     "setIcons": 270,
     "miscIcons": 178,
     "questIcons": 84,
@@ -429,26 +429,33 @@
     "lootfilter skills: affix s749: \"hit-skill\" Poison Enhanced Arrow: skill id 1581 above 1023 does not fit a stat param (skill << 6 | level)",
     "lootfilter skills: affix s750: \"hit-skill\" Poison Enhanced Arrow: skill id 1581 above 1023 does not fit a stat param (skill << 6 | level)",
     "lootfilter skills: affix s751: \"hit-skill\" Poison Enhanced Arrow: skill id 1581 above 1023 does not fit a stat param (skill << 6 | level)",
+    "lootfilter skills: unique Daedalus' Bolts: \"hit-skill\" Long Shot: skill id 1555 above 1023 does not fit a stat param (skill << 6 | level)",
+    "lootfilter skills: unique The Keening: \"rangedatt-skill\" Vengeful Spirit: skill id 1148 above 1023 does not fit a stat param (skill << 6 | level)",
     "lootfilter skills: unique Thor's Hammer: \"hit-skill\" Thor Hammer Chain Lightning: skill id 1627 above 1023 does not fit a stat param (skill << 6 | level)",
     "lootfilter skills: unique Hands of the Assassin: \"hit-skill\" Poison Enhanced Arrow: skill id 1581 above 1023 does not fit a stat param (skill << 6 | level)",
     "lootfilter skills: unique Ember of Creation: \"oskill\" Axe Swarm: unknown skill \"Axe Swarm\"",
     "lootfilter skills: runeword Fortune: \"gethit-skill\" Time Lapse: level 0 outside 1-63",
     "lootfilter skills: runeword Airship: \"hit-skill\" Long Shot: skill id 1555 above 1023 does not fit a stat param (skill << 6 | level)",
+    "lootfilter skills: runeword Armament: \"hit-skill\" Barrage: skill id 1685 above 1023 does not fit a stat param (skill << 6 | level)",
     "lootfilter skills: propertygroup nature-rule-full-set: \"att-skill\" 1541: skill id 1541 above 1023 does not fit a stat param (skill << 6 | level)",
-    "skilldetails: unknown skill in gethit-skill-hidden \"Lanceguard Buff\" (unique Lance Guard)",
+    "lootfilter skills: propertygroup steal-gold-yellow-state: \"hit-skill\" 1666: skill id 1666 above 1023 does not fit a stat param (skill << 6 | level)",
+    "lootfilter skills: propertygroup steal-gold-yellow-state-nm: \"hit-skill\" 1666: skill id 1666 above 1023 does not fit a stat param (skill << 6 | level)",
+    "lootfilter skills: propertygroup steal-gold-yellow-state-hell: \"hit-skill\" 1666: skill id 1666 above 1023 does not fit a stat param (skill << 6 | level)",
+    "lootfilter skills: propertygroup harmony-group: \"rangedatt-skill\" 1686: skill id 1686 above 1023 does not fit a stat param (skill << 6 | level)",
+    "lootfilter skills: propertygroup lionheart-group: \"gethit-skill\" 1687: skill id 1687 above 1023 does not fit a stat param (skill << 6 | level)",
     "skilldetails: unknown skill in oskill \"Axe Swarm\" (unique Ember of Creation)",
-    "skilldetails: hidden item powers without an official text (no mythicaldesc, no panel text): Corruption Debuff, Dark Knight Dread Passive, Fire Whirlwind Fire Trails, Fire Whirlwind Splash, Stormseeker Lightning, Wolfhowl Aura",
+    "skilldetails: hidden item powers without an official text (no mythicaldesc, no panel text): Dark Knight Dread Passive, Fire Whirlwind Fire Trails, Fire Whirlwind Splash, Stormseeker Lightning, Wolfhowl Aura",
     "skilldetails: ascendancy tier row \"Stance Dancer Ascendancy Tier 4\" is not granted by any ascendancy tier",
-    "skillcalc: string \"shurikennumber\" not in the strings (Flurry of Shurikens desc4)",
     "skillcalc: string \"StrSkillManaCostPerSecond\" only in strings-legacy (Bind Demon desc1)",
     "skillcalc: string \"physicaldamagewhilewwdesc\" not in the strings (Fire Whirlwind desc3)",
+    "skillcalc: string \"physicaldamagewhilewwdesc\" not in the strings (Magic Whirlwind desc3)",
     "skillcalc: ambiguous:me3o in 1 line (Overseer Volley desc2)",
     "skillcalc: ambiguous:me3y in 1 line (Overseer Volley desc2)",
     "skillcalc: descmissile:m1en in 1 line (Plague Javelin desc5)",
     "skillcalc: descmissile:m1ex in 1 line (Plague Javelin desc5)",
+    "skillfacts: Fanatic Swing restrict 4 names the state dragonstaff, which no skill sets (form rule left out)",
     "skillfacts: Wake of Destruction Sentry summons \"chargeboltsentry\" without a name string (left out)",
     "stash: unique \"Azurewrath_old\" (row 728) has no string; named \"Azurewrath\" after coupon 24f",
-    "stash: cpn3 coupons whose base is not elite: 44e (exceptional)",
     "itemtext: string \"ModStr3kSum\" (stat description) not found",
     "itemtext: string \"ModStr3u2\" (stat description) not found",
     "itemtext: string \"ModStrMagMastery\" (stat description) not found",

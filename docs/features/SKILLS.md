@@ -49,9 +49,9 @@ and name; same-name rows such as the 20 Ember of Creation variants, or the tiers
 
 - **Which skills** (scope: everything a player can get, owner 2026-11-14): every class skill of the trees (skills.txt
   `charclass` set, a skilldesc row on page 1..3), in class / tab / row / column order, then every **class-less** row
-  that a source grants **visibly** (not only through a hidden property or a random skill range), by name. ESR 3.3.04:
-  280 + 217 = 497 (212 item skills, 3 basic, 2 mercenary). A row without a skilldesc row or name string is named by its
-  skills.txt id with `internalName: true` (the Alien Artefacts 1–5 and Redemption Buff; the page labels it "internal
+  that a source grants **visibly** (not only through a hidden property or a random skill range), by name. ESR 3.4:
+  280 + 228 = 508 (222 item skills, 3 basic, 3 mercenary; 3.3.04: 280 + 217 = 497). A row without a skilldesc row or name string is named by its
+  skills.txt id with `internalName: true` (the Alien Artefacts 1–5, Redemption Buff and, since ESR 3.4, Bolt Cascade, Harmony Buff and Lionheart Buff; the page labels it "internal
   name"). A row whose id says DEFUNCT is never listed (a grant of one is a warning). The 2026-11 additions: the set-wide
   bonus skills (Judgement Proc, Freezing Claws Proc, Fury of Creation, Arcane Poison Nova, Cold Enhanced Fury), the
   ascendancy tier 5 skills (Annihilation, Scurry, Life Pact, Ravage), Venom Veil, Wind Walk and Poison Enhanced Axe
@@ -63,7 +63,7 @@ and name; same-name rows such as the 20 Ember of Creation variants, or the tiers
   a movement mode; Attack is no charstats skill and stays out), `mercenary` (a row only hireling.txt grants: Conduit
   Hireling, Whirlpool Hireling).
 - **variantOf**: a class-less entry that shares its skilldesc row (name, icon, texts) with a class skill: the mercenary
-  copies and the item copies (Conduit Proc, Holy Bolt Weapon Damage, Shout Aura, …; 23 in ESR 3.3.04). hireling.txt names
+  copies and the item copies (Conduit Proc, Holy Bolt Weapon Damage, Shout Aura, …; 27 in ESR 3.4, 23 in 3.3.04). hireling.txt names
   the mercenary copies by id, so the Mercenaries page links them (their own formulas), not the class skill.
 - **Scalars**: `reqLevel` (`reqlevel`), `maxLevel` (`maxlvl`), `reqSkills` (`reqskill1..3`), `type` (`aura` column = 1 →
   aura, else `passive` = 1 → passive; a row with both flags is a passive when only its passive columns are filled:
@@ -117,7 +117,7 @@ and name; same-name rows such as the 20 Ember of Creation variants, or the tiers
   `skill('X'.blvl)==N` tests; any group with every skill at the level switches it on). The builds' combo status follows
   `anyOf` (Dragon Tail 20 alone: active, "by the skill's formula"); the text stays as the game shows it, and the `calc`
   is there for a later "the tooltip says X, the formula Y" note. One text can hold two conditions (Fanatic Swing); a skill can have two texts (Meteor Shower,
-  Overwhelm, Storm of the Old Gods, Dragon Fury, Execute, Blade Nova). ESR 3.3.04: 65 bonuses on 58 skills (four are the
+  Overwhelm, Storm of the Old Gods, Dragon Fury, Execute, Blade Nova). ESR 3.4 (as 3.3.04): 65 bonuses on 58 skills (four are the
   item skills Freezing Claws Proc, Judgement Proc, Maelstrom Cascade Proc and Reap Souls Proc, which share the class
   skill's skilldesc row). **What "have 20
   levels" means**: ESR's formulas test the sum of both skills' hard points, `(skill('Splintering Javelin'.blvl)+
@@ -129,16 +129,16 @@ skill('Shiver Armor'.blvl)+skill('Shock Armor'.blvl))==60`). `blvl` is the base 
 - **grantedBy**: `{ item, how, level, chance?, charges?, partial?, pieces?, full?, tier?, hidden?, pool?, merc?, slots? }` per
   grant (deduplicated):
 
-| `how`                                                                                                                 | Columns                      | Shown as                                                |
-| --------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------- |
-| `oskill`                                                                                                              | par = skill, min–max = level | "+N levels (any class)" (usable skill)                  |
-| `skill`                                                                                                               | par = skill, min–max = level | "+N levels (class only)"                                |
-| `aura`                                                                                                                | par = skill, min–max = level | "Level N aura when equipped"                            |
-| `charged`                                                                                                             | min = charges, max = level   | "Level N, C charges"                                    |
-| `hit-skill`, `att-skill`, `gethit-skill`, `kill-skill`, `death-skill`, `levelup-skill`, `cast-skill`, `takedmg-skill` | min = % chance, max = level  | "C% chance to cast level N on striking / …"             |
-| `mercenary`                                                                                                           | hireling.txt SkillN / LevelN | "Level 5-25 · Lightning, Normal · +0.63 per merc level" |
-| `basic`                                                                                                               | charstats.txt Skill 1..10    | "Every character has this skill"                        |
-| `scroll`                                                                                                              | archaeology `skill_scrolls`  | "Using the item casts level N"                          |
+| `how`                                                                                                                                                                                                               | Columns                      | Shown as                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------- |
+| `oskill`                                                                                                                                                                                                            | par = skill, min–max = level | "+N levels (any class)" (usable skill)                  |
+| `skill`                                                                                                                                                                                                             | par = skill, min–max = level | "+N levels (class only)"                                |
+| `aura`                                                                                                                                                                                                              | par = skill, min–max = level | "Level N aura when equipped"                            |
+| `charged`                                                                                                                                                                                                           | min = charges, max = level   | "Level N, C charges"                                    |
+| `hit-skill`, `att-skill`, `gethit-skill`, `kill-skill`, `death-skill`, `levelup-skill`, `cast-skill`, `takedmg-skill`, `rangedatt-skill` (ESR 3.4, "on Ranged Attack": stats 1073 / 1089, ranged-attack-event.toml) | min = % chance, max = level  | "C% chance to cast level N on striking / …"             |
+| `mercenary`                                                                                                                                                                                                         | hireling.txt SkillN / LevelN | "Level 5-25 · Lightning, Normal · +0.63 per merc level" |
+| `basic`                                                                                                                                                                                                             | charstats.txt Skill 1..10    | "Every character has this skill"                        |
+| `scroll`                                                                                                                                                                                                            | archaeology `skill_scrolls`  | "Using the item casts level N"                          |
 
 The hidden property variants (`oskill-hidden`, `aura-hidden`, `hit-skill-hidden`, …) are their base `how` with
 `hidden: true` (shown with a small muted "hidden" badge). A grant whose level is 0 or below is skipped (the "Remove
@@ -166,11 +166,11 @@ item, `{ kind: 'cube', name: 'Anointment', detail: 'of Berserk', href: '/enhance
 row's description, "Anointment - Bow 3 (of Berserk)", as the Enhance page labels it), and its grants carry `slots`:
 the item types it is on. A row's item type is the pool whose outcome rows take the row's input cell (`amul,nru` →
 Amulet; bundleEnhance.ts `anointmentPoolCells`, the Enhance page's own pools); a row whose cell is no pool's gets no
-`slots` rather than a guessed type (none in ESR 3.3.04: `skillGrantsAnointmentNoSlot` 0). The rows of one anointment
+`slots` rather than a guessed type (none in ESR 3.4: `skillGrantsAnointmentNoSlot` 0). The rows of one anointment
 with the same grant (how, chance, level) are one grant with their types joined (`mergeGrants`); a different level is
 another grant ("of Damage Amplification" gives Amplify Damage at level 30 on rings, 40 on bows, crossbows, missile potions and amulets, 50 on the other weapons except wands, staves and orbs, and on gloves). For display the generator writes a whole Enhance page slot group of more than two types as
 "all 9 ring item types", more than half of one as "all 33 weapon item types (except Amazon Bow, Wand, …)", else the
-types (`compactSlots`, in the Enhance page's order). ESR 3.3.04: 240 anointment grants on 163 skills
+types (`compactSlots`, in the Enhance page's order). ESR 3.4 (as 3.3.04): 240 anointment grants on 163 skills
 (`skillGrantsAnointment`, `skillDetailsWithAnointments`) from 195 anointment items; before, one "Anointment" item with
 one level range per skill (225 grants).
 
@@ -184,8 +184,8 @@ roll gives it; the shared `stats/propertyGroups.ts` `resolveGroups` keeps only P
   `cls` is the class whose tree the range is, `any` when it covers every tree (Robes of Power, The Stone of Jordan, …:
   418–697). A range that is not whole class trees is a warning and left out (the unspawnable class-less "Skillful"
   prefix range 362–396 never gets here: affixes.json only has spawnable rows). The page shows them on every skill of the
-  class under "Random skill". ESR 3.3.04: 21 (8 class Skillful prefixes, the uniques).
-- **powers** / **modifiedBy**: a row only hidden properties grant is an item power, not an entry (402 in ESR 3.3.04,
+  class under "Random skill". ESR 3.4 (as 3.3.04): 21 (8 class Skillful prefixes, the uniques).
+- **powers** / **modifiedBy**: a row only hidden properties grant is an item power, not an entry (417 in ESR 3.4, 402 in 3.3.04,
   plumbing left out: `* Counter`, `* Control`, Kill Tracker, the DamageAugment rows, Tyrael's Might's stat swaps, and
   every hidden grant of the Kill Ledger, whose own text only says how to transmute it). When a listed skill's formulas
   read one (`skill('X'.lvl)` / `sklvl('X'…` in its skills.txt cells, or in the missiles.txt cells of a missile whose
@@ -194,7 +194,7 @@ roll gives it; the shared `stats/propertyGroups.ts` `resolveGroups` keeps only P
   (param = a monstats.txt row; its NameStr string, read bottom-up) or the ascendancy tier's panel text (`text<tier>`).
   Mythicaldesc properties inside the source's propertygroups count too (Opalvein's `opalvein-ed` / `opalvein-spell`).
   Formulas in `*` comment columns are no reads. The page shows the paragraphs that name the skill (an item with two
-  powers, Faith, explains each in its own), else all. ESR 3.3.04: 56 powers on 138 skills (Aegis of Corruption Passive on 36, Summon Curse Immunity 22, Curse
+  powers, Faith, explains each in its own), else all. ESR 3.4 (as 3.3.04): 56 powers on 138 skills (Aegis of Corruption Passive on 36, Summon Curse Immunity 22, Curse
   Enhancement 16, …). Every such text is also on the item's own page (checked against the docs pages and sets.json /
   runewords.json): no item card change was needed.
 - **itemText**: the official text of a granting item that explains a skill without a description of its own
@@ -205,7 +205,7 @@ roll gives it; the shared `stats/propertyGroups.ts` `resolveGroups` keeps only P
   (the Alien Artefacts, read from the scroll sources, no list entry); `source: 'skill'`: the tooltip of a skill the item
   gives (`skillTooltip`, top-down: Djinn Slayer's attunement text for Fire Swarm and Chain Lightning Djinn);
   `source: 'docs'`: the notes column of the item's row on `docs/unique_mythicals.htm` (`ITEM_TEXT_NOTES`, the
-  paragraphs that name the skill). 28 skills in ESR 3.3.04 (Blizzard Cannon, Blood Empowerment, Eternal Winter, Spell
+  paragraphs that name the skill). 28 skills in ESR 3.4, as in 3.3.04 (Blizzard Cannon, Blood Empowerment, Eternal Winter, Spell
   Mastery, Word of God, Wraithstep, Redemption Buff, the five Alien Artefacts, …). A missing string or note, or a skill
   that got a description of its own, is a warning. The page shows it as the description, labelled "From <item>'s
   description:" / "From <item>'s skill tooltip:" / "From the note on <item> (ESR item page):"; never text of our own.
@@ -214,26 +214,26 @@ roll gives it; the shared `stats/propertyGroups.ts` `resolveGroups` keeps only P
   weapon, town, forms, flags, item proc target, summon), see "Facts from the game files". `restrictedForms` = the forms
   a `human` skill is not usable in (Werewolf, Werebear, Elemental Form).
 
-Counts (manifest, ESR 3.3.04): `skillDetails` 497, `skillDetailsItemSkills` 212 (class-less without `origin`),
-`skillDetailsBasic` 3, `skillDetailsMercenary` 2, `skillDetailsInternalNames` 6, `skillDetailsWithGrants` 485,
-`skillDetailsWithSynergies` 235, `skillComboBonuses` 65, `skillDetailsWithoutDescription` 112 (mostly item skills: ESR's
-surges, masteries, trophies; 63 get the skill information page's text, see below, 28 an `itemText`),
-`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 357 (the others are passives and proc-only skills without fixed facts), `skillFactsCastOnCast` 166, `skillFactsCastOnCastAura` 42, `skillDetailsModifiedBy` 138, `skillGrantItems` 1624, `skillGrants` 4469
+Counts (manifest, ESR 3.4; in brackets the 3.3.04 value where it moved): `skillDetails` 508 (497), `skillDetailsItemSkills` 222 (212; class-less without `origin`),
+`skillDetailsBasic` 3, `skillDetailsMercenary` 3 (2), `skillDetailsInternalNames` 9 (6), `skillDetailsWithGrants` 498 (485),
+`skillDetailsWithSynergies` 239 (235), `skillComboBonuses` 65, `skillDetailsWithoutDescription` 118 (112; mostly item skills: ESR's
+surges, masteries, trophies; 65 get the skill information page's text, see below, 28 an `itemText`),
+`skillDetailsWithItemText` 28, `skillDetailsWithFacts` 363 (357; the others are passives and proc-only skills without fixed facts), `skillFactsCastOnCast` 166, `skillFactsCastOnCastAura` 41 (42), `skillDetailsModifiedBy` 138, `skillGrantItems` 1627 (1624), `skillGrants` 4492 (4469)
 (`skillGrantsSetBonus` 91, `skillGrantsAffix` 426, `skillGrantsCube` 567, `skillGrantsAnointment` 240, `skillGrantsAnointmentNoSlot` 0, `skillDetailsWithAnointments` 163, `skillGrantsAscendancy` 27,
-`skillGrantsMercenary` 138, `skillGrantsPool` 36, `skillGrantsHidden` 5), `skillGrantsRandom` 21, `skillItemPowers` 402,
-`skillItemPowersRead` 56, `skillItemPowersUnexplained` 6, `skillIcons` 331. Before 2026-11-14: 468 skills, 1194 items,
-3170 grants. Size: 633,447 bytes, 90,040 bytes gzip -6 (588,003 / 85,650 before the anointment rows, 2026-11-25;
+`skillGrantsMercenary` 138, `skillGrantsPool` 36, `skillGrantsHidden` 5), `skillGrantsRandom` 21, `skillItemPowers` 417 (402),
+`skillItemPowersRead` 56, `skillItemPowersUnexplained` 5 (6), `skillIcons` 336 (331). Before 2026-11-14: 468 skills, 1194 items,
+3170 grants. Size: 642,207 bytes, 92,154 bytes gzip -6 at ESR 3.4 (635,054 / 90,456 at 3.3.04; 588,003 / 85,650 before the anointment rows, 2026-11-25;
 584,217 / 85,262 before `castOnCast`;
 559,042 / 83,056 before the facts, 2026-11-15; 430,397 /
 66,928 bytes before 2026-11-14: mostly the grants of the new kinds and the items list; not split: the peek index loads
 it once on idle, and a split would be a peek-only slice of id / name / cls / grantedBy).
 
-Warnings (manifest): `skilldetails: unknown skill in <prop> "<par>" (<kind> <source>)` (ESR 3.3.04: Ember of
-Creation's `oskill Axe Swarm`, Lance Guard's `gethit-skill-hidden Lanceguard Buff`, the row is "Lance Guard Buff"), a
+Warnings (manifest): `skilldetails: unknown skill in <prop> "<par>" (<kind> <source>)` (ESR 3.4: Ember of
+Creation's `oskill Axe Swarm`; 3.3.04 also had Lance Guard's `gethit-skill-hidden Lanceguard Buff`, fixed in 3.4), a
 grant of a DEFUNCT row, a random skill range that is not whole class trees, an ascendancy tier row ("… Ascendancy Tier
-N") no tier grants (ESR 3.3.04: Stance Dancer Ascendancy Tier 4), the hidden item powers without an official text (ESR
-3.3.04: Corruption Debuff, Dark Knight Dread Passive (only its missiles read it), Fire Whirlwind Fire Trails / Splash
-(Hellslayer), Stormseeker Lightning, Wolfhowl Aura), a missing item text,
+N") no tier grants (ESR 3.4, as 3.3.04: Stance Dancer Ascendancy Tier 4), the hidden item powers without an official text (ESR
+3.4: Dark Knight Dread Passive (only its missiles read it), Fire Whirlwind Fire Trails / Splash
+(Hellslayer), Stormseeker Lightning, Wolfhowl Aura; 3.3.04 also listed Corruption Debuff), a missing item text,
 missing name / description / dsc3 strings, duplicate skills.txt ids.
 
 ### ESR skill information page
@@ -290,7 +290,7 @@ what the game files reference.
 
 `npm run game-data:skill-icons` (also the last step of `npm run game-data:icons`) reads the icon keys of the committed
 `skilldetails.json`, crops each cel, scales it to 64 × 63 and writes `icons/skills/<key>.webp` (WebP quality 80;
-ESR 3.3.04: 331 files, 451,184 bytes). The key names the file, so there is no separate index; the manifest count
+ESR 3.4: 336 files, 468,342 bytes; 3.3.04: 331 files, 451,184 bytes). The key names the file, so there is no separate index; the manifest count
 `skillIcons` is the number of keys. `--check` (part of `npm run game-data:check`) fails on a changed, missing or
 orphaned file and on a key whose cel is outside its sheet. No vanilla art is needed.
 
@@ -336,12 +336,12 @@ without one is left out with a warning.
 
 What the checks know about the engine (each confirmed in the data):
 
-- **State durations**: srvstfunc 39 skills apply their aurastate for **calc2** frames (48 rows in ESR 3.3.04; where
-  auralencalc is set too it equals calc2 on 14 of 20, and the tooltips of Smite, Thunder Strike, Berserk, Psychic Hammer,
+- **State durations**: srvstfunc 39 skills apply their aurastate for **calc2** frames (41 rows in ESR 3.4, 48 in 3.3.04; where
+  auralencalc is set too it equals calc2 on 15 of 21, and the tooltips of Smite, Thunder Strike, Berserk, Psychic Hammer,
   Blade Nova, Iaigiri and Dragon Talon print clc2 as the duration); the others use auralencalc (`durationColumn`,
   `DURATION` in `DISPLAY_CHECKS`). Dragon Talon's 5 s (calc2 125) is therefore right, not its auralencalc 100.
 - **Summon skills**: a `sumskillN` column naming the synergy is a read (the Valkyrie gets Penetrate, Critical Strike,
-  Dodge and Sway at `sumskNcalc` = (Valkyrie + Valkyrie Mastery levels) / 5).
+  Dodge and Sway at `sumskNcalc` = (Valkyrie + Valkyrie Mastery levels) / 3; / 5 before ESR 3.4).
 - **Helper rows**: weapon damage can sit on a class-less helper row (Whirlwind Splash / Fire Whirlwind Splash SrcDam 96
   = 75%); calc4 is often the spawn frequency of a pSrvDoFunc 28 "livecheck" missile (Param1 0 = take the frequency
   from the skill), so a combo that changes calc4 can gate a debuff bolt (Poison Weapon, Judgement) and a calc4 that no
@@ -363,6 +363,13 @@ notes, `docs/unique_*.htm`). The builder leaves out a note whose cells or quote 
 
 ESR 3.3.04 (manifest `skillNotes*`): 56 card notes on 46 skills; automatic 25 (dead-synergy 11, synergy-value 4,
 display-formula 4, combo-chance 1, no-op 5), curated 31; 81 question-only items; 88 questions.
+ESR 3.4: 59 card notes on 44 skills; automatic 30 (dead-synergy 15, synergy-value 5), curated 29; 77 question-only
+items; 85 questions. Fixed upstream and deleted: Summon Skeleton King (Q05), Raise Skeleton (Q37: monprop.txt `necroskeleton` now has
+the 50% Skeleton Cleave), Hatchet Flurry's Lumberjack no-op (Q85), Energy Shield Aura (Q73), Eagle Eye Aura (Q74) and the
+War Cry part of Q47. Re-pinned to moved cells: Valkyrie (Q22), Poison Weapon and Judgement (Q35), Vengeance (Q42),
+Hatchet Flurry (Q17), Long Shot (Q81), Q06 (calc7), the Hailstorm division note (calc7). New: Q89 (Splintering
+Javelin listed as a synergy by Pyre / Plague / Frost Javelin and Lightning Fury without a formula reading it) and Q90
+(Thunder Strike's Storm of the Old Gods line prints par8 = 15 where the formula uses par7 = 5).
 
 **Card**: `components/SkillTextNotes.tsx` (one line in `SkillDetailCard`, under the combo bonuses, above the tabs; not
 in the peek): a dashed box "Tooltip vs game files", per note "The tooltip says “X”; the game files give Y" with two
@@ -407,7 +414,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   listing them (Weaken reads every curse's hard points through Attack's `calc1`; Werewolf reads Lycanthropy), kept only
   when that skill alone at its cap (the other inputs at 0, ascendancy gates at 0) changes a shown line at a sample
   level: Fire Ball reads Zap, Conduit, Storm Nexus and Static Focus only behind `skill('Eschuta Temper Passive'.lvl)>0`,
-  so it has none. ESR 3.3.04: 64 skills, 214 inputs (69 / 231 while the summon life lines were shown: they added Blood Oath, Bone Mastery and Call of the
+  so it has none. ESR 3.4: 62 skills, 212 inputs (3.3.04: 64 / 214; 69 / 231 while the summon life lines were shown: they added Blood Oath, Bone Mastery and Call of the
   Wild; Legendary Arrow's Weapon Damage line Pierce). Other classes' skills are left out
   (only Elemental Nova and Fist of the Heavens read any), as are `*Passive` / `*Control` rows and item skills. Flags: `scalesWithCharLevel`, `scalesWithHardPointsOnly`, `weakerWithoutHardPoints`, `hiddenStatLines`, `hiddenOtherLines`, `itemEffect`.
 - **rows** / **missiles**: the skills.txt / missiles.txt rows the shown lines' formulas can read on any branch
@@ -416,7 +423,7 @@ character level cap, which ESR raises to 110 (vanilla: 99). Higher totals count 
   rows (listed and unlisted) also carry `maxlvl` (the input cap). descmissile1..3 are copied from skilldesc onto the skill row.
 - **texts**: every line text once (format strings and skill names through the strings).
 - **unknownStats**: `stat('x')` names of the bundle's formulas that itemstatcost.txt lacks (read as stat 0, strength);
-  left out when there are none (ESR 3.3.04).
+  left out when there are none (ESR 3.4).
 - **facts** (per record) / **factStats**: the per-level facts, the values from skills.txt the tooltip does not show,
   and the itemstatcost.txt rows their stat facts render with (see "Facts from the game files"). Their formulas are
   part of the row cut (`collectFormulaRefs`), the self-check and the formula warnings like the lines'.
@@ -476,8 +483,9 @@ the D2R Data Guide's SkillCalc / MissCalc code lists:
   in-game check), `stat('unknown'.accr)` stat 0, strength (`unknownStats`). Both are recorded (`reads.unknown`) and the
   line gets a `check`. For `skill()` / `sklvl()` the game first tries the name's first 4 characters as a skillcalc code
   (D2MOO `sub_6FD49990` falls through to the code linker) and reads row 0 only when that fails; a name starting with a
-  code ("lvl…", "mana…") would read that code. Not modelled: ESR's one unknown name, "Lumb…", is no code. ESR 3.3.04: Hatchet
-  Flurry's `skill('Lumberjack Passive'.lvl)` (no such row) is always 1, so the axes get a permanent +2 (4 at level 1).
+  code ("lvl…", "mana…") would read that code. Not modelled: ESR 3.3.04's one unknown name, "Lumb…", was no code (Hatchet
+  Flurry's `skill('Lumberjack Passive'.lvl)`, no such row, always 1: a permanent +2 axes). ESR 3.4 replaced it with
+  `stat('hatchetflurryaxebonus'.accr)`, so no formula names an unknown skill any more and the axes line is shown.
 - Damage: per-level damage for levels 2-8, 9-16, 17-22, 23-28 and 29+ (`L1..L5`, linear from 29 on); skill elemental
   damage `(EMin + bonus) << HitShift`, then `EDmgSymPerCalc` % (for the minimum only when above 256 or `EMinLev1` ≠ 0);
   missiles apply their synergy % before the shift. Elemental length: `ELevLen1` for 2-8, `ELevLen2` for 9-16,
@@ -520,18 +528,18 @@ ascendancy / item passives (`*Passive`), `*Control` rows and item skills stay at
 stay hidden. The third state keeps Fire Claws' and Fury's resist lines, Poison Weapon's and Bone Armor's bonus lines,
 Reap Souls' poison resist, and Werewolf / Werebear's Max Life (+96% with Lycanthropy at 20). A line is left out (counted in the manifest, `skillCalcHidden*`, and on the skill) when:
 
-| Reason        | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `engine`      | line function 31 (difficulty divisor), 34 (summon damage), 56 (book quantity); 13 (summon life) without a `noRatio` monstats.txt row for the skill's `summon` (none in ESR 3.3.04)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `type`        | a line function the calculator does not format                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `string`      | texta / textb missing from the strings and from strings-legacy (the fallback)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `format`      | the text has more placeholders than the line function fills                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `parse`       | a formula it reaches does not parse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `unsupported` | a formula it reaches uses an unknown code / function / missile, text in a numeric column, a recursion (a formula column read again while it is being evaluated, or 40 levels deep), more than 200,000 formula nodes in one formula (`steps`), or an ambiguous code whose two missiles differ                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `random`      | it reaches `rand(a, b)` with a < b (the engine rolls; a tooltip value would be one roll). `rand(a, a)` = a                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `stat`        | **its value changes when the character stats are set**: strength, dexterity, vitality, energy, life, mana, stamina (pools full), level, experience, defense, attack rating are set to two probe value sets at 14 sample levels; if any value differs from the all-0 state the line is about the character, not the skill (Righteous Fire's damage from max life, Wisdom of Athulua's per-attribute bonuses). Those stats are never 0 on a real character, unlike gear / toggle stats. A stat read that the line does not depend on (Might's `maxhp/25600` behind an ascendancy gate, `hitpoints·3 < maxhp` at full life) keeps the line. `hiddenStatLines` on the skill tells the UI how many lines depend on character stats                                |
-| `gated`       | every number in it is 0 at every level in all three states: ESR's ascendancy / item gates (a 0-second cooldown without the item effect)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `uncertain`   | owner rule 2026-11-15 ("if something is hard to tell / risky / high chance of not being right, we don't want that"): every summon life line (line function 13: the formula is the Data Guide's, but whether the tooltip shows monstats `minHP` or `maxHP` is unknown: 23 lines), a text only in strings-legacy (Bind Demon's "Mana Cost: %d per second": the game may show the key), a formula that reads an unknown skill or stat name (Hatchet Flurry's axes: `'Lumberjack Passive'` reads Attack like the game, or 0). ESR 3.3.04: 25 lines (`skillCalcHiddenUncertain`); the build result lists them with the reason (`uncertainLines`), and they are on the owner's check list. `keepUncertain: true` keeps them with their `check` (the fixture tests) |     |
+| Reason        | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `engine`      | line function 31 (difficulty divisor), 34 (summon damage), 56 (book quantity); 13 (summon life) without a `noRatio` monstats.txt row for the skill's `summon` (none in ESR 3.4)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `type`        | a line function the calculator does not format                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `string`      | texta / textb missing from the strings and from strings-legacy (the fallback)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `format`      | the text has more placeholders than the line function fills                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `parse`       | a formula it reaches does not parse                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `unsupported` | a formula it reaches uses an unknown code / function / missile, text in a numeric column, a recursion (a formula column read again while it is being evaluated, or 40 levels deep), more than 200,000 formula nodes in one formula (`steps`), or an ambiguous code whose two missiles differ                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `random`      | it reaches `rand(a, b)` with a < b (the engine rolls; a tooltip value would be one roll). `rand(a, a)` = a                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `stat`        | **its value changes when the character stats are set**: strength, dexterity, vitality, energy, life, mana, stamina (pools full), level, experience, defense, attack rating are set to two probe value sets at 14 sample levels; if any value differs from the all-0 state the line is about the character, not the skill (Righteous Fire's damage from max life, Wisdom of Athulua's per-attribute bonuses). Those stats are never 0 on a real character, unlike gear / toggle stats. A stat read that the line does not depend on (Might's `maxhp/25600` behind an ascendancy gate, `hitpoints·3 < maxhp` at full life) keeps the line. `hiddenStatLines` on the skill tells the UI how many lines depend on character stats                                                                       |
+| `gated`       | every number in it is 0 at every level in all three states: ESR's ascendancy / item gates (a 0-second cooldown without the item effect)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `uncertain`   | owner rule 2026-11-15 ("if something is hard to tell / risky / high chance of not being right, we don't want that"): every summon life line (line function 13: the formula is the Data Guide's, but whether the tooltip shows monstats `minHP` or `maxHP` is unknown: 23 lines), a text only in strings-legacy (Bind Demon's "Mana Cost: %d per second": the game may show the key), a formula that reads an unknown skill or stat name (ESR 3.3.04: Hatchet Flurry's axes, `'Lumberjack Passive'` reads Attack like the game, or 0; fixed in 3.4). ESR 3.3.04: 25 lines (`skillCalcHiddenUncertain`), ESR 3.4: 24; the build result lists them with the reason (`uncertainLines`), and they are on the owner's check list. `keepUncertain: true` keeps them with their `check` (the fixture tests) |     |
 
 Kept lines get `ulvl` when the value differs between character level 1, 55 and 110 at a sample level (only 3 skills:
 Venom, Hex Purge, Eldritch Blast), `blvl` when it differs between the default hard points and 1 hard point at a sample
@@ -539,18 +547,20 @@ level (ESR passives that scale with hard points only: Lycanthropy, Molten Focus,
 `noHardPoints` when the line is not `blvl` but differs between 0 hard points and the default at a sample level (a
 step at the first hard point, `(blvl<1)?(750+500*lvl):(3000+500*lvl)`: levels only from items or an oskill), class
 skills only, and only when every number is lower with 0 (absolute values) and the text is no mana cost, cooldown or
-delay; any other difference is a `skillcalc: … differs with 0 hard points …` warning (none in ESR 3.3.04). The record
-then gets `weakerWithoutHardPoints`. ESR 3.3.04: 15 skills (`skillCalcWeakerWithoutHardPoints`), all on one line:
-the Duration of Fire Armor, Enchant, Meteor Shower, Shock Armor, Energy Shield, Shiver Armor, Holy Armor, Shout,
+delay; any other difference is a `skillcalc: … differs with 0 hard points …` warning (none in ESR 3.4). The record
+then gets `weakerWithoutHardPoints`. ESR 3.4: 14 skills (`skillCalcWeakerWithoutHardPoints`; 15 at 3.3.04, with Energy
+Shield, which has no duration since the 3.4 rework), all on one line:
+the Duration of Fire Armor, Enchant, Meteor Shower, Shock Armor, Shiver Armor, Holy Armor, Shout,
 Battle Orders, Battle Command, Burst of Speed, Fade, Shade Armor and Venom (50 s instead of 140 s at level 1), and Soul
 Reaper Mastery's Bone Nova Chance (0% instead of 10%).
 
 With `keepUncertain` a kept line gets `check` (a short reason; the UI shows "Not checked in game yet" with it) for the
-`uncertain` reasons above; the generator hides those lines instead, so ESR 3.3.04 ships none (`skillCalcChecks` 0,
+`uncertain` reasons above; the generator hides those lines instead, so ESR 3.4 ships none (`skillCalcChecks` 0,
 `skillCalcSummonLifeLines` 0, `skillCalcLegacyStrings` 0). Everything shown is well-founded but not compared in game
 yet ("About these values"). Also hidden: Overseer Volley's lightning
-line (ambiguous `me3o`), Plague Javelin's descmissile `plaguejavsplash` (not in missiles.txt), the two strings that
-exist nowhere (`shurikennumber`, `physicaldamagewhilewwdesc`), 10 stat lines and 83 gated ones.
+line (ambiguous `me3o`), Plague Javelin's descmissile `plaguejavsplash` (not in missiles.txt), the string that
+exists nowhere (`physicaldamagewhilewwdesc`, on Fire Whirlwind and since ESR 3.4 Magic Whirlwind; the `shurikennumber`
+warning of 3.3.04 is gone), 10 stat lines and 93 gated ones (83 at 3.3.04).
 
 ### Line functions
 
@@ -682,7 +692,7 @@ trap limit, faster cast rate), the same convention as every calculator line.
 | `procTarget`       | `ItemTarget` 1-3 (with an ItemEffect or a proc grant)    | Items tab: "Item procs target: You (the caster)" (1) / A random location within a radius of 20 (2) / A random nearby corpse (3)                                                 | 42     |
 | `castOnCast`       | `anim`, `aura`, `mana`, `lvlmana` + cast-on-cast.toml    | Triggers “on Casting a Skill”: Yes (cast animation, pays a mana cost; cast-on-cast.toml) / No (auras never do; cast-on-cast.toml)                                               | 208    |
 
-ESR 3.3.04, of 497 skills; 357 have at least one (the others: passives, and skills only item procs cast, have none
+ESR 3.4, of 508 skills; 363 have at least one (the others: passives, and skills only item procs cast, have none
 and say "No other fixed facts in skills.txt."). Left out on purpose:
 
 - **Passives**: speed, town, forms. **Auras**: speed and forms (restrict-state-block.toml: "Auras and passives
@@ -696,7 +706,11 @@ and say "No other fixed facts in skills.txt."). Left out on purpose:
   Kick, Find Treasure and the wereform attacks show it is not that in game (round-2 review 2026-11-15).
 - **`castOnCast`** only where the config settles it (see "ESR's loader plugins"): `true` on 166 skills (anim SC = the
   cast animation, mode 10; not an aura or passive; a mana cost above 0 at every level 1..110), `false` on the 42 auras
-  (class and item auras). No line for a 0-mana cast (Unsummon, Omnipotence, Life Pact, the skill scrolls: whether a
+  (class and item auras; 41 at ESR 3.4, where no item grants Cold Damage Aura any more). ESR 3.4's item-aura copies of
+  class skills (Burst of Speed Aura, Fade Aura, Shade Armor Aura, Venom Aura: rows without `aura` 1 that only the
+  Treachery runeword grants, as auras) get no speed, button, forms or `castOnCast` fact (`isItemAuraOnly` in
+  `build/skillFacts.ts`): the item keeps them on, nothing casts them. A `restrict` 2 / 4 rule that names a state no
+  skill sets is left out with a `skillfacts:` warning (3.4: Fanatic Swing, restrict 4 with `dragonstaff`). No line for a 0-mana cast (Unsummon, Omnipotence, Life Pact, the skill scrolls: whether a
   cost of 0 "pays its cost" is open, an in-game check), a cost that reaches 0 (Teleport: mana 80, lvlmana −1, 0 from
   level 81; `minmana` is not read), sequences (anim SQ, also seqtrans SC: the caster plays the sequence mode, not
   mode 10), attacks, throws, kicks and special animations (the config only names the cast animation; MODIFIERS.md keeps
@@ -720,10 +734,10 @@ character level and "All levels":
 | `summons`  | `petmax` (`pets`)                                                 | count                      | Summon limit: 1                            | 7 / 7          |
 | `sumskill` | `sumskill1-5` at `sumsk1-5calc`, on a skill with `summon`         | skill level                | Summon skill: Dodge, level 4               | 64 / 22        |
 
-ESR 3.3.04: 206 facts on 95 skills (28 of the 112 skills without tooltip lines: the masteries, the Headhunter buffs,
-the shrines, …), 45 stats in `factStats`. The record stores `{ kind, ca, stat?, name?, ulvl?, blvl?, check? }`; the key
+ESR 3.4: 173 facts on 87 skills (20 of the 118 skills without tooltip lines: the masteries, the shrines, …), 27 stats
+in `factStats`; ESR 3.3.04: 206 facts on 95 skills (28 of 112), 45 stats. The record stores `{ kind, ca, stat?, name?, ulvl?, blvl?, check? }`; the key
 is `fact<position>` (`factKey`). `localdelay`, `perdelay` and `sumsk1calc..sumsk5calc` are in `SKILL_FORMULA_COLUMNS`
-(formula columns without a calc code). Size: skillcalc.json 431,738 bytes, 58,323 gzip (the 450,000 cap holds again).
+(formula columns without a calc code). Size: skillcalc.json 435,650 bytes, 58,754 gzip at ESR 3.4 (432,503 / 58,403 at 3.3.04; the 450,000 cap holds).
 
 Which candidates are kept (`factCandidates` in skillFacts.ts, `keptFacts` in bundleSkillCalc.ts):
 
@@ -916,7 +930,7 @@ same-named variants suffixed like "Amplify Damage (Aura)") and links to `/skills
   "Proc", "Stormshield"; else the whole id), as do the peek and the home search.
   **Tiles | Oskills list** (a toggle in the first section's header, owner 2026-11-25, from the in-game wiki overlay's
   Mercenary/O-Skill tab; tiles stay the default; the choice is page state for the visit, not in the URL): the list
-  shows only the skills the ESR skill information page describes (`infoPageSkills`, 68 in ESR 3.3.04), one row each
+  shows only the skills the ESR skill information page describes (`infoPageSkills`, 70 in ESR 3.4), one row each
   in the page's order (`infoPageOrder`): 32 px icon, name with the same id suffix as the tiles, the page's heading
   when it differs from the name ("Fire/Cold/Lightning/Poison/Magic/Wind Surge" on each surge, "Axe Throw,
   Fire/Cold/Lightning/Magic Enhanced Axe" on Thrown Axe), and the page's text paragraphs unchanged. A row selects the
@@ -1046,8 +1060,10 @@ chance the cube adds the property with, is matched without it and stays in the t
 | `plus`    | `+N to <skill>`, `… (All Classes)`, `… (<Class> Only)` (`To` too) | "+N skill levels": item skills at N, class skills at 20 for reference |
 
 Events: on Striking, on Melee Attack, on Attack, when Struck, when you Kill an Enemy, When you Die, on Casting a Skill,
-when Taking Damage, when you Level Up (`hit-skill`, `att-skill`, `gethit-skill`, `kill-skill`, `death-skill`,
-`cast-skill`, `takedmg-skill`, `levelup-skill`). The same templates cover the HTM pages and the game-data strings
+when Taking Damage, when you Level Up, on Ranged Attack (ESR 3.4) (`hit-skill`, `att-skill`, `gethit-skill`,
+`kill-skill`, `death-skill`, `cast-skill`, `takedmg-skill`, `levelup-skill`, `rangedatt-skill`). Curated stat lines
+(`MENTIONS` in `skillRefs.ts`) follow the release's wording: 3.4 prints "Melee Swings and Base Smite Damage" and "Adds
+N additional targets to Strafe". The same templates cover the HTM pages and the game-data strings
 (descfunc 15 / 16 / 24 / 27 / 28). ESR's HTM pages print `+N to X (All Classes)` as the item's oskill and skill levels
 summed (Reason: oskill 3 + skill 17 = "+20 to Soul Shiver"), so a plus line's level is never matched against the grants.
 
@@ -1167,12 +1183,13 @@ Lich King's Essence "+(5 to 15) To Empowered Enchant" (all six variants share th
 Creation, Cold Enhanced Fury, Arcane Poison Nova, Raise Kor'nac and Annihilation are skilldetails.json entries and
 link.
 
-**Linked lines** (ESR 3.3.04; `utils/skillRefs.integration.test.ts` pins them, an ESR update that moves them is reviewed
-and re-pinned): HTM pages: uniques 1,613, mythicals 83, runewords 1,664 (all affix rows), gemwords 1,508, ascendancies
-15; of these 75 are curated stat lines. Bundles (without / with exact skills): affixes 689 / 718, anointments 3,415 /
-3,506, Vessel recipes 285 / 305, corruptions 1 / 1, set-wide bonuses 80 / 88, cube skill lines 40 / 41; set items 202,
-Best Base game-file stats 911, My Character ascendancy lines 15, the guide's recipe outputs 12, mastery sentences 10
-mentions, mercenary skills 70. Checked against skilldetails.json grants: every linked chance-to-cast / charges line and
+**Linked lines** (ESR 3.4; `utils/skillRefs.integration.test.ts` pins them, an ESR update that moves them is reviewed
+and re-pinned): HTM pages: uniques 1,634, mythicals 83, runewords 1,536 (all affix rows; 1,664 at 3.3.04, when the
+page still had a row per jewel count), gemwords 1,508, ascendancies 20; of these 51 are curated stat lines (75 at
+3.3.04: the 24 fewer were on the per-jewel-count rows). Bundles (without / with exact skills): affixes 692 / 725,
+anointments 3,524 / 3,524, Vessel recipes 306 / 306, corruptions 1 / 1, set-wide bonuses 90 / 91, cube skill lines
+44 / 44; set items 202, Best Base game-file stats 917, My Character ascendancy lines 20, the guide's recipe outputs
+12, mastery sentences 10 mentions, mercenary skills 70. Checked against skilldetails.json grants: every linked chance-to-cast / charges line and
 all but ESR's random auras (Ars Tor'Baalos) match a grant of that item with the same property, level and chance.
 
 ## Code
@@ -1258,7 +1275,7 @@ second, sentence with headings and item texts), `components/SkillDetailCard.test
 `skillRefs.test.ts` (templates on real lines with the committed skilldetails.json, ambiguity rules on a small bundle,
 peek texts / levels / URLs, the attribute round trip, the class names against skills.json); `build/skillTextNotes.test.ts`
 (every curated note's cells and quote against the clone, quote files, the question map) and the skillnotes.json block of
-`bundleIntegrity.test.ts` (order, counts, no warnings, the pinned 3.3.04 disagreements); `components/SkillTextNotes.test.tsx`.
+`bundleIntegrity.test.ts` (order, counts, no warnings, the pinned disagreements); `components/SkillTextNotes.test.tsx`.
 
 ## Known gaps
 

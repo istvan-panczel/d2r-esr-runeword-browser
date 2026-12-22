@@ -36,7 +36,7 @@ lazily (`src/features/game-data/engine/browser/loadGameData.ts`).
 | `types.json`           | item types (Equiv parents, ancestors, socket caps per ilvl band, class, UI/runeword categories) + 8 classes with skill-tab names                                                                    |
 | `bases.json`           | spawnable weapons (369) and armors (255) plus 29 equippable accessories (rings, amulets, charms, jewels); superior affix rows with their weights and pools                                          |
 | `runewords.json`       | runes.txt runeword recipes: 391 `Runeword*` keys with 449 rows and rendered stats (see "Runewords")                                                                                                 |
-| `affixes.json`         | 2532 spawnable magic prefixes, suffixes and automods with rendered text (see "Affixes")                                                                                                             |
+| `affixes.json`         | 2563 spawnable magic prefixes, suffixes and automods with rendered text (see "Affixes")                                                                                                             |
 | `sources.json`         | "where does it come from" labels for uniques, set items and crafting-relevant misc items (see "Sources")                                                                                            |
 | `lootfilter.json`      | loot-filter editor reference data: every item code, stats, areas, sounds, uniques and sets with their ids (see "Loot filter data")                                                                  |
 | `enhance.json`         | corruption, anointment, jewel sanctification, Vessel of Souls and Standard of Heroes outcomes from cubemain.txt (see "Enhance")                                                                     |
@@ -71,38 +71,38 @@ the manifest itself is always revalidated. The shape is defined in `src/features
 code never reads old cached bundles; the bump stops a tab still running old code from reading new bundles it would
 misread. Schema 2 came with ESR 3.3 (`WeaponMastery.property` replaced `value`; anointment pools became item types).
 
-| Bundle                 | Size (raw / gzip; gzip at the default level)                                                                                       |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| -------------------    | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `types.json`           | ESR 3.3: 45 KB / 5 KB (3.2.12: 44 / 5)                                                                                             |
-| `bases.json`           | ESR 3.3: 354 KB / 33 KB (3.2.12: 292 / 26; 3.2.24 with automods, staffmods and range: 322 / 27, + superior: 340 / 31)              |
-| `runewords.json`       | ESR 3.3: 229 KB / 29 KB (3.2.12: 197 / 28)                                                                                         |
-| `affixes.json`         | ESR 3.3.04: 982 KB / 87 KB with mod `stats` / `text` (3.3: 900 / 72; 3.2.24 with `stats`: 852 / 67, + `layers`: 894 / 72)          |
-| `sources.json`         | ESR 3.3: 303 KB / 30 KB (3.2.12: 298 / 29)                                                                                         |
-| `lootfilter.json`      | ESR 3.3.04: 892 KB / 131 KB (3.3: 879 / 130; 3.2.24: 829 / 118; 825 / 117 before labels, 771 / 103 before skills)                  |
-| `enhance.json`         | ESR 3.3: 1,186 KB / 70 KB, per-item-type anointment pools (3.2.24: 416 / 35; 357 / 32 before sanctification)                       |
-| `cube.json`            | ESR 3.3: 760 KB / 79 KB (3.2.24: 742 / 77; before the audit fixes: 647 / 68 + `icons` 46 / 10)                                     |
-| `materials.json`       | ESR 3.3: 180 KB / 12 KB                                                                                                            |
-| `sets.json`            | ESR 3.3: 150 KB / 21 KB                                                                                                            |
-| `skills.json`          | ESR 3.3: 31 KB / 4 KB                                                                                                              |
-| `skilldetails.json`    | ESR 3.3.04: 559,042 bytes / 83,056 bytes gzip (+ `icons/skills/`: 331 WebP files, 451,184 bytes)                                   |
-| `skillcalc.json`       | ESR 3.3: 388 KB / 53 KB (skills + lines 188 KB, rows 149 KB, texts 33 KB, missiles 9 KB)                                           |
-| `crafting.json`        | ESR 3.3.04: 141 KB with forging `subtypes` (121 KB before; ESR 3.3: 63 KB / 7 KB, 55 KB / 6 KB before the caps)                    |
-| `tiers.json`           | ESR 3.3: 23 KB / 3 KB                                                                                                              |
-| `areas.json`           | ESR 3.3: 52 KB / 7 KB (map bosses: 12 KB raw)                                                                                      |
-| `stash.json`           | ESR 3.3: 145 KB / 21 KB (437 KB / 71 KB while it carried the names; 88 KB / 14 KB before the coupon recipes)                       |
-| `stashnames.json`      | ESR 3.3: 297 KB / 51 KB                                                                                                            |
-| `itemtext.json`        | ESR 3.3: 495 KB / 62 KB (3.2.24: 484 / 58; monsters, i.e. ESR's mythical texts: 13 KB, bases 10 KB, sockets + levels 5 KB)         |
-| `terrorzones.json`     | ESR 3.3: 12 KB / 3 KB                                                                                                              |
-| `modifiers.json`       | ESR 3.3: 329 KB / 54 KB (stats 254 KB, of which example items 116 KB; kinds 51 KB; facts 20 KB)                                    |
-| `masteries.json`       | ESR 3.3: 15 KB / 4 KB                                                                                                              |
-| `specializations.json` | ESR 3.3: 29 KB (+ `icons/specializations/`: 60 WebP, 138 KB)                                                                       |
-| `mercenaries.json`     | ESR 3.3.04: 17 KB                                                                                                                  |
-| `killledger.json`      | ESR 3.3: 8 KB                                                                                                                      |
-| `elixirs.json`         | ESR 3.3: 35 KB / 5 KB                                                                                                              |
-| `combat.json`          | ESR 3.3.04: 38 KB / 12 KB (areas 30 KB, level ratios 3 KB, bosses 3 KB)                                                            |
-| `charsheet.json`       | ESR 3.3.04: 336 KB / 50 KB (skills 242 KB: 280 class + 399 item / referenced rows; sets 25 KB; ascendancies 6 KB)                  |
-| `icons.json`           | ESR 3.3: 453 KB / 52 KB (+ `icons/`: 1,867 WebP, 7.1 MB; 3.2.24: 451 / 52, 1,842, 7.0 MB; before `items`: 318 / 39, 1,434, 5.6 MB) |
+| Bundle                 | Size (raw / gzip; gzip at the default level)                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| -------------------    | ----------------------------------------------------------------------------------------------------------------------------------                 |
+| `types.json`           | ESR 3.3: 45 KB / 5 KB (3.2.12: 44 / 5)                                                                                                             |
+| `bases.json`           | ESR 3.3: 354 KB / 33 KB (3.2.12: 292 / 26; 3.2.24 with automods, staffmods and range: 322 / 27, + superior: 340 / 31)                              |
+| `runewords.json`       | ESR 3.3: 229 KB / 29 KB (3.2.12: 197 / 28)                                                                                                         |
+| `affixes.json`         | ESR 3.4: 982 KB / 87 KB with mod `stats` / `text`, as 3.3.04 (3.3: 900 / 72; 3.2.24 with `stats`: 852 / 67, + `layers`: 894 / 72)                  |
+| `sources.json`         | ESR 3.3: 303 KB / 30 KB (3.2.12: 298 / 29)                                                                                                         |
+| `lootfilter.json`      | ESR 3.4: 897 KB / 132 KB (3.3.04: 892 / 131; 3.3: 879 / 130; 3.2.24: 829 / 118; 825 / 117 before labels, 771 / 103 before skills)                  |
+| `enhance.json`         | ESR 3.3: 1,186 KB / 70 KB, per-item-type anointment pools (3.2.24: 416 / 35; 357 / 32 before sanctification)                                       |
+| `cube.json`            | ESR 3.3: 760 KB / 79 KB (3.2.24: 742 / 77; before the audit fixes: 647 / 68 + `icons` 46 / 10)                                                     |
+| `materials.json`       | ESR 3.3: 180 KB / 12 KB                                                                                                                            |
+| `sets.json`            | ESR 3.3: 150 KB / 21 KB                                                                                                                            |
+| `skills.json`          | ESR 3.3: 31 KB / 4 KB                                                                                                                              |
+| `skilldetails.json`    | ESR 3.4: 642,207 bytes / 92,154 bytes gzip (+ `icons/skills/`: 336 WebP files, 468,342 bytes)                                                      |
+| `skillcalc.json`       | ESR 3.3: 388 KB / 53 KB (skills + lines 188 KB, rows 149 KB, texts 33 KB, missiles 9 KB)                                                           |
+| `crafting.json`        | ESR 3.4: 140,585 bytes / 15,285 gzip (3.3.04 with forging `subtypes`: 141,012, 121 KB before; ESR 3.3: 63 KB / 7 KB, 55 KB / 6 KB before the caps) |
+| `tiers.json`           | ESR 3.3: 23 KB / 3 KB                                                                                                                              |
+| `areas.json`           | ESR 3.3: 52 KB / 7 KB (map bosses: 12 KB raw)                                                                                                      |
+| `stash.json`           | ESR 3.3: 145 KB / 21 KB (437 KB / 71 KB while it carried the names; 88 KB / 14 KB before the coupon recipes)                                       |
+| `stashnames.json`      | ESR 3.3: 297 KB / 51 KB                                                                                                                            |
+| `itemtext.json`        | ESR 3.3: 495 KB / 62 KB (3.2.24: 484 / 58; monsters, i.e. ESR's mythical texts: 13 KB, bases 10 KB, sockets + levels 5 KB)                         |
+| `terrorzones.json`     | ESR 3.3: 12 KB / 3 KB                                                                                                                              |
+| `modifiers.json`       | ESR 3.3: 329 KB / 54 KB (stats 254 KB, of which example items 116 KB; kinds 51 KB; facts 20 KB)                                                    |
+| `masteries.json`       | ESR 3.3: 15 KB / 4 KB                                                                                                                              |
+| `specializations.json` | ESR 3.3: 29 KB (+ `icons/specializations/`: 60 WebP, 138 KB)                                                                                       |
+| `mercenaries.json`     | ESR 3.4: 17 KB (17,031 bytes, byte for byte the 3.3.04 file)                                                                                       |
+| `killledger.json`      | ESR 3.3: 8 KB                                                                                                                                      |
+| `elixirs.json`         | ESR 3.3: 35 KB / 5 KB                                                                                                                              |
+| `combat.json`          | ESR 3.4: 38 KB / 12 KB (as compact JSON: areas 28 KB, level ratios 3 KB, bosses 3 KB, the two curves 1 KB)                                         |
+| `charsheet.json`       | ESR 3.4: 359 KB / 53 KB (as compact JSON: skills 258 KB, 280 class + 423 item / referenced rows; sets 20 KB; ascendancies 14 KB)                   |
+| `icons.json`           | ESR 3.3: 453 KB / 52 KB (+ `icons/`: 1,867 WebP, 7.1 MB; 3.2.24: 451 / 52, 1,842, 7.0 MB; before `items`: 318 / 39, 1,434, 5.6 MB)                 |
 
 ### Bases and types
 
@@ -133,12 +133,12 @@ misread. Schema 2 came with ESR 3.3 (`WeaponMastery.property` replaced `value`; 
   modifiers, `[{ to, qualities }]` in cubemain order (`attachTransforms`, after the automods). A row counts when its
   `input 1` is `"<base code>,<quality>"`, its output `"<base code>,mod"` and the two bases are gloves, belts or boots of
   different kinds (types `glov` / `belt` / `boot`): cubemain `[SECRET31]`–`[SECRET36]`, the Ancient Scrolls 31–36
-  (lines 14917–15438 in ESR 3.3.04, 522 rows: #31 Belt → Gloves, #32 Boots → Gloves, #33 Gloves → Belt, #34 Boots →
+  (lines 14892–15413 in ESR 3.4, 522 rows; 14917–15438 in 3.3.04: #31 Belt → Gloves, #32 Boots → Gloves, #33 Gloves → Belt, #34 Boots →
   Belt, #35 Gloves → Boots, #36 Belt → Boots; inputs 2 Elixirs, a chipped gem and the scroll, which comes back; the
   unique rows add 2 Maple Leaves; condition `item_levelreq` = 0). `qualities` are the input qualifiers of the pair's rows
-  in `ENHANCE_QUALITIES` order: `["uni", "set", "rar", "crf"]` for every pair in ESR 3.3.04 (no magic or white rows).
+  in `ENHANCE_QUALITIES` order: `["uni", "set", "rar", "crf"]` for every pair in ESR 3.4 (no magic or white rows).
   Pairs with a code that is not a base (the unique-only bases 2lg / ulg …; "Belt Upgrade: LoD Unique Sash" 3lb → mbl)
-  are left out. ESR 3.3.04: 54 bases (18 tiers × gloves, belt, boots; Mythical Hemp Band none), each with the other two
+  are left out. ESR 3.4 (as 3.3.04): 54 bases (18 tiers × gloves, belt, boots; Mythical Hemp Band none), each with the other two
   kinds of its tier (same qlvl and tier; `bundleIntegrity.test.ts`). The Item Planner's transformed items read it
   (ITEM-PLANNER.md, "Transformed gloves, belts and boots"); esr:review's `planner.bases` reports a base that lost or
   gained a rare counterpart.
@@ -259,8 +259,9 @@ Bases page cards and on the Skills page cards
 - `mods` (for the Item Planner's runeword in a magic item, Archaeologist "Power Overwhelming"): the `T1Code1-7`
   properties in file order as `AffixMod`s (`prop`, `param`, `min`, `max`) with the stats a save stores for each
   (`stats` / `text`, the shared reader of "Saved-stat ranges per mod" under Affixes). A propertygroups.txt code (ESR
-  3.3.04: `moonlight-group`) is read as its PickMode 0 entries; a random pool would be `text` with a `runewords:`
-  warning. ESR 3.3.04: 3,603 mods in 521 rows, all with `stats`, none text-only, no warning. The field is optional in
+  3.3.04: `moonlight-group`; 3.4 adds `botd-group`, `harmony-group`, `lionheart-group`, `rain-group` and
+  `treachery-group`) is read as its PickMode 0 entries; a random pool would be `text` with a `runewords:`
+  warning. ESR 3.4: 3,606 mods in 521 rows (3.3.04: 3,603), all with `stats`, none text-only, no warning. The field is optional in
   the type only so hand-written test rows need not list it. It more than doubled the file (234.6 → 537.3 KB raw, 28.3
   → 62.4 KB gzip): 117 of the 130 extra socket rows repeat their key's first row's mods.
 
@@ -273,14 +274,15 @@ row index within its file, unique together with `kind`), string-resolved `name`,
 structured `mods` and rendered `text`. Rows with `spawnable != 1` are dropped (`counts.affixesDropped`, 95 in ESR 3.3; 111 before 3.3 re-enabled 16 "of Arrows" / "of Axes" suffixes); automagic
 placeholders named "null" are kept with an empty name when a stat is visible, otherwise dropped
 (`counts.affixesPlaceholdersDropped`, 1). Rows that render no text are dropped too (`counts.affixesNoTextDropped`, 2 in
-ESR 3.3.04: the nameless `randomize` suffix s1466 and the empty dummy prefix p9; ESR 3.3.04 → 2563 affixes, 895 / 1526
-/ 142); modifiers.json still counts their stats. `runewords.json` rows also carry `text`, rendered from `T1Code1-7`.
+ESR 3.4 as in 3.3.04: the nameless `randomize` suffix s1466 and the empty dummy prefix p9; ESR 3.4 → 2563 affixes,
+894 / 1527 / 142; 3.3.04 had 895 / 1526 / 142: in 3.4 the prefix "Bloodlust" p61 no longer spawns (p62 keeps the name) and
+the suffix "of Shielding" s586 does); modifiers.json still counts their stats. `runewords.json` rows also carry `text`, rendered from `T1Code1-7`.
 
 Saved-stat ranges per mod (for the Item Planner; `build/savedStatMods.ts` `createSavedModReader` around
 `build/itemTextBases.ts` `savedStatRanges`, the range-keeping core of the itemtext.json `savedStatsReader`; the same
 reader fills `runewords.json` row `mods`, `enhance.json` corruption / anointment outcome `mods` and `crafting.json`
 forging `statsBySlot` and `stackingRows`, each with its bundle's warning prefix): each mod carries `stats` = `[statId, param, min, max][]`, the stats a save stores
-for it with their roll range, or `text` (a string) when it is no saved stat (ESR 3.3.04: `sock` 6, `skill-rand` 8,
+for it with their roll range, or `text` (a string) when it is no saved stat (ESR 3.4 as 3.3.04: `sock` 6, `skill-rand` 8,
 `ethereal` 1; no mod has neither). `param` is encoded as itemtext.json's saved stats are (event / charged
 `skill << 6 | level`, tab `class << 3 | tab`, skill id, class index, a numeric property param, else 0), so
 `[statId, param, value]` feeds the stash text renderer as it is. `dmg-cold` / `dmg-pois` / `dmg-bleed` give their
@@ -291,10 +293,10 @@ into one line. Checked against the fixture saves (`plannerItemText.fixture.integ
 param a save does not store). itemtext.json's socketables and charsheet.json keep the reader's output (`savedStatsReader`
 is unchanged). A ranged entry rolls the mod's own `min`–`max` (one roll for all of a
 mod's ranged entries; a different range is an `affixes:` (`runewords:`, `enhance:`, `crafting:`) warning, none in
-ESR 3.3.04; a propertygroups.txt code, read only outside affixes.json, gives its PickMode 0 entries' stats, a random
+ESR 3.4; a propertygroups.txt code, read only outside affixes.json, gives its PickMode 0 entries' stats, a random
 pool stays `text` with a warning); fixed entries have min = max:
 the halves of a pair (`dmg-fire`), per-level stats (value = the param), event skills (value = chance) and charges
-(value = `charges << 8 | charges`). ESR 3.3.04: 1883 of 3173 mods roll a range (in 1605 affixes); 5 mods have
+(value = `charges << 8 | charges`). ESR 3.4: 1883 of 3172 mods roll a range (in 1605 affixes; 3.3.04: 1883 of 3173); 5 mods have
 min > max (`dmg-ac` ×3, `dmg-demon`, `dmg-undead`) and are kept as written; the 11 "Poison Enhanced Arrow" procs
 (skill 1581) get a param above 16 bits (see the `lootfilter skills:` warning).
 
@@ -408,7 +410,7 @@ and validator (`src/features/loot-filter/engine/reference.ts` turns it plus `typ
   in. ESR colours many names in its string tables (`ÿc4No Rune`, `ÿc;Chipped Amethyst`, `ÿcNMoon Rune`,
   `(I -> El)\nÿc4Ancient Decal`; a trailing code does not count, `ÿc4Elixir of Skillÿc0` gives `4`; the belt names
   `ÿc1*ÿc0HP1`, `ÿc3+ÿc0TP` give `0`, white after the coloured marker); omitted
-  for names without one (the 33 vanilla runes El–Zod) and for names taken from the `name` column. ESR 3.3.04: 795 items,
+  for names without one (the 33 vanilla runes El–Zod) and for names taken from the `name` column. ESR 3.4 (as 3.3.04): 795 items,
   all misc rows. `quest: true` is the `quest` column above 0 (32 rows, not the same as type `ques`: Key of Terror `pk1`
   is type `ques` without it, the Horadric Staff `hst` and its top `vip` have it on other types). The loot filter's label
   previews draw text without a colour code in the item's colour (`engine/nameColor.ts`).
@@ -431,7 +433,7 @@ and validator (`src/features/loot-filter/engine/reference.ts` turns it plus `typ
   `set` column (a `sets.txt` `index`) through the string table, so the three difficulty variants of a hireling set
   share one name, and `disabled: true` when the `disabled` column is 1 (omitted otherwise; ESR 3.3 (as 3.2.24): 7 uniques,
   The Perfect Cello #0 and the six Rupture charms #690–695, and no set item). Adding these fields did not bump
-  `GAME_DATA_SCHEMA`. `nameColor` as on `items` (ESR 3.3.04: 33 uniques, the Ores `7`, the ascendancy stones and the
+  `GAME_DATA_SCHEMA`. `nameColor` as on `items` (ESR 3.4 as 3.3.04: 33 uniques, the Ores `7`, the ascendancy stones and the
   Character Augmenter `@`; no set item).
 - `coupon: true` on a unique (omitted otherwise) marks a coupon unique: the row an enabled cubemain recipe with an
   Ancient Coupon input (`build/coupons.ts`: a misc row named `Coupon …` but not the Wild Card, shared with the sources
@@ -510,7 +512,7 @@ reagents, vessel item) + `anointmentSlots` + `anointmentOutcomes`, `sanctificati
 chance gets its own line ending in "(25% chance)". Mods the renderer warns about are dropped with a warning. For the
 Item Planner, every corruption outcome mod (its quality `variants` too) and every anointment outcome mod also carries
 the stats a save stores for it (`stats` / `text`, as affixes.json's `AffixMod`; see "Saved-stat ranges per mod" under
-Affixes), `chance` kept (ESR 3.3.04: 6,486 mods, 5 with a chance; text-only: `sock`, the 45 anointment "(Sockets)"
+Affixes), `chance` kept (ESR 3.4 as 3.3.04: 6,486 mods, 5 with a chance; text-only: `sock`, the 45 anointment "(Sockets)"
 outcomes; no `enhance:` warning). Every sanctification outcome mod carries them too (217 outcomes × 3 mods, all saved
 stats, no chance; a planned jewel's Sanctification is summed with them). Vessel and Standard of Heroes mods have none. The file grew 17 %
 (1,193.9 → 1,396.6 KB raw, 64.7 → 75.7 KB gzip). `skills`:
@@ -570,7 +572,7 @@ Derivation (rows are classified by their data, not their descriptions):
 - **Vessel of Souls**: the Vessel is input 1 of the conditional rows with a negative `soul-counter` mod; its `param` is
   the soul counter stat. Tier gates are the `void` "Vessel + any" rows (`op=15` on the soul counter, 260/42/6 in ESR
   3.3): a recipe's tier = 1 + the number of gates above its condition value. `materials` = every input but the Vessel; a
-  material listed twice (ESR 3.3.04: `eyz` on two tier 1 Cold Blast rows) is one entry with the summed count ("2× Eye").
+  material listed twice (ESR 3.4 as 3.3.04: `eyz` on two tier 1 Cold Blast recipes) is one entry with the summed count ("2× Eye").
   Each bonus has an `op=15` (at least N souls) and an `op=18` (exactly N, the last use, adds the "tier exhausted" marker) row; they are deduplicated on tier
   - materials + visible mods + cost. A tier ends at `value − cost` of its `op=18` rows; it starts where the previous
     ended (tier 1: the `soul-counter` property of the Vessel's unique row). Caps: a `void` row with the same materials
@@ -579,16 +581,17 @@ Derivation (rows are classified by their data, not their descriptions):
     Disabled rows are skipped; traps are found by `void` output, never by name (the real recipes "trap-limit" and
     "oskill shuriken trap" contain the word). Completion: `op=18`, value 0 rows whose output is an item (`m21,mod`, the
     `,mod` qualifier = `keepsMods`); `tinkering` = the row's `tinkerflag2` min..max, also when it sits inside a
-    propertygroups.txt group whose entries all apply (PickMode 0: ESR 3.3.04 `vessel-transform-crossbow` and
-    `vessel-transform-throwing` on the Marksman Crossbow, Balanced Hatchet and Balanced Dagger rows); omitted when none.
+    propertygroups.txt group whose entries all apply (PickMode 0: `vessel-transform-crossbow` on the Marksman Crossbow
+    rows and `vessel-transform-throwing` on the Balanced Hatchet and Balanced Dagger rows, since ESR 3.4 also on the
+    Whale Hunter, Kagekiri and the new Matriarchal Javelin rows); omitted when none.
     The groups' other entries are not shown: `crossbow-passive` 1 (crossbow group) and `noconsume` 100 (throwing group)
     set `item_crossbowpassive` / `item_noconsume`, whose itemstatcost.txt rows have no `descfunc` or description
-    string, so the game prints no tooltip line and the renderer gives none (ESR 3.3.04). The same two stats come with
+    string, so the game prints no tooltip line and the renderer gives none (ESR 3.4 as 3.3.04). The same two stats come with
     the automagic.txt `xbow` row and the throwing-weapon automagic rows, also without text.
 
 **Official page comparison** (`pageDiffs`, `build/enhancePageDiffs.ts`): `docs/special_crafting_outcomes.htm`
 (`build/specialCraftPage.ts`: the four "… Outcomes" tables, inputs and bonus lines without "Same Item" and the markers,
-the corruption rates of the intro) and `docs/vessel_of_souls.htm` (`build/vesselPage.ts`: start souls, one table per
+the corruption rates of the intro) and `docs/vessel_of_souls.htm` (`build/vesselPage.ts`: start souls, one grid per
 tier with its cost and "maximum of two times" note, each row's materials, bonus, "-N Souls" and "(Only works once)",
 the completion sentence "1 out of N" and its rows) are parsed and compared with the built bundle; the files win. Each
 entry: `subject`, `files`, `page`, `tab` and `row` (an `engine/enhanceRows.ts` key of the row it is about; omitted for a
@@ -612,12 +615,13 @@ tab-wide one). Compared, and only so:
   away; an unresolved name skips the row with a warning) and the tinkering points.
 - A page row that matches nothing, or a files row with no page row, is an `enhance:` warning, never a difference.
 
-ESR 3.3.04, 6 differences (pinned in `bundleIntegrity.test.ts`): the unique charm anointment roll 3 (files +(5 to 6)%,
+ESR 3.4, 4 differences (pinned in `bundleIntegrity.test.ts`): the unique charm anointment roll 3 (files +(5 to 6)%,
 page +(8 to 10)% Bonus to All Attributes), amulet and ring sanctification (files: the Jeweler perk Hallowed
 Accessories, the page names no perk), the tier 3 magic damage recipe (2× Heart + Brain + Soul + Spleen: no "max 2 trap"
-row in cubemain, the page says every tier 3 recipe is max 2×), tier 4 Cannot Be Frozen (2× Heart + Jawbone + Soul +
-Scalp: files 2 souls, page 1), the completion's "1 out of 8 mythical weapon bases" (29 transforms, its own table lists 29) and the Mythical Balanced Dagger's gems (files Ruby + Obsidian + Emerald, page Diamond + Emerald + "Amethist", the
-Balanced Hatchet's). No warnings.
+row in cubemain, the page says every tier 3 recipe is max 2×) and tier 4 Cannot Be Frozen (2× Heart + Jawbone + Soul +
+Scalp: files 2 souls, page 1). No warnings. ESR 3.3.04 had 6: the 3.4 page fixed the completion's "1 out of 8 mythical
+weapon bases" (now "1 out of 30", the 30 transforms) and the Mythical Balanced Dagger's gems (the page had the Balanced
+Hatchet's: Diamond + Emerald + "Amethist"; files Ruby + Obsidian + Emerald).
 
 Counts (`enhance*` in the manifest), ESR 3.3: 11 corruption slots with 272 outcomes (weapon and quiver 30 of 40
 rolls, unique charm 20 of 30, the others 24 of 32: 75 % success, unique charm 66.7 %); 4,793 equipment anointments in
@@ -626,7 +630,7 @@ rolls, unique charm 20 of 30, the others 24 of 32: 75 % success, unique charm 66
 anointments (the Vessel has had no pool of its own since 3.3.03; 178 in 3.3.02); 217 jewel sanctifications (rolls 1–217, three bonuses each: a maximum resist or Physical
 Resist, an attribute bonus and one other; `+1 to All Skills` in 7, each single maximum resist in 36; the same 217 for
 amulets and rings with the perk); 382 Vessel recipes (tier 1: 202 × 350 + 17 × 700 souls, tier 2: 36 × 42, tier 3: 23 × 7, tier 4:
-6 × 1, 74 × 2, 4 × 3, 20 × 5 including the anointment recipe), 63 with a cap, and 29 transforms (each +50 to 75 tinkering points), 6 `enhancePageDiffs` (ESR 3.3.04). Adding the file did
+6 × 1, 74 × 2, 4 × 3, 20 × 5 including the anointment recipe), 63 with a cap, and 30 transforms (each +50 to 75 tinkering points; ESR 3.4 added the Mythical Matriarchal Javelin, 29 before), 4 `enhancePageDiffs` (ESR 3.4; 6 at 3.3.04). Adding the file did
 not bump `GAME_DATA_SCHEMA`.
 
 ### Cube recipes
@@ -679,7 +683,9 @@ rows and the 4 "[SECRET08/09] Crucible - …" rows of the Blacksmith perk The Se
 by the matching forging family's rewrite, bonuses hidden; groups per forging kind and add / remove, titled by
 `crucibleGroupLabel`: "Second stat forging", "Removing the second rune forging", …), `specializations` (Mystical Tesseract), the Alchemist Gem
 Infusion rows in `potions`, the Orb of Anointment recycle to Dragon Stones in `materials`, True Master and "Remove Weapon
-Mastery" rows in `weapon-mastery`, the "… - Jeweler 15 Special" / "… - Archaeology 13 Special" perk rows as their own
+Mastery" rows in `weapon-mastery` (with ESR 3.4's "Remove Blacksmith Weapon Mastery - …" rows: a weapon that got its
+mastery through True Master, the token is not returned), ESR 3.4's `perfect-form-reshape` (2 rows, in the Secret Recipes section like the official page, which lists them
+with Secret Recipes 47 and 48; they take no Ancient Scroll, which the family note says), the "… - Jeweler 15 Special" / "… - Archaeology 13 Special" perk rows as their own
 groups of `unsocket` / `socket`, amulet and ring sanctification in `legendary-consumables`. The 41 rows ESR 3.2.24 and
 3.3 left in 9 fallback families have their own families since the 3.3 update, with readable titles: `introductory-book`
 (Misc, 9), `negative-charms` (Charms, 8: Magic Small Charm + Ancient Decipherer + Stamina or Mana Potions),
@@ -775,7 +781,7 @@ qualifier: "Item level 99" (fixed), "Item level 60% of character level" (`plvl`)
 level" (`ilvl`), both added: "Item level 60% of character level + 60% of input item level". It is a separate field so
 it does not split the merged rows (they cluster on the output text; `clusterVariantsCounted` returns the indices of the
 variants each merged row stands for). A merged row lists the distinct levels of its variants joined with " / "
-(variants without one do not count). ESR 3.3.04: 637 of 1,635 merged rows have a level, none disagree. The guide's
+(variants without one do not count). ESR 3.4: 634 of 1,704 merged rows have a level, none disagree (3.3.04: 637 of 1,635). The guide's
 `::recipes` blocks do not show it (their rows are built by `collectFamily`, a separate path without this field).
 
 **Qualities** (`qualities`, the page's quality filter, order unique / set / rare / magic / crafted): from the outputs a
@@ -1023,6 +1029,8 @@ are `src/features/character/combat/monsterStats.ts`) feeds the My Character Comb
 loads it. monlvl.txt and monumod.txt joined the tables `esrSources.ts` reads; the file is a new sibling, so `GAME_DATA_SCHEMA` stays.
 
 - `curve`: the modifiers.json `attackRating.curve` fact (attack-rating.toml), copied so the tab loads one small file.
+- `monsterCurve` (ESR 3.4): the modifiers.json `attackRating.defenseCurve` fact (attack-rating.toml `[defense_curve]`:
+  `pivotRatio` 5, `steepness` 0.75), the curve of a monster's attacks on the player; the vanilla formula has 1 / 1.
 - `levelRatios`: monlvl.txt by level 0..110, `[L-AC, L-AC(N), L-AC(H), L-TH, L-TH(N), L-TH(H)]` (champion / unique re-scaling).
 - `modifiers`: champion / unique / minion `{ level, attack }`: the engine level offsets (+2 / +3 / +3) and the monumod.txt attack
   rating constants, found by their `*constant desc` text (75 / 100 / 50; vanilla values with a warning when a row is missing).
@@ -1039,10 +1047,12 @@ max], attack rating [min, median, max] | null, extra?]`; values are final (monst
 Warnings (`combat:`): a curated boss missing from monstats.txt, a pool monster missing, a map zone mixing monster levels, a missing
 monumod constant, and a worked example (`WORKED_EXAMPLES`: Death Knight in Worldstone Keep 2, a Tier 1 regular, the Lich King, a
 Tier 1 map boss, Baal) that no longer reproduces: a warning rather than a failure so an ESR rebalance does not block the update;
-`bundleIntegrity.test.ts` fails on any `combat:` warning and pins the committed numbers. A missing curve fact throws.
+`bundleIntegrity.test.ts` fails on any `combat:` warning and pins the committed numbers. A missing curve fact (either
+one) throws. ESR 3.4 raised the Death Knight example's attack rating from 52,189 to 65,923 (monstats.txt `blackknight5`
+`A1TH(H)` 190 → 240).
 
-Counts (ESR 3.3.04): `combatAreas` 126, `combatMapZones` 20, `combatMapZonesDropped` 1, `combatPools` 398,
-`combatPoolsWithCasters` 110, `combatBosses` 30, `combatExcludedGoblins` 5, `combatExcludedSpecial` 5, `combatExcludedBosses` 13.
+Counts (ESR 3.4): `combatAreas` 126, `combatMapZones` 20, `combatMapZonesDropped` 1, `combatPools` 398,
+`combatPoolsWithCasters` 107 (3.3.04: 110), `combatBosses` 30, `combatExcludedGoblins` 5, `combatExcludedSpecial` 5, `combatExcludedBosses` 13.
 
 ### Terror zones
 
@@ -1086,7 +1096,7 @@ without length prefixes, so the parser needs every width:
 - `gemwords`: the runeword field values of the charm gemwords (the counts of the home card need no names).
 - `characterStats`, `characterClasses` (`build/bundleCharacterSave.ts`, read by the character save parser,
   [CHARACTER-SAVE.md](./CHARACTER-SAVE.md)): the `gf` stats as `[stat id, CSvBits, ValShift]` for every
-  itemstatcost.txt row with CSvBits > 0 (85 in ESR 3.3.04), and `[class name, first skills.txt row, skill count]`
+  itemstatcost.txt row with CSvBits > 0 (85 in ESR 3.4, `stashCharacterStats`), and `[class name, first skills.txt row, skill count]`
   per class, in the save's class byte order.
 
 `stashnames.json` (`StashNamesBundle`, the same generator) holds the names, loaded by the All items page only, so the
@@ -1118,8 +1128,8 @@ starting with `*` or `+` reads as the misc.txt `name` column ("Minor Healing Pot
 (`cube/cubeRows.ts`). 17 codes in ESR 3.3 (hp1–hp5, mp1–mp5, vps, yps, rvs, rvl, wms, tsc, isc; `hp5` keeps ESR's
 "Supeer Healing Potion"). lootfilter.json keeps the in-game abbreviations (what a filter author sees on the ground).
 
-Counts (ESR 3.3.04): `stashItemCodes` 2334, `stashSavedStats` 725, `stashCoupons` 385, `stashCouponRecipes` 382,
-`stashCouponWildCardRecipes` 382, `stashUniques` 1390, `stashSetItems` 270, `stashRunewords` 391, `stashGemwords` 9. Wild Card costs per recipe: Normal 1, Exceptional 2, Elite 4 (one Elite coupon,
+Counts (ESR 3.4): `stashItemCodes` 2334, `stashSavedStats` 753 (3.3.04: 725), `stashCoupons` 385, `stashCouponRecipes` 382,
+`stashCouponWildCardRecipes` 382, `stashUniques` 1391 (3.3.04: 1390), `stashSetItems` 270, `stashRunewords` 391, `stashGemwords` 9. Wild Card costs per recipe: Normal 1, Exceptional 2, Elite 4 (one Elite coupon,
 `44e` Measured Wrath, takes 2).
 
 ### Item text
@@ -1139,7 +1149,9 @@ own text renderer (`engine/stats`: descfunc, renderLines, sprintf).
 - `skills`: `{ id, name, cls? }` for the lootfilter.json skills (the class trees and the skills a property names),
   every class skill, and every skill a skill / event / charged property or a random class skill range names, read from
   the property lists directly: lootfilter.json leaves out ids above 1023 (the plugin's layer encoding cannot hold them),
-  a save stores them (Long Shot 1555, Delirium Proc 1557); `classes`: the charstats.txt class strings (all skills, tabs, "(X Only)").
+  a save stores them (Long Shot 1555, Delirium Proc 1557), and since ESR 3.4 every skills.txt row whose skilldesc name
+  key has a string (a save keeps the skill of an item the release changed: no 3.4 item grants Cold Damage Aura 876);
+  `classes`: the charstats.txt class strings (all skills, tabs, "(X Only)").
 - `monsters`: monstats.txt `NameStr` texts by monster id (the row without the Expansion row, = `hcIdx`), only for the
   ids a descfunc 23 property names (ESR's mythical descriptions, reanimate), collected from the same property lists as
   the loot-filter skills (affixes, uniques, set items, runewords, cube outputs, set bonuses, property groups); null
@@ -1165,7 +1177,8 @@ own text renderer (`engine/stats`: descfunc, renderLines, sprintf).
 - `levels`: required levels by the ids a save stores: uniqueitems / setitems `lvl req`, magicprefix / magicsuffix /
   automagic `levelreq` (1-based like the names).
 
-Counts (ESR 3.3.04): `itemTextStats` 725, `itemTextStrings` 426, `itemTextSkills` 891, `itemTextMonsters` 367,
+Counts (ESR 3.4): `itemTextStats` 753, `itemTextStrings` 451, `itemTextSkills` 1028 (every named skill since 3.4), `itemTextMonsters` 385
+(3.3.04: 725, 426, 891, 367),
 `itemTextMagicPrefixes` 920, `itemTextMagicSuffixes` 1598, `itemTextAutoAffixes` 126, `itemTextRareNames` 201.
 
 ### Character sheet
@@ -1204,7 +1217,11 @@ needs on top of `itemtext.json`. Only the character page loads it.
 - `rules`: `resistPenalty` (difficultylevels.txt), `runicInsight` (`celestialrayone.archaeology.toml`
   `socketed_runes`: perk stat, percent, rune codes, raised stats, per-item stats), `charmDedup`
   (`celestialrayone.charm-dedup.toml`), `inventoryCharms` (`charm-inv.toml`), `dodgeCap`
-  (`celestialrayone.dodge-avoid-evade-cap.toml`), `resistFloor` (-1000 with both resistance floor patches, else -100),
+  (`celestialrayone.dodge-avoid-evade-cap.toml`), `resistFloor` (ESR 3.4: `celestialrayone.engine-improvements.toml`
+  `resistance_floor`, -1000, when its `enabled` is true, else the engine's -100; -100 with a warning too when the
+  `display-negative-resistance.json` patch is gone; ESR ≤ 3.3 read the two resistance floor patches),
+  `maxPhysicalResistStat` (ESR 3.4: `celestialrayone.max-physical-resist.toml` `[stat] stat_id`, 1091
+  `maxdamageresist`, which raises the physical cap point for point; null without the file),
   and the engine constants `resistCap` 75, `resistCeiling` 95, `physicalResistCap` 50, `anyaResist` 10.
 - `ascendancies` and `ascendancyRules` (ESR 3.3.04+, `celestialrayone.ascendancies.toml`, the ascendancy panel plugin;
   `[]` / null without the file, with a warning): the 15 `[[ascendancy]]` blocks in window order (entry i is the saved
@@ -1219,14 +1236,15 @@ needs on top of `itemtext.json`. Only the character page loads it.
   1522: Stance Dancer's 1520 is named by no tier since 3.3.04) and 822 / 823; the loot filter and item text bundles do
   not take them (no item names them).
 
-Asserted at generation (the build throws): the Runic Insight perk stat must be `archaeology_3`, the resistance floor
-display patch must still describe the cap as `min(75+maxresist, 95)`, `allow_inventory_charms` must exist, the
+Asserted at generation (the build throws): the Runic Insight perk stat must be `archaeology_3`,
+`engine-improvements.toml` must exist with `enabled` and `resistance_floor`, the resistance floor
+display patch, when present, must still describe the cap as `min(75+maxresist, 95)`, `allow_inventory_charms` must exist, the
 experience columns must match, charstats rows must be the 8 classes in order, and no class passive may have a
 `passiveitype` (the sheet does not gate passives by weapon), and every weapons.txt row must be a weapon or a quiver by
 its item type (states.txt joined the tables `esrSources.ts` reads, for `shapeshift`). The ascendancy config must name
 the four saved stats by their itemstatcost.txt names, list `class_skill_properties` in the class order (each one
 `item_addclassskills` stat with its class), write every property as `code[param]=min..max`, give `class-skills` one
-value and every block five tier lists. Counts: `charSheetSkills` 679 (ESR 3.3.04; 648 before the ascendancy config
+value and every block five tier lists. Counts: `charSheetSkills` 703 (ESR 3.4; 679 at 3.3.04, 648 before the ascendancy config
 was read), `charSheetSets` 77, `charSheetHirelings` 30.
 
 ### Skills
@@ -1277,12 +1295,16 @@ events, the properties setting it, the vanilla D2R comparison, usage per item li
 `kinds` (60 reviewed key kinds, then generated ones) and `facts` (difficultylevels.txt, charstats.txt, monstats.txt,
 ESR's D2RLoader plugin configs and patches, vanilla engine constants, each with its source). The plugin configs and
 patches it reads are `ESR_MODIFIER_CONFIGS` / `ESR_MODIFIER_PATCHES` in `build/esrSources.ts` (also in the sparse clone
-paths); `build/toml.ts` reads the TOML. Vanilla reference values: `build/data/vanillaReference.ts`. difficultylevels.txt
+paths); `build/toml.ts` reads the TOML. ESR 3.4 moved three patches into configs: the list gained `d2rloader`
+(`d2rloader/config/d2rloader.toml`, the loader's own `[d2rcore.game_rules]`: no run penalties), `engine-improvements`
+(the resistance floor) and `max-physical-resist`; the only patch still read is `pet-damage-vs-prime-evil`. Vanilla reference values: `build/data/vanillaReference.ts`. difficultylevels.txt
 and qualityitems.txt joined the tables `esrSources.ts` reads; the file is a new sibling, so `GAME_DATA_SCHEMA` stays.
 Details, facts and open questions: [MODIFIERS.md](./MODIFIERS.md).
 
 Counts (ESR 3.3.04): `modifierStats` 532, `modifierStatsUsed` 518, `modifierStatsEsrOnly` 355, `modifierStatsChanged` 11,
 `modifierKinds` 435, `modifierKeyKinds` 60, `modifierFacts` 80, `modifierConfigFacts` 40, `modifierSources` 20749.
+ESR 3.4: `modifierStats` 559, `modifierStatsUsed` 545, `modifierStatsEsrOnly` 381, `modifierStatsChanged` 11,
+`modifierKinds` 459, `modifierKeyKinds` 60, `modifierFacts` 83, `modifierConfigFacts` 43, `modifierSources` 20922.
 Warnings start with `modifiers:`.
 
 ### Crafting options
@@ -1316,13 +1338,14 @@ picker and the guide's `::dstone-caps` table read it.
   work: the cube takes the first row in file order whose inputs match, so an item takes the first subtype that matches
   it, else the slot's `bySlot` row; the planner and the builds' lines read it through `forgingBonus` (crafts.ts). A
   subtype row after the family's row, or after an earlier row for the same items, can never be reached and is warned
-  and skipped. In ESR 3.3.04 only rune forging has such rows (skill, all skills, stat and aura forging use `weap`,
-  `armo`, `any`, `ring`, `amul` and the quality qualifiers only): 45 runes each for `wand` (cubemain 11761-11805), `m11`
-  (11806-11850), `staf` (11851-11895) and `orb` (11896-11940), all before the 60 `weap` rows (11941-12000). The wand,
+  and skipped. In ESR 3.4 only rune forging has such rows (skill, all skills, stat and aura forging use `weap`,
+  `armo`, `any`, `ring`, `amul` and the quality qualifiers only): 45 runes each for `wand` (cubemain 11742-11786), `m11`
+  (11787-11831), `staf` (11832-11876) and `orb` (11877-11921), all before the 59 `weap` rows (11922-11980; 3.3.04 had
+  60, lines 11941-12000: 3.4 removed the Wo Rune forging, Indestructible). The wand,
   staff and orb rows are the same and give 39 runes another, mostly defensive bonus (I Rune: +30 Defense instead of
   +15% Enhanced Damage); Me, Nu, Metal, Sun, Heaven and God give the weapon bonus there too. The `m11` rows repeat the
   `weap` bonuses, so the Mythical Arcane Staff (type `staf`) keeps the weapon bonus. Shi, Chi, Yu, Ke, E, Ko, Ra, Ru,
-  Ma, Hi, Mo, No, Te, Ro and Wo have no subtype row and fall through to `weap`. The Cube page lists these rows as their
+  Ma, Hi, Mo, No, Te and Ro have no subtype row and fall through to `weap`. The Cube page lists these rows as their
   own families ("Rune forging on wands, staves, orbs, …", "Rune forging on the Mythical Arcane Staff").
 - **Stacking crafts** (`StackingCraftOption`): one option per (material, switch item) for D-stoning and per perfect
   gem for melding. D-stoning rows with the same item type, ingredients and bonus stats are one group: `lines` and
@@ -1357,8 +1380,8 @@ picker and the guide's `::dstone-caps` table read it.
   subtype, jewel or charm is a warning.
 - **Saved stats (Item Planner)**: forgings carry `statsBySlot` (per slot, the `[stat id, param, min, max]` of the same
   row as `bySlot`, by the shared reader of "Saved-stat ranges per mod" under Affixes) and `textBySlot` for mods that are
-  no saved stat (none in ESR 3.3.04). Stacking crafts carry the cubemain rows themselves: `stackingRows` (top level, one
-  distinct row per line, 361 in ESR 3.3.04) and per step `rows` (indices, cubemain order): every family row with the
+  no saved stat (none in ESR 3.4). Stacking crafts carry the cubemain rows themselves: `stackingRows` (top level, one
+  distinct row per line, 361 in ESR 3.4 as in 3.3.04) and per step `rows` (indices, cubemain order): every family row with the
   option's ingredients whose item maps to the slot, including the tier (`weap,eli` → `tier: 'elite'`) and narrower-type
   (`2hsw`, `wand`, `staf`, `orb` → `type`) variants the step's `lines` leave out, and the `void` `op 15` blockers with
   those ingredients (`stop`). A row: `if` = `[stat id, op, value]` (the cubemain condition), `stats` = `[stat id, param,
@@ -1369,7 +1392,7 @@ value]` one use adds (the `levelreq` mod included as `item_levelreq`, stat 92: t
   applies them like the cube: each use takes the first row that fits the item (`type` among its ancestors, `tier` its
   base tier; no item: only unfiltered rows, what the step's lines and `cap` describe) and whose condition holds; a
   blocker or no row stops it, later uses add nothing (no level requirement either; the builds' renderCraft reads its
-  level requirement from here, see FEATURE-BUILD-SHARING.md "Uses"). How the data works (ESR 3.3.04): the condition reads a cap stat that only these crafts
+  level requirement from here, see FEATURE-BUILD-SHARING.md "Uses"). How the data works (ESR 3.3.04, unchanged in 3.4: the same 361 rows): the condition reads a cap stat that only these crafts
   raise (Dragon Stone on a weapon: `item_fasterattackrate_cap` ≤ 115 … 119 → +5 … +1, so 24 uses of +5 reach 120); a
   multi-stat D-stoning raises one cap per bonus stat and every stat steps together (Holy Symbol on a weapon: +12 / +8
   demons and undead, the row reads the undead cap); several crafts can share a cap (Forging Hammer + Key and Blackmoor
@@ -1382,7 +1405,7 @@ value]` one use adds (the `levelreq` mod included as `item_levelreq`, stat 92: t
     mythical base matches no tier row (assumed: the cube's `bas` / `exc` / `eli` compare the item code with the base's
     normal / exceptional / elite codes). The generator checks every step against its rows (one use adds `levelReq`, a
     capped D-stoning stops at `cap`; a difference, an unknown op or an unread input qualifier is a `crafting:` warning,
-    none in ESR 3.3.04); the integrity test repeats it. The file grew 85 % (65.4 → 121.1 KB raw, 6.9 → 13.6 KB gzip).
+    none in ESR 3.4); the integrity test repeats it. The file grew 85 % (65.4 → 121.1 KB raw, 6.9 → 13.6 KB gzip).
 - **Known limitations**: renderCraft (the builds feature) shows the first step's bonus lines (its level requirement and
   the uses that add nothing come from `stackingCraftStats`; Void Shard on armour, shields and helmets switches to a
   second bonus after 15 uses, which only its note mentions); the wand /
@@ -1390,8 +1413,8 @@ value]` one use adds (the `levelreq` mod included as `item_levelreq`, stat 92: t
   and the Kanji runes Moon … God, r84–r97). Switch item labels are the misc.txt names: `vps` reads "Stamina Potion"
   (the descriptions say "+ vps"), `yps` "Antidote Potion".
 
-Counts (ESR 3.3.04): `craftingForgings` 84 (8 skill, 1 all, 7 stat, 60 rune, 8 aura), `craftingStacking` 32 (24
-D-stoning, 8 gem meld), `craftingRowsUsed` 756, `craftingRowsSkipped` 414. Through 3.3 the "VS + Any Weapon + vps" rows
+Counts (ESR 3.4): `craftingForgings` 83 (8 skill, 1 all, 7 stat, 59 rune, 8 aura; 84 with 60 runes at 3.3.04),
+`craftingStacking` 32 (24 D-stoning, 8 gem meld), `craftingRowsUsed` 934, `craftingRowsSkipped` 279. Through 3.3 the "VS + Any Weapon + vps" rows
 named the Forging Hammer (`hh2`) and were shadowed by the earlier "FH + Any Weapon + vps" rows; ESR 3.3.02 made them take
 the Void Shard. Adding the file did not bump `GAME_DATA_SCHEMA`.
 
@@ -1609,6 +1632,21 @@ are crafts, not items: the material behind a D-stoning or forging is not in craf
 `::recipes` blocks (their texts are the cube texts, but the guide would have to load cube.json for the `icons` map); the families table draws long weapons (spears, staves) as 6–8 px slivers in its
 32 px box (height-bound, so a wider box would not help).
 
+### Official page readers
+
+Since ESR 3.4 the official docs pages are grids, not `<table>`s: `<div|section class="dg …">` with a title (`.dg-t`, a
+div or an `h2` / `h3`), notes (`.dg-note`), a header row (`.dg-h`) and rows (`.dg-r`) of cells (`.dg-c`); a section of
+grids starts with `<h2 class="esr-group-t">`. `build/docsGrid.ts` reads that markup without a DOM (`docsGrids(html)` →
+`{ heading, title, notes, header, rows, start }` per grid, `gridRows(html)` → every row with more than one cell;
+comments, scripts and styles stripped first, nested grids kept apart by a tag stack). The readers built on it:
+`skillInfoPage.ts` (Oskills and Mercenaries), `specialCraftPage.ts` (the four outcome tables by their group heading),
+`vesselPage.ts` (tier grids, completion rows), `killLedgerPage.ts`, `masteryPage.ts` (the grid titled
+"Specializations") and `skillItemTexts.ts` (the unique_mythicals.htm item notes). `specializationsPage.ts` reads the
+perk tooltips (`spw-perk`), which kept their markup. A reader that finds its page but no rows adds a warning (see
+"Warnings") instead of silently dropping the fields: the 3.4 layout change emptied six readers that way.
+`bundleIntegrity.test.ts` has its own DOM readers of weapons.htm / armors.htm (base names by code), quality_affixes.htm,
+the Cube Recipes page's D-Stoning sections and sets.htm.
+
 ## Regenerating
 
 Recommended: one command after an ESR release.
@@ -1635,7 +1673,7 @@ npm run game-data:update -- --esr <dir>        # use another clone directory
    manifest lists the new icons.json), then `generate-skill-icons.ts` (the cels of the fresh skilldetails.json). A
    failure skips the verify step and exits 1.
 4. Copies the current HTM fixtures to `test-fixtures/previous/`, then runs `fetch-test-fixtures.js` (both skipped with
-   `--no-fixtures`). A download failure is only a warning; tests that need a missing fixture skip themselves. `test-fixtures/layout-3.2.24/` (the pre-3.3 page layouts the parser tests read) is written once by `fetch-test-fixtures.js` and never rotated.
+   `--no-fixtures`). A download failure is only a warning; tests that need a missing fixture skip themselves. Until ESR 3.3.04 the script also wrote the frozen pre-3.3 pages to `test-fixtures/layout-3.2.24/` for the old-layout parser tests; since the ESR 3.4 parser rewrite nothing reads or downloads them (a leftover folder can be deleted).
 5. Runs `--check` (game data, item icons and skill icons), `guide:generate` and `guide:check`, then the **full** test
    suite (`npx vitest run`, `ESR_SOURCE_DIR` set to the clone): parsers, loot filter, stash, builds and guide tests read
    the regenerated bundles and fixtures too. Failing test files are listed in the summary.
@@ -1995,7 +2033,7 @@ All filters combine with AND:
 - **item types**: a flat picker of the types that occur in any affix's itypes. An affix matches when a selected type can
   roll it the way the game decides: the type or one of its ancestors (types.json `ancestors`, the Equiv tree) is in its
   `itypes` and neither the type nor an ancestor is in its `etypes` (any selected type is enough). So Armor (`tors`) lists
-  its own affixes and the Any Armor ones (213 → 377 in ESR 3.3.04), and Any Shield drops the affixes that exclude
+  its own affixes and the Any Armor ones (214 → 378 in ESR 3.4), and Any Shield drops the affixes that exclude
   shields.
 - **sort**: name, affix level, group or frequency, ascending/descending; ties by name.
 
@@ -2228,7 +2266,7 @@ tier badges are a bonus: missing while their bundle loads or when it fails). Ite
   pills (All, Any class, then the classes by name), all in the filter panel; with `?name=` the pills are hidden and the
   exact-name chip sits in the "Showing N of M sets" line under the panel; sets sorted by their highest required level,
   then name (`sortSets`).
-- **Hireling** pills (All, Normal, Nightmare, Hell, each with its set count: 4 in ESR 3.3.04) under the Class pills,
+- **Hireling** pills (All, Normal, Nightmare, Hell, each with its set count: 4 in ESR 3.4) under the Class pills,
   shown only when the list without them has a hireling set (Class All or Any class, a search for a hireling set …).
   A difficulty hides the hireling sets of the other two (`setDifficulty`, the id suffix); sets that are not hireling
   sets stay, so Class All + Nightmare lists every class and generic set plus the four Nightmare hireling sets. The row
@@ -2337,6 +2375,13 @@ Rules taken from the docs pages (`statRenderer.oracle.test.ts`) rather than vani
   (the docs pages), "Repairs N durability per second" (`ModStre9t`, the stat's own string) only from 200 up. The stat's
   label (affixes.json / lootfilter.json `label`, the modifiers kind title) is "Repairs Durability" instead of its
   misleading string, and the My Stash value filter reads "Repairs durability (rate #)".
+- Descfunc 26 (ESR 3.4, `celestialrayone.descfunc-seconds.toml`; only stat 66 `stunlength` uses it): the stat counts
+  frames and the line shows seconds (25 frames = 1 second), the number going where the string's placeholder is
+  (`sprintf.ts` `sprintfSeconds`, `descfunc.ts` case 26). `%d` drops the fraction (62 frames: "Your attacks stun for 2
+  seconds"), a float placeholder shows exact seconds; a range shows both ends in seconds. The official pages print the
+  placeholder itself ("Your attacks stun for %d seconds"), so there is no page line to compare with. The skill facts
+  (`engine/skillCalc/facts.ts`) show the value the same way, and the My Stash value filters compare seconds
+  (`stash/engine/items/statValues.ts`: shown value × 25 = the saved frames).
 
 ### Affix eligibility
 
@@ -2373,6 +2418,7 @@ Warnings are printed and stored in `manifest.warnings`; string conflicts are pri
 | `itemtypes: … unknown parent / duplicate code`           | Broken Equiv references in itemtypes.txt.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `modifiers: crushing-blow.toml unique = 25 gives …`      | A plugin config comment ("50 -> 12.5 %") disagrees with the value the plugin reads; the fact keeps the value and notes the comment. None in ESR 3.3 (the comment now says "25 -> 6.25 % of current life"); 3.2.24: `unique = 25` (6.25 % of current life, the comment said 12.5 %). Other `modifiers:` warnings: a key kind naming a stat itemstatcost.txt lacks, an unknown item event function, a missing config file or key. See [MODIFIERS.md](./MODIFIERS.md).                                                                                                                                                               |
 | `skillcalc: <token> in N lines (<skill> <line>, …)`      | A skill formula uses a code, function, skill or missile the calculator refuses (unknown, broken in the data, or ambiguous in the engine); those tooltip lines are not shown. ESR 3.3: `clc0` (4 lines: Tornado Shot, Legendary Arrow, Frenzy, Mirrored Blades), `ln43`, `ps10`/`ps11` (Bind Demon), `m1nm`/`m1xm`, missile `rad`, `m2eo`/`m2ey`/`me3o`/`me3y`, mastery `mael`, Plague Javelin's missing descmissile (`m1en`/`m1ex`); missing strings `shurikennumber` (Flurry of Shurikens), `StrSkillManaCostPerSecond` (Bind Demon), `physicaldamagewhilewwdesc` (Fire Whirlwind). See [SKILLS.md](./SKILLS.md) "Skill levels". |
+| `<page>: … has no rows` / `no item notes` / `no perks`   | An official docs page was read but a table the generator needs came back empty: the page layout changed again (see "Official page readers"). The fields that come from the page are left out until the reader is fixed. Texts: `skill information: docs/skill_information.htm …`, `docs/weapon_mastery.html: the specializations table has no rows`, `skilldetails: docs/unique_mythicals.htm has no item notes (no rows read)`, `specializations: … tab X has no perks (spw-perk)`.                                                                                                                                              |
 | `skillnotes: …`                                          | A curated skill note whose cells or quoted text changed (left out until re-checked), an automatic note without a mod-author question, or a question / exclusion no note uses any more. See [SKILLS.md](./SKILLS.md) "Tooltip vs game files".                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## Code layout
@@ -2388,7 +2434,7 @@ src/features/game-data/
   engine/browser/loadGameData.ts         browser-only loader (fetch, import.meta.env)
   build/       build only: tsv.ts, strings.ts, model.ts, esrSources.ts, bundleTypes.ts, bundleBases.ts,
                bundleRunewords.ts, bundleAffixes.ts (+ savedStatMods.ts, shared with runewords / enhance / crafting), bundleSources.ts (+ treasureClasses.ts, pluginUniques.ts,
-               itemNames.ts), bundleLootFilter.ts (+ bundleLootFilterSkills.ts), bundleEnhance.ts (+ specialCraftPage.ts, vesselPage.ts,
+               itemNames.ts), bundleLootFilter.ts (+ bundleLootFilterSkills.ts), docsGrid.ts (the official pages' grid markup), bundleEnhance.ts (+ specialCraftPage.ts, vesselPage.ts,
                enhancePageDiffs.ts; engine/enhanceRows.ts row keys), bundleCube.ts, bundleMaterials.ts, bundleSets.ts,
                bundleSkills.ts, bundleSkillDetails.ts, bundleSkillCalc.ts, skillIcons.ts, bundleCrafting.ts, bundleTiers.ts (+ tiers.ts), bundleAreas.ts (+ bundleMapBosses.ts, treasureClassOdds.ts), itemIcons.ts,
                bundleModifiers.ts (+ toml.ts, data/vanillaReference.ts), bundleSuperior.ts,
@@ -2504,6 +2550,7 @@ utils/sets.ts                          URL state, options, order, search / focus
   across qualities with variants, rates, chance lines, subtype bricks, repeatable note, anointment labels and rules,
   Vessel op=15/op=18 dedupe, tiers from gates, cap join, trap/disabled-row exclusion, transforms, sanctification roll
   range, outcomes, bonus counts and the once blocker, transform tinkering points, merged materials, the page wiring),
+  `build/docsGrid.test.ts` (titles, notes, header and rows, nested grids, unmatched closing tags),
   `build/specialCraftPage.test.ts`, `build/vesselPage.test.ts` (the parsers), `build/enhancePageDiffs.test.ts` (number
   keys, typo resolution, single and listed leftovers, rates, the unnamed perk, Vessel costs, limits, bases, gems and
   tinkering), `build/bundleCube.test.ts`
