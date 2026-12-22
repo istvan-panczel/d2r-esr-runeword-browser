@@ -14,7 +14,7 @@
   definition: A joker made from spare coupons that stands in for the third matching coupon in unique recipes (higher tiers need more of them) and appears in several gem recipes.
   note: coupons
 - term: Coupon reroll
-  definition: Cubing spare coupons with a Randomizing Stone to get a random coupon of the same or the next tier.
+  definition: Turning spare coupons into a random coupon of the same or the next tier, with a Randomizing Stone in the cube or, since 3.4, with a click in their stash tab.
   note: coupons
 - term: Ancient Scroll
   definition: A numbered scroll (1 to 50) that unlocks the Secret Recipe with the same number; it is returned after each use.
@@ -59,7 +59,7 @@
   definition: Cubing an item with a Worldstone Shard for a random strong bonus, with a chance to turn the item into a random rare.
   note: corruption-anointment
 - term: Anointment
-  definition: A random bonus added with an Orb of Anointment (non-unique, non-runeword gear) or the three Demonic organs of the Prime Evils (unique charms); it cannot brick the item.
+  definition: A random permanent bonus added with an Orb of Anointment (non-unique, non-runeword gear) or the three Demonic organs of the Prime Evils (unique charms); it cannot brick the item.
   note: corruption-anointment
 - term: Sanctify
   definition: Using Lucion's Relic of Sanctification on a jewel (since 3.3 also a ring or amulet, with the Jeweler perk Hallowed Accessories) for a one-time bonus that cannot be undone.
@@ -158,7 +158,7 @@
   definition: An ESR stat that gives flat life (or mana) on every hit that lands, melee or missile; unlike leech it has no difficulty penalty.
   link: page:/modifiers?kind=on-striking
 - term: Physical Resist
-  definition: ESR's name for "Damage Reduced by %"; cuts physical damage you take, capped at {fact:resist.physicalCap}%, and also weakens Crushing Blow against you.
+  definition: ESR's name for "Damage Reduced by %"; cuts physical damage you take, capped at {fact:resist.physicalCap}% (higher with maximum physical resist, new in 3.4), and also weakens Crushing Blow against you.
   link: page:/modifiers?kind=physical-resist
 - term: Resistance penalty
   definition: The amount Nightmare and Hell subtract from your fire, cold, lightning and poison resistances; in ESR {fact:difficulty.ResistPenalty:nightmare} and {fact:difficulty.ResistPenalty:hell}.
@@ -174,7 +174,7 @@
   definition: 'The "−% to Enemy X Resist" line on gear; lowers the target''s resistance for your damage only, but does nothing against an immune monster.'
   link: page:/modifiers?kind=enemy-resist
 - term: Attack rating
-  definition: Decides whether attacks hit; ESR's curve gives 50% at {fact:attackRating.curve:pivotRatio} times the target's defense, with no 5% minimum or 95% maximum.
+  definition: Decides whether attacks hit; for you and your allies ESR's curve gives 50% at {fact:attackRating.curve:pivotRatio} times the target's defense, with no 5% minimum or 95% maximum. Monsters attacking you use a flatter curve since 3.4.
   link: page:/modifiers?kind=attack-rating
 - term: Chance to Cast
   definition: An item line that casts a skill at a set level on a trigger, such as on striking, on attack, when struck, on kill or, in ESR, on casting a skill.

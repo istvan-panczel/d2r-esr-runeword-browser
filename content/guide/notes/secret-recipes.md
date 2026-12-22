@@ -13,7 +13,7 @@ officialDocs:
     href: 'docs:Eastern Sun Resurrected Cube Recipes.html#sec'
   - label: Cube Recipes – Ancient Relics
     href: 'docs:Eastern Sun Resurrected Cube Recipes.html#rel'
-sources: [official-cube, esr-txt, patchnotes, esru-wiki]
+sources: [official-cube, esr-txt, esr-loader, patchnotes, esru-wiki]
 ---
 
 Each :term[Secret Recipe] has a number, and it only works with the identified :term[Ancient Scroll] of that number in the cube. The scroll comes back after the recipe, so one scroll serves for good. A Decipherer is spent only once, when you identify the scroll; older guides that say each recipe uses one are out of date.
@@ -24,7 +24,7 @@ Each :term[Secret Recipe] has a number, and it only works with the identified :t
 
 ::recipes[ancient-scrolls]
 
-Scrolls live in the stash's currency tab, and since 3.2.11 their description shows there. A scroll steps down one number with Alt + click in the stash or, since 3.3.03, when you cube it on its own (the block above), so never transmute a lone scroll by accident.
+Scrolls live in the stash's currency tab, and since 3.2.11 their description shows there. There, Alt + click steps a scroll down one number. Since 3.4 cubing a lone scroll no longer does that.
 
 ### The ones to look for first
 

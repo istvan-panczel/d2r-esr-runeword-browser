@@ -29,7 +29,7 @@ The ingredients are a :term[Socket Donut] plus gems whose grade rises with the i
 
 - **White or superior items:** one to six gems give that many sockets, but the item is recreated, so ethereal, superior and staff bonuses are lost. Secret Recipe 16 (weapons) and 17 (armor) add sockets and keep them ([[secret-recipes]]).
 - **Magic, rare, crafted, set and unique items:** the recipe adds a fixed number of sockets that depends on the rarity and slot; the rarer the item, the fewer. The magic-item rows above that give one socket per gem, as on a white item, need the Archaeologist specialization perk [Power Overwhelming](page:/specializations?tree=archaeologist&perk=power-overwhelming) (3.3); since 3.3.03 the perk also turns off the fixed-socket recipe for magic weapons and armor, so with it you always pay one gem per socket.
-- **Rings, amulets and charms:** Secret Recipes add a socket to rings and amulets and turn magic or unique small and grand charms into square and odd charms with a socket; the Veteran's Odd Charm takes Socket Donuts like other items ([[noobs-charm]]).
+- **Rings, amulets and charms:** Secret Recipes add a socket to rings and amulets and turn magic or unique small and grand charms into square and odd charms with a socket; the Veteran's Odd Charm takes Socket Donuts like other items ([[noobs-charm]]). With the Jeweler perk [Perfect Form](page:/specializations?tree=jeweler&perk=perfect-form) unique ones stay small or grand, but since 3.4 they work only while you have the perk; on a character without it, three Antidote Potions reshape one into a square or odd charm that anyone can use.
 
 Lucion's Essence, a legendary consumable, adds a fixed number of sockets to magic, rare, crafted, set and unique gear without gems:
 

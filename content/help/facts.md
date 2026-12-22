@@ -40,9 +40,9 @@ id: fact-valkyrie-dodge
 status: open
 skills: [Valkyrie](skill:id:Valkyrie)
 setup: Valkyrie at level 20.
-look: Does the Valkyrie dodge attacks as with Dodge at level 4?
-app: Summon skill: Dodge, level 4.
-details: `sumsk1calc` = skill level / 5.
+look: Does the Valkyrie dodge attacks as with Dodge at level 6?
+app: Summon skill: Dodge, level 6.
+details: `sumsk1calc` = skill level / 3 + Valkyrie Mastery level / 3.
 
 ### Fire Mastery as an item skill
 
@@ -164,14 +164,14 @@ setup: The item skill at level 20.
 look: The curse's effect and how long it lasts.
 app: −40% run/walk speed, attack speed and damage for 23 s.
 
-### Short states of Zeal, Magic Arrow and Bone Spear
+### Short states of Zeal and Bone Spear
 
 id: fact-short-states
 status: open
-skills: [Zeal](skill:id:Zeal), [Magic Arrow](skill:id:Magic Arrow), [Bone Spear](skill:id:Bone Spear)
+skills: [Zeal](skill:id:Zeal), [Bone Spear](skill:id:Bone Spear)
 setup: Level 20.
 look: Do these skills put a visible state on you (a buff icon, a change on the character screen)?
-app: Lengths of 15 s, 1.6 s and 1.4 s in the files.
+app: Lengths of 15 s and 1.4 s in the files.
 details: srvstfunc 39 `calc2`: mostly the length of ESR's skilldamagestate / pierce states.
 
 ### Effect durations of sigils, Miasma Chains, Abyss, Apocalypse
@@ -290,7 +290,7 @@ app: The tooltip prints 100 minus the stat ("+34%").
 
 id: fact-pierce-state
 status: open
-skills: [Bone Spear](skill:id:Bone Spear), [Holy Bolt](skill:id:Holy Bolt), [War Cry](skill:id:War Cry)
+skills: [Bone Spear](skill:id:Bone Spear), [Holy Bolt](skill:id:Holy Bolt)
 setup: Any level.
 look: Does casting put a short pierce state on you?
 app: A short-lived pierce state in the files.
@@ -320,7 +320,7 @@ status: open
 skills: [Wild Airs of the Elements](skill:id:Wild Airs of the Elements), [Wyrm Wrap Chain Lightning](skill:id:Wyrm Wrap Chain Lightning)
 setup: Any level.
 look: What the pulse drives and how often it fires.
-app: 22.2 s and 0.2 s.
+app: 1 s and 0.2 s.
 
 ### Raven: the ravens' Thunderclaws level
 

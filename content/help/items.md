@@ -97,7 +97,7 @@ app: Yes.
 
 id: src-alien-artefacts
 status: open
-setup: Use each of the five Alien Artefacts.
+setup: An Archaeologist with the Alien Artefacts perk (nobody else can use them since ESR 3.4): use each of the five.
 look: What each one does.
 app: The first freezes nearby enemies for 4 s, the second makes you invincible for 3 s, the third gives +200% total damage for 3 s, the fourth casts novas, the fifth resets cooldowns; 300 s cooldown each.
 

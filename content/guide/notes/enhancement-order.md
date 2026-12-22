@@ -24,23 +24,23 @@ officialDocs:
     href: 'docs:Eastern Sun Resurrected Cube Recipes.html#legendary'
   - label: Cube Recipes – Tinkering
     href: 'docs:Eastern Sun Resurrected Cube Recipes.html#tin'
-sources: [official-cube, official-docs, esr-txt, esru-wiki]
+sources: [official-cube, official-docs, esr-txt, patchnotes, esru-wiki]
 ---
 
 ESR stacks many upgrades on one item. Some can be undone, some are random, and some lock the item for good, so the order matters.
 
-| Enhancement                                   | Removable?             | Random or fixed?                | How to undo                                                                          |
-| --------------------------------------------- | ---------------------- | ------------------------------- | ------------------------------------------------------------------------------------ |
-| Socket contents                               | Yes                    | Fixed                           | Key returns item and socketables                                                     |
-| Added sockets                                 | No                     | Fixed                           | Count cannot change                                                                  |
-| Forging                                       | Yes, except Wo Forging | Fixed                           | 3 Thawing Potions; an Aura Stone is lost unless you pay 2 gem 6 Packs + a Maple Leaf |
-| [[mercenaries-oskills\|Merc Only Conversion]] | Yes                    | Fixed                           | 3 Antidote Potions                                                                   |
-| [[weapon-mastery\|Weapon mastery]]            | Yes                    | Fixed                           | Class Dragon Stone form + 3 Thawing Potions; token and Anvil Stone lost              |
-| D-stoning, gem melding                        | No                     | Fixed                           | Mapling only lowers the level penalty                                                |
-| [[tinkering\|Tinkering]]                      | No                     | Fixed                           | Limited by the tinkering points shown on the item                                    |
-| Corruption                                    | Status only            | Random; can brick               | Astrogha's Petrified Heart clears the status, keeps the bonus                        |
-| Anointment                                    | No                     | Random                          | None                                                                                 |
-| Legendary consumables                         | No                     | Fixed, except Sanctify (random) | None; the Halo gives back your item plus a Branded copy that can never be changed    |
+| Enhancement                                   | Removable?               | Random or fixed?                | How to undo                                                                          |
+| --------------------------------------------- | ------------------------ | ------------------------------- | ------------------------------------------------------------------------------------ |
+| Socket contents                               | Yes                      | Fixed                           | Key returns item and socketables                                                     |
+| Added sockets                                 | No                       | Fixed                           | Count cannot change                                                                  |
+| Forging                                       | Yes, except on runewords | Fixed                           | 3 Thawing Potions; an Aura Stone is lost unless you pay 2 gem 6 Packs + a Maple Leaf |
+| [[mercenaries-oskills\|Merc Only Conversion]] | Yes                      | Fixed                           | 3 Antidote Potions                                                                   |
+| [[weapon-mastery\|Weapon mastery]]            | Yes                      | Fixed                           | Class Dragon Stone form + 3 Thawing Potions; token and Anvil Stone lost              |
+| D-stoning, gem melding                        | No                       | Fixed                           | Mapling only lowers the level penalty                                                |
+| [[tinkering\|Tinkering]]                      | No                       | Fixed                           | Limited by the tinkering points shown on the item                                    |
+| Corruption                                    | Status only              | Random; can brick               | Astrogha's Petrified Heart clears the status, keeps the bonus                        |
+| Anointment                                    | No                       | Random                          | None                                                                                 |
+| Legendary consumables                         | No                       | Fixed, except Sanctify (random) | None; the Halo gives back your item plus a Branded copy that can never be changed    |
 
 ### A sensible order
 

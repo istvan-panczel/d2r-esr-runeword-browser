@@ -13,7 +13,7 @@ status: open
 skills: [Raise Skeleton](skill:id:Raise Skeleton), [Valkyrie](skill:id:Valkyrie), [Summon Holy Defender](skill:id:Summon Holy Defender), [Summon Skeleton King](skill:id:Summon Skeleton King), [Blood Golem](skill:id:Blood Golem)
 setup: Any summoner; note the skill level and the difficulty. Raise Skeleton at levels 1 and 10 is a good start.
 look: The "Life" line of the summon's tooltip.
-app: Raise Skeleton 240 at level 1 and 600 at level 10; Valkyrie 480 at level 1 (the game files give a range of 400–480, so 576 would mean the high end plus the bonus); Summon Holy Defender 715; Summon Skeleton King 793 / 2,340 at levels 1 / 10; Blood Golem 372 / 1,260.
+app: Raise Skeleton 240 at level 1 and 600 at level 10; Valkyrie 480 at level 1 (the game files give a range of 400–480, so 576 would mean the high end plus the bonus); Summon Holy Defender 715; Summon Skeleton King 780 / 1,950 at levels 1 / 10; Blood Golem 372 / 1,260.
 details: Line function 13: the life of the summon's monstats.txt row with the skill's bonus as a life %. monstats.txt gives a minHP–maxHP range; the app assumes minHP. Every hidden summon life line is listed below.
 
 ### Summon life by difficulty
@@ -25,16 +25,6 @@ setup: The same character in Normal, Nightmare and Hell.
 look: Does the tooltip's life follow the difficulty?
 app: Shadow Warrior at level 1: 249 / 374 / 499 in Normal / Nightmare / Hell. Bone Wall at level 10: 83 / 684 / 2,685. Bone Prison at level 1: 20 in Normal, 647 in Hell.
 details: The base life of these monsters differs per difficulty in monstats.txt (for example 20 / 165 / 647 for the bone walls).
-
-### Hatchet Flurry: how many axes?
-
-id: tip-hatchet-flurry-axes
-status: open
-skills: [Hatchet Flurry](skill:id:Hatchet Flurry)
-setup: Levels 1 and 10.
-look: The number of axes in the tooltip.
-app: Hidden. 4 axes at level 1 (5 at level 10) would mean the game reads the Attack skill in place of a missing skill; 2 would mean it reads nothing.
-details: The formula reads `skill('Lumberjack Passive'.lvl)`, a name skills.txt does not have. Also question Q85 on the Skill text vs game files tab.
 
 ### Bind Demon: the mana line
 
@@ -141,7 +131,7 @@ status: open
 skills: [Reap Souls](skill:id:Reap Souls)
 setup: Level 1.
 look: The order of the lines below the description.
-app: "Requires Polearm or Knife", "0% … Magic", "50% Weapon Damage", "Up to -0% Enemy Poison Resist".
+app: "Hits for maximum stacks: 1", "Requires Polearm or Knife", "0% … Magic", "50% Weapon Damage", "Up to -0% Enemy Poison Resist".
 
 ### Cloak of Shadows: minus, not plus
 
