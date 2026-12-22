@@ -1,6 +1,7 @@
 /** Test helpers: builds a minimal synthetic .d2s around hand-made items (the mirror of parseCharacter.ts). */
 import { STASH_ITEM_FLAGS } from '../../game-data/engine/schema.ts';
 import type { StashStatInfo } from '../../game-data/engine/schema.ts';
+import { extendedVersion, LATEST_SAVE_REVISION } from '../../stash/parser/saveRevision.ts';
 import { BitWriter, writeItem, type TestItem } from '../../stash/parser/testItems.ts';
 import { createCharacterData, type CharacterData } from './characterData.ts';
 import { computeCharacterChecksum } from './parseCharacter.ts';
@@ -35,6 +36,8 @@ export const testData: CharacterData = createCharacterData({
 });
 
 export interface TestSave {
+  /** Extended format revision of the file and, unless an item says otherwise, of its items; default the latest */
+  revision?: number;
   activeWeapon?: number;
   classId?: number;
   level?: number;
@@ -70,19 +73,20 @@ function u32(n: number): number[] {
 
 const ascii = (text: string): number[] => Array.from(text, (char) => char.charCodeAt(0));
 
-function itemListBytes(items: readonly TestItem[]): number[] {
+function itemListBytes(items: readonly TestItem[], revision: number): number[] {
   const writer = new BitWriter();
-  for (const item of items) writeItem(writer, testData, item);
+  for (const item of items) writeItem(writer, testData, { revision, ...item });
   return [...u16(0x4d4a), ...u16(items.length), ...writer.bytes()];
 }
 
 /** The save's skill-bytes section for the class's skill count of the header. */
 export function buildSave(save: TestSave = {}): Uint8Array {
   const skills = save.skills ?? [1, 0];
+  const revision = save.revision ?? LATEST_SAVE_REVISION;
   const header = new Uint8Array(0x193);
   const view = new DataView(header.buffer);
   view.setUint32(0, 0xaa55aa55, true);
-  view.setUint32(4, 0x44520005, true);
+  view.setUint32(4, extendedVersion(revision), true);
   view.setUint32(0x10, save.activeWeapon ?? 0, true);
   view.setUint8(0x18, save.classId ?? 1);
   view.setUint8(0x19, 16);
@@ -131,18 +135,21 @@ export function buildSave(save: TestSave = {}): Uint8Array {
     ...statWriter.bytes(),
     ...u16(0x6669),
     ...skills,
-    ...itemListBytes(save.player ?? []),
+    ...itemListBytes(save.player ?? [], revision),
     ...u16(0x4d4a),
     ...u16(save.corpses?.length ?? 0),
-    ...(save.corpses ?? []).flatMap((corpse) => [...new Array<number>(12).fill(corpse.header ?? 0), ...itemListBytes(corpse.items)]),
+    ...(save.corpses ?? []).flatMap((corpse) => [
+      ...new Array<number>(12).fill(corpse.header ?? 0),
+      ...itemListBytes(corpse.items, revision),
+    ]),
     ...u16(0x666a),
-    ...(save.merc === undefined ? [] : itemListBytes(save.merc)),
+    ...(save.merc === undefined ? [] : itemListBytes(save.merc, revision)),
     ...u16(0x666b),
     save.golem === undefined ? 0 : 1,
   ];
   if (save.golem !== undefined) {
     const writer = new BitWriter();
-    writeItem(writer, testData, save.golem);
+    writeItem(writer, testData, { revision, ...save.golem });
     body.push(...writer.bytes());
   }
   body.push(...u16(1), ...u16(0x666c), save.demonFlag ?? 0, 0);

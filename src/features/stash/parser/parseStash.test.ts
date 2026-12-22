@@ -40,10 +40,13 @@ const concat = (...parts: Uint8Array[]) => {
 
 describe('detectStash', () => {
   it('tells the ESR extended stash from the legacy and retail ones', () => {
-    expect(detectStash(section(ESR_EXTENDED_VERSION, 0, new Uint8Array(4))).kind).toBe('esr-extended');
+    expect(ESR_EXTENDED_VERSION).toBe(0x44520006);
+    expect(detectStash(section(0x44520005, 0, new Uint8Array(4)))).toEqual({ kind: 'esr-extended', version: 0x44520005 });
+    expect(detectStash(section(0x44520006, 0, new Uint8Array(4)))).toEqual({ kind: 'esr-extended', version: 0x44520006 });
     expect(detectStash(section(0x63, 0, new Uint8Array(4)))).toEqual({ kind: 'legacy', version: 0x63 });
     expect(detectStash(section(0x69, 0, new Uint8Array(4))).kind).toBe('retail');
-    expect(detectStash(section(0x44520006, 0, new Uint8Array(4))).kind).toBe('loader-unknown');
+    expect(detectStash(section(0x44520004, 0, new Uint8Array(4))).kind).toBe('loader-unknown');
+    expect(detectStash(section(0x44520007, 0, new Uint8Array(4))).kind).toBe('loader-unknown');
     expect(detectStash(new Uint8Array(100)).kind).toBe('not-a-stash');
   });
 });
@@ -83,6 +86,52 @@ describe('parseStash', () => {
 
   it('rejects the legacy stash', () => {
     expect(() => parseStash(section(0x63, 0, itemList([])), data)).toThrow(UnsupportedStashError);
+  });
+
+  it.each([5, 6])('reads a revision %i stash: pages and a materials tab whose stacks carry their size', (revision) => {
+    const version = 0x44520000 + revision;
+    const stash = parseStash(
+      concat(
+        section(version, 0, itemList([{ code: '01c', x: 2, y: 5, revision }])),
+        section(
+          version,
+          1,
+          itemList([
+            { code: '01c', x: 15, stackSize: 2, revision },
+            { code: '01c', compact: true, x: 3, stackSize: 3, revision },
+          ])
+        )
+      ),
+      data
+    );
+    expect(stash.version).toBe(version);
+    expect(stash.sections.map((entry) => entry.tabType)).toEqual(['normal', 'advanced']);
+    expect(stash.sections.flatMap((entry) => entry.items).map((item) => [item.revision, item.x, item.stackSize])).toEqual([
+      [revision, 2, null],
+      [revision, 15, 2],
+      [revision, 3, 3],
+    ]);
+  });
+
+  it('rejects a newer D2RLoader revision, naming the ones it reads', () => {
+    let error: unknown;
+    try {
+      parseStash(section(0x44520007, 0, itemList([])), data);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(UnsupportedStashError);
+    expect((error as UnsupportedStashError).reason).toBe('unknown-version');
+    expect((error as UnsupportedStashError).message).toBe(
+      'An unknown D2RLoader save format revision (save version 0x44520007): this page reads revisions 5 and 6.'
+    );
+  });
+
+  it('rejects an unknown revision on a later section and an unknown item revision inside a known section', () => {
+    const later = concat(section(0x44520006, 0, itemList([])), section(0x44520007, 0, itemList([])));
+    expect(() => parseStash(later, data)).toThrow(/section 1 .*unexpected save version 0x44520007/);
+    const item = section(0x44520006, 0, itemList([{ code: '01c' }, { code: '01c', revision: 7 }]));
+    expect(() => parseStash(item, data)).toThrow(/section 0 item 1 .*unknown item revision 7 \(revisions 5 and 6 are supported\)/);
   });
 
   it.each([

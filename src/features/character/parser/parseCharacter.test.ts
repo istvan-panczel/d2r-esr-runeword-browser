@@ -4,6 +4,7 @@ import type { TestItem } from '../../stash/parser/testItems.ts';
 import { CharacterParseError } from './errors.ts';
 import { parseCharacter } from './parseCharacter.ts';
 import { buildSave, indexOfMarker, testData, withChecksum } from './testCharacter.ts';
+import type { CharacterItem } from './types.ts';
 
 function parseError(bytes: Uint8Array): CharacterParseError {
   try {
@@ -131,6 +132,91 @@ describe('parseCharacter', () => {
   });
 });
 
+describe('save format revisions', () => {
+  const IDENTITY = 'ab'.repeat(32);
+  const items: TestItem[] = [
+    {
+      code: 'hax',
+      mode: 1,
+      body: 4,
+      quality: 2,
+      sockets: 2,
+      socketed: [
+        { code: 'jew', x: 0 },
+        { code: 'jew', x: 1 },
+      ],
+    },
+    { code: 'jew', store: 7, x: 7, y: 7 },
+    { code: 'hdm', store: 1, x: 2, y: 1, quality: 7, fileIndex: 215 },
+  ];
+  const save = (revision: number, player: TestItem[] = items) =>
+    buildSave({
+      revision,
+      classId: 2,
+      level: 77,
+      stats: [{ id: 0, value: 80 }],
+      skills: [5, 1],
+      player,
+      mercSeed: 42,
+      merc: [{ code: 'xlm', mode: 1, body: 3, quality: 2 }],
+      summons: [{ skill: 440, monster: 357 }],
+    });
+  /** The parse without what the revision changes: sizes, offsets, the checksum and the items' revision */
+  const content = (bytes: Uint8Array) => {
+    const item = (entry: CharacterItem): unknown => ({ ...entry, bitOffset: 0, revision: 0, socketed: entry.socketed.map(item) });
+    const file = parseCharacter(bytes, testData);
+    return {
+      ...file,
+      version: 0,
+      fileSize: 0,
+      checksum: 0,
+      sections: file.sections.map((section) => section.name),
+      items: { ...file.items, player: file.items.player.map(item), merc: file.items.merc.map(item) },
+      gear: null,
+      mercGear: null,
+    };
+  };
+
+  it.each([5, 6])('reads a revision %i save to the end of the file, its items in that revision', (revision) => {
+    const bytes = save(revision);
+    const file = parseCharacter(bytes, testData);
+    expect(file.version).toBe(0x44520000 + revision);
+    expect(file.incomplete).toBeNull();
+    expect(file.sections.at(-1)?.end).toBe(bytes.length);
+    const all = [...file.items.player, ...file.items.player.flatMap((entry) => entry.socketed), ...file.items.merc];
+    expect(all).toHaveLength(6);
+    expect(all.map((entry) => entry.revision)).toEqual(all.map(() => revision));
+    expect(all.map((entry) => entry.pageIdentity)).toEqual(all.map(() => null));
+    expect(file.items.player.map((entry) => entry.location.kind)).toEqual(['equipped', 'charm', 'inventory']);
+  });
+
+  it('reads the same character from a revision 5 and a revision 6 save', () => {
+    expect(content(save(6))).toEqual(content(save(5)));
+    expect(save(6).length).toBeGreaterThanOrEqual(save(5).length);
+  });
+
+  it('reads the 32-byte block of the Charm Inventory items of a revision 6 save and still ends on every boundary', () => {
+    const inCharmInventory = (entry: TestItem): TestItem => (entry.store === 7 ? { ...entry, pageIdentity: IDENTITY } : entry);
+    const charms: TestItem[] = [...items, { code: 'hax', store: 7, x: 0, y: 0, quality: 2, sockets: 1, socketed: [{ code: 'jew' }] }];
+    const plain = save(6, charms);
+    const bytes = save(6, charms.map(inCharmInventory));
+    expect(bytes.length).toBe(plain.length + 2 * 32);
+    const file = parseCharacter(bytes, testData);
+    expect(file.incomplete).toBeNull();
+    expect(file.sections.at(-1)?.end).toBe(bytes.length);
+    expect(file.items.player.map((entry) => [entry.location.kind, entry.pageIdentity])).toEqual([
+      ['equipped', null],
+      ['charm', IDENTITY],
+      ['inventory', null],
+      ['charm', IDENTITY],
+    ]);
+    expect(file.items.player[3]?.socketed.map((child) => [child.location.kind, child.pageIdentity])).toEqual([['socketed', null]]);
+    expect(file.items.player[1]?.location).toEqual({ kind: 'charm', x: 7, y: 7 });
+    expect(file.items.merc).toHaveLength(1);
+    expect(file.summons).toEqual([{ skillId: 440, monsterId: 357 }]);
+  });
+});
+
 describe('weapon-swap normalisation in the file', () => {
   const items = [
     { code: 'hax', mode: 1, body: 4, quality: 2 },
@@ -242,7 +328,25 @@ describe('parseCharacter errors', () => {
   it('rejects another save format revision', () => {
     const bytes = clean();
     new DataView(bytes.buffer).setUint32(4, 0x69, true);
-    expect(parseError(withChecksum(bytes)).reason).toBe('unsupported-version');
+    const error = parseError(withChecksum(bytes));
+    expect(error.reason).toBe('unsupported-version');
+    expect(error.message).toContain("save version 0x69 is not ESR's extended format: revisions 5 and 6 are supported");
+  });
+
+  it.each([4, 7])('rejects revision %i of the extended format, naming the supported ones', (revision) => {
+    const error = parseError(buildSave({ revision, stats: [{ id: 0, value: 10 }] }));
+    expect(error.reason).toBe('unsupported-version');
+    expect(error.details).toMatchObject({ section: 'header', byteOffset: 4 });
+    expect(error.message).toContain(
+      `unknown save format revision ${String(revision)} (0x4452000${String(revision)}) of ESR's extended format: revisions 5 and 6 are supported`
+    );
+  });
+
+  it('reports an item of an unknown revision inside a supported save as an item failure', () => {
+    const error = parseError(buildSave({ player: [{ code: 'jew' }, { code: 'jew', revision: 7 }] }));
+    expect(error.reason).toBe('item');
+    expect(error.details).toMatchObject({ section: 'player-items', item: 1 });
+    expect(error.message).toContain('unknown item revision 7 (revisions 5 and 6 are supported)');
   });
 
   it('reports a checksum mismatch', () => {

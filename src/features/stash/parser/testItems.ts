@@ -1,9 +1,10 @@
 /**
  * Test helpers: a little-endian bit writer and a builder for hand-made items in ESR's extended layout (the mirror of
- * parseItem.ts for the fields the tests use).
+ * parseItem.ts for the fields the tests use), in either item revision.
  */
 import { HUFFMAN_ENCODE } from './huffman.ts';
-import { ESR_EXTENDED_LAYOUT, ITEM_FLAG, PAIRED_STATS } from './parseItem.ts';
+import { ESR_EXTENDED_LAYOUT, ITEM_FLAG, PAGE_IDENTITY_BYTES, PAGE_IDENTITY_REVISION, PAIRED_STATS } from './parseItem.ts';
+import { LATEST_SAVE_REVISION } from './saveRevision.ts';
 import type { StashData } from './stashData.ts';
 
 export class BitWriter {
@@ -48,6 +49,10 @@ export interface TestStat {
 
 export interface TestItem {
   code: string;
+  /** The item's own format revision (5 or 6); default the latest. Socketed items take their parent's unless set. */
+  revision?: number;
+  /** Revision 6 only: the 32-byte block after the revision, as 64 hex digits (sets its flag bit) */
+  pageIdentity?: string;
   x?: number;
   y?: number;
   /** ITEM_MODE; default stored */
@@ -136,9 +141,17 @@ export function writeItem(writer: BitWriter, data: StashData, item: TestItem): v
   if (item.runeword !== undefined) flags |= ITEM_FLAG.runeword;
   if (item.personalized !== undefined) flags |= ITEM_FLAG.personalized;
   if (item.sockets !== undefined) flags |= ITEM_FLAG.socketed;
+  const revision = item.revision ?? LATEST_SAVE_REVISION;
   writer.write(flags, 32);
+  writer.write(revision, 8);
+  if (item.pageIdentity !== undefined && (revision < PAGE_IDENTITY_REVISION || item.pageIdentity.length !== 2 * PAGE_IDENTITY_BYTES)) {
+    throw new Error('pageIdentity needs revision 6 and 64 hex digits');
+  }
+  if (revision >= PAGE_IDENTITY_REVISION) {
+    writer.write(item.pageIdentity === undefined ? 0 : 1, 1);
+    for (const [byte] of (item.pageIdentity ?? '').matchAll(/../g)) writer.write(parseInt(byte, 16), 8);
+  }
   writer.write(0b101, 3); // item format 101
-  writer.write(160, L.headerExtraBits);
   writer.write(item.mode ?? 0, 3);
   writer.write(item.body ?? 0, 4);
   writer.write(item.x ?? 0, 4);
@@ -191,5 +204,5 @@ export function writeItem(writer: BitWriter, data: StashData, item: TestItem): v
     if (item.stackSize !== undefined) writer.write(item.stackSize, 8);
   }
   writer.alignToByte();
-  for (const child of socketed) writeItem(writer, data, { ...child, mode: 6 });
+  for (const child of socketed) writeItem(writer, data, { revision, ...child, mode: 6 });
 }

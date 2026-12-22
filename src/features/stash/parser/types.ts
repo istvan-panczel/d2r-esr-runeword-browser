@@ -34,6 +34,10 @@ export interface StashItem {
   bitOffset: number;
   /** Raw 32-bit item flags */
   flags: number;
+  /** The extended format's item revision (5 or 6), stored on every item; 0 on an item not read from a file */
+  revision: number;
+  /** Revision 6: the 32-byte block after the item revision, hex; null when the item has none */
+  pageIdentity: string | null;
   /** Location mode (ITEM_MODE) */
   mode: number;
   /** Raw 4-bit body location (0 for items not equipped; not read for ground / dropping items) */

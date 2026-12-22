@@ -3,9 +3,11 @@
  * format is otherwise undocumented, and an old or odd sidecar must never get in the way of the save itself (callers
  * should catch D2rlParseError and carry on without it).
  *
- * Layout (VERIFIED on 21 files, docs/features/CHARACTER-SAVE.md): magic "D2RL", u16 format, u16 header size 44, u32
- * payload length, the payload's SHA-256, then at 0x34 the save's checksum, size and SHA-256, at 0x74 its last-saved
- * time, at 0x154 length-prefixed strings for the game version, 3 u32s and the mod's folder/name/empty/description/version.
+ * Layout (VERIFIED on 21 files from ESR 3.2.10 to 3.3.04 and one from ESR 3.4, docs/features/CHARACTER-SAVE.md): magic
+ * "D2RL", u16 format, u16 header size 44, u32 payload length, the payload's SHA-256, then at 0x34 the save's checksum,
+ * size and SHA-256, at 0x74 its last-saved time, at 0x154 length-prefixed strings for the game version and the game
+ * build (empty before ESR 3.4, whose launcher fills it in: the format number stayed 2), 2 u32s and the mod's
+ * folder/name/empty/description/version.
  */
 import { D2rlParseError } from './errors.ts';
 
@@ -21,6 +23,8 @@ export interface D2rlFile {
   formatVersion: number;
   /** The game version the save was last written with ("3.3.94995") */
   gameVersion: string;
+  /** The game build ("95041"): written since ESR 3.4 (D2RLoader 1.4.x), empty in older sidecars */
+  gameBuild: string;
   /** The ESR version the save was last written with ("3.3.02"); the d2s itself carries no version */
   esrVersion: string;
   /** The save's checksum, as recorded here */
@@ -61,13 +65,15 @@ export function parseD2rl(bytes: Uint8Array): D2rlFile {
     return text;
   };
   const gameVersion = readString();
-  offset += 12; // u32 ×3
+  const gameBuild = readString();
+  offset += 8; // u32 ×2
   for (let i = 0; i < 4; i++) readString(); // mod folder, name, empty, description
   const esrVersion = readString();
 
   return {
     formatVersion,
     gameVersion,
+    gameBuild,
     esrVersion,
     d2sChecksum: view.getUint32(D2S_CHECKSUM_OFFSET, true),
     d2sSize: view.getUint32(D2S_SIZE_OFFSET, true),
