@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { docsGrids, gridRows } from './docsGrid.ts';
+import { cleanDocsHtml, docsGrids, gridRows } from './docsGrid.ts';
 
 const PAGE = `<html><body><div class="esr-body">
 <!-- <div class="dg dg-legacy dg-2"><div class="dg-r"><div class="dg-c">commented out</div><div class="dg-c">x</div></div></div> -->
@@ -53,5 +53,23 @@ describe('docsGrids', () => {
 
   it('survives a slice of a page: closing tags without their opening tag are skipped', () => {
     expect(docsGrids(`</div></div>${PAGE}`)).toHaveLength(3);
+  });
+});
+
+describe('cleanDocsHtml', () => {
+  it('removes comments, scripts and styles and keeps the rest as it is', () => {
+    expect(cleanDocsHtml('<p>a</p><!-- <div class="dg"> --><script>x()</script><style>.a{}</style><p>b</p>')).toBe('<p>a</p><p>b</p>');
+    expect(cleanDocsHtml('<div class="dg"><div class="dg-r">kept</div></div>')).toBe('<div class="dg"><div class="dg-r">kept</div></div>');
+  });
+
+  it('removes a block that only forms once another one is gone', () => {
+    expect(cleanDocsHtml('a<scr<!-- x -->ipt>alert(1)</script>b')).toBe('ab');
+    expect(cleanDocsHtml('a<!-<!-- x -->- hidden -->b')).toBe('ab');
+  });
+
+  it('reads end tags and comment ends the way a browser does', () => {
+    expect(cleanDocsHtml('a<script src="x.js">x()</script foo="bar">b')).toBe('ab');
+    expect(cleanDocsHtml('a<STYLE>.a{}</style\n >b')).toBe('ab');
+    expect(cleanDocsHtml('a<!-- x --!>b')).toBe('ab');
   });
 });

@@ -41,12 +41,23 @@ interface GridNode {
 const TRACKED_TAG = /<(\/?)(div|section|h[1-6])\b([^>]*)>/gi;
 const CLASS_ATTRIBUTE = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
 
-/** The page without comments, scripts and styles (a commented-out block must not open or close a grid) */
+/**
+ * The page without comments, scripts and styles (a commented-out block must not open or close a grid). Repeated until
+ * nothing is left to remove, so a block that only forms once another is gone goes too (CodeQL
+ * js/incomplete-multi-character-sanitization); an end tag may hold anything before its `>` and a comment may end in
+ * `--!>`, as browsers read them (js/bad-tag-filter).
+ */
 export function cleanDocsHtml(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
-    .replace(/<style\b[\s\S]*?<\/style\s*>/gi, '');
+  let current = html;
+  let previous: string;
+  do {
+    previous = current;
+    current = current
+      .replace(/<!--[\s\S]*?--!?>/g, '')
+      .replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, '')
+      .replace(/<style\b[\s\S]*?<\/style\b[^>]*>/gi, '');
+  } while (current !== previous);
+  return current;
 }
 
 /** The nesting of the page's `div`, `section` and heading elements. Unmatched closing tags are skipped. */
