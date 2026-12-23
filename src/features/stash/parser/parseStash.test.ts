@@ -155,6 +155,21 @@ describe('parseStash', () => {
     expect((error as StashParseError).message).toContain(`too few for ${what}`);
   });
 
+  it('reads a section as large as the game can write since ESR 3.4.01', () => {
+    // The extra-stash-tabs plugin 1.0.1 raised the room for one page's items from 16,320 to 65,471 bytes; with the
+    // 64-byte header that is 65,535, the largest value of the 16-bit section size.
+    const one = itemList([{ code: '01c' }]).length - 4;
+    const count = Math.floor((65471 - 4) / one);
+    const body = itemList(Array.from({ length: count }, () => ({ code: '01c' })));
+    expect(body.length).toBeGreaterThan(0x8000);
+    expect(body.length).toBeLessThanOrEqual(65471);
+    const stash = parseStash(concat(section(ESR_EXTENDED_VERSION, 1, body), section(ESR_EXTENDED_VERSION, 0, itemList([]))), data);
+    expect(stash.sections.map((s) => [s.tabType, s.items.length, s.byteSize])).toEqual([
+      ['advanced', count, SECTION_HEADER_BYTES + body.length],
+      ['normal', 0, SECTION_HEADER_BYTES + 4],
+    ]);
+  });
+
   it('reports a section whose items do not end at the section end', () => {
     const body = concat(itemList([{ code: '01c' }]), new Uint8Array(3));
     let error: unknown;

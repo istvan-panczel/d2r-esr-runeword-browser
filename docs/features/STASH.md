@@ -169,7 +169,13 @@ ESR saves through D2RLoader's "extended" save format (`[d2rcore.save_format] mod
   with a 64-byte header: `0xAA55AA55`, stash format (2), save version, gold, section size in bytes (header included),
   season, tab type. Pages and the materials tab hold `"JM"` + a u16 item count + the items; the Chronicle holds
   `0xC0EAEDC0` + counts of recorded set items, uniques and runewords. The same in both revisions (1002 sections in
-  both fixtures).
+  both fixtures). The section size is read as a u16. The game's stock room for one section's items is 16,320 bytes;
+  ESR 3.4.01's `d2rl-celestialrayone-extra-stash-tabs.dll` 1.0.1 raises it to 65,471 bytes, 65,535 with the header:
+  the largest u16 (INFERRED from the plugin's log strings "a stash page saves up to %u bytes of items (stock %u)", "a
+  full stash would lose items on every save" and its constants; the 3.4.01 patch note: items vanished when "too many
+  different items" were stacked, and every stack of the materials, currency and coupon tabs is in the one materials
+  section). No save with a section that large yet (the 3.4 fixture's largest is 9,497 bytes); `parseStash.test.ts`
+  reads a synthetic one.
 - **Versions**: the extended format writes "RD" in the high half of the save version and its format revision in the
   low half (`parser/saveRevision.ts`): `0x44520005`, **revision 5**, from D2RLoader up to 1.3.1-beta (ESR 3.2.10 to
   3.3.04), and `0x44520006`, **revision 6**, from D2RLoader 1.4.x (ESR 3.4 ships 1.4.2-beta). Both are read; every
