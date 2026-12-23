@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "esrVersion": "3.4",
-  "esrTag": "3.4",
-  "esrCommit": "9e640c952b0f700675fd4a398fbfcf8876c67a9e",
+  "esrVersion": "3.4.01",
+  "esrTag": "3.4.01",
+  "esrCommit": "fe15d22cd557166c71ca98f1b3eb172038013a97",
   "generatedAt": "2026-12-22T19:32:14.162Z",
   "files": {
     "guide": {
