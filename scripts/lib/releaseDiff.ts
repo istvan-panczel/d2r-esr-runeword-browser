@@ -290,9 +290,48 @@ export interface PatchNote {
   diff: string | null;
 }
 
+/** Sizes of a binary file at both revisions; `differing` counts the bytes that differ when the sizes are equal */
+export interface BinaryChange {
+  before: number | null;
+  after: number | null;
+  differing: number | null;
+}
+
 export interface LauncherChange extends FileChange {
   /** Unified diff for small text files, else null */
   diff: string | null;
+  /** Set for binary files (plugin and launcher DLLs): tells a rebuild from a real change */
+  binary?: BinaryChange | null;
+}
+
+/** A same-size binary with at most this many differing bytes is a rebuild (a PE build timestamp is 4 to 6 bytes). */
+export const REBUILD_MAX_BYTES = 16;
+
+/** Diff lines longer than this are cut (a minified one-line data file would print in full otherwise). */
+export const DIFF_LINE_MAX_CHARS = 400;
+
+export function compareBinary(before: Uint8Array | null, after: Uint8Array | null): BinaryChange {
+  let differing: number | null = null;
+  if (before !== null && after !== null && before.length === after.length) {
+    differing = 0;
+    for (let i = 0; i < before.length; i++) if (before[i] !== after[i]) differing++;
+  }
+  return { before: before?.length ?? null, after: after?.length ?? null, differing };
+}
+
+export const isRebuild = (binary: BinaryChange | null | undefined): boolean =>
+  binary?.differing !== null && binary?.differing !== undefined && binary.differing <= REBUILD_MAX_BYTES;
+
+/** One line for the changed binaries of a section, or null with fewer than two of them. */
+export function binarySummary(changes: readonly LauncherChange[]): string | null {
+  const binaries = changes.filter((change) => change.status === 'M' && change.binary !== null && change.binary !== undefined);
+  if (binaries.length < 2) return null;
+  const rebuilt = binaries.filter((change) => isRebuild(change.binary));
+  const real = binaries.filter((change) => !isRebuild(change.binary)).map((change) => change.path.split('/').pop() ?? change.path);
+  return (
+    `binaries: ${String(binaries.length)} modified; ${String(rebuilt.length)} only rebuilt (same size, at most ${String(REBUILD_MAX_BYTES)} bytes differ: ` +
+    `a build timestamp); really changed: ${real.length === 0 ? 'none' : listWithMore(real)}`
+  );
 }
 
 export interface ReleaseDiff {
@@ -396,9 +435,32 @@ function formatStrings(file: StringsDiff): string[] {
   return out;
 }
 
-function formatLines(change: FileChange): string {
-  return change.added === null || change.removed === null ? 'binary' : `+${String(change.added)} -${String(change.removed)} lines`;
+const bytes = (n: number) => `${n.toLocaleString('en-US')} bytes`;
+
+function formatBinary(binary: BinaryChange): string {
+  if (binary.before === null || binary.after === null) {
+    const size = binary.after ?? binary.before;
+    return size === null ? 'binary' : `binary, ${bytes(size)}`;
+  }
+  if (binary.differing === null) return `binary, ${bytes(binary.before).replace(' bytes', '')} → ${bytes(binary.after)}`;
+  return `binary, same size, ${bytes(binary.differing)} differ${isRebuild(binary) ? ': rebuilt' : ''}`;
 }
+
+function formatLines(change: FileChange & { binary?: BinaryChange | null }): string {
+  if (change.added !== null && change.removed !== null) return `+${String(change.added)} -${String(change.removed)} lines`;
+  return change.binary === null || change.binary === undefined ? 'binary' : formatBinary(change.binary);
+}
+
+/** A unified diff with over-long lines cut. */
+const clipDiff = (text: string) =>
+  text
+    .split('\n')
+    .map((line) =>
+      line.length > DIFF_LINE_MAX_CHARS
+        ? `${line.slice(0, DIFF_LINE_MAX_CHARS)} … (${(line.length - DIFF_LINE_MAX_CHARS).toLocaleString('en-US')} more characters)`
+        : line
+    )
+    .join('\n');
 
 /** `docs/deDE/runewords.htm` → `deDE`; the pages at the docs/ root are the English ones (`enUS`). */
 const LOCALE_DIR = /^docs\/([a-z]{2}[A-Z]{2})\/(.+)$/;
@@ -521,9 +583,11 @@ export function formatReleaseDiff(diff: ReleaseDiff): string[] {
 
   heading(out, '6. Launcher configs (d2rloader/)');
   if (diff.launcher.length === 0) out.push('(no changes)');
+  const binaries = binarySummary(diff.launcher);
+  if (binaries !== null) out.push(binaries, '');
   for (const change of diff.launcher) {
     out.push(`[${change.status}] ${change.path} (${formatLines(change)})`, ...referenceLines(change.path));
-    if (change.diff !== null) out.push(...indent(change.diff), '');
+    if (change.diff !== null) out.push(...indent(clipDiff(change.diff)), '');
   }
 
   heading(out, '7. Loot filters (LootFilters/)');
@@ -533,7 +597,7 @@ export function formatReleaseDiff(diff: ReleaseDiff): string[] {
   if (filters.removed.length > 0) out.push(`filters removed: ${filters.removed.join(', ')}`);
   for (const change of diff.lootFilters) {
     out.push(`[${change.status}] ${change.path} (${formatLines(change)})`);
-    if (change.diff !== null) out.push(...indent(change.diff), '');
+    if (change.diff !== null) out.push(...indent(clipDiff(change.diff)), '');
   }
 
   heading(out, '8. Everything else');

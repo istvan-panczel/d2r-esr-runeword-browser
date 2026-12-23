@@ -438,6 +438,11 @@ table has a player-count column nor a d2rloader config a player term. Normal is 
    not listed), ESR's Corrupted Zakarum special spawns (`corruptedzakarum*`, added to every campaign pool like the goblins; their
    archer would otherwise be the strongest attacker of most Hell areas) and `boss` rows (the "clone" bosses some pools list, e.g.
    Factory Director in the Endgame Zones; the real bosses have their own rows). Endgame map levels are merged per zone.
+   Champions and uniques come from the same pool: the game rolls a `umon1..25` slot for them, and since ESR 3.4.01
+   (`d2rloader/patches/umon-all-difficulties.json`) Normal spawns the monster in that slot of `mon`, Nightmare and Hell
+   the `umon` monster, which is the `nmon` monster in all 1,254 slots (VERIFIED: levels.txt at 3.4.01; the patch's own
+   description, not tested in game). At ESR 3.4 the patch picked the `umon` monster in Normal too, another monster in 776
+   slots of 106 of the 177 areas, so the Normal Champion / Unique rows were right for 3.3.04 and are right again.
 2. Monster level: Nightmare / Hell the area's `MonLvlEx(N)` / `MonLvlEx(H)`; Normal the monster's own monstats `Level`; bosses their
    own `Level` / `Level(N)` / `Level(H)` (INFERRED: vanilla engine rules). Champions +2, uniques and minions +3 (INFERRED, vanilla).
 3. Defense = monstats `AC*` × monlvl `L-AC*`[level] / 100; attack rating = the best of `A1TH*` / `A2TH*` / `S1TH*` × `L-TH*`[level]

@@ -51,7 +51,8 @@ no "Oskills" table`, `<page>: … has no rows`), `skillInfo*` / `mercenary*` cou
 
 `npm run esr:diff -- --from <old esrCommit> --to <tag> --out "$S/diff.txt"` and the same with `--json --out
 "$S/diff.json"`. Read all of it: the launcher-versions line (it ends with the real `D2RCore.dll` version and the save
-revision the DLL writes; `d2rloader.version` of metadata.json can be stale), patch notes (the primary source), tables (marked "read by
+revision the DLL writes; `d2rloader.version` of metadata.json can be stale), the `binaries:` line of section 6 (ESR
+rebuilds every plugin DLL on a release: only the ones it names as really changed carry a fix), patch notes (the primary source), tables (marked "read by
 the app"), strings, docs pages, launcher configs, loot filters, everything else. Write `$S/summary.md`: new systems /
 items / recipes, removed things, renamed things (old → new), balance changes the app shows. Say where a patch note is
 ambiguous or contradicts the tables; never resolve it by guessing.

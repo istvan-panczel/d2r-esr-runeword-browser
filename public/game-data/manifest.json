@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "esrVersion": "3.4",
-  "esrTag": "3.4",
-  "esrCommit": "9e640c952b0f700675fd4a398fbfcf8876c67a9e",
-  "esrDate": "2026-12-22T19:54:49+02:00",
-  "generatedAt": "2026-12-22T19:37:22.426Z",
+  "esrVersion": "3.4.01",
+  "esrTag": "3.4.01",
+  "esrCommit": "fe15d22cd557166c71ca98f1b3eb172038013a97",
+  "esrDate": "2026-12-23T09:07:16+02:00",
+  "generatedAt": "2026-12-23T17:37:40.508Z",
   "files": {
     "types": {
       "hash": "8bd6af37e7f78de60cf7fb52378f3ef21d07501769d5e8bb34a338afdc76f0e8",
@@ -91,8 +91,8 @@
       "bytes": 519567
     },
     "terrorzones": {
-      "hash": "c70a019b7401a8407039264f3bec516dc5d92ee74ff056e4df37f50b76f86928",
-      "bytes": 11929
+      "hash": "b80beb7aa0d4758ac2735598687fa5b9562311a3b3c024b9a107af330432f4a9",
+      "bytes": 11932
     },
     "modifiers": {
       "hash": "9e5450d97aea3fff51c6980b07cd1cc58e72ff32a5a9b9e85ab7fd788f097937",
@@ -127,8 +127,8 @@
       "bytes": 367489
     },
     "icons": {
-      "hash": "ee6ab00db51aa5d4fc1075371b1b229cbb90e179fc2f73acddd35cf3e18b5538",
-      "bytes": 464348
+      "hash": "b7aa16f51505bedda7bdce77b2107c20bb0039fef7729109ad4a62dae8d3db40",
+      "bytes": 464354
     }
   },
   "counts": {

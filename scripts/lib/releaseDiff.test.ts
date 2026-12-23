@@ -1,19 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import {
+  binarySummary,
   classifyPath,
   compactKeys,
+  compareBinary,
+  DIFF_LINE_MAX_CHARS,
   diffStrings,
   diffTsv,
   docKind,
   formatReleaseDiff,
   groupDocsByLocale,
   isAppTable,
+  isRebuild,
   listWithMore,
   lootFilterFiles,
   newChangelogEntries,
   parseChangelogEntries,
   parseChanges,
   patchNoteVersion,
+  REBUILD_MAX_BYTES,
   referenceLines,
   type ReleaseDiff,
 } from './releaseDiff.ts';
@@ -27,6 +32,22 @@ const entryHtml = (version: string, label: string, href: string) => `
       06/08/2026</span></b></div>
   <div style="text-align: center;"><br><a
       href="${href}">${label}</a><br><br><br></div>`;
+
+const revision = (commit: string, describe: string) => ({ rev: describe, commit, describe, date: '2026-10-10' });
+const empty: ReleaseDiff = {
+  from: revision('aaaaaaaaaa', '3.2.10'),
+  to: revision('bbbbbbbbbb', '3.2.12'),
+  patchNotes: [],
+  changelog: null,
+  tables: [],
+  tablesBaseIgnored: 0,
+  strings: [],
+  docs: [],
+  launcher: [],
+  lootFilters: [],
+  launcherVersions: null,
+  other: [],
+};
 
 describe('releaseDiff', () => {
   it('classifies paths into sections', () => {
@@ -168,22 +189,6 @@ describe('releaseDiff', () => {
     expect(compactKeys(['a', 'b', 'a'])).toEqual(['a ×2', 'b']);
   });
 
-  const revision = (commit: string, describe: string) => ({ rev: describe, commit, describe, date: '2026-10-10' });
-  const empty: ReleaseDiff = {
-    from: revision('aaaaaaaaaa', '3.2.10'),
-    to: revision('bbbbbbbbbb', '3.2.12'),
-    patchNotes: [],
-    changelog: null,
-    tables: [],
-    tablesBaseIgnored: 0,
-    strings: [],
-    docs: [],
-    launcher: [],
-    lootFilters: [],
-    launcherVersions: null,
-    other: [],
-  };
-
   it('formats an empty diff', () => {
     expect(formatReleaseDiff(empty)).toEqual([
       'From: aaaaaaaa (3.2.10, 2026-10-10)',
@@ -271,6 +276,67 @@ describe('releaseDiff', () => {
     expect(lines[2]).toBe(
       'Launcher versions: metadata.modVersion 3.2.20 → 3.2.24, d2rloader.version 1.3.1, bins.gameVersion 3.3.0, bins.gameBuild 93847, save_format mode extended, loot filter plugin 1.5.1 → 1.5.3, D2RCore.dll 1.3.1-beta, save revision 5'
     );
+  });
+});
+
+describe('binary changes', () => {
+  const dll = (path: string, before: number[] | null, after: number[] | null) => ({
+    status: before === null ? 'A' : 'M',
+    path,
+    added: null,
+    removed: null,
+    diff: null,
+    binary: compareBinary(before === null ? null : Uint8Array.from(before), after === null ? null : Uint8Array.from(after)),
+  });
+
+  it('counts the differing bytes of a same-size binary and tells a rebuild from a change', () => {
+    expect(compareBinary(Uint8Array.from([1, 2, 3, 4]), Uint8Array.from([1, 9, 3, 8]))).toEqual({ before: 4, after: 4, differing: 2 });
+    expect(compareBinary(Uint8Array.from([1, 2]), Uint8Array.from([1, 2, 3]))).toEqual({ before: 2, after: 3, differing: null });
+    expect(compareBinary(null, Uint8Array.from([1]))).toEqual({ before: null, after: 1, differing: null });
+    expect(isRebuild({ before: 4, after: 4, differing: REBUILD_MAX_BYTES })).toBe(true);
+    expect(isRebuild({ before: 4, after: 4, differing: REBUILD_MAX_BYTES + 1 })).toBe(false);
+    expect(isRebuild({ before: 2, after: 3, differing: null })).toBe(false);
+    expect(isRebuild(null)).toBe(false);
+  });
+
+  it('prints sizes, differing bytes and one summary line for the changed binaries', () => {
+    const lines = formatReleaseDiff({
+      ...empty,
+      launcher: [
+        dll('d2rloader/plugins/a.dll', [1, 2, 3, 4], [1, 2, 3, 5]),
+        dll('d2rloader/plugins/b.dll', [1, 2, 3, 4], [1, 2, 3, 4, 5, 6]),
+        dll('d2rloader/plugins/c.dll', null, [1, 2]),
+        { status: 'M', path: 'd2rloader/plugins/old.dll', added: null, removed: null, diff: null },
+      ],
+    });
+    expect(lines).toContain(
+      'binaries: 2 modified; 1 only rebuilt (same size, at most 16 bytes differ: a build timestamp); really changed: b.dll'
+    );
+    expect(lines).toContain('[M] d2rloader/plugins/a.dll (binary, same size, 1 bytes differ: rebuilt)');
+    expect(lines).toContain('[M] d2rloader/plugins/b.dll (binary, 4 → 6 bytes)');
+    expect(lines).toContain('[A] d2rloader/plugins/c.dll (binary, 2 bytes)');
+    expect(lines).toContain('[M] d2rloader/plugins/old.dll (binary)');
+  });
+
+  it('has no summary line for a single binary', () => {
+    expect(binarySummary([dll('d2rloader/plugins/a.dll', [1], [2])])).toBeNull();
+  });
+
+  it('cuts over-long diff lines', () => {
+    const lines = formatReleaseDiff({
+      ...empty,
+      launcher: [
+        {
+          status: 'M',
+          path: 'd2rloader/plugins/data.js',
+          added: 1,
+          removed: 1,
+          diff: `-${'x'.repeat(DIFF_LINE_MAX_CHARS + 50)}\n+short\n`,
+        },
+      ],
+    });
+    expect(lines).toContain(`    -${'x'.repeat(DIFF_LINE_MAX_CHARS - 1)} … (51 more characters)`);
+    expect(lines).toContain('    +short');
   });
 });
 

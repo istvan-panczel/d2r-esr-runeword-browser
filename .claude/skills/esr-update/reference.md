@@ -13,15 +13,15 @@ plugin version bump, saved-data handling) wait for the owner's decision.
 
 ## Tools
 
-| Command                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run game-data:update`        | Pull the clone (`--tag`, `--no-pull`), keep `test-fixtures/previous/`, generate bundles + icons + guide + sitemap, refresh fixtures (`--no-fixtures`), `game-data --check`, `guide:check`, full test suite, summary. Never commits.                                                                                                                                                                                                                                                                                                                                                                |
-| `npm run esr:diff`                | What changed in the clone between two revisions: launcher versions (metadata.json, the save format mode, the loot filter plugin, and what `d2rloader-install/D2RCore.dll` itself says: its `D2RCore v<version>` string and the extended save revision it writes), patch notes, changelog, tables (marked "read by the app"), strings, docs (once per page with its locales), launcher configs, `LootFilters/`, everything else; files the app follows get an `app [kind]: …` line. `--from/--to`, `--json`, `--out`.                                                                               |
-| `npm run esr:review`              | Read-only review of the regenerated working tree against `HEAD` (the previous version), the clone and the live sites; every check below. `--out x.md` (+ `x.json`), `--json`, `--offline`, `--from <rev>`. Exit 0 when it ran (findings included), 2 when it cannot run.                                                                                                                                                                                                                                                                                                                           |
-| `npm run esr:user-data`           | Read-only GET scan of PROD (publishable key from `.env.production`): public builds (every variant and alternative item, the specialization tree and perks), `favorite_counts`, public loot filters; lists references that no longer resolve in the new data (planned items: `planned base` by bases.json code, `planned affix` and `planned runeword` through the Item Planner's own resolution, and the planner's rules: "Item Planner" below lists every kind). `--review <review.json>` also lists ids the review's findings mention. Exit 2 without env or network.                            |
-| `npm run esr:changelog`           | The shareable PDF: every patch-note line against what the files show. `--init --diff <esr:diff json> --out <json>` writes the file to fill in; `--in <json> --diff <esr:diff json> --out <pdf>` validates and renders it (headless Chrome, `CHROME_PATH`; HTML only without Chrome). See "Patch-note check".                                                                                                                                                                                                                                                                                       |
-| `npm run esr:changes`             | The shareable "what changed for players" PDF: every changed unique, mythical, set item, runeword, gemword, socketable, ascendancy, skill, affix, cube recipe family, perk, mercenary, enhance outcome, forging, map boss and elixir with its old → new lines, a verdict and one sentence. `--init --from <old rev> --to <tag> [--app-ref <ref>] [--old-pages-json <dump>] [--carry <earlier.json>] [--esr <dir>] --out <json>` writes the file to fill in; `--in <json> --out <pdf>` repeats the diff, validates and renders it (`--no-verify` skips the repeat). No network. See "Change report". |
-| `npm run guide:report` / `:check` | Guide freshness report / the committed guide is current.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Command                           | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run game-data:update`        | Pull the clone (`--tag`, `--no-pull`), keep `test-fixtures/previous/`, generate bundles + icons + guide + sitemap, refresh fixtures (`--no-fixtures`), `game-data --check`, `guide:check`, full test suite, summary. Never commits.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `npm run esr:diff`                | What changed in the clone between two revisions: launcher versions (metadata.json, the save format mode, the loot filter plugin, and what `d2rloader-install/D2RCore.dll` itself says: its `D2RCore v<version>` string and the extended save revision it writes), patch notes, changelog, tables (marked "read by the app"), strings, docs (once per page with its locales), launcher configs, `LootFilters/`, everything else; files the app follows get an `app [kind]: …` line; a binary prints its sizes or, at the same size, how many bytes differ, and section 6 starts with one `binaries:` line (rebuilt vs really changed); diff lines over 400 characters are cut in the text output. `--from/--to`, `--json`, `--out`. |
+| `npm run esr:review`              | Read-only review of the regenerated working tree against `HEAD` (the previous version), the clone and the live sites; every check below. `--out x.md` (+ `x.json`), `--json`, `--offline`, `--from <rev>`. Exit 0 when it ran (findings included), 2 when it cannot run.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `npm run esr:user-data`           | Read-only GET scan of PROD (publishable key from `.env.production`): public builds (every variant and alternative item, the specialization tree and perks), `favorite_counts`, public loot filters; lists references that no longer resolve in the new data (planned items: `planned base` by bases.json code, `planned affix` and `planned runeword` through the Item Planner's own resolution, and the planner's rules: "Item Planner" below lists every kind). `--review <review.json>` also lists ids the review's findings mention. Exit 2 without env or network.                                                                                                                                                            |
+| `npm run esr:changelog`           | The shareable PDF: every patch-note line against what the files show. `--init --diff <esr:diff json> --out <json>` writes the file to fill in; `--in <json> --diff <esr:diff json> --out <pdf>` validates and renders it (headless Chrome, `CHROME_PATH`; HTML only without Chrome). See "Patch-note check".                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `npm run esr:changes`             | The shareable "what changed for players" PDF: every changed unique, mythical, set item, runeword, gemword, socketable, ascendancy, skill, affix, cube recipe family, perk, mercenary, enhance outcome, forging, map boss and elixir with its old → new lines, a verdict and one sentence. `--init --from <old rev> --to <tag> [--app-ref <ref>] [--old-pages-json <dump>] [--carry <earlier.json>] [--esr <dir>] --out <json>` writes the file to fill in; `--in <json> --out <pdf>` repeats the diff, validates and renders it (`--no-verify` skips the repeat). No network. See "Change report".                                                                                                                                 |
+| `npm run guide:report` / `:check` | Guide freshness report / the committed guide is current.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 The review derives every baseline from `HEAD`, so this file holds no counts to keep in sync. The integrity test
 (`src/features/game-data/bundleIntegrity.test.ts`) and `src/features/game-data/runtimeConstants.test.ts` pin the
@@ -138,6 +138,18 @@ src/features/item-planner/engine/plannerItemText.fixture.integration.test.ts` an
   docs/features/STASH.md and CHARACTER-SAVE.md with VERIFIED / INFERRED marks.
 - New stash tabs or stackable rows (3.4: `*stash tab` / `AdvancedStashStackable` 391 → 773 misc rows, three coupon
   tabs inside the one advanced stash section): check the coupon counts and what All Items lists against the save.
+- Plugin binaries: ESR rebuilds every `d2rl-celestialrayone-*.dll` on a release, so "changed" says nothing. The
+  `binaries:` line of `esr:diff` section 6 tells the rebuilt ones (same size, a few differing bytes: the build
+  timestamp) from the really changed ones (3.4.01: 116 modified, 115 rebuilt, only `extra-stash-tabs` changed; the loot
+  filter DLL was a rebuild, still 1.8.4). For each really changed one compare `strings` of both blobs
+  (`git -C <clone> show <rev>:<path>`): its log lines usually name the fix and its version. A changed plugin that
+  touches saves is a reason to ask for a save even when `D2RCore.dll` and the revision did not move, as a
+  recommendation, not a blocker.
+- Stash section size (ESR 3.4.01, `extra-stash-tabs` 1.0.0 → 1.0.1, the "items vanish" fix): the room for one section's
+  items went from the game's stock 16,320 bytes to 65,471, 65,535 with the 64-byte header, the largest value of the u16
+  size `parseStash.ts` reads. No layout change; `parseStash.test.ts` reads a synthetic section of that size, and the
+  largest real one in the fixtures is 9,497 bytes. A later release that raises the room again would need a wider size
+  field: read the plugin's strings ("a stash page saves up to %u bytes of items (stock %u)") when it changes.
 
 **Terror zones**: `terrorzones.json` regenerates from `data/hd/global/excel/desecratedzones.json` (not a `.txt` table,
 so `esr:diff` lists it under "other files"; names from levels.txt / levelgroups.txt / areas.json). A changed seed, start,
@@ -695,7 +707,12 @@ the owner's OK.
   at half strength on uniques and superuniques (the attack-rating.toml `live_monster_defense` comment) and on act and map
   bosses (owner-confirmed), and Ignore Target's Defense on bosses (unknown, flagged on the page). A patch note or a
   loader plugin about `/players`, monster scaling per player or target defense → re-read these and the Combat notes in
-  `HitChanceView.tsx`.
+  `HitChanceView.tsx`. The pools are levels.txt `mon` in Normal and `nmon` in Nightmare and Hell, also for the
+  Champion / Unique rows. Which slot the game takes champions and uniques from is
+  `d2rloader/patches/umon-all-difficulties.json` (`refs.followed`): at 3.4 `umon` on every difficulty (another monster
+  than `mon` in 776 slots of 106 of 177 areas, so the Normal rows were off for one release), since 3.4.01 the same slot
+  of `mon` in Normal and `umon` in Nightmare and Hell, where `umon` equals `nmon` in all 1,254 slots. When the patch or
+  those columns change, recount with a one-off script and report; another pool rule is the owner's decision.
 - **Enhance pages** (`docs/special_crafting_outcomes.htm`, `docs/vessel_of_souls.htm`): parsed and compared into
   enhance.json `pageDiffs` ("Sanctification and D-stoning caps" above; 4 pinned at 3.4, 6 at 3.3.04): a new difference is a
   question for the mod author, a gone one means the page or the files caught up. The Vessel transforms' mods come from
@@ -801,6 +818,12 @@ not check." Then:
    official site (its navigation, `docs/` in the clone) and propose the edit. For a plugin version change: read the
    changed toml / PDF guide and list the evaluator or quirk rules to re-verify in game.
 
+A release without table, string or docs changes (3.4.01: two bug fixes, one patch file, one plugin) still gets the
+three agents, with briefs cut to what changed: what is already established (the review's OK lines, the unchanged
+scan), then the questions the files leave open (which app text or number rests on the changed patch or plugin, which
+binaries really changed, whether a save is needed). They finish in a few minutes. The change report then has 0
+entries: give it a `note` saying so and an `other` entry per fix that changes how the game plays.
+
 ## Applying edits (SKILL step 5)
 
 - **Guide**: `git apply "$S/guide-edits.patch"`, then fix build errors in `content/guide` (never by loosening the
@@ -815,6 +838,8 @@ not check." Then:
   layout or save-format change replaced code, rewrite the passages that describe it (CORE-DATA.md "Page markup",
   RUNEWORDS.md "Source layout", UNIQUE-ITEMS.md "Source HTML structure", STASH.md / CHARACTER-SAVE.md format tables).
   The check counts mentions, so a file stays listed while it keeps history lines: read what is left, do not chase 0.
+  A release that changes no table, string or docs page (3.4.01) changes no mention: "ESR 3.4" then names the release
+  a number or rule was established in. Write the new version only on the facts that are new with it.
 - **Sully's template**: run `npm run loot-filter:template` (it writes the upstream `Sullys-QoL-Filter.json` verbatim to
   `public/loot-filters/sullys-qol-filter.json` when it passes the app's `checkTemplateText`, and prints the version
   change, the counts and the icons / sounds the site does not bundle). Bundle any new icon or sound it reports (icons
@@ -836,7 +861,8 @@ not check." Then:
   newer in-game wiki, with the version when the DLL hash matches an upstream release, and the files added to the folder
   (esr:diff section 6); the card text stays as it is unless the owner asks (decision 2026-11-25). ESR 3.4 still ships
   v1.5.1 (same blob; upstream is at v1.8.0) and added a ruRU page set to the folder; whether 1.5.1 reads the rebuilt
-  official pages is an in-game check for the owner todo.
+  official pages is an in-game check for the owner todo. 3.4.01: the same DLL; only the folder's IAS calculator page
+  and data were refreshed (claw weapons listed as "Claws" instead of "Hand to Hand 1 / 2", no speed value changed).
 
 ### Guide rules
 
@@ -870,7 +896,10 @@ and values, no app internals, no player or account names.
 | `not-found`     | the files that should carry it did not change                                           |
 | `not-checkable` | it lives in plugin binaries or the game client, or the line cannot be read; say why     |
 
-Compare file hashes before calling a plugin fix unverifiable or confirmed (`git diff --stat <old> <new> -- 'd2rloader/plugins/*.dll'`).
+Compare file hashes before calling a plugin fix unverifiable or confirmed (`git diff --stat <old> <new> -- 'd2rloader/plugins/*.dll'`),
+and read the `binaries:` line of `esr:diff` section 6 first: a fix in a plugin is `confirmed` from the files only when
+that plugin really changed and its strings or constants show the fix (3.4.01: the stash fix, in `extra-stash-tabs`);
+a fix whose plugin was only rebuilt is `not-found`, one in a binary that cannot be read `not-checkable`.
 `unlisted`: player-relevant table, string or config changes no line explains, from the data review; skip disabled rows.
 `docsLag`: official pages still showing old values (`docs.lag`, `pageDiffs`, `mapbosses.page`). `notChecked`: at least
 "not tested in game" and any changed binaries. Never resolve a patch note ambiguity by guessing; report it.
@@ -965,7 +994,9 @@ bundles it produces.
    modifier content the same way (`docs(help): …`, `docs(modifiers): …`).
 4. `chore(loot-filter): refresh Sully's QoL template to v<x>`: the bundled copy and any new assets.
 5. `fix(nav): update moved official ESR links`: link fixes.
-6. `chore(patch-notes): ESR <version> reports`: `public/patch-notes/` after SKILL step 9c.
+6. `chore(patch-notes): publish the ESR <version> notes and reports`: `public/patch-notes/` after SKILL step 9c
+   (commitlint refuses a subject that starts with a capital, so not "ESR <version> reports"; a refused commit leaves
+   its files staged: check `git status` before the next `git commit`).
 7. `chore(esr-update): …`: skill and review-script upkeep (SKILL step 8).
 8. Only after the owner's decision (todo file): `chore(loot-filter): bump the loot filter plugin version to <x>`, a
    changed planner or builds rule, a new note on a page.
