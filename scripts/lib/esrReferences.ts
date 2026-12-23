@@ -120,6 +120,12 @@ export const ESR_REFERENCES: readonly EsrReference[] = [
     follows:
       "Sully's in-game ESR Wiki Overlay bundled with ESR (with d2rloader/plugins/esr-wiki-overlay/): the community tools card `wiki-overlay` (COMMUNITY_TOOLS in src/core/navigation/navConfig.ts). Report only: players get a newer in-game wiki; the card text is the owner's call",
   },
+  {
+    path: 'd2rloader/patches/umon-all-difficulties.json',
+    kind: 'hand-kept',
+    follows:
+      'combat.json monster pools (build/bundleCombat.ts `members`: levels.txt `mon` in Normal, `nmon` in Nightmare and Hell, also for the Champion / Unique rows). The patch decides where champions and uniques come from: since ESR 3.4.01 the `mon` slot in Normal and the `umon` slot (= `nmon` in every slot) in Nightmare and Hell; at 3.4 `umon` in Normal too. A changed rule changes which monsters the Normal Champion / Unique rows should read (docs/features/CHARACTER-SAVE.md "Combat tab", Monster numbers 1): the pool rule is the owner\'s call',
+  },
   // Generated
   {
     path: SKILL_INFO_PAGE_FILE,

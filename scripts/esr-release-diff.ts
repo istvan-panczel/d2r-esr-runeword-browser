@@ -15,9 +15,10 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { REPO_ROOT, resolveEsrDir } from './lib/esrClone.ts';
-import { readLauncherVersionsAt, resolveCommit, resolveOrFetch, runGit } from './lib/esrGit.ts';
+import { readLauncherVersionsAt, resolveCommit, resolveOrFetch, runGit, runGitBuffer } from './lib/esrGit.ts';
 import {
   classifyPath,
+  compareBinary,
   diffStrings,
   diffTsv,
   docKind,
@@ -142,6 +143,13 @@ function main(): void {
     return small ? unified(change.path) : null;
   };
 
+  /** Sizes and differing bytes of a binary file (numstat gives no line counts for it), else null. */
+  const binaryOf = (change: FileChange) => {
+    if (change.added !== null) return null;
+    const blob = (commit: string) => runGitBuffer(esrDir, ['cat-file', 'blob', `${commit}:${change.path}`]);
+    return compareBinary(change.status === 'A' ? null : blob(fromCommit), change.status === 'D' ? null : blob(toCommit));
+  };
+
   for (const change of parseChanges(nameStatus, numstat)) {
     switch (classifyPath(change.path)) {
       case 'patchNotes':
@@ -175,10 +183,10 @@ function main(): void {
         });
         break;
       case 'launcher':
-        diff.launcher.push({ ...change, diff: smallDiff(change) });
+        diff.launcher.push({ ...change, diff: smallDiff(change), binary: binaryOf(change) });
         break;
       case 'lootFilters':
-        diff.lootFilters.push({ ...change, diff: smallDiff(change) });
+        diff.lootFilters.push({ ...change, diff: smallDiff(change), binary: binaryOf(change) });
         break;
       case 'other':
         diff.other.push(change);
