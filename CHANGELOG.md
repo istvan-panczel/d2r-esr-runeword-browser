@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.80.2](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.80.1...v1.80.2) (2026-12-23)
+
+### Bug Fixes
+
+* **security:** clean the docs pages with one replace per loop pass ([bf6f37a](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/bf6f37aba8264d01d7e39649bc8327aca421dd11))
+* **security:** strip page comments, scripts and tags to a fixpoint ([226b833](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/226b833dd6369e875de3b11d1c1222d9353f2076))
+
+### Chores
+
+* **deps:** security fixes and in-range updates, december 2026 ([7d4ef33](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/7d4ef33b286d8e5b3f471362a9ae4f57cc5de6af))
+
 ## [1.80.1](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.80.0...v1.80.1) (2026-12-23)
 
 ### Documentation
