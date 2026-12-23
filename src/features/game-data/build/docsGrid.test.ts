@@ -67,6 +67,12 @@ describe('cleanDocsHtml', () => {
     expect(cleanDocsHtml('a<!-<!-- x -->- hidden -->b')).toBe('ab');
   });
 
+  it('removes whichever block starts first, whole', () => {
+    expect(cleanDocsHtml('a<!-- <script>x()</script> -->b')).toBe('ab');
+    expect(cleanDocsHtml('a<script>if (x) { /* <!-- */ }</script>b<!-- c -->d')).toBe('abd');
+    expect(cleanDocsHtml('a<style>/* <script> */</style>b')).toBe('ab');
+  });
+
   it('reads end tags and comment ends the way a browser does', () => {
     expect(cleanDocsHtml('a<script src="x.js">x()</script foo="bar">b')).toBe('ab');
     expect(cleanDocsHtml('a<STYLE>.a{}</style\n >b')).toBe('ab');
