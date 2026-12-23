@@ -42,20 +42,18 @@ const TRACKED_TAG = /<(\/?)(div|section|h[1-6])\b([^>]*)>/gi;
 const CLASS_ATTRIBUTE = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
 
 /**
- * The page without comments, scripts and styles (a commented-out block must not open or close a grid). Repeated until
- * nothing is left to remove, so a block that only forms once another is gone goes too (CodeQL
- * js/incomplete-multi-character-sanitization); an end tag may hold anything before its `>` and a comment may end in
- * `--!>`, as browsers read them (js/bad-tag-filter).
+ * The page without comments, scripts and styles (a commented-out block must not open or close a grid). Whichever of
+ * the three starts first is removed, as a browser reads the page, and the one replace is repeated until nothing is
+ * left, so a block that only forms once another is gone goes too. One replace whose result goes straight back into
+ * the loop is what CodeQL js/incomplete-multi-character-sanitization accepts (a chain of three was still reported);
+ * an end tag may hold anything before its `>` and a comment may end in `--!>` (js/bad-tag-filter).
  */
 export function cleanDocsHtml(html: string): string {
   let current = html;
   let previous: string;
   do {
     previous = current;
-    current = current
-      .replace(/<!--[\s\S]*?--!?>/g, '')
-      .replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, '')
-      .replace(/<style\b[\s\S]*?<\/style\b[^>]*>/gi, '');
+    current = current.replace(/<!--[\s\S]*?--!?>|<script\b[\s\S]*?<\/script\b[^>]*>|<style\b[\s\S]*?<\/style\b[^>]*>/gi, '');
   } while (current !== previous);
   return current;
 }
