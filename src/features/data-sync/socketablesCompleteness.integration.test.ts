@@ -91,12 +91,18 @@ describe('Socketables Completeness', () => {
       readonly columns: string[][];
     }
 
-    const text = (html: string): string =>
-      html
-        .replace(/<[^>]*>/g, '')
-        .replace(/&amp;/g, '&')
-        .replace(/\s+/g, ' ')
-        .trim();
+    /** Removes tags, repeating until none is left (CodeQL js/incomplete-multi-character-sanitization) */
+    const stripTags = (html: string): string => {
+      let current = html;
+      let previous: string;
+      do {
+        previous = current;
+        current = current.replace(/<[^>]*>/g, '');
+      } while (current !== previous);
+      return current;
+    };
+
+    const text = (html: string): string => stripTags(html).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
     const rawSocketables: RawSocketable[] = gemsHtml
       .split('<div class="dg esr-gem"')
