@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.80.1](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.80.0...v1.80.1) (2026-12-23)
+
+### Documentation
+
+* **character:** where Normal champions come from since ESR 3.4.01 ([cf80e1d](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/cf80e1da7a5c4cd7b795a0060568ebece5292a78))
+
+### Chores
+
+* **esr-update:** tell rebuilt plugins from changed ones ([8a44bd6](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/8a44bd66dd6f6734afb15300124ad94070a26eb7))
+* **game-data:** update to ESR 3.4.01 ([07108ac](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/07108acb96abbe272ba2b706e21116e3c90aec5b))
+* **patch-notes:** publish the ESR 3.4.01 notes and reports ([40c014d](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/40c014deef219fa3eabf18a106b8148896578e2a))
+
+### Tests
+
+* **stash:** read a section as large as ESR 3.4.01 can write ([dd0f468](https://github.com/istvan-panczel/d2r-esr-runeword-browser/commit/dd0f4680667735a56087de2f1d3ca094f40db799))
+
 ## [1.80.0](https://github.com/istvan-panczel/d2r-esr-runeword-browser/compare/v1.79.0...v1.80.0) (2026-12-22)
 
 ### Features
